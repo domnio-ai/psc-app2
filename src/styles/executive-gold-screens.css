@@ -1748,3 +1748,223 @@ html[data-theme="executive-gold"] .canonical-document-actions > *:not(#eg) { fle
 
 /* Repository: the top bar keeps its title like every other screen */
 html[data-theme="executive-gold"] main:has(> .documents-active) > .topbar .title:not(#eg) { display: block !important; }
+
+/* =============================================================================
+   Reports & Analytics
+   Charts follow the dataviz method. Validated brand chart palette (light
+   surface, scripts/validate_palette.js --pairs all): Completed #0b8a6c,
+   Active #6b4fb0, Awaiting review #b98500, Overdue #bb4242. The red/green
+   pair sits in the 6–8 ΔE band, so it always ships with secondary encoding:
+   legends with counts, a dashed Overdue line and 2px gaps between segments.
+   Thin marks, recessive axes, text in ink tokens.
+   ============================================================================= */
+html[data-theme="executive-gold"] {
+  --viz-completed: #0b8a6c;
+  --viz-active: #6b4fb0;
+  --viz-review: #b98500;
+  --viz-overdue: #bb4242;
+  --viz-track: #f1ead9;
+  --viz-axis: #e6dcc5;
+  --viz-surface: #ffffff;
+}
+html[data-theme="executive-gold"] .institutional-reports-shell:not(#eg) { display: flex; flex-direction: column; gap: 14px; }
+html[data-theme="executive-gold"] .institutional-reports-shell > header:first-child {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+html[data-theme="executive-gold"] .reports-intelligence-tabs:not(#eg) {
+  display: inline-flex;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px !important;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 14px !important;
+  background: #f6efe0 !important;
+  box-shadow: inset 0 1px 2px rgba(74, 58, 22, .06) !important;
+}
+html[data-theme="executive-gold"] .reports-intelligence-tabs > button:not(#eg) {
+  min-height: 32px;
+  padding: 5px 14px !important;
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--ws-ink-3) !important;
+}
+html[data-theme="executive-gold"] .reports-intelligence-tabs > button.active:not(#eg) {
+  border-color: var(--card-edge) !important;
+  background: #ffffff !important;
+  color: var(--psc-black) !important;
+  box-shadow: 0 1px 2px rgba(74, 58, 22, .08), 0 4px 10px -6px rgba(74, 58, 22, .25) !important;
+}
+html[data-theme="executive-gold"] .institutional-intelligence:not(#eg) { display: flex; flex-direction: column; gap: 14px; }
+
+/* Panels share the card surface */
+html[data-theme="executive-gold"] :is(.institutional-filter, .graph-card, .institutional-gauge, .management-decision-brief, .institutional-pulse, .institutional-attention, .institutional-insight, .reports-advanced-analysis, .graph-first-kpis > *):not(#eg) {
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .institutional-filter:not(#eg) { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; padding: 12px 14px !important; }
+html[data-theme="executive-gold"] .institutional-filter label > span { font-size: 12px !important; font-weight: 650; letter-spacing: 0 !important; text-transform: none !important; color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] .institutional-basis:not(#eg) { margin: 0; padding: 0 4px !important; border: 0 !important; background: none !important; font-size: 12.5px; color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] .graph-first-heading small,
+html[data-theme="executive-gold"] .institutional-pulse small { font-size: 11px !important; font-weight: 700; letter-spacing: .08em; color: var(--psc-green) !important; }
+
+/* Gauges: thin arc, status colour, label beside the number */
+html[data-theme="executive-gold"] .institutional-gauges:not(#eg) { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 12px !important; }
+html[data-theme="executive-gold"] .institutional-gauge { --status: var(--viz-review); --status-text: var(--psc-gold-text); --status-tint: var(--psc-gold-soft); }
+html[data-theme="executive-gold"] .institutional-gauge.gauge-healthy { --status: var(--viz-completed); --status-text: var(--psc-green); --status-tint: var(--psc-green-soft); }
+html[data-theme="executive-gold"] .institutional-gauge.gauge-critical { --status: var(--viz-overdue); --status-text: var(--psc-red); --status-tint: var(--psc-red-soft); }
+html[data-theme="executive-gold"] .institutional-gauge:not(#eg) { padding: 14px 16px !important; }
+html[data-theme="executive-gold"] .institutional-gauge:not(#eg)::before,
+html[data-theme="executive-gold"] .institutional-gauge:not(#eg)::after { content: none !important; }
+html[data-theme="executive-gold"] .institutional-gauge header > div { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+html[data-theme="executive-gold"] .institutional-gauge header span { font-size: 13.5px; font-weight: 650; color: var(--psc-black); }
+html[data-theme="executive-gold"] .institutional-gauge header em:not(#eg) { padding: 1px 8px; border: 0 !important; border-radius: 999px; background: var(--status-tint) !important; font-size: 11px; font-style: normal; font-weight: 700; white-space: nowrap; color: var(--status-text) !important; }
+html[data-theme="executive-gold"] .institutional-gauge header small { font-size: 11.5px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .gauge-figure:not(#eg) { position: relative; max-width: 180px; margin: 6px auto 0; }
+html[data-theme="executive-gold"] .gauge-figure svg { display: block; width: 100%; height: auto; overflow: visible; }
+html[data-theme="executive-gold"] .gauge-figure .gauge-track { fill: none !important; stroke: var(--viz-track) !important; stroke-width: 7 !important; stroke-linecap: round; }
+html[data-theme="executive-gold"] .gauge-figure .gauge-value { fill: none !important; stroke: var(--status) !important; stroke-width: 7 !important; stroke-linecap: round; }
+html[data-theme="executive-gold"] .gauge-figure > div { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; }
+html[data-theme="executive-gold"] .gauge-figure strong { display: block; font-size: 24px !important; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .gauge-figure > div > span { font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] .institutional-gauge footer { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--ws-hairline); font-size: 11.5px; color: var(--ws-ink-3); }
+
+/* Chart cards */
+html[data-theme="executive-gold"] .graph-first-overview:not(#eg) { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .graph-first-grid:not(#eg) { gap: 12px !important; }
+html[data-theme="executive-gold"] .graph-card:not(#eg) { padding: 16px 18px !important; }
+html[data-theme="executive-gold"] .graph-card:not(#eg)::before { content: none !important; }
+html[data-theme="executive-gold"] .graph-card > header h3 { margin: 0; font-size: 15px !important; }
+html[data-theme="executive-gold"] .graph-card > header p { margin: 2px 0 0; font-size: 12.5px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .graph-governance-note:not(#eg) { display: block; margin-top: 6px; padding: 0 !important; border: 0 !important; background: none !important; font-size: 11.5px; color: var(--ws-ink-3) !important; }
+
+/* Trend: lines, not overlapping filled shapes */
+html[data-theme="executive-gold"] .institutional-line-chart .trend-line { fill: none !important; stroke-width: 2 !important; stroke-linejoin: round; stroke-linecap: round; }
+html[data-theme="executive-gold"] .institutional-line-chart .line-axis { stroke: var(--viz-axis) !important; stroke-width: 1 !important; }
+html[data-theme="executive-gold"] .institutional-line-chart :is(.trend-line, .line-point).line-0 { stroke: var(--viz-review) !important; }
+html[data-theme="executive-gold"] .institutional-line-chart :is(.trend-line, .line-point).line-1 { stroke: var(--viz-completed) !important; }
+html[data-theme="executive-gold"] .institutional-line-chart :is(.trend-line, .line-point).line-2 { stroke: var(--viz-overdue) !important; }
+html[data-theme="executive-gold"] .institutional-line-chart .trend-line.line-2 { stroke-dasharray: 6 4; }
+html[data-theme="executive-gold"] .institutional-line-chart .line-point { r: 4px; fill: var(--viz-surface) !important; stroke-width: 2 !important; }
+html[data-theme="executive-gold"] .institutional-line-chart .line-point:hover { r: 6px; }
+html[data-theme="executive-gold"] .institutional-line-chart text { fill: var(--ws-ink-3) !important; font-size: 11px; }
+html[data-theme="executive-gold"] .trend-legend:not(#eg) { display: flex; gap: 16px; margin: 10px 0 6px; font-size: 12px; color: var(--psc-black); }
+html[data-theme="executive-gold"] .trend-legend span { display: inline-flex; align-items: center; gap: 6px; }
+html[data-theme="executive-gold"] .trend-legend i:not(#eg) { width: 16px; height: 0 !important; border-top: 2px solid var(--viz-review); background: none !important; border-radius: 0 !important; }
+html[data-theme="executive-gold"] .trend-legend i.line-1:not(#eg) { border-top-color: var(--viz-completed); }
+html[data-theme="executive-gold"] .trend-legend i.line-2:not(#eg) { border-top: 2px dashed var(--viz-overdue); }
+
+/* Donut: thinner ring, colour follows the status */
+html[data-theme="executive-gold"] .institutional-donut .donut-track { stroke: var(--viz-track) !important; stroke-width: 4.5 !important; }
+html[data-theme="executive-gold"] .institutional-donut .donut-slice { stroke-width: 4.5 !important; stroke: var(--viz-active) !important; }
+html[data-theme="executive-gold"] .institutional-donut :is(.donut-slice, .donut-legend i)[data-status="Completed"] { stroke: var(--viz-completed) !important; --dot: var(--viz-completed); }
+html[data-theme="executive-gold"] .institutional-donut :is(.donut-slice, .donut-legend i)[data-status="Overdue"] { stroke: var(--viz-overdue) !important; --dot: var(--viz-overdue); }
+html[data-theme="executive-gold"] .institutional-donut :is(.donut-slice, .donut-legend i)[data-status="Awaiting Review"] { stroke: var(--viz-review) !important; --dot: var(--viz-review); }
+html[data-theme="executive-gold"] .institutional-donut :is(.donut-slice, .donut-legend i)[data-status="Active"] { stroke: var(--viz-active) !important; --dot: var(--viz-active); }
+html[data-theme="executive-gold"] .donut-figure strong { font-variant-numeric: tabular-nums; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .donut-figure > div > span { color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] .donut-legend > button:not(#eg) {
+  display: grid;
+  grid-template-columns: 10px 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 4px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-size: 12.5px !important;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .donut-legend > button:not(#eg):hover { background: var(--ws-row-hover) !important; }
+html[data-theme="executive-gold"] .donut-legend i:not(#eg) { width: 10px; height: 10px; border-radius: 3px !important; background: var(--dot, var(--viz-active)) !important; }
+html[data-theme="executive-gold"] .donut-legend strong { font-variant-numeric: tabular-nums; }
+html[data-theme="executive-gold"] .donut-legend small { min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ws-ink-3); }
+
+/* Bars: one series, one hue; thin track, rounded data end */
+html[data-theme="executive-gold"] .institutional-bars > button:not(#eg) {
+  display: grid !important;
+  grid-template-columns: minmax(110px, 1fr) 1.4fr 28px;
+  align-items: center;
+  gap: 10px;
+  min-height: 0 !important;
+  padding: 8px 4px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  text-align: left;
+}
+html[data-theme="executive-gold"] .institutional-bars > button:first-child:not(#eg) { border-top: 0 !important; }
+html[data-theme="executive-gold"] .institutional-bars > button:not(#eg):hover { background: var(--ws-row-hover) !important; }
+html[data-theme="executive-gold"] .institutional-bars > button > span { font-size: 12.5px; color: var(--psc-black); }
+html[data-theme="executive-gold"] .institutional-bars > button > i:not(#eg) { display: block; height: 8px !important; overflow: hidden; border: 0 !important; border-radius: 0 4px 4px 0 !important; background: var(--viz-track) !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .institutional-bars > button > i > b:not(#eg) { display: block; height: 100%; border-radius: 0 4px 4px 0 !important; background: var(--viz-review) !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .institutional-bars > button > strong { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; color: var(--psc-black) !important; }
+
+/* Team workload: stacked with 2px surface gaps */
+html[data-theme="executive-gold"] .stacked-performance > button:not(#eg) {
+  display: grid !important;
+  grid-template-columns: minmax(130px, 1fr) 3fr 32px;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 4px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  text-align: left;
+}
+html[data-theme="executive-gold"] .stacked-performance > button:not(#eg):hover { background: var(--ws-row-hover) !important; }
+html[data-theme="executive-gold"] .stacked-performance > button > span { font-size: 12.5px; color: var(--psc-black); }
+html[data-theme="executive-gold"] .stacked-performance > button > i:not(#eg) { display: flex; height: 10px !important; overflow: hidden; border: 0 !important; border-radius: 0 4px 4px 0 !important; background: var(--viz-track) !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .stacked-performance > button > i > b:not(#eg) { height: 100%; border-right: 2px solid var(--viz-surface); border-radius: 0 !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .stacked-performance > button > i > b[style*="width: 0%"] { border-right: 0; }
+html[data-theme="executive-gold"] .stacked-performance .stack-completed:not(#eg) { background: var(--viz-completed) !important; }
+html[data-theme="executive-gold"] .stacked-performance .stack-active:not(#eg) { background: var(--viz-active) !important; }
+html[data-theme="executive-gold"] .stacked-performance .stack-overdue:not(#eg) { background: var(--viz-overdue) !important; }
+html[data-theme="executive-gold"] .stacked-performance > button > strong { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] :is(.stack-legend, .stacked-legend) i.stack-completed { background: var(--viz-completed) !important; }
+html[data-theme="executive-gold"] :is(.stack-legend, .stacked-legend) i.stack-active { background: var(--viz-active) !important; }
+html[data-theme="executive-gold"] :is(.stack-legend, .stacked-legend) i.stack-overdue { background: var(--viz-overdue) !important; }
+
+@media (max-width: 1100px) {
+  html[data-theme="executive-gold"] .institutional-gauges:not(#eg) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 760px) {
+  html[data-theme="executive-gold"] .institutional-gauges:not(#eg) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  html[data-theme="executive-gold"] .institutional-gauge:not(#eg) { padding: 10px !important; }
+  html[data-theme="executive-gold"] .institutional-gauge header small,
+  html[data-theme="executive-gold"] .institutional-gauge footer { display: none; }
+  html[data-theme="executive-gold"] .graph-first-grid:not(#eg) { grid-template-columns: minmax(0, 1fr) !important; }
+  html[data-theme="executive-gold"] .graph-first-grid > .graph-card:not(#eg) { grid-column: auto !important; }
+  html[data-theme="executive-gold"] .stacked-performance > button:not(#eg) { grid-template-columns: minmax(90px, 1fr) 2fr 28px; }
+}
+
+/* Reports: workload legend and KPI summary tiles */
+html[data-theme="executive-gold"] .stacked-legend { display: flex; gap: 16px; margin: 4px 0 8px; font-size: 12px; color: var(--psc-black); }
+html[data-theme="executive-gold"] .stacked-legend span { display: inline-flex; align-items: center; gap: 6px; }
+html[data-theme="executive-gold"] .stacked-legend i { width: 10px; height: 10px; border-radius: 3px; }
+html[data-theme="executive-gold"] .graph-first-kpis:not(#eg) { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .graph-first-kpis > :first-child:not(#eg) { border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 4px !important; }
+html[data-theme="executive-gold"] .graph-first-kpis :is(article, button):not(#eg) {
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 14px !important;
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 46%, #fbf7ee 100%) !important;
+  box-shadow: inset 0 1px 0 #ffffff, var(--eg-float) !important;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .graph-first-kpis :is(article, button) :is(strong, b, span, small, p):not(#eg) { color: inherit; }

@@ -1,0 +1,96 @@
+/* =============================================================================
+   Executive Gold · PSC brand palette
+   Colours from the PSC Branding Guidelines: PSC Gold #E68C00, PSC Green
+   #176A43, PSC Black #1C2421 and PSC Red #BB4242. Loads last and re-points the
+   refinement layers at the brand palette.
+   ============================================================================= */
+html[data-theme="executive-gold"] {
+  --psc-gold: #e68c00;
+  --psc-gold-hover: #c77800;
+  --psc-gold-text: #9a5f00;   /* PSC Gold darkened to pass contrast as text on white */
+  --psc-gold-soft: #fdf3e1;
+  --psc-green: #176a43;
+  --psc-green-light: #1f7f52;
+  --psc-green-soft: #e7f3ec;
+  --psc-black: #1c2421;
+  --psc-red: #bb4242;
+  --psc-red-soft: #fbeaea;
+
+  /* Theme tokens */
+  --text-primary: var(--psc-black);
+  --accent-primary: var(--psc-gold-text);
+  --button-primary-bg: var(--psc-gold);
+  --danger: var(--psc-red);
+  --success: var(--psc-green);
+  --focus-ring: var(--psc-gold);
+  --ds-ink: var(--psc-black);
+  --eg-gold: var(--psc-gold);
+  --eg-gold-soft: var(--psc-gold-soft);
+
+  /* Metallic PSC Gold */
+  --gloss-gold: linear-gradient(180deg, #ffc35a 0%, #f5a525 40%, #e68c00 64%, #f0a032 100%);
+  --gloss-gold-hover: linear-gradient(180deg, #ffcd70 0%, #f8ae35 40%, #ec9612 64%, #f4ab45 100%);
+  --gloss-gold-edge: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -1px 0 rgba(140, 80, 0, .45);
+  --eg-gold-pill: var(--gloss-gold);
+
+  /* Workspace accents within the brand family */
+  --tone-navy: var(--psc-green);        --tone-navy-tint: var(--psc-green-soft);
+  --tone-teal: #2e7d5b;                 --tone-teal-tint: #e8f3ed;
+  --tone-indigo: var(--psc-black);      --tone-indigo-tint: #eceeed;
+  --tone-amber: var(--psc-gold-text);   --tone-amber-tint: var(--psc-gold-soft);
+  --tone-slateblue: var(--psc-gold-text); --tone-slateblue-tint: var(--psc-gold-soft);
+  --tone-emerald: var(--psc-green);     --tone-emerald-tint: var(--psc-green-soft);
+  --tone-plum: #3d4a44;                 --tone-plum-tint: #edf0ee;
+  --tone-rust: #b5651d;                 --tone-rust-tint: #fbeee2;
+  --tone-slate: #3d4a44;                --tone-slate-tint: #edf0ee;
+  --tone-cyan: #2e7d5b;                 --tone-cyan-tint: #e8f3ed;
+  --tone-violet: var(--psc-gold-text);  --tone-violet-tint: var(--psc-gold-soft);
+  --tone-red: var(--psc-red);           --tone-red-tint: var(--psc-red-soft);
+
+  /* PSC Green sidebar */
+  --eg-nav-top: #1f7f52;
+  --eg-nav-bottom: #145c3a;
+  --eg-nav-gold: #ffc35a;
+}
+
+/* ---------- PSC Green sidebar ---------- */
+html[data-theme="executive-gold"] .dashboard-shell > .sidebar {
+  border-color: #145c3a !important;
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, .05) 26%, rgba(255, 255, 255, 0) 27%),
+    radial-gradient(120% 28% at 0% 0%, rgba(230, 140, 0, .28), transparent 70%),
+    linear-gradient(180deg, #208556 0%, #187048 55%, #145c3a 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .32),
+    inset 1px 0 0 rgba(255, 255, 255, .12),
+    0 2px 4px rgba(10, 48, 30, .12),
+    0 24px 44px -22px rgba(10, 48, 30, .55) !important;
+}
+html[data-theme="executive-gold"] .sidebar nav button:not(.active):hover .icon { background: var(--eg-nav-gold); color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .sidebar nav button.active:not(#eg) { color: var(--psc-black) !important; border-color: #c77800 !important; }
+html[data-theme="executive-gold"] .sidebar nav button.active .icon { color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .sidebar nav button.active :is(b, .pulse-nav-badge) { background: var(--psc-black) !important; color: #ffc35a !important; }
+
+/* ---------- Text and headings in PSC Black ---------- */
+html[data-theme="executive-gold"] :is(h1, h2, h3, h4, strong) { color: var(--psc-black); }
+html[data-theme="executive-gold"] .psc-frame-head h2,
+html[data-theme="executive-gold"] .pulse-hero-eyebrow,
+html[data-theme="executive-gold"] .module-command-centre-head small { color: var(--psc-green) !important; }
+
+/* ---------- Hero and page washes in PSC Gold ---------- */
+html[data-theme="executive-gold"] .pulse-card-first-header:not(#eg) {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, 0) 55%),
+    radial-gradient(70% 160% at 100% 0%, rgba(230, 140, 0, .20), transparent 60%),
+    linear-gradient(180deg, #ffffff, #fff6e6) !important;
+}
+html[data-theme="executive-gold"] .pulse-card-first-header::after { background: linear-gradient(90deg, var(--psc-green) 0 50%, var(--psc-gold) 50% 100%); }
+
+/* ---------- Brand states ---------- */
+html[data-theme="executive-gold"] .pulse-live-dot { background: var(--psc-green); box-shadow: 0 0 0 3px rgba(23, 106, 67, .18); }
+html[data-theme="executive-gold"] .psc-today time { color: var(--psc-green); }
+html[data-theme="executive-gold"] :is(.danger, .reject):not(#eg):not(:disabled) { color: var(--psc-red) !important; border-color: #e3b3b3 !important; }
+html[data-theme="executive-gold"] :is(.danger, .reject):not(#eg):hover:not(:disabled) { background: var(--psc-red) !important; border-color: var(--psc-red) !important; color: #fff !important; }
+html[data-theme="executive-gold"] .module-kpi-strip > .kpi-red:not(.pulse-card-first-card) strong { color: var(--psc-red) !important; }
+html[data-theme="executive-gold"] :is(input, textarea, select):focus { border-color: var(--psc-gold) !important; box-shadow: 0 0 0 3px rgba(230, 140, 0, .2) !important; }
+html[data-theme="executive-gold"] :focus-visible { outline-color: var(--psc-gold) !important; }

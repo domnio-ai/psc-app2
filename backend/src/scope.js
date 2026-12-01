@@ -77,11 +77,15 @@ export async function managedUserIds(user){
   return result.rows.map(row=>row.id)
 }
 
-export async function canManageUser(user,targetId){
+export function canManageUserInScope(user,targetId,managedIds){
   if(isOrganisationScopeRole(user.role))return true
   if(!isTeamScopeRole(user.role))return user.id===targetId
-  const ids=await managedUserIds(user)
-  return ids.includes(targetId)
+  return Array.isArray(managedIds)&&managedIds.includes(targetId)
+}
+
+export async function canManageUser(user,targetId){
+  const ids=isTeamScopeRole(user.role)?await managedUserIds(user):null
+  return canManageUserInScope(user,targetId,ids)
 }
 
 export async function canManageAssignment(user,assignmentId){

@@ -28,6 +28,7 @@ export const createMailService = (smtp, createTransport) => {
         secure: smtp.secure,
         auth: { user: smtp.user, pass: smtp.password },
         requireTLS: !smtp.secure,
+        tls: { rejectUnauthorized: true, minVersion: 'TLSv1.2' },
       });
       await transport.verify();
       const info = await transport.sendMail({

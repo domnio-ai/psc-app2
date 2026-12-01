@@ -68,17 +68,19 @@ test('line managers can manage Research only through their reporting subtree',()
 })
 
 test('line manager User Management remains reporting-tree scoped and keeps role controls protected',()=>{
-  assert.match(scope,/export async function canManageUser\(user,targetId\)[\s\S]*?const ids=await managedUserIds\(user\)[\s\S]*?return ids\.includes\(targetId\)/)
+  assert.match(scope,/export function canManageUserInScope\(user,targetId,managedIds\)/)
+  assert.match(scope,/export async function canManageUser\(user,targetId\)[\s\S]*?canManageUserInScope\(user,targetId,ids\)/)
   assert.match(backend,/if\(!await canManageUser\(req\.user,req\.params\.id\)\)return res\.status\(403\)\.json\(\{error:'You may edit only users inside your authorised reporting scope\.'/)
   assert.match(backend,/const admin=req\.user\.role==='System Admin'/)
 })
 
-test('team managers can edit meetings that include members of their reporting subtree',()=>{
+test('team managers cannot manage a meeting only because a subtree member participates',()=>{
   const start=meetings.indexOf('const meetingManage=')
   const end=meetings.indexOf('const requireAccess=',start)
   const policy=meetings.slice(start,end)
   assert.match(policy,/const ids=await getScopeIds\(user\)/)
-  assert.match(policy,/EXISTS\(SELECT 1 FROM meeting_participants p WHERE p\.meeting_id=m\.id AND p\.user_id=ANY\(\$2::uuid\[\]\)\)/)
+  assert.match(policy,/canManageMeetingRecord\(user,meeting,ids\)/)
+  assert.doesNotMatch(policy,/meeting_participants/)
 })
 
 test('team managers can grant named document access only inside their reporting subtree',()=>{

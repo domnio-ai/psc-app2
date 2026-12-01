@@ -40,8 +40,10 @@ test("unapproved meeting schedule visibility is restricted at the API list and d
   assert.match(routes, /m\.schedule_approval_status='Approved' OR m\.created_by=\$1 OR m\.schedule_approver_id=\$1/);
   assert.match(routes, /m\.schedule_approval_status='Approved' OR m\.created_by=\$2 OR m\.schedule_approver_id=\$2/);
   assert.match(routes, /base\.schedule_approver_id!==user\.id/);
-  assert.match(routes, /OR m\.schedule_approver_id=\$3/);
-  assert.match(live, /m\.schedule_approval_status='Approved' AND\(/);
+  assert.match(routes, /m\.schedule_approver_id/);
+  assert.match(routes, /canAccessMeetingRecord\(user,meeting,ids\)/);
+  assert.match(live, /m\.schedule_approval_status='Approved'/);
+  assert.match(live, /canAccessMeetingRecord\(user,meeting,ids\)/);
 });
 
 test("only the assigned authorized approver can decide and self-approval is blocked", () => {

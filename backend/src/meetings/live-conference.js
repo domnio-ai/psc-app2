@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import {query,transaction} from '../db.js'
 import {audit} from '../audit.js'
 import {isOrganisationScopeRole,isTeamScopeRole,managedUserIds} from '../scope.js'
+import {canAccessMeetingRecord,canManageMeetingRecord} from './meeting-authorization.js'
 
 const httpError=(status,message)=>Object.assign(new Error(message),{statusCode:status})
 const safeBase=(value)=>String(value||'').trim().replace(/\/+$/,'')
@@ -42,17 +43,17 @@ async function getScopeIds(user){
 async function canAccess(user,meetingId){
   const ids=await getScopeIds(user)
   if(ids===null)return true
-    const result=await query(`SELECT 1 FROM meetings m WHERE m.id=$1 AND m.schedule_approval_status='Approved' AND(    m.created_by=ANY($2::uuid[]) OR m.chair_id=ANY($2::uuid[]) OR m.secretary_id=ANY($2::uuid[]) OR m.reviewer_id=$3
-    OR EXISTS(SELECT 1 FROM meeting_participants p WHERE p.meeting_id=m.id AND p.user_id=ANY($2::uuid[]))
-  )`,[meetingId,ids,user.id])
-  return result.rowCount>0
+  const meeting=(await query(`SELECT m.created_by,m.chair_id,m.secretary_id,m.reviewer_id,m.schedule_approver_id,
+    EXISTS(SELECT 1 FROM meeting_participants p WHERE p.meeting_id=m.id AND p.user_id=ANY($2::uuid[])) has_scoped_participant
+    FROM meetings m WHERE m.id=$1 AND m.schedule_approval_status='Approved'`,[meetingId,ids])).rows[0]
+  return canAccessMeetingRecord(user,meeting,ids)
 }
 
 async function canManage(user,meetingId){
   if(isOrganisationScopeRole(user.role))return true
   const ids=await getScopeIds(user)
-  const result=await query(`SELECT 1 FROM meetings WHERE id=$1 AND(created_by=ANY($2::uuid[]) OR chair_id=ANY($2::uuid[]) OR secretary_id=ANY($2::uuid[]))`,[meetingId,ids||[user.id]])
-  return result.rowCount>0
+  const meeting=(await query('SELECT created_by,chair_id,secretary_id FROM meetings WHERE id=$1',[meetingId])).rows[0]
+  return canManageMeetingRecord(user,meeting,ids)
 }
 
 async function requireAccess(req,id){if(!await canAccess(req.user,id))throw httpError(403,'You are not authorised to join this meeting.')}
@@ -72,7 +73,7 @@ async function ensureSession(client,meetingId,userId){
   return row
 }
 
-function joinPayload(session,meeting,user){
+function joinPayload(session,meeting,user,canManageMeeting){
   const config=requireConferenceConfig()
   const base=config.baseUrl
   const name=encodeURIComponent(user.name||'APP2 participant')
@@ -88,7 +89,7 @@ function joinPayload(session,meeting,user){
     status:session.status,
     startedAt:session.started_at,
     endedAt:session.ended_at,
-    isHost:meeting.created_by===user.id||meeting.chair_id===user.id||meeting.secretary_id===user.id||['Director','System Admin'].includes(user.role),
+    isHost:canManageMeeting,
   }
 }
 
@@ -113,7 +114,7 @@ export function registerLiveConferenceRoutes(app,{authenticate}){
     const meeting=(await query('SELECT * FROM meetings WHERE id=$1',[req.params.id])).rows[0]
     if(!meeting)throw httpError(404,'Meeting not found.')
     const session=(await query('SELECT * FROM meeting_conference_sessions WHERE meeting_id=$1 ORDER BY created_at DESC LIMIT 1',[req.params.id])).rows[0]
-    res.json(session?joinPayload(session,meeting,req.user):null)
+    res.json(session?joinPayload(session,meeting,req.user,await canManage(req.user,req.params.id)):null)
   }catch(error){next(error)}})
 
   app.post('/api/meetings/:id/conference/start',authenticate,async(req,res,next)=>{try{
@@ -129,7 +130,7 @@ export function registerLiveConferenceRoutes(app,{authenticate}){
         SELECT DISTINCT p.user_id,'Meeting is live',$1,'meeting',$2 FROM meeting_participants p
         WHERE p.meeting_id=$2 AND p.user_id IS NOT NULL AND p.user_id<>$3`,[`“${meeting.title}” is now live on the private APP2 conference service.`,meeting.id,req.user.id])
       await audit(client,req.user.id,'MEETING_CONFERENCE_STARTED','meeting',meeting.id,{provider:'jitsi-self-hosted',roomCode:session.room_code})
-      return joinPayload(session,meeting,req.user)
+      return joinPayload(session,meeting,req.user,true)
     })
     res.json(payload)
   }catch(error){next(error)}})
@@ -140,12 +141,13 @@ export function registerLiveConferenceRoutes(app,{authenticate}){
     const payload=await transaction(async client=>{
       const meeting=(await client.query('SELECT * FROM meetings WHERE id=$1',[req.params.id])).rows[0]
       if(!meeting)throw httpError(404,'Meeting not found.')
+      const canManageMeeting=await canManage(req.user,meeting.id)
       let session=await ensureSession(client,meeting.id,req.user.id)
-      if(session.status==='Ready'&&await canManage(req.user,meeting.id))session=(await client.query(`UPDATE meeting_conference_sessions SET status='Live',started_at=COALESCE(started_at,NOW()),updated_at=NOW() WHERE id=$1 RETURNING *`,[session.id])).rows[0]
+      if(session.status==='Ready'&&canManageMeeting)session=(await client.query(`UPDATE meeting_conference_sessions SET status='Live',started_at=COALESCE(started_at,NOW()),updated_at=NOW() WHERE id=$1 RETURNING *`,[session.id])).rows[0]
       await client.query(`INSERT INTO meeting_conference_presence(session_id,user_id,joined_at,last_seen_at)
         VALUES($1,$2,NOW(),NOW()) ON CONFLICT(session_id,user_id) DO UPDATE SET joined_at=CASE WHEN meeting_conference_presence.left_at IS NULL THEN meeting_conference_presence.joined_at ELSE NOW() END,left_at=NULL,last_seen_at=NOW()`,[session.id,req.user.id])
       await audit(client,req.user.id,'MEETING_CONFERENCE_JOINED','meeting',meeting.id,{sessionId:session.id,provider:'jitsi-self-hosted'})
-      return joinPayload(session,meeting,req.user)
+      return joinPayload(session,meeting,req.user,canManageMeeting)
     })
     res.json(payload)
   }catch(error){next(error)}})

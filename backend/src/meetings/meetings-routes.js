@@ -5,15 +5,18 @@ import path from 'node:path'
 import {spawn} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import {query,transaction} from '../db.js'
+import {config} from '../config.js'
 import {authenticate} from '../auth.js'
 import {isOrganisationScopeRole,isTeamScopeRole,managedUserIds,assignmentTaskScope} from '../scope.js'
 import {registerLiveConferenceRoutes} from './live-conference.js'
+import {canAccessMeetingRecord,canManageMeetingRecord} from './meeting-authorization.js'
 import {mailStatus,sendMail} from '../mailer.js'
 import {savePrivateDraftRepositoryVersion} from '../private-draft-repository.js'
 import {storeDocument} from '../document-storage.js'
+import {resolveMeetingAttachmentPath,sanitizeMeetingAttachmentFilename,validateMeetingAttachment} from '../meeting-attachment-validation.js'
 
 const moduleDir=path.dirname(fileURLToPath(import.meta.url))
-const uploadRoot=path.resolve(moduleDir,'../../uploads/meetings')
+const uploadRoot=path.resolve(config.meetingUploadDir)
 const allowedExtensions=new Set(['.mp3','.wav','.m4a','.mp4','.webm','.ogg','.aac','.flac'])
 const allowedMeetingDocuments=new Map([
   ['.pdf','application/pdf'],['.doc','application/msword'],['.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
@@ -162,23 +165,19 @@ const getScopeIds=async user=>{
 const meetingAccess=async(user,id)=>{
   const ids=await getScopeIds(user)
   if(ids===null)return true
-  const result=await query(`SELECT 1 FROM meetings m WHERE m.id=$1 AND(
-    m.created_by=ANY($2::uuid[]) OR m.chair_id=ANY($2::uuid[]) OR m.secretary_id=ANY($2::uuid[]) OR m.reviewer_id=$3 OR m.schedule_approver_id=$3
-      OR EXISTS(SELECT 1 FROM meeting_participants p WHERE p.meeting_id=m.id AND p.user_id=ANY($2::uuid[]))
-      OR EXISTS(SELECT 1 FROM meeting_actions action LEFT JOIN assignment_tasks linked ON linked.id=action.assignment_task_id
-        WHERE action.meeting_id=m.id AND (action.owner_id=ANY($2::uuid[]) OR linked.owner_id=ANY($2::uuid[]) OR linked.reviewer_id=ANY($2::uuid[])))
-  )`,[id,ids,user.id])
-  return result.rowCount>0
+  const meeting=(await query(`SELECT m.created_by,m.chair_id,m.secretary_id,m.reviewer_id,m.schedule_approver_id,
+    EXISTS(SELECT 1 FROM meeting_participants p WHERE p.meeting_id=m.id AND p.user_id=ANY($2::uuid[])) has_scoped_participant,
+    EXISTS(SELECT 1 FROM meeting_actions action LEFT JOIN assignment_tasks linked ON linked.id=action.assignment_task_id
+      WHERE action.meeting_id=m.id AND (action.owner_id=ANY($2::uuid[]) OR linked.owner_id=ANY($2::uuid[]) OR linked.reviewer_id=ANY($2::uuid[]))) has_scoped_action_assignee
+    FROM meetings m WHERE m.id=$1`,[id,ids])).rows[0]
+  return canAccessMeetingRecord(user,meeting,ids)
 }
 
 const meetingManage=async(user,id)=>{
   if(isOrganisationScopeRole(user.role))return true
   const ids=await getScopeIds(user)
-  const result=await query(`SELECT 1 FROM meetings m WHERE m.id=$1 AND(
-    m.created_by=ANY($2::uuid[]) OR m.chair_id=ANY($2::uuid[]) OR m.secretary_id=ANY($2::uuid[])
-    OR EXISTS(SELECT 1 FROM meeting_participants p WHERE p.meeting_id=m.id AND p.user_id=ANY($2::uuid[]))
-  )`,[id,ids||[user.id]])
-  return result.rowCount>0
+  const meeting=(await query('SELECT created_by,chair_id,secretary_id FROM meetings WHERE id=$1',[id])).rows[0]
+  return canManageMeetingRecord(user,meeting,ids)
 }
 
 const assertCanAccessAssignmentTask=async(user,task)=>{
@@ -326,21 +325,26 @@ export function registerMeetingsRoutes(app){
 
   app.post('/api/meetings/:id/attachments',authenticate,async(req,res,next)=>{let storedPath=null;try{
     await requireManage(req,req.params.id)
-    if(!Buffer.isBuffer(req.body)||req.body.length===0)throw httpError(400,'Choose a supporting document to upload.')
-    let incomingName=String(req.get('x-file-name')||'supporting-document').trim()
+    let incomingName=String(req.get('x-file-name')||'supporting-document')
     try{incomingName=decodeURIComponent(incomingName)}catch{}
-    const filename=safeFilename(incomingName)
-    const extension=path.extname(filename).toLowerCase()
-    const mimeType=allowedMeetingDocuments.get(extension)
-    if(!mimeType)throw httpError(400,'Supporting documents must be PDF, Word, Excel, PowerPoint, RTF or TXT files.')
-    const current=(await query(`SELECT COUNT(*)::int count,COALESCE(SUM(size_bytes),0)::bigint total FROM meeting_attachments WHERE meeting_id=$1`,[req.params.id])).rows[0]
-    if(Number(current.count)>=maxMeetingAttachments)throw httpError(409,`A meeting can have up to ${maxMeetingAttachments} supporting documents.`)
-    if(Number(current.total)+req.body.length>maxMeetingAttachmentBytes)throw httpError(413,'Supporting documents for a meeting are limited to 18 MB in total.')
-    const directory=path.join(uploadRoot,req.params.id,'attachments')
-    await fs.mkdir(directory,{recursive:true})
-    storedPath=path.join(directory,`${crypto.randomUUID()}${extension}`)
-    await fs.writeFile(storedPath,req.body,{flag:'wx'})
+    const upload=validateMeetingAttachment(req.body,incomingName,req.get('x-file-type'),maxMeetingAttachmentBytes)
+    const {filename,extension,mimeType}=upload
+    resolveMeetingAttachmentPath(uploadRoot,req.params.id,path.resolve(uploadRoot,req.params.id,'attachments','placeholder'))
     const row=await transaction(async client=>{
+      const meeting=(await client.query('SELECT id FROM meetings WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0]
+      if(!meeting)throw httpError(404,'Meeting not found.')
+      const current=(await client.query(`SELECT COUNT(*)::int count,COALESCE(SUM(size_bytes),0)::bigint total FROM meeting_attachments WHERE meeting_id=$1`,[req.params.id])).rows[0]
+      if(Number(current.count)>=maxMeetingAttachments)throw httpError(409,`A meeting can have up to ${maxMeetingAttachments} supporting documents.`)
+      if(Number(current.total)+req.body.length>maxMeetingAttachmentBytes)throw httpError(413,'Supporting documents for a meeting are limited to 18 MB in total.')
+      const directory=path.resolve(uploadRoot,req.params.id,'attachments')
+      await fs.mkdir(directory,{recursive:true})
+      const realUploadRoot=await fs.realpath(uploadRoot)
+      const realDirectory=await fs.realpath(directory)
+      const relativeDirectory=path.relative(realUploadRoot,realDirectory)
+      if(!relativeDirectory||relativeDirectory.startsWith(`..${path.sep}`)||path.isAbsolute(relativeDirectory))throw httpError(400,'Invalid meeting attachment storage location.')
+      storedPath=path.resolve(realDirectory,`${crypto.randomUUID()}${extension}`)
+      if(path.dirname(storedPath)!==realDirectory)throw httpError(400,'Invalid meeting attachment storage location.')
+      await fs.writeFile(storedPath,req.body,{flag:'wx'})
       const attachment=(await client.query(`INSERT INTO meeting_attachments(meeting_id,original_filename,stored_path,mime_type,size_bytes,uploaded_by)
         VALUES($1,$2,$3,$4,$5,$6) RETURNING id,meeting_id,original_filename,mime_type,size_bytes,uploaded_by,created_at`,
         [req.params.id,filename,storedPath,mimeType,req.body.length,req.user.id])).rows[0]
@@ -354,18 +358,32 @@ export function registerMeetingsRoutes(app){
     await requireAccess(req,req.params.id)
     const attachment=(await query(`SELECT original_filename,stored_path,mime_type FROM meeting_attachments WHERE id=$1 AND meeting_id=$2`,[req.params.attachmentId,req.params.id])).rows[0]
     if(!attachment)throw httpError(404,'Meeting supporting document not found.')
-    res.type(attachment.mime_type).download(attachment.stored_path,attachment.original_filename,error=>{if(error&&!res.headersSent)next(error)})
+    const safeStoredPath=resolveMeetingAttachmentPath(uploadRoot,req.params.id,attachment.stored_path)
+    const realMeetingRoot=await fs.realpath(path.resolve(uploadRoot,req.params.id))
+    const realStoredPath=await fs.realpath(safeStoredPath)
+    const relative=path.relative(realMeetingRoot,realStoredPath)
+    if(!relative||relative.startsWith(`..${path.sep}`)||path.isAbsolute(relative))throw httpError(404,'Meeting supporting document not found.')
+    const expectedMime=allowedMeetingDocuments.get(path.extname(attachment.original_filename).toLowerCase())
+    if(!expectedMime||expectedMime!==attachment.mime_type)throw httpError(415,'The stored meeting document type is invalid.')
+    res.set('X-Content-Type-Options','nosniff')
+    res.set('Cache-Control','private, no-store')
+    res.type(expectedMime).download(realStoredPath,sanitizeMeetingAttachmentFilename(attachment.original_filename),error=>{if(error&&!res.headersSent)next(error)})
   }catch(error){next(error)}})
 
   app.delete('/api/meetings/:id/attachments/:attachmentId',authenticate,async(req,res,next)=>{try{
     await requireManage(req,req.params.id)
     const attachment=(await query('SELECT id,stored_path,original_filename FROM meeting_attachments WHERE id=$1 AND meeting_id=$2',[req.params.attachmentId,req.params.id])).rows[0]
     if(!attachment)throw httpError(404,'Meeting supporting document not found.')
+    const safeStoredPath=resolveMeetingAttachmentPath(uploadRoot,req.params.id,attachment.stored_path)
+    const realMeetingRoot=await fs.realpath(path.resolve(uploadRoot,req.params.id))
+    const realStoredPath=await fs.realpath(safeStoredPath)
+    const relative=path.relative(realMeetingRoot,realStoredPath)
+    if(!relative||relative.startsWith(`..${path.sep}`)||path.isAbsolute(relative))throw httpError(400,'Invalid meeting attachment storage location.')
     await transaction(async client=>{
       await client.query('DELETE FROM meeting_attachments WHERE id=$1',[attachment.id])
       await audit(client,req.user.id,'MEETING_SUPPORTING_DOCUMENT_REMOVED',req.params.id,{attachmentId:attachment.id,filename:attachment.original_filename})
     })
-    await fs.unlink(attachment.stored_path).catch(()=>{})
+    await fs.unlink(realStoredPath).catch(()=>{})
     res.status(204).end()
   }catch(error){next(error)}})
 

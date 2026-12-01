@@ -2755,3 +2755,146 @@ html[data-theme="executive-gold"] .messages-thread > form:not(#eg) { padding: 10
 }
 html[data-theme="executive-gold"] .team-chat-kpis > button:not(#eg) { column-gap: 12px !important; row-gap: 0 !important; }
 html[data-theme="executive-gold"] .team-chat-kpis > button > strong:not(#eg) { margin: 0 !important; line-height: 1.1; }
+
+/* =============================================================================
+   Sign-in
+   The brand side is the same PSC Black → forest green panel as the sidebar,
+   with gold labels; the sign-in card floats on the ivory canvas. One type
+   family (Inter) like the rest of the app.
+   ============================================================================= */
+html[data-theme="executive-gold"] .login-page:not(#eg) {
+  min-height: 100vh;
+  grid-template-columns: minmax(0, 1.15fr) minmax(380px, .85fr) !important;
+  gap: 0 !important;
+  align-items: stretch !important;
+  padding: 16px !important;
+  background:
+    radial-gradient(50% 40% at 100% 0%, rgba(230, 140, 0, .10), transparent 70%),
+    #fcfaf5 !important;
+}
+html[data-theme="executive-gold"] .login-page .login-glow { display: none !important; }
+html[data-theme="executive-gold"] .login-brand:not(#eg) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding: 48px 56px !important;
+  overflow: hidden;
+  border: 1px solid #16201c !important;
+  border-radius: 26px !important;
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, .08) 0%, rgba(255, 255, 255, .02) 30%, rgba(255, 255, 255, 0) 31%),
+    radial-gradient(90% 30% at 0% 0%, rgba(230, 140, 0, .22), transparent 70%),
+    radial-gradient(120% 50% at 50% 100%, rgba(23, 106, 67, .55), transparent 70%),
+    linear-gradient(180deg, #1c2421 0%, #1c2a24 45%, #1b3a2b 75%, #1b4733 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 30px 60px -30px rgba(10, 48, 30, .6) !important;
+  color: #ffffff !important;
+}
+html[data-theme="executive-gold"] .login-brand .dual-logos:not(#eg) { width: fit-content; padding: 10px 14px !important; border-radius: 16px !important; background: #ffffff !important; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .6) !important; }
+html[data-theme="executive-gold"] .login-brand .dual-logos img { height: 44px !important; width: auto; }
+html[data-theme="executive-gold"] .login-brand .login-kicker { margin: 6px 0 0; font-size: 12px !important; font-weight: 700; letter-spacing: .14em !important; color: #f5b544 !important; }
+html[data-theme="executive-gold"] .login-brand h1:not(#eg) {
+  margin: 0;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif !important;
+  font-size: clamp(36px, 4vw, 54px) !important;
+  font-weight: 800 !important;
+  line-height: 1.02 !important;
+  letter-spacing: -.035em !important;
+  color: #ffffff !important;
+}
+html[data-theme="executive-gold"] .login-brand h2:not(#eg) {
+  margin: 0;
+  max-width: 30ch;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif !important;
+  font-size: 18px !important;
+  font-weight: 500 !important;
+  line-height: 1.4;
+  color: #d5e3da !important;
+}
+/* A metallic gold rule under the title */
+html[data-theme="executive-gold"] .login-brand h2::after { content: ""; display: block; width: 72px; height: 3px; margin-top: 18px; border-radius: 3px; background: var(--gloss-gold); }
+html[data-theme="executive-gold"] .login-purpose:not(#eg) {
+  display: grid;
+  gap: 0;
+  margin-top: 10px;
+  padding: 0 !important;
+  border: 1px solid rgba(255, 255, 255, .14) !important;
+  border-radius: 18px !important;
+  background: rgba(255, 255, 255, .05) !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] .login-purpose > *:not(#eg) { padding: 14px 18px !important; border: 0 !important; border-top: 1px solid rgba(255, 255, 255, .10) !important; background: none !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .login-purpose > :first-child:not(#eg) { border-top: 0 !important; }
+html[data-theme="executive-gold"] .login-purpose span { display: block; margin-bottom: 4px; font-size: 11px !important; font-weight: 700; letter-spacing: .12em; color: #f5b544 !important; }
+html[data-theme="executive-gold"] .login-purpose strong { font-family: Inter, ui-sans-serif, system-ui, sans-serif !important; font-size: 15px !important; font-weight: 650; color: #ffffff !important; }
+html[data-theme="executive-gold"] .login-purpose p { margin: 0; font-size: 13px; line-height: 1.55; color: #d5e3da !important; }
+html[data-theme="executive-gold"] .login-purpose b:not(#eg) {
+  display: inline-block;
+  margin: 3px 4px 0 0;
+  padding: 2px 10px;
+  border: 1px solid rgba(245, 181, 68, .35) !important;
+  border-radius: 999px !important;
+  background: rgba(245, 181, 68, .08) !important;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #fbe3b3 !important;
+}
+
+/* Sign-in card */
+html[data-theme="executive-gold"] .login-card:not(#eg) {
+  align-self: center;
+  justify-self: center;
+  width: min(420px, 100%);
+  margin: 0 24px !important;
+  padding: 28px 30px !important;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 22px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), 0 2px 4px rgba(74, 58, 22, .05), 0 30px 60px -30px rgba(74, 58, 22, .45) !important;
+}
+html[data-theme="executive-gold"] .login-card:not(#eg)::before,
+html[data-theme="executive-gold"] .login-card:not(#eg)::after { content: none !important; }
+html[data-theme="executive-gold"] .login-card .login-time:not(#eg) { margin-bottom: 18px; padding: 0 !important; border: 0 !important; background: none !important; font-size: 12px !important; font-variant-numeric: tabular-nums; text-align: left !important; color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] .login-card .login-kicker { margin: 0; font-size: 11px !important; font-weight: 700; letter-spacing: .12em; color: var(--psc-green) !important; }
+html[data-theme="executive-gold"] .login-card > h2 { margin: 4px 0 2px; font-family: Inter, ui-sans-serif, system-ui, sans-serif !important; font-size: 26px !important; font-weight: 750; letter-spacing: -.02em; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .login-card > p { margin: 0 0 18px; font-size: 13.5px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .login-card form label { font-size: 12.5px; font-weight: 650; color: var(--psc-black); }
+html[data-theme="executive-gold"] .login-card form :is(input[type="email"], input[type="password"], input[type="text"]):not(#eg) {
+  height: 42px;
+  border: 1px solid #e3d6b6 !important;
+  border-radius: 11px !important;
+  background: #ffffff !important;
+  box-shadow: inset 0 1px 2px rgba(74, 58, 22, .05) !important;
+  font-size: 14px !important;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .login-card .login-account-help { font-size: 11.5px; font-weight: 500; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .login-password-field button:not(#eg) { border: 0 !important; background: #f6efe0 !important; box-shadow: none !important; font-size: 12px !important; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .login-card .form-options:not(#eg) { display: flex; align-items: center; justify-content: space-between; }
+html[data-theme="executive-gold"] .login-card .form-options label { display: inline-flex; align-items: center; gap: 6px; font-weight: 550; }
+html[data-theme="executive-gold"] .login-card .form-options input { accent-color: var(--psc-green); }
+html[data-theme="executive-gold"] .login-card .form-options > button:not(#eg) { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; font-size: 12.5px !important; font-weight: 650; color: var(--psc-gold-text) !important; }
+html[data-theme="executive-gold"] .login-card .form-options > button:not(#eg):hover { text-decoration: underline; }
+html[data-theme="executive-gold"] .login-card .sign-in:not(#eg) { height: 44px; border-radius: 12px !important; font-size: 14px !important; font-weight: 700 !important; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .login-directory-status:not(#eg) {
+  margin-top: 16px;
+  padding: 12px 14px !important;
+  border: 1px solid var(--ws-hairline) !important;
+  border-left: 3px solid var(--psc-green) !important;
+  border-radius: 0 12px 12px 0 !important;
+  background: #fbf7ee !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] .login-directory-status strong { display: block; font-size: 13px; color: var(--psc-black); }
+html[data-theme="executive-gold"] .login-directory-status span { display: block; margin-top: 2px; font-size: 12px; color: var(--ws-ink-3); }
+
+@media (max-width: 900px) {
+  html[data-theme="executive-gold"] .login-page:not(#eg) { grid-template-columns: minmax(0, 1fr) !important; gap: 14px !important; padding: 12px !important; }
+  html[data-theme="executive-gold"] .login-brand:not(#eg) { padding: 28px 24px !important; border-radius: 20px !important; }
+  html[data-theme="executive-gold"] .login-purpose { display: none !important; }
+  html[data-theme="executive-gold"] .login-card:not(#eg) { margin: 0 !important; padding: 22px 20px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="executive-gold"] .login-brand .dual-logos { animation: none !important; }
+}

@@ -7,7 +7,8 @@ export type ThemeMode =
   | "PSC Slate"
   | "Low-Contrast Navy"
   | "Executive Gold"
-  | "Sage Ivory";
+  | "Sage Ivory"
+  | "PSC Gold";
 
 export type AccentColor = "Gold" | "Blue" | "Green";
 
@@ -19,15 +20,18 @@ export type DeviceThemePreferences = {
 
 export const THEME_STORAGE_KEY = "psc-app2-theme";
 export const DEFAULT_DEVICE_THEME: DeviceThemePreferences = {
-  themeMode: "Executive Gold",
+  themeMode: "PSC Gold",
   accentColor: "Gold",
   compactLayout: false,
 };
 
 const themes = new Set<ThemeMode>([
   "Dark", "Light", "System", "Gold Grey", "Navy Blue", "PSC Slate",
-  "Low-Contrast Navy", "Executive Gold", "Sage Ivory",
+  "Low-Contrast Navy", "Executive Gold", "Sage Ivory", "PSC Gold",
 ]);
+
+/* Bumped when the default identity changes: a device still on the previous default moves to the new one once. */
+const THEME_REVISION = 2;
 const accents = new Set<AccentColor>(["Gold", "Blue", "Green"]);
 
 export function readDeviceThemePreferences(): DeviceThemePreferences | null {
@@ -35,7 +39,8 @@ export function readDeviceThemePreferences(): DeviceThemePreferences | null {
   try {
     const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<DeviceThemePreferences>;
+    const parsed = JSON.parse(raw) as Partial<DeviceThemePreferences> & { themeRevision?: number };
+    if ((parsed.themeRevision || 1) < THEME_REVISION && parsed.themeMode === "Executive Gold") parsed.themeMode = "PSC Gold";
     return {
       themeMode: themes.has(parsed.themeMode as ThemeMode) ? (parsed.themeMode as ThemeMode) : DEFAULT_DEVICE_THEME.themeMode,
       accentColor: accents.has(parsed.accentColor as AccentColor) ? (parsed.accentColor as AccentColor) : DEFAULT_DEVICE_THEME.accentColor,
@@ -54,7 +59,7 @@ export function writeDeviceThemePreferences(value: Partial<DeviceThemePreference
     compactLayout: typeof value.compactLayout === "boolean" ? value.compactLayout : current.compactLayout,
   };
   if (typeof window !== "undefined") {
-    window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify({ ...next, themeRevision: THEME_REVISION }));
   }
   return next;
 }

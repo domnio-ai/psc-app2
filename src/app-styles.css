@@ -105,3 +105,6 @@
 @import "./styles/app2-executive-tokens.css";
 @import "./styles/app2-executive-components.css";
 @import "./styles/app2-primitives.css";
+
+/* PSC Gold is the default identity and loads last. */
+@import "./styles/psc-gold-theme.css";

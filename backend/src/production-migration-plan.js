@@ -30,6 +30,7 @@ export const migrationSources = [
   ['20261125_04_public_holiday_calendar.sql', 'C77F2DBD5E9A44DD3C3A94B09AE5963A36EC5128BECFE09B093C0818A96A5499'],
   ['20261126_research_milestone_task_links.sql', '7D8CA2A95F4A7AF8064340BB23A463C23F552753A72F2CE31B4B72087440C9B4'],
   ['20261121_01_auth_rate_limit_buckets.sql', 'E6541486E9A1B17103128D8AE456E36393D7ED43B17CC6E805E1A680C7D80DF7'],
+  ['20261201_01_psc_gold_theme.sql', '5E00FB5F78C8FCABF8D324B4B145E3C3D5B27B1A6DCF1EA8DB9529AE497A19E7'],
 ].map(([file, sha256]) => ({ id: `migration:${file}`, file: `migrations/${file}`, sha256 }))
 
 export const embeddedMeetingMigration = {

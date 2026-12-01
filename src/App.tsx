@@ -288,7 +288,7 @@ const defaultPreferences: PreferenceForm = {
   importantEmailNotifications: true,
   deadlineReminders: true,
   compactLayout: false,
-  themeMode: "Executive Gold",
+  themeMode: "PSC Gold",
   accentColor: "Gold",
 };
 
@@ -2395,7 +2395,7 @@ export default function App() {
             important_email_notifications: true,
             deadline_reminders: true,
             compact_layout: false,
-            theme_mode: "Executive Gold" as const,
+            theme_mode: "PSC Gold" as const,
             accent_color: "Gold" as const,
           };
           setSettingsData({ ...result, system, preferences });
@@ -2416,7 +2416,7 @@ export default function App() {
             importantEmailNotifications: preferences.important_email_notifications ?? true,
             deadlineReminders: preferences.deadline_reminders ?? true,
             compactLayout: preferences.compact_layout,
-            themeMode: preferences.theme_mode || "Executive Gold",
+            themeMode: preferences.theme_mode || "PSC Gold",
             accentColor: preferences.accent_color || "Gold",
           };
 
@@ -8872,7 +8872,7 @@ export default function App() {
         <div className="login-glow one" />
         <div className="login-glow two" />
         <section className="login-brand">
-          <div className="dual-logos">
+          <div className="dual-logos psc-logo-float">
             <img src="/psc-logo.png" alt="Public Service Commission logo" />
             <img src="/gok-logo.png" alt="Government of Kenya coat of arms" />
           </div>
@@ -9060,7 +9060,10 @@ export default function App() {
       >
         <aside className={menuOpen ? "sidebar open" : "sidebar"}>
           <div className="brand">
-            <img src="/psc-logo.png" alt="Public Service Commission logo" />
+            <span className="brand-logos psc-logo-float">
+              <img src="/psc-logo.png" alt="Public Service Commission logo" />
+              <img src="/gok-logo.png" alt="Government of Kenya coat of arms" />
+            </span>
             <button
               className="sidebar-collapse"
               type="button"
@@ -9797,7 +9800,7 @@ export default function App() {
                       <h4>Colour theme</h4>
                       <div className="theme-options">
                         {(
-                          ["Dark", "Light", "System", "Gold Grey", "Navy Blue", "PSC Slate", "Low-Contrast Navy", "Executive Gold", "Sage Ivory"] as const
+                          ["PSC Gold", "Dark", "Light", "System", "Gold Grey", "Navy Blue", "PSC Slate", "Low-Contrast Navy", "Executive Gold", "Sage Ivory"] as const
                         ).map((theme) => (
                           <button
                             type="button"
@@ -9814,7 +9817,9 @@ export default function App() {
                             />
                             <strong>{theme === "Executive Gold" ? "PSC Executive" : theme}</strong>
                             <small>
-                              {theme === "Navy Blue"
+                              {theme === "PSC Gold"
+                                ? "APP2 default: PSC gold on charcoal with warm paper surfaces"
+                                : theme === "Navy Blue"
                                 ? "Low-contrast, eye-friendly navy"
                                 : theme === "Low-Contrast Navy"
                                   ? "Restrained dark institutional workspace"

@@ -1,0 +1,744 @@
+/* =============================================================================
+   APP2 · PSC GOLD
+   The default APP2 identity: PSC gold on deep charcoal, warm paper surfaces,
+   Spectral headings over Inter, and the PSC / Government of Kenya logos on a
+   floating card. Loads last; applies only to html[data-theme="psc-gold"], so the
+   other themes in Settings keep working.
+   Selectors use :not(#psc) where they must outrank the shared button layer.
+   ============================================================================= */
+
+@font-face { font-family: "Spectral"; font-style: normal; font-weight: 600; font-display: swap; src: url("/fonts/spectral/spectral-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Spectral"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/spectral/spectral-latin-700-normal.woff2") format("woff2"); }
+
+html[data-theme="psc-gold"] {
+  color-scheme: light;
+
+  /* Brand */
+  --psc-gold: #e68c00;
+  --psc-gold-bright: #f3ab2f;
+  --psc-gold-deep: #9a5f00;          /* gold that passes contrast as text on white */
+  --psc-gold-soft: #fbf3e1;
+  --psc-gold-wash: rgba(230, 140, 0, .12);
+  --psc-ink: #18201c;                /* charcoal */
+  --psc-ink-2: #222c27;
+  --psc-ink-3: #2e3a34;
+  --psc-paper: #f8f6f0;
+  --psc-green: #176a43;
+  --psc-red: #b3261e;
+  --psc-gradient: linear-gradient(135deg, #e68c00 0%, #f3ab2f 100%);
+  --psc-gradient-hover: linear-gradient(135deg, #cf7c00 0%, #e89a1c 100%);
+  --psc-hairline: linear-gradient(90deg, transparent, rgba(230, 140, 0, .55) 18%, rgba(230, 140, 0, .55) 82%, transparent);
+  --psc-font-heading: "Spectral", Georgia, "Times New Roman", serif;
+  --psc-font-body: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --psc-shadow-sm: 0 1px 2px rgba(24, 32, 28, .05);
+  --psc-shadow: 0 1px 2px rgba(24, 32, 28, .04), 0 10px 28px -14px rgba(24, 32, 28, .18);
+  --psc-shadow-lift: 0 2px 4px rgba(24, 32, 28, .05), 0 18px 36px -16px rgba(24, 32, 28, .28);
+  --psc-shadow-float: 0 18px 40px -14px rgba(24, 32, 28, .45), 0 4px 10px rgba(24, 32, 28, .12);
+  --psc-radius: 18px;
+  --psc-radius-sm: 10px;
+  --psc-sidebar-w: 272px;
+
+  /* Tokens used across the existing APP2 stylesheets */
+  --app-background: var(--psc-paper);
+  --surface-page: var(--psc-paper);
+  --surface-primary: #ffffff;
+  --surface-secondary: #f3eee2;
+  --surface-elevated: #eadfc6;
+  --surface-card: #ffffff;
+  --text-primary: #1a1f1c;
+  --text-secondary: #4a524d;
+  --text-muted: #6b726d;
+  --border-default: #e5dfd0;
+  --border-strong: #c9bd9e;
+  --border-color: #e5dfd0;
+  --sidebar-background: var(--psc-ink);
+  --header-background: rgba(255, 255, 255, .86);
+  --input-background: #ffffff;
+  --input-border: #c9bd9e;
+  --accent-primary: var(--psc-gold-deep);
+  --button-primary-bg: var(--psc-gold);
+  --button-primary-text: var(--psc-ink);
+  --focus-ring: var(--psc-gold);
+  --success: var(--psc-green);
+  --warning: var(--psc-gold-deep);
+  --danger: var(--psc-red);
+  --info: #1f4e79;
+  --yellow: var(--psc-gold-deep);
+  --orange: #b86a00;
+  --green: var(--psc-green);
+  --blue: #1f4e79;
+  --primary: var(--psc-gold);
+  --primary-hover: #cf7c00;
+  --secondary: #4a524d;
+  --bg: var(--psc-paper);
+  --bg-2: #ffffff;
+  --panel: #ffffff;
+  --panel-2: #f3eee2;
+  --line: #e5dfd0;
+  --muted: #6b726d;
+  --text: #1a1f1c;
+  --input-bg: #ffffff;
+  --app2-heading-blue: #1a1f1c;
+  --app2-heading-gold: var(--psc-gold-deep);
+  --app2-heading-green: var(--psc-green);
+  --app2-copy: #4a524d;
+  --app2-copy-muted: #6b726d;
+  --app2-gold: var(--psc-gold);
+  --app2-font-family: var(--psc-font-body);
+  --app2-radius-card: var(--psc-radius);
+  --app2-radius-panel: var(--psc-radius);
+  --app2-radius-control: var(--psc-radius-sm);
+  --app2-radius-button: var(--psc-radius-sm);
+  --app2-shadow-card: var(--psc-shadow);
+  --app2-shadow-hover: var(--psc-shadow-lift);
+  --app2-border-card: 1px solid #ece6d8;
+  --app2-border-soft: 1px solid #efe9dc;
+  --app2-gold-gradient: linear-gradient(145deg, #ffffff, #fbf3e1);
+  --app2-neutral-gradient: linear-gradient(145deg, #ffffff, #fbf9f4);
+  --app2-panel-header-gradient: linear-gradient(180deg, #ffffff, #fbf9f4);
+  --app2-focus-ring: 3px solid rgba(230, 140, 0, .55);
+  --repository-surface: #ffffff;
+  --repository-row: #ffffff;
+  --repository-row-hover: var(--psc-gold-soft);
+  --repository-head: #f3eee2;
+  --repository-text: #1a1f1c;
+  --repository-muted: #4a524d;
+  --repository-border: #e5dfd0;
+  --repository-track: #efe7d4;
+  --border: var(--border-default);
+  --surface-raised: var(--surface-elevated);
+  --accent: var(--accent-primary);
+  --surface: var(--surface-primary);
+  --surface-strong: var(--surface-secondary);
+  --surface-muted: var(--surface-secondary);
+  --surface-2: var(--surface-secondary);
+  --border-subtle: var(--border-default);
+  --muted-text: var(--text-secondary);
+  --sidebar-control-bg: transparent;
+  --sidebar-control-border: transparent;
+  --sidebar-text: #ede7d9;
+  --sidebar-muted: #a9a595;
+  --interaction-hover-bg: var(--psc-gold-soft);
+  --interaction-hover-border: #efd3a0;
+  --interaction-hover-text: #1a1f1c;
+  --interaction-active-bg: #f6e4bf;
+  --interaction-focus: var(--psc-gold);
+}
+
+/* ---------- Base ---------- */
+html[data-theme="psc-gold"],
+html[data-theme="psc-gold"] body,
+html[data-theme="psc-gold"] #root,
+html[data-theme="psc-gold"] .dashboard-shell,
+html[data-theme="psc-gold"] .app-shell,
+html[data-theme="psc-gold"] .dashboard-shell > main,
+html[data-theme="psc-gold"] .dashboard-content {
+  background: var(--psc-paper) !important;
+  background-image: none !important;
+  color: var(--text-primary) !important;
+  font-family: var(--psc-font-body);
+}
+html[data-theme="psc-gold"] body { -webkit-font-smoothing: antialiased; }
+html[data-theme="psc-gold"] :is(h1, h2, h3, legend, .modal-title) {
+  font-family: var(--psc-font-heading) !important;
+  font-weight: 600;
+  letter-spacing: -.005em;
+  color: var(--text-primary);
+}
+html[data-theme="psc-gold"] :is(h4, h5, h6, strong, b) { color: var(--text-primary); }
+html[data-theme="psc-gold"] :is(.muted, .meta, .secondary, small) { color: var(--text-secondary); }
+html[data-theme="psc-gold"] a { color: #1f4e79; }
+html[data-theme="psc-gold"] a:hover { color: var(--psc-gold-deep); }
+html[data-theme="psc-gold"] ::selection { background: rgba(230, 140, 0, .28); }
+html[data-theme="psc-gold"] :focus-visible { outline: 3px solid var(--psc-gold) !important; outline-offset: 2px; }
+
+/* ---------- Floating logo card (sidebar and sign-in) ---------- */
+@keyframes psc-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+html[data-theme="psc-gold"] .psc-logo-float {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: var(--psc-shadow-float);
+  animation: psc-float 6s ease-in-out infinite;
+}
+html[data-theme="psc-gold"] .psc-logo-float img {
+  display: block;
+  height: 46px;
+  width: auto;
+  object-fit: contain;
+  filter: none !important;
+}
+html[data-theme="psc-gold"] .psc-logo-float img + img {
+  padding-left: 12px;
+  border-left: 1px solid #ece6d8;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="psc-gold"] .psc-logo-float { animation: none; }
+}
+
+/* ---------- Shell ---------- */
+html[data-theme="psc-gold"] .dashboard-shell { grid-template-columns: var(--psc-sidebar-w) 1fr; }
+
+html[data-theme="psc-gold"] .sidebar {
+  padding: 0 14px 18px !important;
+  background:
+    radial-gradient(120% 40% at 0% 0%, rgba(230, 140, 0, .16), transparent 60%),
+    linear-gradient(180deg, var(--psc-ink-2), var(--psc-ink)) !important;
+  border-right: 0 !important;
+  box-shadow: 6px 0 24px -12px rgba(24, 32, 28, .55) !important;
+  color: var(--sidebar-text) !important;
+  scrollbar-color: #3b4842 transparent;
+}
+html[data-theme="psc-gold"] .sidebar .brand {
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 0 -14px 6px;
+  padding: 22px 18px 18px;
+  border-bottom: 0;
+}
+html[data-theme="psc-gold"] .sidebar .brand::after {
+  content: "";
+  position: absolute;
+  left: 18px; right: 18px; bottom: 0;
+  height: 1px;
+  background: var(--psc-hairline);
+}
+html[data-theme="psc-gold"] .sidebar .brand .psc-logo-float img { height: 42px; }
+html[data-theme="psc-gold"] .sidebar .brand strong {
+  font-family: var(--psc-font-heading) !important;
+  font-size: 15px;
+  letter-spacing: .04em;
+  color: #fff !important;
+}
+html[data-theme="psc-gold"] .sidebar .brand span { color: var(--sidebar-muted) !important; font-size: 11px; letter-spacing: .18em; }
+html[data-theme="psc-gold"] .sidebar .brand small { color: var(--psc-gold-bright) !important; font-size: 10.5px; letter-spacing: .14em; font-weight: 600; }
+html[data-theme="psc-gold"] .sidebar .sidebar-collapse {
+  position: absolute;
+  top: 18px; right: 14px;
+  width: 30px; height: 30px;
+  border-radius: 999px !important;
+  border: 1px solid #3b4842 !important;
+  background: transparent !important;
+  color: var(--sidebar-muted) !important;
+}
+html[data-theme="psc-gold"] .sidebar .sidebar-collapse:hover { color: var(--psc-gold-bright) !important; border-color: var(--psc-gold) !important; }
+
+html[data-theme="psc-gold"] .sidebar .nav-section { margin-top: 10px; }
+html[data-theme="psc-gold"] .sidebar .nav-section-title {
+  display: block;
+  margin: 14px 10px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: #b89a5c !important;
+}
+html[data-theme="psc-gold"] .sidebar :is(nav button, .quick-access button):not(#psc) {
+  gap: 12px;
+  margin: 1px 0;
+  padding: 9px 12px;
+  border: 0 !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  color: var(--sidebar-text) !important;
+  font-family: var(--psc-font-body) !important;
+  font-size: 13.5px;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  transition: background-color .15s, color .15s, transform .15s;
+}
+html[data-theme="psc-gold"] .sidebar :is(nav button, .quick-access button) .icon {
+  width: 20px;
+  font-size: 18px;
+  color: #d9a85a !important;
+}
+html[data-theme="psc-gold"] .sidebar :is(nav button, .quick-access button):not(#psc):hover {
+  background: rgba(230, 140, 0, .14) !important;
+  color: #fff !important;
+  transform: translateX(2px);
+}
+html[data-theme="psc-gold"] .sidebar nav button.active:not(#psc) {
+  background: var(--psc-gradient) !important;
+  color: var(--psc-ink) !important;
+  font-weight: 700 !important;
+  box-shadow: 0 10px 22px -12px rgba(230, 140, 0, .95) !important;
+  transform: none;
+}
+html[data-theme="psc-gold"] .sidebar nav button.active .icon { color: var(--psc-ink) !important; }
+html[data-theme="psc-gold"] .sidebar nav button b,
+html[data-theme="psc-gold"] .sidebar .pulse-nav-badge {
+  min-width: 22px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .1) !important;
+  color: var(--psc-gold-bright) !important;
+  font-size: 11px;
+  font-weight: 700 !important;
+  text-align: center;
+}
+html[data-theme="psc-gold"] .sidebar nav button.active b,
+html[data-theme="psc-gold"] .sidebar nav button.active .pulse-nav-badge {
+  background: var(--psc-ink) !important;
+  color: var(--psc-gold-bright) !important;
+}
+html[data-theme="psc-gold"] .sidebar .quick-access {
+  margin-top: 18px;
+  padding: 6px;
+  border: 1px solid #34413a !important;
+  border-radius: 16px !important;
+  background: rgba(255, 255, 255, .03) !important;
+}
+html[data-theme="psc-gold"] .sidebar .quick-access h3 {
+  padding: 8px 10px 6px;
+  border: 0;
+  font-size: 13px;
+  color: var(--psc-gold-bright) !important;
+}
+
+/* Top bar: frosted light glass with a gold rule */
+html[data-theme="psc-gold"] .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  background: var(--header-background) !important;
+  -webkit-backdrop-filter: saturate(160%) blur(12px);
+  backdrop-filter: saturate(160%) blur(12px);
+  border: 0 !important;
+  box-shadow: 0 1px 0 #ece6d8 !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme="psc-gold"] .topbar::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 2px;
+  background: var(--psc-hairline);
+}
+html[data-theme="psc-gold"] .topbar .title h1 { font-size: 22px; letter-spacing: -.01em; color: var(--text-primary) !important; }
+html[data-theme="psc-gold"] .topbar .title p { color: var(--text-secondary) !important; font-size: 12.5px; }
+html[data-theme="psc-gold"] :is(.header-search, .topbar .user):not(#psc) {
+  border: 1px solid #e5dfd0 !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  color: var(--text-primary) !important;
+  box-shadow: var(--psc-shadow-sm) !important;
+}
+html[data-theme="psc-gold"] .header-search:focus-within {
+  border-color: var(--psc-gold) !important;
+  box-shadow: 0 0 0 4px rgba(230, 140, 0, .18) !important;
+}
+html[data-theme="psc-gold"] .header-search input { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+html[data-theme="psc-gold"] .topbar .user-icon {
+  background: var(--psc-gradient) !important;
+  color: var(--psc-ink) !important;
+  font-weight: 700;
+}
+html[data-theme="psc-gold"] .topbar :is(.user strong) { color: var(--text-primary) !important; }
+html[data-theme="psc-gold"] .topbar :is(.user small, .live-time, .live-time span, .live-time small) { color: var(--text-secondary) !important; }
+html[data-theme="psc-gold"] .menu-button:not(#psc) { border-radius: 12px !important; }
+
+html[data-theme="psc-gold"] .dashboard-content { padding: 26px 30px 40px; }
+
+/* Workspace header: page title with a gold rail */
+html[data-theme="psc-gold"] .workspace-header {
+  position: relative;
+  overflow: hidden;
+  padding: 18px 22px 18px 26px !important;
+  border: 1px solid #ece6d8 !important;
+  border-radius: var(--psc-radius) !important;
+  background: #fff !important;
+  box-shadow: var(--psc-shadow) !important;
+}
+html[data-theme="psc-gold"] .workspace-header::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 5px;
+  background: var(--psc-gradient);
+}
+html[data-theme="psc-gold"] .workspace-heading p {
+  margin: 0 0 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--psc-gold-deep) !important;
+}
+html[data-theme="psc-gold"] .workspace-heading h1 { font-size: 26px; margin: 0; }
+html[data-theme="psc-gold"] .workspace-icon {
+  border-radius: 14px !important;
+  background: var(--psc-gold-soft) !important;
+  color: var(--psc-gold-deep) !important;
+  border: 1px solid #f0dcb4 !important;
+}
+html[data-theme="psc-gold"] .breadcrumbs :is(button, span) { font-size: 12px; }
+
+/* ---------- Surfaces ---------- */
+html[data-theme="psc-gold"] :is(
+  .panel, .card, .stat-card, .command-card, .settings-panel, .settings-card, .management-area,
+  .assignment-card, .research-card, .document-card, .repository-card, .report-card,
+  .workspace-card, .calendar-panel, .notification-card, .notice-card,
+  .document-management-view .repository-table, .review-queue, .deletion-approval-queue,
+  .modal-card, .dialog-card, .drawer, .account-menu, .app-context-menu, .profile-modal
+) {
+  background: #fff !important;
+  background-image: none !important;
+  border: 1px solid #ece6d8 !important;
+  border-radius: var(--psc-radius) !important;
+  color: var(--text-primary) !important;
+  box-shadow: var(--psc-shadow) !important;
+}
+html[data-theme="psc-gold"] .modal-backdrop {
+  background: rgba(24, 32, 28, .55) !important;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+/* ---------- Buttons ---------- */
+html[data-theme="psc-gold"] :is(button, [role="button"], a.app-action, a.button):not(#psc) {
+  font-family: var(--psc-font-body) !important;
+  font-weight: 600 !important;
+  border-radius: var(--psc-radius-sm) !important;
+  transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s, transform .1s;
+}
+html[data-theme="psc-gold"] :is(button, [role="button"], a.app-action, a.button):not(#psc):active:not(:disabled) { transform: translateY(1px); }
+html[data-theme="psc-gold"] :is(
+  .primary, .primary-action, .app-action-primary, .meetings-primary, .external-primary,
+  .settings-save, .sign-in, .approve
+):not(#psc):not(:disabled) {
+  background: var(--psc-gradient) !important;
+  border: 1px solid #d98300 !important;
+  color: var(--psc-ink) !important;
+  box-shadow: 0 8px 18px -10px rgba(207, 124, 0, .9) !important;
+}
+html[data-theme="psc-gold"] :is(
+  .primary, .primary-action, .app-action-primary, .meetings-primary, .external-primary,
+  .settings-save, .sign-in, .approve
+):not(#psc):hover:not(:disabled) {
+  background: var(--psc-gradient-hover) !important;
+  box-shadow: 0 12px 22px -10px rgba(207, 124, 0, .95) !important;
+}
+html[data-theme="psc-gold"] :is(.secondary, .app-action-secondary, .task-modal-secondary):not(#psc):not(:disabled) {
+  background: #fff !important;
+  border: 1px solid #c9bd9e !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme="psc-gold"] :is(.secondary, .app-action-secondary, .task-modal-secondary):not(#psc):hover:not(:disabled) {
+  border-color: var(--psc-gold) !important;
+  background: var(--psc-gold-soft) !important;
+}
+html[data-theme="psc-gold"] :is(.danger, .reject):not(#psc):not(:disabled) {
+  background: #fff !important;
+  border: 1px solid #e2b1ad !important;
+  color: var(--psc-red) !important;
+}
+html[data-theme="psc-gold"] :is(.danger, .reject):not(#psc):hover:not(:disabled) {
+  background: var(--psc-red) !important;
+  border-color: var(--psc-red) !important;
+  color: #fff !important;
+}
+html[data-theme="psc-gold"] :is(button, [role="button"]):disabled { opacity: .55; cursor: not-allowed; }
+
+/* ---------- Forms ---------- */
+html[data-theme="psc-gold"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), textarea, select) {
+  background: #fff !important;
+  border: 1px solid var(--input-border) !important;
+  border-radius: var(--psc-radius-sm) !important;
+  color: var(--text-primary) !important;
+  font-family: var(--psc-font-body);
+}
+html[data-theme="psc-gold"] :is(input, textarea, select):focus {
+  border-color: var(--psc-gold) !important;
+  box-shadow: 0 0 0 4px rgba(230, 140, 0, .18) !important;
+  outline: none;
+}
+html[data-theme="psc-gold"] :is(input, textarea)::placeholder { color: #8a908b !important; opacity: 1; }
+html[data-theme="psc-gold"] :is(input[type="checkbox"], input[type="radio"], progress) { accent-color: var(--psc-gold); }
+
+/* ---------- Tables ---------- */
+html[data-theme="psc-gold"] :is(table, .data-table, .report-table) { background: #fff; color: var(--text-primary); }
+html[data-theme="psc-gold"] :is(th, .table-head) {
+  background: #f6f1e6 !important;
+  color: #4a524d !important;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  border-color: #e5dfd0 !important;
+}
+html[data-theme="psc-gold"] td { border-color: #efe9dc !important; }
+html[data-theme="psc-gold"] tbody tr:hover > td { background: #fdf9f0; }
+
+/* ---------- Badges ---------- */
+html[data-theme="psc-gold"] .status-badge {
+  border-radius: 999px !important;
+  background: var(--psc-gold-soft) !important;
+  border: 1px solid #f0dcb4 !important;
+  color: var(--psc-gold-deep) !important;
+  font-weight: 700;
+}
+
+/* ---------- Dashboard ---------- */
+html[data-theme="psc-gold"] .pulse-card-first-header {
+  position: relative;
+  overflow: hidden;
+  padding: 26px 30px !important;
+  border: 0 !important;
+  border-radius: 22px !important;
+  background:
+    radial-gradient(70% 140% at 100% 0%, rgba(230, 140, 0, .35), transparent 60%),
+    radial-gradient(40% 90% at 0% 100%, rgba(23, 106, 67, .35), transparent 70%),
+    linear-gradient(135deg, var(--psc-ink-2), var(--psc-ink)) !important;
+  color: #fff !important;
+  box-shadow: var(--psc-shadow-lift) !important;
+}
+html[data-theme="psc-gold"] .pulse-card-first-header::after {
+  content: "";
+  position: absolute;
+  left: 30px; bottom: 0;
+  width: 120px; height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--psc-gradient);
+}
+html[data-theme="psc-gold"] .pulse-card-first-header :is(h1, strong) { color: #fff !important; }
+html[data-theme="psc-gold"] .pulse-card-first-header h1 { font-size: 30px; margin: 4px 0 6px; }
+html[data-theme="psc-gold"] .pulse-card-first-header p { color: rgba(255, 255, 255, .78) !important; }
+html[data-theme="psc-gold"] .pulse-hero-eyebrow { color: var(--psc-gold-bright) !important; letter-spacing: .18em; font-weight: 700; font-size: 11px; }
+html[data-theme="psc-gold"] .pulse-card-first-scope {
+  border: 1px solid rgba(255, 255, 255, .16) !important;
+  border-radius: 16px !important;
+  background: rgba(255, 255, 255, .07) !important;
+  color: #fff !important;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+html[data-theme="psc-gold"] .pulse-card-first-scope :is(span, small) { color: rgba(255, 255, 255, .7) !important; }
+
+html[data-theme="psc-gold"] .pulse-card-first-card:not(#psc) {
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid #ece6d8 !important;
+  border-radius: var(--psc-radius) !important;
+  background: #fff !important;
+  color: var(--text-primary) !important;
+  box-shadow: var(--psc-shadow) !important;
+  font-weight: 400 !important;
+  transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+html[data-theme="psc-gold"] .pulse-card-first-card::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 3px;
+  background: var(--psc-gradient);
+  opacity: .85;
+}
+html[data-theme="psc-gold"] .pulse-card-first-card:not(#psc):hover {
+  transform: translateY(-4px);
+  border-color: #efd3a0 !important;
+  box-shadow: var(--psc-shadow-lift) !important;
+}
+html[data-theme="psc-gold"] .pulse-card-first-card > span {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--psc-gold-deep) !important;
+}
+html[data-theme="psc-gold"] .pulse-card-first-card > strong {
+  font-family: var(--psc-font-heading) !important;
+  font-size: 18px;
+  font-weight: 600 !important;
+  color: var(--text-primary) !important;
+}
+html[data-theme="psc-gold"] .pulse-card-first-card > b {
+  font-family: var(--psc-font-heading) !important;
+  font-size: 38px;
+  font-weight: 700 !important;
+  line-height: 1;
+  color: var(--psc-ink) !important;
+}
+html[data-theme="psc-gold"] .pulse-card-first-card > small { color: var(--text-secondary) !important; }
+html[data-theme="psc-gold"] .pulse-card-first-card > em {
+  font-style: normal;
+  font-weight: 700;
+  font-size: 12.5px;
+  color: var(--psc-gold-deep) !important;
+}
+/* The first card is the featured one: charcoal with a gold figure */
+html[data-theme="psc-gold"] .pulse-card-first-card:first-child:not(#psc) {
+  border-color: transparent !important;
+  background: radial-gradient(90% 120% at 100% 0%, rgba(230, 140, 0, .28), transparent 60%), var(--psc-ink) !important;
+  color: #fff !important;
+}
+html[data-theme="psc-gold"] .pulse-card-first-card:first-child > :is(strong, small) { color: rgba(255, 255, 255, .9) !important; }
+html[data-theme="psc-gold"] .pulse-card-first-card:first-child > :is(b, span, em) { color: var(--psc-gold-bright) !important; }
+html[data-theme="psc-gold"] .pulse-card-first-alert:not(#psc) { border-color: #e2b1ad !important; }
+html[data-theme="psc-gold"] .pulse-card-first-alert::before { background: var(--psc-red); }
+html[data-theme="psc-gold"] .pulse-card-first-guidance {
+  border: 1px dashed #e0d4b8 !important;
+  border-radius: var(--psc-radius) !important;
+  background: var(--psc-gold-soft) !important;
+  color: var(--text-secondary) !important;
+}
+html[data-theme="psc-gold"] .pulse-card:not(#psc) {
+  border: 1px solid #ece6d8 !important;
+  border-radius: var(--psc-radius) !important;
+  background: #fff !important;
+  box-shadow: var(--psc-shadow) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="psc-gold"] :is(.pulse-card-first-card, .sidebar nav button, .sidebar .quick-access button):not(#psc):hover { transform: none; }
+}
+
+/* ---------- Sign-in ---------- */
+html[data-theme="psc-gold"] .login-theme-boundary .login-page {
+  background:
+    radial-gradient(60% 70% at 85% 15%, rgba(230, 140, 0, .28), transparent 60%),
+    linear-gradient(100deg, rgba(24, 32, 28, .97) 0%, rgba(24, 32, 28, .9) 45%, rgba(24, 32, 28, .62) 100%),
+    url("/img/psc-signin-hero.jpg") 70% center / cover no-repeat,
+    var(--psc-ink) !important;
+  color: #fff !important;
+}
+html[data-theme="psc-gold"] .login-theme-boundary .login-page::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--psc-green) 0 33.34%, var(--psc-red) 33.34% 66.67%, #000 66.67%);
+}
+html[data-theme="psc-gold"] .login-glow { display: none; }
+html[data-theme="psc-gold"] .login-brand { color: #fff; }
+html[data-theme="psc-gold"] .login-brand .dual-logos { margin-bottom: 8px; }
+html[data-theme="psc-gold"] .login-brand .dual-logos img { height: 64px; }
+html[data-theme="psc-gold"] .login-brand .login-kicker { color: var(--psc-gold-bright) !important; letter-spacing: .2em; margin-top: 26px; }
+html[data-theme="psc-gold"] .login-brand h1 {
+  font-family: var(--psc-font-heading) !important;
+  font-size: clamp(44px, 5.6vw, 76px);
+  font-weight: 700;
+  line-height: .98;
+  letter-spacing: -.02em;
+  color: #fff !important;
+  margin: 14px 0 12px;
+}
+html[data-theme="psc-gold"] .login-brand h2 {
+  font-family: var(--psc-font-body) !important;
+  font-size: clamp(18px, 2vw, 24px);
+  font-weight: 600;
+  color: var(--psc-gold-bright) !important;
+}
+html[data-theme="psc-gold"] .login-brand h2::after {
+  content: "";
+  display: block;
+  width: 72px; height: 3px;
+  margin-top: 16px;
+  border-radius: 3px;
+  background: var(--psc-gradient);
+}
+html[data-theme="psc-gold"] .login-purpose {
+  border: 1px solid rgba(255, 255, 255, .14) !important;
+  border-radius: 18px !important;
+  background: rgba(255, 255, 255, .06) !important;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+html[data-theme="psc-gold"] .login-purpose article { border-color: rgba(255, 255, 255, .1) !important; }
+html[data-theme="psc-gold"] .login-purpose article span,
+html[data-theme="psc-gold"] .login-purpose > div > span { color: var(--psc-gold-bright) !important; }
+html[data-theme="psc-gold"] .login-purpose article strong { color: #fff !important; font-family: var(--psc-font-heading) !important; }
+html[data-theme="psc-gold"] .login-purpose :is(article p) { color: rgba(255, 255, 255, .78) !important; }
+html[data-theme="psc-gold"] .login-purpose b {
+  border-color: rgba(230, 140, 0, .45) !important;
+  background: rgba(230, 140, 0, .1);
+  color: #fff !important;
+}
+
+html[data-theme="psc-gold"] .login-card {
+  padding: 36px 36px 30px !important;
+  border: 0 !important;
+  border-radius: 26px !important;
+  background: #fff !important;
+  color: var(--text-primary) !important;
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .7) !important;
+}
+html[data-theme="psc-gold"] .login-card::before {
+  height: 4px !important;
+  border-radius: 26px 26px 0 0;
+  background: var(--psc-gradient) !important;
+}
+html[data-theme="psc-gold"] .login-card .login-kicker { color: var(--psc-gold-deep) !important; letter-spacing: .18em; }
+html[data-theme="psc-gold"] .login-card h2 { font-family: var(--psc-font-heading) !important; font-size: 34px; color: var(--text-primary) !important; }
+html[data-theme="psc-gold"] .login-card > p { color: var(--text-secondary) !important; font-size: 14px; }
+html[data-theme="psc-gold"] .login-time { color: var(--text-muted) !important; }
+html[data-theme="psc-gold"] .login-card form > label { color: var(--text-primary) !important; font-size: 13px; }
+html[data-theme="psc-gold"] .login-card label input:is([type=email], [type=password], [type=text]) { min-height: 48px; padding: 12px 14px !important; }
+html[data-theme="psc-gold"] .login-card .sign-in:not(#psc) {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 18px;
+  border-radius: 14px !important;
+  font-size: 15px;
+  font-weight: 700 !important;
+}
+html[data-theme="psc-gold"] .login-card .form-options button:not(#psc) {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--psc-green) !important;
+  padding: 0;
+}
+html[data-theme="psc-gold"] .login-card .form-options button:not(#psc):hover { text-decoration: underline; }
+html[data-theme="psc-gold"] .login-directory-status {
+  border-radius: 14px;
+  background: var(--psc-gold-soft);
+  border: 1px solid #f0dcb4;
+}
+html[data-theme="psc-gold"] .login-error {
+  border-radius: 12px;
+  border: 1px solid #e2b1ad;
+  border-left: 4px solid var(--psc-red);
+  background: #fdeeec;
+  color: #7f1d1d;
+}
+@media (max-width: 850px) {
+  html[data-theme="psc-gold"] .login-brand .dual-logos { justify-content: center; }
+  html[data-theme="psc-gold"] .login-brand h2::after { margin-inline: auto; }
+  html[data-theme="psc-gold"] .dashboard-content { padding: 16px 14px 28px; }
+}
+
+@media print {
+  html[data-theme="psc-gold"] :is(.sidebar, .topbar) { display: none !important; }
+  html[data-theme="psc-gold"] .dashboard-shell { display: block; }
+}
+
+/* Settings: theme swatch */
+.theme-preview.psc-gold { background: linear-gradient(135deg, #18201c 0 50%, #e68c00 50% 100%) !important; }
+
+/* Collapsed sidebar: one logo, no drift, centred */
+html[data-theme="psc-gold"] .sidebar-collapsed .sidebar .brand { align-items: center; padding: 18px 0 14px; }
+html[data-theme="psc-gold"] .sidebar-collapsed .sidebar .brand .psc-logo-float { padding: 6px; animation: none; }
+html[data-theme="psc-gold"] .sidebar-collapsed .sidebar .brand .psc-logo-float img { height: 34px; }
+html[data-theme="psc-gold"] .sidebar-collapsed .sidebar .brand .psc-logo-float img + img { display: none; }
+html[data-theme="psc-gold"] .sidebar-collapsed .sidebar .sidebar-collapse { top: auto; bottom: 6px; right: 50%; transform: translateX(50%); }
+
+/* Sign-in polish: keep the gold rule inside the card's corners; align the options row */
+html[data-theme="psc-gold"] .login-card { overflow: hidden; }
+html[data-theme="psc-gold"] .login-card::before { border-radius: 0 !important; }
+html[data-theme="psc-gold"] .login-card .form-options { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+html[data-theme="psc-gold"] .login-card .form-options > label { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+html[data-theme="psc-gold"] .login-card .form-options input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
+
+/* Phones: the sign-in form comes straight after the brand; vision and mission stay on wider screens */
+@media (max-width: 850px) {
+  html[data-theme="psc-gold"] .login-theme-boundary .login-page { gap: 22px; padding: 28px 18px 36px; }
+  html[data-theme="psc-gold"] .login-purpose { display: none; }
+  html[data-theme="psc-gold"] .login-brand h1 { font-size: 40px; margin: 10px 0 8px; }
+  html[data-theme="psc-gold"] .login-brand .login-kicker { margin-top: 16px; }
+  html[data-theme="psc-gold"] .login-card { padding: 26px 22px 22px !important; }
+}

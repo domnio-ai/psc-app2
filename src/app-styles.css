@@ -109,3 +109,4 @@
 
 /* Executive Gold refinements: layout fixes and polish in the theme's own palette. */
 @import "./styles/executive-gold-refined.css";
+@import "./styles/executive-gold-design-system.css";

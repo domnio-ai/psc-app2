@@ -303,7 +303,7 @@ html[data-theme="executive-gold"] .dashboard-task-request-action:not(#eg) { min-
 }
 
 /* ---------- Workspace KPI strips (Assignments, Tasks and others) ---------- */
-html[data-theme="executive-gold"] .module-kpi-strip > button:not(#eg) {
+html[data-theme="executive-gold"] .module-kpi-strip > button:not(.pulse-card-first-card):not(#eg) {
   position: relative;
   overflow: hidden;
   text-align: left;
@@ -312,14 +312,14 @@ html[data-theme="executive-gold"] .module-kpi-strip > button:not(#eg) {
   background: var(--surface-primary) !important;
   box-shadow: var(--eg-shadow) !important;
 }
-html[data-theme="executive-gold"] .module-kpi-strip > button::before {
+html[data-theme="executive-gold"] .module-kpi-strip > button:not(.pulse-card-first-card)::before {
   content: "";
   position: absolute; left: 0; top: 0; bottom: 0;
   width: 3px;
   background: var(--eg-gold-pill);
 }
-html[data-theme="executive-gold"] .module-kpi-strip > .kpi-red::before { background: var(--danger); }
-html[data-theme="executive-gold"] .module-kpi-strip > .kpi-red strong { color: var(--danger) !important; }
+html[data-theme="executive-gold"] .module-kpi-strip > .kpi-red:not(.pulse-card-first-card)::before { background: var(--danger); }
+html[data-theme="executive-gold"] .module-kpi-strip > .kpi-red:not(.pulse-card-first-card) strong { color: var(--danger) !important; }
 
 /* ---------- Assignments list: columns fit, actions stay visible ---------- */
 html[data-theme="executive-gold"] .assignment-list-view { overflow-x: auto; }
@@ -384,7 +384,7 @@ html[data-theme="executive-gold"] .dashboard-content { padding: 22px var(--eg-ga
 /* Cards and panels float, and lift a little on hover */
 html[data-theme="executive-gold"] :is(
   .pulse-card-first-header, .pulse-card-first-card, .pulse-card, .psc-attention, .psc-today,
-  .dashboard-task-requests, .workspace-header, .module-command-centre-head, .module-kpi-strip > button,
+  .dashboard-task-requests, .workspace-header, .module-command-centre-head, .module-kpi-strip > button:not(.pulse-card-first-card),
   .panel, .card, .stat-card, .settings-panel, .settings-card, .notice-card, .notification-card,
   .research-card, .document-card, .report-card, .workspace-card, .calendar-panel
 ):not(#eg) {
@@ -392,12 +392,12 @@ html[data-theme="executive-gold"] :is(
   box-shadow: var(--eg-float) !important;
 }
 html[data-theme="executive-gold"] :is(
-  .pulse-card-first-card, .pulse-card, .module-kpi-strip > button, .notice-card, .research-card, .document-card, .report-card
+  .pulse-card-first-card, .pulse-card, .module-kpi-strip > button:not(.pulse-card-first-card), .notice-card, .research-card, .document-card, .report-card
 ):not(#eg) {
   transition: transform .22s cubic-bezier(.2, .7, .2, 1), box-shadow .22s ease, border-color .22s ease;
 }
 html[data-theme="executive-gold"] :is(
-  .pulse-card-first-card, .pulse-card, .module-kpi-strip > button, .notice-card, .research-card, .document-card, .report-card
+  .pulse-card-first-card, .pulse-card, .module-kpi-strip > button:not(.pulse-card-first-card), .notice-card, .research-card, .document-card, .report-card
 ):not(#eg):hover {
   transform: translateY(-4px);
   box-shadow: var(--eg-float-lift) !important;
@@ -406,7 +406,7 @@ html[data-theme="executive-gold"] :is(
 html[data-theme="executive-gold"] .pulse-card-first-header { border-radius: 22px !important; }
 html[data-theme="executive-gold"] :is(.pulse-card-first-card, .psc-attention, .psc-today) { border-radius: 20px !important; }
 html[data-theme="executive-gold"] .module-kpi-strip { gap: 12px !important; }
-html[data-theme="executive-gold"] .module-kpi-strip > button { border-radius: 16px !important; }
+html[data-theme="executive-gold"] .module-kpi-strip > button:not(.pulse-card-first-card) { border-radius: 16px !important; }
 
 /* List rows float as separate cards */
 html[data-theme="executive-gold"] .assignment-list-view > article {
@@ -420,7 +420,7 @@ html[data-theme="executive-gold"] .assignment-list-view > article {
 html[data-theme="executive-gold"] .assignment-list-view > article:hover { transform: translateY(-2px); box-shadow: var(--eg-float) !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-theme="executive-gold"] :is(.pulse-card-first-card, .pulse-card, .module-kpi-strip > button, .assignment-list-view > article, .notice-card, .research-card, .document-card, .report-card):hover { transform: none !important; }
+  html[data-theme="executive-gold"] :is(.pulse-card-first-card, .pulse-card, .module-kpi-strip > button:not(.pulse-card-first-card), .assignment-list-view > article, .notice-card, .research-card, .document-card, .report-card):hover { transform: none !important; }
 }
 @media (max-width: 850px) {
   html[data-theme="executive-gold"] .topbar { margin: 8px 8px 0; top: 8px; border-radius: 16px !important; }

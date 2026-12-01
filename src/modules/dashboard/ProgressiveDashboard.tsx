@@ -52,7 +52,7 @@ const moduleMeta:Record<string,ModuleMeta>={
  'Notifications':{eyebrow:'Updates',description:'Unread changes across APP2',tone:'indigo'},
  'Notice Board':{eyebrow:'Institution',description:'Important institutional notices',tone:'gold'},
  'Calendar':{eyebrow:'Schedule',description:'Upcoming deadlines, meetings and events',tone:'cyan'},
- 'Meetings':{eyebrow:'Collaboration',description:'Schedule meetings, agendas, minutes and decisions',tone:'teal'},
+ 'Meetings':{eyebrow:'Collaboration',description:'Schedule meetings, agendas, minutes and decisions',tone:'plum'},
  'Reports & Analytics':{eyebrow:'Insight',description:'Reports and decision-support analytics',tone:'green'},
  'Document Repository':{eyebrow:'Knowledge',description:'Governed documents and published records',tone:'slate'},
  'Team & Users':{eyebrow:'People',description:'Team and user workspace',tone:'rose'},

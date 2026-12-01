@@ -1,4 +1,4 @@
-import type { AgendaItem, MeetingAction, MeetingApprovalAppointment, MeetingAttachment, MeetingDecision, MeetingDetail, MeetingMinute, MeetingScheduleApprovalItem, MeetingScheduleApprover, MeetingSummary, MeetingUser, TranscriptJob } from "./types";
+import type { AgendaItem, MeetingAction, MeetingApprovalAppointment, MeetingAttachment, MeetingDecision, MeetingDetail, MeetingMinute, MeetingScheduleApprovalItem, MeetingScheduleApprover, MeetingSummary, MeetingTaskLinkOption, MeetingUser, TranscriptJob } from "./types";
 import type { ConferenceProviderStatus, LiveConferenceSession, LivePresence } from "./live/types";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api";
@@ -83,8 +83,11 @@ export const meetingsApi = {
   publishApprovedMinutesToRepository: (token: string, id: string) => request<MeetingMinute & { repository_document_id?: string; repository_document_title?: string; repository_record_number?: string; repository_version?: number }>(token, `/meetings/${id}/minutes/publish-approved`, { method: "POST" }),
   syncMinutesDraftToRepository: (token: string, id: string) => request<MeetingMinute & { repository_draft_document_id?: string; repository_draft_document_title?: string; repository_draft_document_status?: string; repository_draft_version?: number }>(token, `/meetings/${id}/minutes/sync-draft`, { method: "POST" }),
   addDecision: (token: string, id: string, text: string, agendaItemId?: string) => request<MeetingDecision>(token, `/meetings/${id}/decisions`, { method: "POST", body: JSON.stringify({ text, agendaItemId: agendaItemId || null }) }),
+  linkableTasks: (token:string,id:string) => request<MeetingTaskLinkOption[]>(token,`/meetings/${id}/linkable-tasks`),
   addAction: (token: string, id: string, input: Record<string, unknown>) => request<MeetingAction>(token, `/meetings/${id}/actions`, { method: "POST", body: JSON.stringify(input) }),
   updateAction: (token: string, id: string, actionId: string, status: string) => request<MeetingAction>(token, `/meetings/${id}/actions/${actionId}`, { method: "PATCH", body: JSON.stringify({ status }) }),
+  linkActionTask: (token:string,id:string,actionId:string,assignmentTaskId:string|null) =>
+    request<MeetingAction>(token,`/meetings/${id}/actions/${actionId}/link-task`,{method:"PATCH",body:JSON.stringify({assignmentTaskId})}),
 
   meetingNotifications: (token: string) => request<Array<{ id: string; title?: string; entity_type?: string | null; target_workspace?: string | null; read_at: string | null; archived_at?: string | null }>>(token, "/notifications"),
   conferenceProviderStatus: (token: string) => request<ConferenceProviderStatus>(token, "/meetings-live/provider-status"),

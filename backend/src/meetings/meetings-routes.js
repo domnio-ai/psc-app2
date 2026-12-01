@@ -6,7 +6,7 @@ import {spawn} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import {query,transaction} from '../db.js'
 import {authenticate} from '../auth.js'
-import {isOrganisationScopeRole,isTeamScopeRole,managedUserIds} from '../scope.js'
+import {isOrganisationScopeRole,isTeamScopeRole,managedUserIds,assignmentTaskScope} from '../scope.js'
 import {registerLiveConferenceRoutes} from './live-conference.js'
 import {mailStatus,sendMail} from '../mailer.js'
 import {savePrivateDraftRepositoryVersion} from '../private-draft-repository.js'
@@ -165,6 +165,8 @@ const meetingAccess=async(user,id)=>{
   const result=await query(`SELECT 1 FROM meetings m WHERE m.id=$1 AND(
     m.created_by=ANY($2::uuid[]) OR m.chair_id=ANY($2::uuid[]) OR m.secretary_id=ANY($2::uuid[]) OR m.reviewer_id=$3 OR m.schedule_approver_id=$3
       OR EXISTS(SELECT 1 FROM meeting_participants p WHERE p.meeting_id=m.id AND p.user_id=ANY($2::uuid[]))
+      OR EXISTS(SELECT 1 FROM meeting_actions action LEFT JOIN assignment_tasks linked ON linked.id=action.assignment_task_id
+        WHERE action.meeting_id=m.id AND (action.owner_id=ANY($2::uuid[]) OR linked.owner_id=ANY($2::uuid[]) OR linked.reviewer_id=ANY($2::uuid[])))
   )`,[id,ids,user.id])
   return result.rowCount>0
 }
@@ -179,6 +181,15 @@ const meetingManage=async(user,id)=>{
   return result.rowCount>0
 }
 
+const assertCanAccessAssignmentTask=async(user,task)=>{
+  const scope=await assignmentTaskScope(user,task.assignment_id)
+  if(scope.all)return
+  const allowed=new Set(scope.userIds||[])
+  if([task.owner_id,task.reviewer_id,task.created_by].some(id=>id&&allowed.has(id)))return
+  throw httpError(403,'You are not authorised to link or update this assignment task.')
+}
+const taskActionStatus=status=>status==='Not Started'?'Open':status
+const actionTaskStatus=status=>status==='Open'?'Not Started':status
 const requireAccess=async(req,id)=>{if(!await meetingAccess(req.user,id))throw httpError(403,'You are not authorised to access this meeting.')}
 const requireManage=async(req,id)=>{if(!await meetingManage(req.user,id))throw httpError(403,'Only the meeting owner, chair, secretary or authorised manager can change this meeting.')}
 
@@ -187,7 +198,7 @@ const listQuery=`SELECT m.*,
   (SELECT COUNT(*)::int FROM meeting_participants p WHERE p.meeting_id=m.id) participant_count,
   (SELECT COUNT(*)::int FROM meeting_agenda_items a WHERE a.meeting_id=m.id) agenda_count,
   (SELECT COUNT(*)::int FROM meeting_actions a WHERE a.meeting_id=m.id) action_count,
-  (SELECT COUNT(*)::int FROM meeting_actions a WHERE a.meeting_id=m.id AND a.status<>'Completed') open_action_count,
+  (SELECT COUNT(*)::int FROM meeting_actions a LEFT JOIN assignment_tasks linked ON linked.id=a.assignment_task_id WHERE a.meeting_id=m.id AND (CASE WHEN linked.id IS NULL THEN a.status WHEN linked.status='Not Started' THEN 'Open' ELSE linked.status END)<>'Completed') open_action_count,
   (SELECT t.status FROM meeting_transcripts t WHERE t.meeting_id=m.id ORDER BY t.created_at DESC LIMIT 1) transcript_status,
   (SELECT mm.status FROM meeting_minutes mm WHERE mm.meeting_id=m.id ORDER BY mm.version_no DESC LIMIT 1) minutes_status
  FROM meetings m JOIN users creator ON creator.id=m.created_by
@@ -236,7 +247,22 @@ async function getMeetingDetail(user,id){
         ORDER BY k.updated_at DESC LIMIT 1
       ) draft_repo ON TRUE
       WHERE mm.meeting_id=$1 ORDER BY mm.version_no DESC LIMIT 1`,[id]),
-    query(`SELECT a.*,u.name owner_name FROM meeting_actions a LEFT JOIN users u ON u.id=a.owner_id WHERE a.meeting_id=$1 ORDER BY a.created_at`,[id]),
+    query(`SELECT a.id,a.meeting_id,
+      CASE WHEN linked.id IS NULL THEN a.title ELSE linked.title END title,
+      CASE WHEN linked.id IS NULL THEN a.description ELSE linked.description END description,
+      CASE WHEN linked.id IS NULL THEN a.owner_id ELSE linked.owner_id END owner_id,
+      CASE WHEN linked.id IS NULL THEN u.name ELSE task_owner.name END owner_name,
+      CASE WHEN linked.id IS NULL THEN a.due_date ELSE linked.due_date END due_date,
+      CASE WHEN linked.id IS NULL THEN a.status WHEN linked.status='Not Started' THEN 'Open' ELSE linked.status END status,
+      a.created_by,a.created_at,a.updated_at,a.assignment_task_id,
+      linked.id linked_task_id,linked.title linked_task_title,linked.status linked_task_status,
+      linked.progress linked_task_progress,assignment.title linked_assignment_title
+      FROM meeting_actions a
+      LEFT JOIN users u ON u.id=a.owner_id
+      LEFT JOIN assignment_tasks linked ON linked.id=a.assignment_task_id AND linked.archived_at IS NULL
+      LEFT JOIN users task_owner ON task_owner.id=linked.owner_id
+      LEFT JOIN assignments assignment ON assignment.id=linked.assignment_id
+      WHERE a.meeting_id=$1 ORDER BY a.created_at`,[id]),
     query(`SELECT * FROM meeting_decisions WHERE meeting_id=$1 ORDER BY decision_no`,[id]),
     query(`SELECT a.id,a.meeting_id,a.original_filename,a.mime_type,a.size_bytes,a.uploaded_by,a.created_at,u.name uploaded_by_name
       FROM meeting_attachments a JOIN users u ON u.id=a.uploaded_by WHERE a.meeting_id=$1 ORDER BY a.created_at,a.id`,[id])
@@ -1233,9 +1259,169 @@ export function registerMeetingsRoutes(app){
 
   app.post('/api/meetings/:id/decisions',authenticate,async(req,res,next)=>{try{await requireManage(req,req.params.id);const text=requireString(req.body?.text,'Decision',12000);const row=await transaction(async client=>{const n=(await client.query('SELECT COALESCE(MAX(decision_no),0)+1 n FROM meeting_decisions WHERE meeting_id=$1',[req.params.id])).rows[0].n;const decision=(await client.query(`INSERT INTO meeting_decisions(meeting_id,agenda_item_id,decision_no,text,recorded_by) VALUES($1,$2,$3,$4,$5) RETURNING *`,[req.params.id,req.body?.agendaItemId||null,n,text,req.user.id])).rows[0];await audit(client,req.user.id,'MEETING_DECISION_RECORDED',req.params.id,{decisionId:decision.id,decisionNo:n});return decision});res.status(201).json(row)}catch(error){next(error)}})
 
-  app.post('/api/meetings/:id/actions',authenticate,async(req,res,next)=>{try{await requireManage(req,req.params.id);const title=requireString(req.body?.title,'Action title',300);const row=await transaction(async client=>{const action=(await client.query(`INSERT INTO meeting_actions(meeting_id,title,description,owner_id,due_date,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING *`,[req.params.id,title,String(req.body?.description||'').trim(),req.body?.ownerId||null,req.body?.dueDate||null,req.user.id])).rows[0];if(action.owner_id)await notify(client,action.owner_id,'Meeting action assigned',`You have been assigned “${title}”.`,req.params.id);await audit(client,req.user.id,'MEETING_ACTION_CREATED',req.params.id,{actionId:action.id,title,ownerId:action.owner_id});return action});res.status(201).json(row)}catch(error){next(error)}})
+  app.get('/api/meetings/:id/linkable-tasks',authenticate,async(req,res,next)=>{try{
+    await requireAccess(req,req.params.id)
+    const scoped=await getScopeIds(req.user)
+    const all=isOrganisationScopeRole(req.user.role)
+    const candidates=(await query(`
+      SELECT t.id,t.assignment_id,t.title,t.description,t.owner_id,owner.name owner_name,
+        t.reviewer_id,reviewer.name reviewer_name,t.due_date,t.status,t.progress,
+        assignment.title assignment_title
+      FROM assignment_tasks t
+      JOIN assignments assignment ON assignment.id=t.assignment_id
+      LEFT JOIN users owner ON owner.id=t.owner_id
+      LEFT JOIN users reviewer ON reviewer.id=t.reviewer_id
+      WHERE t.archived_at IS NULL
+        AND NOT EXISTS(SELECT 1 FROM meeting_actions ma WHERE ma.assignment_task_id=t.id)
+        AND ($1::boolean OR t.owner_id=ANY($2::uuid[]) OR t.reviewer_id=ANY($2::uuid[])
+          OR t.created_by=ANY($2::uuid[])
+          OR assignment.created_by=ANY($2::uuid[])
+          OR EXISTS(SELECT 1 FROM assignment_members am WHERE am.assignment_id=t.assignment_id AND am.user_id=ANY($2::uuid[])))
+      ORDER BY t.due_date NULLS LAST,t.title
+      LIMIT 500
+    `,[all,scoped||[req.user.id]])).rows
+    const permitted=[]
+    for(const task of candidates){
+      try{await assertCanAccessAssignmentTask(req.user,task);permitted.push(task)}catch(error){if(error.statusCode!==403)throw error}
+    }
+    res.json(permitted)
+  }catch(error){next(error)}})
 
-  app.patch('/api/meetings/:id/actions/:actionId',authenticate,async(req,res,next)=>{try{await requireAccess(req,req.params.id);const action=(await query('SELECT * FROM meeting_actions WHERE id=$1 AND meeting_id=$2',[req.params.actionId,req.params.id])).rows[0];if(!action)throw httpError(404,'Meeting action not found.');if(action.owner_id!==req.user.id&&!await meetingManage(req.user,req.params.id))throw httpError(403,'Only the action owner or meeting manager can update this action.');const status=String(req.body?.status||'Open');if(!['Open','In Progress','Blocked','Completed'].includes(status))throw httpError(400,'Invalid meeting action status.');const row=(await query('UPDATE meeting_actions SET status=$2,updated_at=NOW() WHERE id=$1 RETURNING *',[action.id,status])).rows[0];res.json(row)}catch(error){next(error)}})
+  app.post('/api/meetings/:id/actions',authenticate,async(req,res,next)=>{try{
+    await requireManage(req,req.params.id)
+    const assignmentTaskId=req.body?.assignmentTaskId?String(req.body.assignmentTaskId):null
+    let linkedTask=null
+    if(assignmentTaskId){
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(assignmentTaskId))throw httpError(400,'A valid assignment task must be selected.')
+      linkedTask=(await query(`SELECT t.* FROM assignment_tasks t WHERE t.id=$1 AND t.archived_at IS NULL`,[assignmentTaskId])).rows[0]
+      if(!linkedTask)throw httpError(404,'The selected assignment task is no longer available.')
+      await assertCanAccessAssignmentTask(req.user,linkedTask)
+      if(req.body?.ownerId&&req.body.ownerId!==linkedTask.owner_id)throw httpError(400,'The linked task owner is authoritative. Change task ownership in Tasks.')
+    }
+    const title=linkedTask?linkedTask.title:requireString(req.body?.title,'Action title',300)
+    const description=linkedTask?linkedTask.description:String(req.body?.description||'').trim()
+    const ownerId=linkedTask?.owner_id||req.body?.ownerId||null
+    const dueDate=linkedTask?.due_date||req.body?.dueDate||null
+    const initialStatus=linkedTask?taskActionStatus(linkedTask.status):'Open'
+    const row=await transaction(async client=>{
+      const action=(await client.query(
+        `INSERT INTO meeting_actions(meeting_id,title,description,owner_id,due_date,created_by,status,assignment_task_id)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING *`,
+        [req.params.id,title,description,ownerId,dueDate,req.user.id,initialStatus,assignmentTaskId],
+      )).rows[0]
+      if(!action)throw httpError(409,'That assignment task is already linked to another meeting action.')
+      if(action.owner_id)await notify(client,action.owner_id,'Meeting action assigned',`You have been assigned “${title}”.`,req.params.id)
+      await audit(client,req.user.id,'MEETING_ACTION_CREATED',req.params.id,{actionId:action.id,title,ownerId:action.owner_id,assignmentTaskId})
+      return action
+    })
+    res.status(201).json(row)
+  }catch(error){next(error)}})
+
+  app.patch('/api/meetings/:id/actions/:actionId/link-task',authenticate,async(req,res,next)=>{try{
+    await requireManage(req,req.params.id)
+    const assignmentTaskId=req.body?.assignmentTaskId?String(req.body.assignmentTaskId):null
+    const action=(await query('SELECT a.*,linked.status linked_task_status,linked.owner_id linked_task_owner_id,linked.reviewer_id linked_task_reviewer_id FROM meeting_actions a LEFT JOIN assignment_tasks linked ON linked.id=a.assignment_task_id WHERE a.id=$1 AND a.meeting_id=$2',[req.params.actionId,req.params.id])).rows[0]
+    if(!action)throw httpError(404,'Meeting action not found.')
+    let linkedTask=null
+    if(assignmentTaskId){
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(assignmentTaskId))throw httpError(400,'A valid assignment task must be selected.')
+      linkedTask=(await query('SELECT * FROM assignment_tasks WHERE id=$1 AND archived_at IS NULL',[assignmentTaskId])).rows[0]
+      if(!linkedTask)throw httpError(404,'The selected assignment task is no longer available.')
+      await assertCanAccessAssignmentTask(req.user,linkedTask)
+      const alreadyLinked=await query('SELECT 1 FROM meeting_actions WHERE assignment_task_id=$1 AND id<>$2',[assignmentTaskId,action.id])
+      if(alreadyLinked.rowCount)throw httpError(409,'That assignment task is already linked to another meeting action.')
+      if(action.owner_id&&action.owner_id!==linkedTask.owner_id)throw httpError(400,'The linked task owner is authoritative. Change task ownership in Tasks.')
+    }
+    const status=linkedTask?taskActionStatus(linkedTask.status):(action.linked_task_status?taskActionStatus(action.linked_task_status):action.status)
+    const result=await transaction(async client=>{
+      const row=(await client.query(
+        `UPDATE meeting_actions SET assignment_task_id=$3,
+          title=COALESCE($4,title),description=COALESCE($5,description),
+          owner_id=CASE WHEN $3::uuid IS NULL THEN owner_id ELSE $6 END,
+          due_date=CASE WHEN $3::uuid IS NULL THEN due_date ELSE $7 END,
+          status=$8,updated_at=NOW()
+         WHERE id=$1 AND meeting_id=$2 RETURNING *`,
+        [action.id,req.params.id,assignmentTaskId,linkedTask?.title??null,linkedTask?.description??null,linkedTask?.owner_id??null,linkedTask?.due_date??null,status],
+      )).rows[0]
+      await audit(client,req.user.id,'MEETING_ACTION_TASK_LINK_CHANGED',req.params.id,{actionId:action.id,previousTaskId:action.assignment_task_id||null,assignmentTaskId})
+      const recipients=new Set([linkedTask?.owner_id,linkedTask?.reviewer_id,action.linked_task_owner_id,action.linked_task_reviewer_id].filter(id=>id&&id!==req.user.id))
+      for(const recipientId of recipients){
+        const linked=Boolean(assignmentTaskId)
+        await notify(client,recipientId,linked?'Meeting action linked to your task':'Meeting action unlinked from your task',
+          linked?'The meeting action “'+row.title+'” from this meeting is now linked to your central task. Task ownership and progress remain managed in Tasks.':'The meeting action “'+action.title+'” from this meeting is no longer linked to your central task. The central task itself remains unchanged.',
+          req.params.id)
+      }
+      return row
+    })
+    res.json(result)
+  }catch(error){next(error)}})
+
+  app.patch('/api/meetings/:id/actions/:actionId',authenticate,async(req,res,next)=>{try{
+    await requireAccess(req,req.params.id)
+    const action=(await query(
+      'SELECT a.*,linked.status linked_task_status,linked.owner_id linked_task_owner_id,linked.reviewer_id linked_task_reviewer_id '+
+      'FROM meeting_actions a LEFT JOIN assignment_tasks linked ON linked.id=a.assignment_task_id '+
+      'WHERE a.id=$1 AND a.meeting_id=$2',
+      [req.params.actionId,req.params.id],
+    )).rows[0]
+    if(!action)throw httpError(404,'Meeting action not found.')
+    const canUpdateOwner=[action.owner_id,action.linked_task_owner_id,action.linked_task_reviewer_id].includes(req.user.id)
+    if(!canUpdateOwner&&!await meetingManage(req.user,req.params.id))throw httpError(403,'Only the action owner, linked task owner/reviewer or meeting manager can update this action.')
+    const status=String(req.body?.status||'Open')
+    if(!['Open','In Progress','Blocked','Completed'].includes(status))throw httpError(400,'Invalid meeting action status.')
+    if(action.assignment_task_id&&status==='Completed'&&action.linked_task_status!=='Completed'){
+      throw httpError(409,'A linked task can only be completed through its approved final Task Report publication workflow.')
+    }
+    const row=await transaction(async client=>{
+      if(action.assignment_task_id){
+        const task=(await client.query(
+          'SELECT * FROM assignment_tasks WHERE id=$1 AND archived_at IS NULL FOR UPDATE',
+          [action.assignment_task_id],
+        )).rows[0]
+        if(!task)throw httpError(409,'The linked assignment task is archived or unavailable. Unlink it before updating this meeting action.')
+        await assertCanAccessAssignmentTask(req.user,task)
+        const taskStatus=actionTaskStatus(status)
+        const updated=(await client.query(
+          "UPDATE assignment_tasks SET status=$2,progress=CASE WHEN $2='Completed' THEN 100 WHEN $2='Not Started' THEN 0 ELSE progress END,updated_at=NOW() WHERE id=$1 RETURNING id",
+          [task.id,taskStatus],
+        )).rows[0]
+        if(!updated)throw httpError(409,'The linked assignment task could not be updated.')
+        await audit(client,req.user.id,'MEETING_ACTION_UPDATED',req.params.id,{
+          actionId:action.id,assignmentTaskId:task.id,status,sourceOfTruth:'assignment_tasks',
+        })
+        const recipients=new Set([task.owner_id,task.reviewer_id].filter(id=>id&&id!==req.user.id))
+        for(const recipientId of recipients){
+          await notify(client,recipientId,'Meeting action '+status.toLowerCase(),
+            'The meeting action “'+task.title+'” from this meeting was marked '+status+'. Its central task status was updated to '+taskStatus+'.',
+            req.params.id)
+        }
+      }else{
+        await client.query(
+          'UPDATE meeting_actions SET status=$2,updated_at=NOW() WHERE id=$1',
+          [action.id,status],
+        )
+        await audit(client,req.user.id,'MEETING_ACTION_UPDATED',req.params.id,{actionId:action.id,status})
+      }
+      return (await client.query(
+        'SELECT a.id,a.meeting_id,'+
+          'CASE WHEN linked.id IS NULL THEN a.title ELSE linked.title END title,'+
+          'CASE WHEN linked.id IS NULL THEN a.description ELSE linked.description END description,'+
+          'CASE WHEN linked.id IS NULL THEN a.owner_id ELSE linked.owner_id END owner_id,'+
+          'CASE WHEN linked.id IS NULL THEN action_owner.name ELSE task_owner.name END owner_name,'+
+          'CASE WHEN linked.id IS NULL THEN a.due_date ELSE linked.due_date END due_date,'+
+          "CASE WHEN linked.id IS NULL THEN a.status WHEN linked.status='Not Started' THEN 'Open' ELSE linked.status END status,"+
+          'a.created_by,a.created_at,a.updated_at,a.assignment_task_id,'+
+          'linked.id linked_task_id,linked.title linked_task_title,linked.status linked_task_status,'+
+          'linked.progress linked_task_progress,assignment.title linked_assignment_title '+
+          'FROM meeting_actions a LEFT JOIN users action_owner ON action_owner.id=a.owner_id '+
+          'LEFT JOIN assignment_tasks linked ON linked.id=a.assignment_task_id '+
+          'LEFT JOIN users task_owner ON task_owner.id=linked.owner_id '+
+          'LEFT JOIN assignments assignment ON assignment.id=linked.assignment_id WHERE a.id=$1',
+        [action.id],
+      )).rows[0]
+    })
+    res.json(row)
+  }catch(error){next(error)}})
 
   app.post('/api/meetings/:id/complete',authenticate,async(req,res,next)=>{try{await requireManage(req,req.params.id);await transaction(async client=>{await client.query(`UPDATE meetings SET status='Completed',completed_at=NOW(),updated_at=NOW() WHERE id=$1`,[req.params.id]);await audit(client,req.user.id,'MEETING_COMPLETED',req.params.id,{})});res.json(await getMeetingDetail(req.user,req.params.id))}catch(error){next(error)}})
 }

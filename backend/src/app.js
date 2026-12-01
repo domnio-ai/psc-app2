@@ -1832,6 +1832,8 @@ if(manager&&isTeamScopeRole(req.user.role)){
   }
 }
 const row=await transaction(async client=>{
+// Coordinate task-set changes with final Assignment Report publication.
+await client.query("SELECT pg_advisory_xact_lock(hashtextextended('assignment-task-set:' || $1::text,0))",[req.params.id]);
 let ownerAutoEnrolled=false
 const ownerMembership=(await client.query('SELECT 1 FROM assignment_members WHERE assignment_id=$1 AND user_id=$2',[req.params.id,v.ownerId])).rowCount
 if(!ownerMembership){
@@ -1896,6 +1898,9 @@ if(manager&&isTeamScopeRole(req.user.role)){
 const v=req.validated
 if(v.status==='Completed')return res.status(409).json({error:'Task completion is governed by final report publication. Approve the submitted report, then generate and publish the final Task Report.'})
 if(manager&&isTeamScopeRole(req.user.role)){const allowed=await managedUserIds(req.user);for(const id of [v.ownerId,v.reviewerId].filter(Boolean)){if(!allowed.includes(id))return res.status(403).json({error:'Task owners and reviewers must belong to your reporting subtree.'})}}const row=await transaction(async client=>{
+const lockedTask=(await client.query('SELECT owner_id,archived_at FROM assignment_tasks WHERE id=$1 AND assignment_id=$2 FOR UPDATE',[req.params.taskId,req.params.id])).rows[0]
+if(!lockedTask)throw Object.assign(new Error('Task not found.'),{statusCode:404})
+if(lockedTask.archived_at)throw Object.assign(new Error('Archived tasks cannot be edited.'),{statusCode:409})
 if(manager&&v.ownerId){
   const selectedOwner=(await client.query("SELECT id,name,role,active FROM users WHERE id=$1",[v.ownerId])).rows[0]
   if(!selectedOwner||!selectedOwner.active||selectedOwner.role==='System Admin')throw Object.assign(new Error('Choose an active operational user as the task owner.'),{statusCode:400})
@@ -4883,6 +4888,9 @@ app.post('/api/assignments/:id/reports/compile',authenticate,validate(z.object({
   if(req.validated.knowledgeIds.length){
     knowledge=(await query("SELECT id,title,category,status FROM knowledge_items WHERE id=ANY($1::uuid[]) AND status='Published' AND is_archived=FALSE",[req.validated.knowledgeIds])).rows
     if(knowledge.length!==new Set(req.validated.knowledgeIds).size)return res.status(409).json({error:'Use only current published Repository evidence.'})
+    for(const item of knowledge){
+      if(!await canReadKnowledge(req.user,item.id))return res.status(403).json({error:'One or more selected Repository evidence records are outside your authorised access scope.'})
+    }
   }
   const result=await transaction(async client=>{
     const reference=`ASG-RPT-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`
@@ -5084,6 +5092,13 @@ Controlled report version: ${document.version}`})
     if(!locked||locked.status!=='Approved')throw Object.assign(new Error('This report is no longer awaiting final generation. Refresh the workspace.'),{statusCode:409})
     const immutable=(await client.query("SELECT id FROM generated_document_versions WHERE document_id=$1 AND version_number=$2 AND status='Approved' FOR UPDATE",[document.id,document.version])).rows[0]
     if(!immutable)throw Object.assign(new Error('The approved immutable Assignment report version is no longer available.'),{statusCode:409})
+    // Serialize with task creation without locking the assignment row.
+    // Avoids lock-order deadlocks with task updates that recalculate assignment status.
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended('assignment-task-set:' || $1::text,0))",[document.context_id]);
+    const lockedTasks=(await client.query("SELECT id,contribution_status FROM assignment_tasks WHERE assignment_id=$1::uuid AND archived_at IS NULL ORDER BY id FOR UPDATE",[document.context_id])).rows
+    if(lockedTasks.some(task=>task.contribution_status!=='Accepted')){
+      throw Object.assign(new Error('Every active task must have a final approved task report before the Final Assignment Report can be published. Refresh the report and try again.'),{statusCode:409})
+    }
     const category=(await client.query("SELECT id FROM document_categories WHERE name='Assignment Reports' LIMIT 1")).rows[0]||null
     const description=`Final approved assignment report for “${document.assignment_title}”. Prepared by ${document.created_by_name} and approved by ${document.reviewer_name||'the assigned reviewer'}.`
     const tags=['final-report','assignment-report','approved']

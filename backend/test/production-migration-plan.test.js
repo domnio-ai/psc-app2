@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { baseline, loadProductionMigrationPlan, migrationSources, unwrapTransaction } from '../src/production-migration-plan.js'
@@ -28,4 +29,11 @@ test('production migration runner loads the verified baseline SQL before applyin
   const runner=readFileSync(new URL('../src/migrate-production.js',import.meta.url),'utf8')
   assert.match(runner,/const \{ baselineSql, migrations \} = await loadProductionMigrationPlan\(\)/)
   assert.match(runner,/await client\.query\(baselineSql\)/)
+})
+
+test('production migration runner explicitly loads and executes the verified baseline', async () => {
+  const runner = await readFile(new URL('../src/migrate-production.js', import.meta.url), 'utf8')
+  assert.match(runner, /const \{ baselineSql, migrations \} = await loadProductionMigrationPlan\(\)/)
+  assert.match(runner, /await client\.query\(baselineSql\)/)
+  assert.match(runner, /baseline\.sha256/)
 })

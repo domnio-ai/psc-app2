@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const app=readFileSync("backend/src/app.js","utf8");
+const uploadBody=readFileSync("backend/src/protected-upload-body.js","utf8");
 const rich=readFileSync("backend/src/messages/rich-messaging.js","utf8");
 const migration=readFileSync("backend/migrations/043_message_rich_messaging.sql","utf8");
 const api=readFileSync("src/api.ts","utf8");
@@ -24,7 +25,9 @@ test("reactions are modular and membership protected",()=>{
 });
 
 test("attachments are raw binary, blocked by extension, and membership protected",()=>{
-  assert.match(app,/\/api\/messages\/conversations\/:id\/attachments/);
+  assert.match(app,/installProtectedRawUploadHandling/);
+  assert.match(app,/express\.raw/);
+  assert.match(uploadBody,/\/api\/messages\/conversations\/:id\/attachments/);
   assert.match(rich,/BLOCKED_EXTENSIONS/);
   assert.match(rich,/config\.maxUploadMb/);
   assert.match(rich,/\/api\/messages\/attachments\/:id\/download/);

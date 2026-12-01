@@ -7,7 +7,7 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8')
 test('self-service password recovery sends a generic, rate-limited email without returning tokens', async () => {
   const app = await read('../src/app.js')
   const forgot = app.slice(app.indexOf("app.post('/api/auth/forgot-password'"), app.indexOf("app.post('/api/auth/reset-password'"))
-  assert.match(forgot, /passwordResetRateLimit/)
+  assert.match(forgot, /limitForgotPassword/)
   assert.match(forgot, /passwordLinkService\.sendPasswordLink\(user,\{purpose:'reset'\}\)/)
   assert.match(forgot, /If an active account matches that email address/)
   assert.doesNotMatch(forgot, /response\.resetToken|resetToken:/)

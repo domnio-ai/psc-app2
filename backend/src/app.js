@@ -20,7 +20,8 @@ import {audit} from './audit.js'
 import {query,transaction} from './db.js'
 import {mailStatus,sendMail} from './mailer.js'
 import {createPasswordLinkService} from './password-link-service.js'
-import {createAuthRateLimiter} from './auth-rate-limit.js'
+import {clearRequestSubjectRateLimit,createAuthRateLimiter,createAuthRateLimitMiddlewareFor,createPostgresRateLimitStore} from './auth-rate-limit.js'
+import {installProtectedRawUploadHandling} from './protected-upload-body.js'
 import {sessionExpiryFromMinutes} from './session-expiry.js'
 import {createAdminEmailCooldown} from './admin-email-rate-limit.js'
 import {deliverPendingInternalEmails,deliverPendingNotificationEmails,scheduleNotificationMaintenance,syncImportantNotificationReminders} from './notification-email-service.js'
@@ -119,8 +120,6 @@ const syncResearchMilestonesFromTasks=async(client,assignmentId,userId)=>{
 }
 
 const passwordLinkService=createPasswordLinkService({transaction,sendMail,frontendOrigin:config.frontendOrigin})
-const loginRateLimit=createAuthRateLimiter({windowMs:15*60*1000,maxIpAttempts:100,maxIdentityAttempts:10,errorMessage:'Too many login attempts. Wait before trying again.'})
-const passwordResetRateLimit=createAuthRateLimiter({windowMs:15*60*1000,maxIpAttempts:60,maxIdentityAttempts:5,errorMessage:'Too many password recovery requests. Wait before trying again.'})
 const createSessionToken=async user=>{
   const setting=(await query('SELECT session_minutes FROM system_settings WHERE id=1')).rows[0]
   return createToken(user,sessionExpiryFromMinutes(setting?.session_minutes,config.jwtExpiresIn))
@@ -129,17 +128,22 @@ const createSessionToken=async user=>{
 const app=express()
 if(config.trustProxyHops>0)app.set('trust proxy',config.trustProxyHops)
 app.disable('x-powered-by')
+// Counters live in PostgreSQL so limits survive restarts and are shared across API instances.
+const authRateLimiter=createAuthRateLimiter({store:createPostgresRateLimitStore(query),secret:config.jwtSecret})
+const limitLogin=createAuthRateLimitMiddlewareFor(authRateLimiter,'login',req=>req.validated.email)
+const limitForgotPassword=createAuthRateLimitMiddlewareFor(authRateLimiter,'forgotPassword',req=>req.validated.email)
+const limitResetPassword=createAuthRateLimitMiddlewareFor(authRateLimiter,'resetPassword',req=>req.validated.token)
+const limitChangePassword=createAuthRateLimitMiddlewareFor(authRateLimiter,'changePassword',req=>req.user.id)
 app.use(helmet())
 app.use(cors({origin(origin,callback){if(!origin||config.frontendOrigins.includes(origin))return callback(null,true);callback(new Error('This browser origin is not permitted to access APP2.'))},exposedHeaders:['Content-Disposition']}))
-app.use('/api/assignments/:id/attachments',express.raw({type:'application/octet-stream',limit:`${config.maxUploadMb}mb`}))
-app.use('/api/messages/conversations/:id/attachments',express.raw({type:'application/octet-stream',limit:`${config.maxUploadMb}mb`}))
-app.use('/api/knowledge',express.raw({type:'application/octet-stream',limit:`${config.maxUploadMb}mb`}))
-app.use('/api/knowledge/:id/versions',express.raw({type:'application/octet-stream',limit:`${config.maxUploadMb}mb`}))
-app.use('/api/research-imports',express.raw({type:'application/octet-stream',limit:`${config.maxUploadMb}mb`}))
-app.use('/api/documents',express.raw({type:'application/octet-stream',limit:`${config.maxUploadMb}mb`}))
-app.use('/api/assignment-reports/:id/import',express.raw({type:'application/octet-stream',limit:`${config.maxUploadMb}mb`}))
-app.use('/api/meetings/:id/transcription/audio',express.raw({type:'application/octet-stream',limit:`${config.maxUploadMb}mb`}))
-app.use('/api/meetings/:id/attachments',express.raw({type:'application/octet-stream',limit:`${config.maxUploadMb}mb`}))
+// Authenticate every raw-upload route before any parser buffers the request body.
+installProtectedRawUploadHandling(app,{
+  authenticate,
+  parser:express.raw({type:'application/octet-stream',limit:`${config.maxUploadMb}mb`}),
+  parserByPath:{
+    '/api/meetings/:id/attachments':express.raw({type:'application/octet-stream',limit:`${Math.min(config.maxUploadMb,18)}mb`}),
+  },
+})
 const standardJsonBodyParser=express.json({limit:'1mb'})
 // Rich report HTML can include embedded images; keep the request budget aligned
 // with the bounded per-section schema instead of rejecting valid larger drafts.
@@ -1289,14 +1293,14 @@ app.get('/api/health',async(_req,res,next)=>{try{await query('SELECT 1');res.set
 registerReportRoutes(app,{validate,governedDate})
 registerLeaveManagementRoutes(app,{authenticate,validate})
 app.get('/api/auth/login-directory',async(_req,res,next)=>{try{if(!config.exposeLoginDirectory)return res.json([]);res.set('Cache-Control','no-store');res.json((await query('SELECT name,email,role FROM users WHERE active=TRUE ORDER BY name,email')).rows)}catch(error){next(error)}})
-app.post('/api/auth/login',loginRateLimit,validate(loginSchema),async(req,res,next)=>{try{const result=await query(`SELECT u.id,u.name,u.email,u.password_hash,u.role,u.division,u.status,u.active,u.token_version,u.must_change_password,u.supervisor_id,
+app.post('/api/auth/login',validate(loginSchema),limitLogin,async(req,res,next)=>{try{const result=await query(`SELECT u.id,u.name,u.email,u.password_hash,u.role,u.division,u.status,u.active,u.token_version,u.must_change_password,u.supervisor_id,
   supervisor.name supervisor_name,supervisor.role supervisor_role
   FROM users u LEFT JOIN users supervisor ON supervisor.id=u.supervisor_id
-  WHERE lower(u.email)=lower($1)`,[req.validated.email]);const user=result.rows[0];if(!user||!user.active||!await bcrypt.compare(req.validated.password,user.password_hash)){await query("INSERT INTO audit_logs(user_id,action,entity_type,entity_id,details)VALUES($1,'LOGIN_FAILED','session',$2,$3)",[user?.id||null,user?.id||null,JSON.stringify({email:req.validated.email})]);return res.status(401).json({error:'Login unsuccessful. Verify your official PSC email and password. If the problem continues, recover your password or ask an administrator to confirm that your account is active.'})}delete user.password_hash;await query("INSERT INTO audit_logs(user_id,action,entity_type,entity_id,details)VALUES($1::uuid,'LOGIN_SUCCEEDED','session',$1::uuid::text,$2)",[user.id,JSON.stringify({email:user.email,role:user.role})]);res.json({token:await createSessionToken(user),user})}catch(error){next(error)}})
+  WHERE lower(u.email)=lower($1)`,[req.validated.email]);const user=result.rows[0];const passwordMatches=user?.active?await bcrypt.compare(req.validated.password,user.password_hash):(await bcrypt.hash(req.validated.password,12),false);if(!user||!user.active||!passwordMatches){await query("INSERT INTO audit_logs(user_id,action,entity_type,entity_id,details)VALUES($1,'LOGIN_FAILED','session',$2,$3)",[user?.id||null,user?.id||null,JSON.stringify({email:req.validated.email})]);return res.status(401).json({error:'Login unsuccessful. Verify your official PSC email and password. If the problem continues, recover your password or ask an administrator to confirm that your account is active.'})}delete user.password_hash;await query("INSERT INTO audit_logs(user_id,action,entity_type,entity_id,details)VALUES($1::uuid,'LOGIN_SUCCEEDED','session',$1::uuid::text,$2)",[user.id,JSON.stringify({email:user.email,role:user.role})]);void clearRequestSubjectRateLimit(req,authRateLimiter).catch(()=>{});res.json({token:await createSessionToken(user),user})}catch(error){next(error)}})
 app.get('/api/auth/me',authenticate,(req,res)=>res.json(req.user))
 app.post('/api/auth/logout',authenticate,async(req,res,next)=>{try{await transaction(async client=>{await client.query('UPDATE users SET token_version=token_version+1,updated_at=NOW() WHERE id=$1',[req.user.id]);await audit(client,req.user.id,'LOGOUT','session',req.user.id,{})});res.status(204).end()}catch(error){next(error)}})
-app.post('/api/auth/change-password',authenticate,validate(z.object({currentPassword:z.string().min(8).max(128),newPassword:passwordSchema})),async(req,res,next)=>{try{const current=(await query('SELECT password_hash FROM users WHERE id=$1',[req.user.id])).rows[0];if(!current||!await bcrypt.compare(req.validated.currentPassword,current.password_hash))return res.status(400).json({error:'The current password is incorrect.'});if(await bcrypt.compare(req.validated.newPassword,current.password_hash))return res.status(400).json({error:'Choose a password different from the current password.'});const hash=await bcrypt.hash(req.validated.newPassword,12);const updated=(await query('UPDATE users SET password_hash=$1,must_change_password=FALSE,token_version=token_version+1,updated_at=NOW() WHERE id=$2 RETURNING id,name,email,role,division,status,token_version,must_change_password',[hash,req.user.id])).rows[0];res.json({token:await createSessionToken(updated),user:updated})}catch(error){next(error)}})
-app.post('/api/auth/forgot-password',passwordResetRateLimit,validate(z.object({email:z.string().email().max(255)})),async(req,res,next)=>{try{
+app.post('/api/auth/change-password',authenticate,validate(z.object({currentPassword:z.string().min(8).max(128),newPassword:passwordSchema})),limitChangePassword,async(req,res,next)=>{try{const current=(await query('SELECT password_hash FROM users WHERE id=$1',[req.user.id])).rows[0];if(!current||!await bcrypt.compare(req.validated.currentPassword,current.password_hash))return res.status(400).json({error:'The current password is incorrect.'});if(await bcrypt.compare(req.validated.newPassword,current.password_hash))return res.status(400).json({error:'Choose a password different from the current password.'});const hash=await bcrypt.hash(req.validated.newPassword,12);const updated=(await query('UPDATE users SET password_hash=$1,must_change_password=FALSE,token_version=token_version+1,updated_at=NOW() WHERE id=$2 RETURNING id,name,email,role,division,status,token_version,must_change_password',[hash,req.user.id])).rows[0];void clearRequestSubjectRateLimit(req,authRateLimiter).catch(()=>{});res.json({token:await createSessionToken(updated),user:updated})}catch(error){next(error)}})
+app.post('/api/auth/forgot-password',validate(z.object({email:z.string().email().max(255)})),limitForgotPassword,async(req,res,next)=>{try{
   const user=(await query('SELECT id,name,email FROM users WHERE lower(email)=lower($1) AND active=TRUE',[req.validated.email])).rows[0]
   if(user){
     try{
@@ -1308,7 +1312,7 @@ app.post('/api/auth/forgot-password',passwordResetRateLimit,validate(z.object({e
   res.set('Cache-Control','no-store')
   res.json({message:'If an active account matches that email address, password reset instructions will be sent to its registered email address.'})
 }catch(error){next(error)}})
-app.post('/api/auth/reset-password',passwordResetRateLimit,validate(z.object({token:z.string().length(64),newPassword:passwordSchema})),async(req,res,next)=>{try{
+app.post('/api/auth/reset-password',validate(z.object({token:z.string().length(64),newPassword:passwordSchema})),limitResetPassword,async(req,res,next)=>{try{
   const tokenHash=crypto.createHash('sha256').update(req.validated.token).digest('hex')
   const result=await transaction(async client=>{
     const reset=(await client.query('SELECT t.id,t.user_id FROM password_reset_tokens t JOIN users u ON u.id=t.user_id AND u.active=TRUE WHERE t.token_hash=$1 AND t.used_at IS NULL AND t.expires_at>NOW() FOR UPDATE OF t',[tokenHash])).rows[0]
@@ -1320,6 +1324,8 @@ app.post('/api/auth/reset-password',passwordResetRateLimit,validate(z.object({to
     return true
   })
   if(!result)return res.status(400).json({error:'This password reset link is invalid or has expired.'})
+  void clearRequestSubjectRateLimit(req,authRateLimiter).catch(()=>{})
+  res.set('Cache-Control','no-store')
   res.json({message:'Password updated successfully. You can now sign in.'})
 }catch(error){next(error)}})
 

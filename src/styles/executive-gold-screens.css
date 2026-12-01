@@ -1968,3 +1968,219 @@ html[data-theme="executive-gold"] .graph-first-kpis :is(article, button):not(#eg
   color: var(--psc-black) !important;
 }
 html[data-theme="executive-gold"] .graph-first-kpis :is(article, button) :is(strong, b, span, small, p):not(#eg) { color: inherit; }
+
+/* =============================================================================
+   Team & Users
+   A staff directory: segmented tabs, one status strip, filters in the tool
+   bar and members as a ledger with initials, role and account state.
+   ============================================================================= */
+html[data-theme="executive-gold"] .user-management-view:not(#eg) { display: flex; flex-direction: column; gap: 12px; }
+html[data-theme="executive-gold"] .user-workspace-tabs:not(#eg) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px !important;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 14px !important;
+  background: #f6efe0 !important;
+  box-shadow: inset 0 1px 2px rgba(74, 58, 22, .06) !important;
+}
+html[data-theme="executive-gold"] .user-workspace-tabs > button:not(#eg) {
+  min-height: 32px;
+  padding: 5px 14px !important;
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--ws-ink-3) !important;
+}
+html[data-theme="executive-gold"] .user-workspace-tabs > button.active:not(#eg) {
+  border-color: var(--card-edge) !important;
+  background: #ffffff !important;
+  color: var(--psc-black) !important;
+  box-shadow: 0 1px 2px rgba(74, 58, 22, .08), 0 4px 10px -6px rgba(74, 58, 22, .25) !important;
+}
+html[data-theme="executive-gold"] .user-workspace-tabs > button b:not(#eg) { margin-left: 6px; padding: 0 7px; border-radius: 999px; background: rgba(28, 36, 33, .08) !important; color: inherit !important; font-size: 11px; }
+
+html[data-theme="executive-gold"] .user-management-view > .assignment-toolbar:not(#eg) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px !important;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .user-management-view > .assignment-toolbar > label { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
+html[data-theme="executive-gold"] .user-management-view > .assignment-toolbar > label > input { flex: 1 1 auto; width: auto !important; min-width: 0; }
+html[data-theme="executive-gold"] .user-management-view > .assignment-toolbar > select { flex: 0 0 200px; width: 200px !important; }
+html[data-theme="executive-gold"] .user-management-view > .assignment-toolbar > span { white-space: nowrap; }
+html[data-theme="executive-gold"] .user-management-view > .assignment-toolbar > span { font-size: 12.5px; font-weight: 600; color: var(--ws-ink-3); }
+
+/* Directory overview: heading collapses, counts become a strip */
+html[data-theme="executive-gold"] .user-directory-overview:not(#eg) {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0 !important;
+  overflow: hidden;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .user-directory-heading:not(#eg) {
+  padding: 12px 16px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: var(--ws-head-fill) !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] .user-directory-heading > div { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+html[data-theme="executive-gold"] .user-directory-heading :is(p, small):first-child { display: none; }
+html[data-theme="executive-gold"] .user-directory-heading h3,
+html[data-theme="executive-gold"] .user-directory-heading h2 { margin: 0; font-size: 15px !important; }
+html[data-theme="executive-gold"] .user-directory-heading :is(span, p):not(:first-child) { margin: 0; font-size: 12.5px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .user-directory-summary:not(#eg) { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 0 !important; padding: 0 !important; }
+html[data-theme="executive-gold"] .user-directory-summary > button { --tone: var(--psc-black); }
+html[data-theme="executive-gold"] .user-directory-summary > button:nth-child(2) { --tone: var(--psc-green); }
+html[data-theme="executive-gold"] .user-directory-summary > button:nth-child(3) { --tone: var(--psc-gold); }
+html[data-theme="executive-gold"] .user-directory-summary > button:nth-child(4) { --tone: #8a7f6a; }
+html[data-theme="executive-gold"] .user-directory-summary > button:not(#eg) {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: "num label" "num hint";
+  align-items: center;
+  column-gap: 12px;
+  min-height: 0 !important;
+  padding: 12px 16px 12px 20px !important;
+  border: 0 !important;
+  border-left: 1px solid var(--ws-hairline) !important;
+  border-bottom: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: left;
+}
+html[data-theme="executive-gold"] .user-directory-summary > button:first-child:not(#eg) { border-left: 0 !important; }
+html[data-theme="executive-gold"] .user-directory-summary > button:not(#eg)::before {
+  content: "" !important;
+  position: absolute;
+  inset: 12px auto 12px 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--tone) !important;
+}
+html[data-theme="executive-gold"] .user-directory-summary > button.selected:not(#eg) { background: var(--psc-gold-soft) !important; box-shadow: inset 0 -2px 0 var(--psc-gold) !important; }
+html[data-theme="executive-gold"] .user-directory-summary > button > :first-child { grid-area: label; font-size: 12.5px !important; font-weight: 650; letter-spacing: 0 !important; text-transform: none !important; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .user-directory-summary > button > strong { grid-area: num; font-size: 24px !important; font-variant-numeric: tabular-nums; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .user-directory-summary > button > small { grid-area: hint; font-size: 11.5px; color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] .user-directory-filters:not(#eg) { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; padding: 12px 16px !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .user-directory-filters label { flex: 1 1 220px; }
+html[data-theme="executive-gold"] .user-directory-filters label > span { font-size: 12px !important; font-weight: 650; letter-spacing: 0 !important; text-transform: none !important; color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] .user-directory-filters > div { font-size: 12.5px; color: var(--ws-ink-3); }
+
+/* Members ledger */
+html[data-theme="executive-gold"] .user-table:not(#eg) {
+  padding: 0 !important;
+  overflow-x: auto;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .user-table > :is(.user-table-head, article):not(#eg) {
+  grid-template-columns: minmax(230px, 2.2fr) minmax(150px, 1.4fr) minmax(140px, 1.3fr) 96px 84px 220px !important;
+  column-gap: 12px !important;
+}
+html[data-theme="executive-gold"] .user-table > .user-table-head:not(#eg) {
+  margin: 0 !important;
+  padding: 10px 16px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: var(--ws-head-fill) !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] .user-table > .user-table-head > span:not(#eg) {
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-size: 11.5px !important;
+  font-weight: 650 !important;
+  letter-spacing: .02em !important;
+  text-transform: none !important;
+  color: var(--ws-ink-3) !important;
+}
+html[data-theme="executive-gold"] .user-table > article:not(#eg) {
+  align-items: center;
+  margin: 0 !important;
+  padding: 10px 16px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html[data-theme="executive-gold"] .user-table > .user-table-head + article:not(#eg) { border-top: 0 !important; }
+html[data-theme="executive-gold"] .user-table > article:not(#eg):hover { background: var(--ws-row-hover) !important; box-shadow: inset 3px 0 0 var(--psc-gold) !important; }
+html[data-theme="executive-gold"] .user-table > article strong { font-size: 13px; font-weight: 600; }
+html[data-theme="executive-gold"] .user-table > article small { display: block; font-size: 12px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .managed-user:not(#eg) { display: flex; align-items: center; gap: 10px; min-width: 0; }
+html[data-theme="executive-gold"] .managed-user > span { min-width: 0; }
+html[data-theme="executive-gold"] .managed-user small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-theme="executive-gold"] .managed-user > b:not(#eg) {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #c77800 !important;
+  border-radius: 50% !important;
+  background: linear-gradient(180deg, #fff3da, #fde3b0) !important;
+  box-shadow: inset 0 1px 0 #ffffff !important;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .user-table > article > span { font-size: 12.5px; color: var(--psc-black); }
+html[data-theme="executive-gold"] .user-table b[class^="account-"]:not(#eg) { justify-self: start; padding: 2px 9px !important; border: 0 !important; border-radius: 999px !important; box-shadow: none !important; font-size: 11.5px !important; font-weight: 650; }
+html[data-theme="executive-gold"] .user-table b.account-active:not(#eg) { background: var(--psc-green-soft) !important; color: var(--psc-green) !important; }
+html[data-theme="executive-gold"] .user-table b:is(.account-inactive, .account-disabled, .account-locked):not(#eg) { background: #eceeed !important; color: #56635d !important; }
+html[data-theme="executive-gold"] .user-actions:not(#eg) { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+html[data-theme="executive-gold"] .user-actions > button:not(#eg) {
+  min-height: 30px;
+  padding: 4px 10px !important;
+  border: 1px solid #e3d6b6 !important;
+  border-radius: 9px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  font-size: 12px !important;
+  font-weight: 650;
+  white-space: nowrap;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .user-actions > button:not(#eg):hover { border-color: var(--psc-gold) !important; background: var(--psc-gold-soft) !important; }
+
+@media (max-width: 760px) {
+  html[data-theme="executive-gold"] .user-directory-summary:not(#eg) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html[data-theme="executive-gold"] .user-directory-summary > button:nth-child(3):not(#eg) { border-left: 0 !important; }
+  html[data-theme="executive-gold"] .user-directory-summary > button > small { display: none; }
+  html[data-theme="executive-gold"] .user-management-view > .assignment-toolbar:not(#eg) { flex-wrap: wrap; }
+  html[data-theme="executive-gold"] .user-table:not(#eg) { overflow: visible; }
+  html[data-theme="executive-gold"] .user-table > .user-table-head { display: none !important; }
+  html[data-theme="executive-gold"] .user-table > article:not(#eg) { grid-template-columns: minmax(0, 1fr) auto !important; row-gap: 6px; }
+  html[data-theme="executive-gold"] .user-table > article > .managed-user,
+  html[data-theme="executive-gold"] .user-table > article > .user-actions { grid-column: 1 / -1; }
+  html[data-theme="executive-gold"] .user-actions:not(#eg) { justify-content: flex-start; }
+}

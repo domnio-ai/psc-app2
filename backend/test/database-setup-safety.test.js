@@ -32,3 +32,9 @@ test('demo account seeding is opt-in and requires an operator-supplied password'
   assert.doesNotMatch(setup,/PSC@2026/)
   assert.match(setup,/if\(process\.env\.APP2_SEED_DEMO_ACCOUNTS==='true'\)\{[\s\S]*const users=/)
 });
+
+test('fresh production databases load the verified baseline SQL before creating the migration ledger',()=>{
+  assert.match(productionMigrate,/const \{ baselineSql, migrations \} = await loadProductionMigrationPlan\(\)/);
+  assert.match(productionMigrate,/await client\.query\(baselineSql\)/);
+  assert.match(productionMigrate,/CREATE TABLE \$\{migrationTable\}/);
+});

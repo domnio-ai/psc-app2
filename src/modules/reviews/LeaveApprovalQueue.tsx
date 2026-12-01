@@ -12,6 +12,8 @@ type Props = {
   onPendingCountChange: (count: number) => void;
 };
 
+const leaveDay=(value:unknown)=>{const d=new Date(String(value??""));return Number.isNaN(d.getTime())?String(value??""):d.toLocaleDateString("en-KE",{timeZone:"Africa/Nairobi",day:"numeric",month:"short",year:"numeric"})};
+
 export default function LeaveApprovalQueue({
   token,
   currentUserId,
@@ -121,7 +123,7 @@ export default function LeaveApprovalQueue({
               <div className="universal-leave-queue__detail">
                 <small>{row.leave_type_name || "Leave request"}{row.user_role ? ` · ${row.user_role}` : ""}{row.division ? ` · ${row.division}` : ""}</small>
                 <strong>{row.user_name || "Team member"}</strong>
-                <span>{row.start_date} → {row.end_date} · {row.working_days} working days</span>
+                <span>{leaveDay(row.start_date)} → {leaveDay(row.end_date)} · {row.working_days} working days</span>
                 <p>{row.reason || "No reason supplied."}</p>
                 <label>
                   Decision note

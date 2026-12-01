@@ -1489,3 +1489,262 @@ html[data-theme="executive-gold"] .meeting-status:is(.cancelled, .rejected):not(
   html[data-theme="executive-gold"] .meetings-table > article:not(#eg) { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; gap: 6px 12px; }
   html[data-theme="executive-gold"] .meetings-table > article > div:first-child { grid-column: 1 / -1; }
 }
+
+/* =============================================================================
+   Document Repository
+   A records register: a status strip, quiet control panels, and a ledger
+   whose columns fit the canvas with the record title leading each row.
+   ============================================================================= */
+html[data-theme="executive-gold"] .document-management-view:not(#eg) { display: flex; flex-direction: column; gap: 12px; }
+
+/* Status strip */
+html[data-theme="executive-gold"] .repository-summary:not(#eg) {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  overflow: hidden;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .repository-summary > button { --tone: var(--psc-black); }
+html[data-theme="executive-gold"] .repository-summary > button:nth-child(2) { --tone: var(--psc-green); }
+html[data-theme="executive-gold"] .repository-summary > button:nth-child(3) { --tone: var(--psc-gold); }
+html[data-theme="executive-gold"] .repository-summary > button:nth-child(4) { --tone: #b5651d; }
+html[data-theme="executive-gold"] .repository-summary > button:nth-child(5) { --tone: #8a7f6a; }
+html[data-theme="executive-gold"] .repository-summary > button:not(#eg) {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 0 !important;
+  padding: 12px 16px 12px 20px !important;
+  border: 0 !important;
+  border-left: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: left;
+}
+html[data-theme="executive-gold"] .repository-summary > button:first-child:not(#eg) { border-left: 0 !important; }
+html[data-theme="executive-gold"] .repository-summary > button:not(#eg)::before {
+  content: "" !important;
+  position: absolute;
+  inset: 12px auto 12px 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--tone) !important;
+}
+html[data-theme="executive-gold"] .repository-summary > button:not(#eg):hover { background: var(--ws-row-hover) !important; }
+html[data-theme="executive-gold"] .repository-summary > button.active:not(#eg) { background: var(--psc-gold-soft) !important; box-shadow: inset 0 -2px 0 var(--psc-gold) !important; }
+html[data-theme="executive-gold"] .repository-summary strong { font-size: 22px !important; font-weight: 750; font-variant-numeric: tabular-nums; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .repository-summary span { font-size: 12.5px !important; font-weight: 600; color: var(--ws-ink-3) !important; }
+
+/* Control panels share one surface style */
+html[data-theme="executive-gold"] :is(.repository-canonical-toolbar, .repository-administration-hub, .repository-library-tabs, .repository-smart-filters, .repository-advanced-search, .repository-governance-drawer, .repository-pagination):not(#eg) {
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] :is(.repository-canonical-toolbar, .repository-smart-filters):not(#eg) { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 14px !important; }
+html[data-theme="executive-gold"] .repository-canonical-search { flex: 1 1 360px; }
+html[data-theme="executive-gold"] .repository-canonical-toolbar > strong,
+html[data-theme="executive-gold"] .repository-result-count { margin-left: auto; font-size: 12.5px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] :is(.repository-administration-hub, .repository-governance-drawer) > summary:not(#eg) { padding: 12px 16px !important; border: 0 !important; background: none !important; cursor: pointer; }
+html[data-theme="executive-gold"] .repository-administration-hub > summary small,
+html[data-theme="executive-gold"] .repository-library-tabs-heading small { font-size: 11px !important; font-weight: 700; letter-spacing: .08em; color: var(--psc-green) !important; }
+html[data-theme="executive-gold"] .repository-library-tabs:not(#eg) { padding: 12px 14px !important; }
+html[data-theme="executive-gold"] .repository-library-tab-list:not(#eg) { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px !important; }
+html[data-theme="executive-gold"] .repository-library-tab-list > button:not(#eg) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+  padding: 6px 12px !important;
+  border: 1px solid var(--ws-hairline) !important;
+  border-radius: 10px !important;
+  background: #fbf7ee !important;
+  box-shadow: none !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+}
+html[data-theme="executive-gold"] .repository-library-tab-list > button.active:not(#eg) { border-color: var(--psc-gold) !important; background: var(--psc-gold-soft) !important; box-shadow: inset 0 -2px 0 var(--psc-gold) !important; }
+html[data-theme="executive-gold"] .repository-secondary-library-tabs:not(#eg) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding: 8px 0 0 !important;
+  border: 0 !important;
+  border-top: 1px dashed var(--frame-edge-strong) !important;
+  border-radius: 0 !important;
+  background: none !important;
+}
+html[data-theme="executive-gold"] .repository-secondary-library-tabs > span:first-child { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--psc-green); }
+html[data-theme="executive-gold"] .repository-secondary-library-tabs > button:not(#eg) { min-height: 30px; padding: 4px 12px !important; border-radius: 999px !important; font-size: 12.5px !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .repository-secondary-library-tabs > button.active:not(#eg) { border-color: var(--psc-black) !important; background: var(--psc-black) !important; color: #ffc35a !important; }
+html[data-theme="executive-gold"] .repository-reviewer-gap-summary:not(#eg) { margin-left: auto; padding: 3px 10px; border: 1px solid #f0cf96 !important; border-radius: 999px; background: var(--psc-gold-soft) !important; font-size: 12px; color: var(--psc-gold-text) !important; }
+html[data-theme="executive-gold"] .repository-advanced-search-toggle:not(#eg) { border: 0 !important; background: none !important; box-shadow: none !important; text-align: left; }
+html[data-theme="executive-gold"] .repository-pagination:not(#eg) { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px !important; }
+
+/* Records ledger */
+html[data-theme="executive-gold"] .document-table.repository-table:not(#eg) {
+  padding: 0 !important;
+  overflow-x: auto;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .repository-table > :is(.document-table-head, article):not(#eg) {
+  min-width: 940px;
+  width: auto !important;
+  grid-template-columns: minmax(240px, 2.3fr) minmax(150px, 1.25fr) 104px minmax(150px, 1.2fr) 228px !important;
+  column-gap: 14px !important;
+}
+html[data-theme="executive-gold"] .repository-table > .document-table-head:not(#eg) {
+  margin: 0 !important;
+  padding: 10px 16px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: var(--ws-head-fill) !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] .repository-table > .document-table-head > span:not(#eg) {
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-size: 11.5px !important;
+  font-weight: 650 !important;
+  letter-spacing: .02em !important;
+  text-transform: none !important;
+  color: var(--ws-ink-3) !important;
+}
+html[data-theme="executive-gold"] .repository-table > article:not(#eg) {
+  align-items: start;
+  margin: 0 !important;
+  padding: 14px 16px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html[data-theme="executive-gold"] .repository-table > .document-table-head + article:not(#eg) { border-top: 0 !important; }
+html[data-theme="executive-gold"] .repository-table > article:not(#eg):hover { background: var(--ws-row-hover) !important; box-shadow: inset 3px 0 0 var(--psc-gold) !important; }
+html[data-theme="executive-gold"] .repository-table .document-name > span:not(#eg) { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .repository-record-title-button:not(#eg) { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; text-align: left; }
+html[data-theme="executive-gold"] .repository-record-title-button strong { font-size: 13.5px; font-weight: 650; line-height: 1.35; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .repository-record-title-button:hover strong { color: var(--psc-gold-text) !important; text-decoration: underline; }
+html[data-theme="executive-gold"] .repository-table .document-name small { font-size: 12px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] :is(.repository-private-draft-badge, .repository-draft-signals > span):not(#eg) {
+  padding: 1px 8px !important;
+  border: 1px solid var(--ws-hairline) !important;
+  border-radius: 999px !important;
+  background: #f4f1ea !important;
+  box-shadow: none !important;
+  font-size: 10.5px !important;
+  font-weight: 650;
+  letter-spacing: .02em;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .repository-draft-signals > span:not(#eg) { border-color: #f0cf96 !important; background: var(--psc-gold-soft) !important; color: var(--psc-gold-text) !important; }
+html[data-theme="executive-gold"] .repository-row-meta { display: flex; gap: 8px; flex-wrap: wrap; font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .repository-source b { font-size: 12.5px; font-weight: 650; }
+html[data-theme="executive-gold"] .repository-source small { display: block; font-size: 12px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .doc-state:not(#eg) {
+  display: inline-block;
+  padding: 2px 10px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: #f4f1ea !important;
+  box-shadow: none !important;
+  font-size: 11.5px !important;
+  font-weight: 650;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .doc-state.published:not(#eg) { background: var(--psc-green-soft) !important; color: var(--psc-green) !important; }
+html[data-theme="executive-gold"] .doc-state:is(.under-review, .review, .pending):not(#eg) { background: var(--psc-gold-soft) !important; color: var(--psc-gold-text) !important; }
+html[data-theme="executive-gold"] .doc-state:is(.returned, .rejected):not(#eg) { background: var(--psc-red-soft) !important; color: var(--psc-red) !important; }
+html[data-theme="executive-gold"] .doc-state.archived:not(#eg) { background: #eceeed !important; color: #56635d !important; }
+html[data-theme="executive-gold"] .repository-state-stack small { display: block; margin-top: 4px; font-size: 11.5px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .repository-accountability strong { font-size: 13px; }
+html[data-theme="executive-gold"] .repository-accountability small { display: block; font-size: 12px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .repository-accountability details > summary:not(#eg) { display: inline-block; margin-top: 4px; padding: 1px 8px; border: 1px solid var(--ws-hairline); border-radius: 999px; background: #ffffff; font-size: 11px; cursor: pointer; }
+
+/* Row actions: Read and the record workspace lead; the rest are quiet links */
+html[data-theme="executive-gold"] .canonical-document-actions:not(#eg) {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  min-width: 0;
+  max-width: 100%;
+  gap: 6px !important;
+  justify-content: flex-end;
+  align-content: flex-start;
+}
+html[data-theme="executive-gold"] .canonical-document-actions > button:not(#eg) {
+  min-height: 30px;
+  padding: 4px 11px !important;
+  border-radius: 9px !important;
+  font-size: 12px !important;
+  font-weight: 650;
+  white-space: nowrap;
+}
+html[data-theme="executive-gold"] .canonical-document-actions > .repository-read-primary:not(#eg) {
+  border: 1px solid #0f5434 !important;
+  background: linear-gradient(180deg, #1f7f52, #176a43) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 4px 10px -6px rgba(23, 106, 67, .8) !important;
+  color: #ffffff !important;
+}
+html[data-theme="executive-gold"] .canonical-document-actions > .repository-action-secondary:not(#eg) {
+  border: 1px solid #e3d6b6 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .canonical-document-actions > :is(.repository-action-secondary:not(.repository-workspace-action)):not(#eg) {
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--ws-ink-3) !important;
+  padding: 4px 6px !important;
+}
+html[data-theme="executive-gold"] .canonical-document-actions > :is(.repository-action-secondary:not(.repository-workspace-action)):not(#eg):hover { color: var(--psc-gold-text) !important; text-decoration: underline; }
+html[data-theme="executive-gold"] .repository-more-actions > summary:not(#eg) { display: inline-flex; align-items: center; min-height: 30px; padding: 4px 8px; border-radius: 9px; font-size: 12px; font-weight: 650; color: var(--ws-ink-3); cursor: pointer; }
+
+@media (max-width: 760px) {
+  html[data-theme="executive-gold"] .repository-summary:not(#eg) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  html[data-theme="executive-gold"] .repository-summary > button:nth-child(odd):not(#eg) { border-left: 0 !important; }
+  html[data-theme="executive-gold"] .repository-summary > button:nth-child(n+3):not(#eg) { border-top: 1px solid var(--ws-hairline) !important; }
+  html[data-theme="executive-gold"] .repository-library-tab-list:not(#eg) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-theme="executive-gold"] .document-table.repository-table:not(#eg) { overflow: visible; }
+  html[data-theme="executive-gold"] .repository-table > .document-table-head { display: none !important; }
+  html[data-theme="executive-gold"] .repository-table > article:not(#eg) { min-width: 0; grid-template-columns: minmax(0, 1fr) auto !important; row-gap: 8px; }
+  html[data-theme="executive-gold"] .repository-table > article > :is(.document-name, .canonical-document-actions) { grid-column: 1 / -1; }
+  html[data-theme="executive-gold"] .canonical-document-actions:not(#eg) { justify-content: flex-start; }
+}
+
+/* Repository: tool bar on one row, pagination clears the top bar */
+html[data-theme="executive-gold"] .repository-canonical-toolbar:not(#eg) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 190px auto auto !important;
+  align-items: center;
+}
+html[data-theme="executive-gold"] .repository-canonical-toolbar > *:not(#eg) { width: auto !important; margin: 0 !important; }
+html[data-theme="executive-gold"] .repository-pagination:not(#eg) { top: var(--ws-topbar-clear) !important; z-index: 12 !important; }
+html[data-theme="executive-gold"] .canonical-document-actions > *:not(#eg) { flex: 0 0 auto; order: 0 !important; }
+@media (max-width: 760px) {
+  html[data-theme="executive-gold"] .repository-canonical-toolbar:not(#eg) { grid-template-columns: minmax(0, 1fr) auto !important; }
+  html[data-theme="executive-gold"] .repository-canonical-toolbar > label { grid-column: 1 / -1; }
+}
+
+/* Repository: the top bar keeps its title like every other screen */
+html[data-theme="executive-gold"] main:has(> .documents-active) > .topbar .title:not(#eg) { display: block !important; }

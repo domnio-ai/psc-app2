@@ -2322,3 +2322,121 @@ html[data-theme="executive-gold"] .audit-list > article > button:not(#eg):hover 
   html[data-theme="executive-gold"] .audit-list > article > div { grid-column: 1 / -1; }
   html[data-theme="executive-gold"] .audit-list > article > code { display: none; }
 }
+
+/* =============================================================================
+   Settings
+   Two framed forms: organisation defaults (administrator) and personal
+   preferences. White fields with hairline edges, toggles as ruled rows,
+   and a save action sized to its label at the foot of each form.
+   ============================================================================= */
+html[data-theme="executive-gold"] .settings-management-view:not(#eg) > * + * { margin-top: 12px; }
+html[data-theme="executive-gold"] .settings-tabs:not(#eg) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px !important;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 14px !important;
+  background: #f6efe0 !important;
+  box-shadow: inset 0 1px 2px rgba(74, 58, 22, .06) !important;
+}
+html[data-theme="executive-gold"] .settings-tabs > button:not(#eg) {
+  min-height: 32px;
+  padding: 5px 14px !important;
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--ws-ink-3) !important;
+}
+html[data-theme="executive-gold"] .settings-tabs > button.active:not(#eg) {
+  border-color: var(--card-edge) !important;
+  background: #ffffff !important;
+  color: var(--psc-black) !important;
+  box-shadow: 0 1px 2px rgba(74, 58, 22, .08), 0 4px 10px -6px rgba(74, 58, 22, .25) !important;
+}
+html[data-theme="executive-gold"] .settings-grid:not(#eg) { gap: 14px !important; align-items: start; }
+html[data-theme="executive-gold"] .settings-panel:not(#eg) {
+  padding: 18px 20px 20px !important;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .settings-panel > header:not(#eg) {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -2px 0 14px !important;
+  padding: 0 0 12px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--ws-hairline) !important;
+  background: none !important;
+}
+html[data-theme="executive-gold"] .settings-panel > header p { margin: 0 0 2px; font-size: 11px !important; font-weight: 700; letter-spacing: .08em !important; color: var(--psc-green) !important; }
+html[data-theme="executive-gold"] .settings-panel > header h3 { margin: 0; font-size: 16px !important; }
+html[data-theme="executive-gold"] .settings-panel > header > span:not(#eg) { padding: 2px 9px; border: 1px solid var(--ws-hairline); border-radius: 999px; background: #fbf7ee; font-size: 11.5px; color: var(--ws-ink-3) !important; }
+
+/* Fields (Settings and the Notice composer) */
+html[data-theme="executive-gold"] :is(.settings-panel, .notice-manage-grid) label:not(.setting-toggle) > span:first-child,
+html[data-theme="executive-gold"] :is(.settings-panel, .notice-manage-grid) :is(.form-pair label, label) > b { font-size: 12.5px !important; font-weight: 650 !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] :is(.settings-panel, .notice-manage-grid) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):not(#eg) {
+  border: 1px solid #e3d6b6 !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+  box-shadow: inset 0 1px 2px rgba(74, 58, 22, .05) !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] :is(.settings-panel, .notice-manage-grid) :is(input, select, textarea):not(#eg):focus { border-color: var(--psc-gold) !important; box-shadow: 0 0 0 3px rgba(230, 140, 0, .18) !important; }
+html[data-theme="executive-gold"] :is(.settings-panel, .notice-manage-grid) input[type="checkbox"] { accent-color: var(--psc-green); width: 16px; height: 16px; }
+
+/* Toggles as ruled rows */
+html[data-theme="executive-gold"] .setting-toggle:not(#eg) {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0 !important;
+  padding: 12px 2px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] .setting-toggle + .setting-toggle:not(#eg) { border-top: 1px solid var(--ws-hairline) !important; }
+html[data-theme="executive-gold"] .setting-toggle > input { margin-top: 2px; flex: 0 0 auto; }
+html[data-theme="executive-gold"] .setting-toggle strong { display: block; font-size: 13.5px; font-weight: 650; }
+html[data-theme="executive-gold"] .setting-toggle small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--ws-ink-3) !important; }
+
+/* Save: sized to its label, at the foot of the form */
+html[data-theme="executive-gold"] .settings-panel .settings-save:not(#eg) {
+  display: inline-flex;
+  justify-self: end;
+  align-self: flex-end;
+  width: auto !important;
+  min-width: 0 !important;
+  margin-top: 14px !important;
+  padding: 8px 18px !important;
+  border-radius: 11px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .settings-account:not(#eg) {
+  margin-top: 16px !important;
+  padding: 14px 0 0 !important;
+  border: 0 !important;
+  border-top: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] .settings-account h4 { margin: 0; font-size: 14px; }
+html[data-theme="executive-gold"] .settings-account p { margin: 4px 0 10px; font-size: 12.5px; color: var(--ws-ink-3); }

@@ -9140,6 +9140,7 @@ export default function App() {
                     return (
                       <button
                         key={label}
+                        data-nav={label.toLowerCase().replaceAll(" & ", "-").replaceAll(" ", "-")}
                         title={navigationDescriptions[label]}
                         data-tooltip={navigationDescriptions[label]}
                         aria-current={(active === "Dashboard" ? dashboardModule || "Dashboard" : active) === label ? "page" : undefined}
@@ -9163,6 +9164,7 @@ export default function App() {
                 <span className="nav-section-title" id="nav-self-service">Self Service</span>
                 <button
                   type="button"
+                  data-nav="leave"
                   title={navigationDescriptions.Leave}
                   data-tooltip={navigationDescriptions.Leave}
                   aria-current={active === "Leave" ? "page" : undefined}

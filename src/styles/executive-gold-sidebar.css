@@ -1,0 +1,98 @@
+/* =============================================================================
+   Executive Gold · royal navy sidebar and brighter page
+   A medium royal-navy panel with white menu text, bright gold labels and icons,
+   and the gold active pill; the page around it is a bright warm ivory.
+   ============================================================================= */
+
+/* ---------- Brighter page ---------- */
+html[data-theme="executive-gold"] {
+  --app-background: #fcfaf5;
+  --surface-page: #fcfaf5;
+  --eg-nav-top: #2c5291;
+  --eg-nav-bottom: #20427a;
+  --eg-nav-text: #ffffff;
+  --eg-nav-muted: #d5def0;
+  --eg-nav-gold: #ffd36b;
+  --eg-nav-line: rgba(255, 255, 255, .16);
+}
+html[data-theme="executive-gold"] .dashboard-shell,
+html[data-theme="executive-gold"] .dashboard-content {
+  background:
+    radial-gradient(60% 40% at 100% 0%, rgba(255, 211, 107, .12), transparent 70%),
+    radial-gradient(50% 40% at 0% 100%, rgba(44, 82, 145, .05), transparent 70%),
+    #fcfaf5 !important;
+  background-attachment: fixed !important;
+}
+html[data-theme="executive-gold"] .topbar {
+  background: rgba(255, 255, 255, .86) !important;
+  border-color: #ece3cf !important;
+}
+html[data-theme="executive-gold"] .header-search:not(#eg) { background: #ffffff !important; border-color: #e3d7bb !important; }
+
+/* ---------- Royal navy panel ---------- */
+html[data-theme="executive-gold"] .dashboard-shell > .sidebar {
+  border-color: #1f4078 !important;
+  background:
+    radial-gradient(120% 28% at 0% 0%, rgba(255, 211, 107, .20), transparent 70%),
+    linear-gradient(180deg, var(--eg-nav-top) 0%, var(--eg-nav-bottom) 100%) !important;
+  color: var(--eg-nav-text) !important;
+  box-shadow: 0 2px 4px rgba(18, 38, 74, .10), 0 24px 44px -22px rgba(18, 38, 74, .55) !important;
+  scrollbar-color: rgba(255, 255, 255, .3) transparent;
+}
+html[data-theme="executive-gold"] .sidebar::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .3); }
+
+/* The original theme colours sidebar labels through these variables; point them at the bright palette */
+html[data-theme="executive-gold"] .dashboard-shell > .sidebar {
+  --sidebar-text: var(--eg-nav-text);
+  --sidebar-muted: var(--eg-nav-gold);
+  --text-primary: var(--eg-nav-text);
+}
+
+/* Brand */
+html[data-theme="executive-gold"] .sidebar .brand { border-color: var(--eg-nav-line) !important; }
+html[data-theme="executive-gold"] .sidebar .brand strong,
+html[data-theme="executive-gold"] .sidebar .brand span:not(.psc-logo-float) { color: var(--eg-nav-text) !important; }
+html[data-theme="executive-gold"] .sidebar .brand small { color: var(--eg-nav-gold) !important; }
+html[data-theme="executive-gold"] .sidebar .sidebar-collapse:not(#eg) {
+  background: rgba(255, 255, 255, .12) !important;
+  border-color: rgba(255, 255, 255, .28) !important;
+  color: #ffffff !important;
+}
+
+/* Section labels and menu rows */
+html[data-theme="executive-gold"] .sidebar .nav-section-title { color: var(--eg-nav-gold) !important; opacity: 1; }
+html[data-theme="executive-gold"] .sidebar :is(nav button, .quick-access button):not(.active):not(#eg) {
+  color: var(--eg-nav-text) !important;
+  font-weight: 500 !important;
+}
+html[data-theme="executive-gold"] .sidebar :is(nav button, .quick-access button):not(.active):not(#eg):hover {
+  background: rgba(255, 255, 255, .12) !important;
+  border-color: rgba(255, 255, 255, .18) !important;
+}
+html[data-theme="executive-gold"] .sidebar :is(nav button, .quick-access button) .icon { color: var(--eg-nav-gold) !important; }
+html[data-theme="executive-gold"] .sidebar nav button:not(.active) .icon {
+  flex: 0 0 28px !important;
+  width: 28px !important;
+  height: 28px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .12);
+  transition: background-color .15s, color .15s;
+}
+html[data-theme="executive-gold"] .sidebar nav button .icon svg { width: 16px; height: 16px; }
+html[data-theme="executive-gold"] .sidebar nav button:not(.active):hover .icon { background: var(--eg-nav-gold); color: #1d2f52 !important; }
+html[data-theme="executive-gold"] .sidebar nav button.active .icon {
+  flex: 0 0 28px !important;
+  width: 28px !important;
+  height: 28px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, .45);
+  color: #2a2000 !important;
+}
+html[data-theme="executive-gold"] .sidebar nav button:not(.active) :is(b, .pulse-nav-badge) {
+  background: rgba(255, 255, 255, .16) !important;
+  color: var(--eg-nav-gold) !important;
+}
+
+/* Quick access */
+html[data-theme="executive-gold"] .sidebar .quick-access { border-color: rgba(255, 255, 255, .2) !important; background: rgba(255, 255, 255, .06) !important; }
+html[data-theme="executive-gold"] .sidebar .quick-access h3 { color: var(--eg-nav-gold) !important; border-color: var(--eg-nav-line) !important; }

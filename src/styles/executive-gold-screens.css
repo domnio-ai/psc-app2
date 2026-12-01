@@ -2580,3 +2580,178 @@ html[data-theme="executive-gold"] .leave-columns > form button:is([type="submit"
   color: var(--psc-black) !important;
   font-weight: 700 !important;
 }
+
+/* =============================================================================
+   Messages (Team Chat)
+   A compact header and count strip, then a tall two-pane chat: quiet
+   conversation list, white incoming and soft-gold outgoing messages.
+   ============================================================================= */
+html[data-theme="executive-gold"] .team-chat-command-centre:not(#eg) { margin-bottom: 12px !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .team-chat-command-centre:not(#eg) > * + * { margin-top: 12px; }
+html[data-theme="executive-gold"] .team-chat-command-head:not(#eg) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 18px !important;
+  border: 1px solid var(--card-edge) !important;
+  border-left-width: 1px !important;
+  border-radius: 18px !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .9) 0%, rgba(255, 255, 255, 0) 60%),
+    radial-gradient(60% 140% at 100% 0%, rgba(230, 140, 0, .10), transparent 60%),
+    #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .team-chat-command-head:not(#eg)::before,
+html[data-theme="executive-gold"] .team-chat-command-head:not(#eg)::after { content: none !important; }
+html[data-theme="executive-gold"] .team-chat-command-head small { font-size: 11px !important; font-weight: 700; letter-spacing: .08em !important; color: var(--psc-green) !important; }
+html[data-theme="executive-gold"] .team-chat-command-head h2 { margin: 2px 0; font-size: 22px !important; letter-spacing: -.02em; }
+html[data-theme="executive-gold"] .team-chat-command-head p { margin: 0; font-size: 13px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .collaboration-header-actions:not(#eg) { display: flex; gap: 6px; flex-wrap: wrap; }
+html[data-theme="executive-gold"] .collaboration-header-actions > button:not(#eg) { min-height: 32px; padding: 6px 12px !important; font-size: 12.5px !important; }
+
+html[data-theme="executive-gold"] .team-chat-kpis:not(#eg) {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  overflow: hidden;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .team-chat-kpis > button { --tone: var(--psc-black); }
+html[data-theme="executive-gold"] .team-chat-kpis > button:nth-child(2) { --tone: var(--psc-gold); }
+html[data-theme="executive-gold"] .team-chat-kpis > button:nth-child(3) { --tone: var(--psc-green); }
+html[data-theme="executive-gold"] .team-chat-kpis > button:not(#eg) {
+  position: relative;
+  display: grid !important;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: "num label" "num hint";
+  align-items: center;
+  column-gap: 12px;
+  min-height: 0 !important;
+  padding: 12px 16px 12px 20px !important;
+  overflow: hidden;
+  border: 0 !important;
+  border-left: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: left;
+}
+html[data-theme="executive-gold"] .team-chat-kpis > button:first-child:not(#eg) { border-left: 0 !important; }
+html[data-theme="executive-gold"] .team-chat-kpis > button:not(#eg)::before {
+  content: "" !important;
+  position: absolute;
+  inset: 12px auto 12px 0 !important;
+  width: 3px !important;
+  height: auto !important;
+  border-radius: 0 3px 3px 0 !important;
+  background: var(--tone) !important;
+}
+html[data-theme="executive-gold"] .team-chat-kpis > button:not(#eg)::after { content: none !important; display: none !important; }
+html[data-theme="executive-gold"] .team-chat-kpis > button > strong { grid-area: num; font-size: 24px !important; font-variant-numeric: tabular-nums; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .team-chat-kpis > button > span { grid-area: label; font-size: 13px !important; font-weight: 650; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .team-chat-kpis > button > small { grid-area: hint; font-size: 11.5px !important; color: var(--ws-ink-3) !important; }
+
+/* Two-pane chat */
+html[data-theme="executive-gold"] .messages-layout:not(#eg) {
+  height: max(460px, calc(100vh - 360px)) !important;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .messages-conversations:not(#eg) {
+  height: 100% !important;
+  border: 0 !important;
+  border-right: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: #fbf7ee !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] .messages-chatlist-header:not(#eg) { padding: 12px 14px !important; border: 0 !important; border-bottom: 1px solid var(--ws-hairline) !important; background: none !important; }
+html[data-theme="executive-gold"] .messages-new:not(#eg) { background: var(--gloss-gold) !important; border-color: #e0a316 !important; color: var(--psc-black) !important; box-shadow: var(--gloss-gold-edge) !important; }
+html[data-theme="executive-gold"] .messages-search:not(#eg) { padding: 10px 12px !important; border: 0 !important; background: none !important; }
+html[data-theme="executive-gold"] .messages-conversation-list > button:not(#eg) {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0 !important;
+  padding: 10px 14px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: left;
+}
+html[data-theme="executive-gold"] .messages-conversation-list > button:not(#eg):hover { background: rgba(255, 255, 255, .8) !important; }
+html[data-theme="executive-gold"] .messages-conversation-list > button.active:not(#eg) { background: #ffffff !important; box-shadow: inset 3px 0 0 var(--psc-gold) !important; }
+html[data-theme="executive-gold"] .messages-avatar:not(#eg) {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #c77800 !important;
+  border-radius: 50% !important;
+  background: linear-gradient(180deg, #fff3da, #fde3b0) !important;
+  font-size: 12px;
+  font-weight: 750;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .messages-conversation-copy strong { display: block; font-size: 13.5px; font-weight: 650; }
+html[data-theme="executive-gold"] .messages-conversation-copy small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .messages-conversation-meta time { font-size: 11.5px; color: var(--ws-ink-3); }
+
+html[data-theme="executive-gold"] .messages-thread:not(#eg) { height: 100% !important; min-height: 0; border: 0 !important; border-radius: 0 !important; background: #ffffff !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .messages-thread-header:not(#eg) { padding: 12px 16px !important; border: 0 !important; border-bottom: 1px solid var(--ws-hairline) !important; background: #ffffff !important; }
+html[data-theme="executive-gold"] .messages-thread-header strong { font-size: 15px; }
+html[data-theme="executive-gold"] .messages-thread-header span { margin-left: 8px; font-size: 12px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .messages-thread-tools > button:not(#eg) { min-height: 30px; padding: 4px 10px !important; font-size: 12px !important; background: #ffffff !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .messages-thread-scroll:not(#eg) {
+  background:
+    radial-gradient(circle at 1px 1px, rgba(154, 95, 0, .07) 1px, transparent 0) 0 0 / 18px 18px,
+    #fffdf8 !important;
+}
+html[data-theme="executive-gold"] .messages-system-event:not(#eg) { font-size: 11.5px; color: var(--ws-ink-3); }
+/* Bubbles: incoming white, outgoing soft gold */
+html[data-theme="executive-gold"] .messages-thread-scroll .messages-bubble:not(#eg) {
+  border: 1px solid var(--ws-hairline) !important;
+  border-radius: 14px 14px 14px 4px !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(74, 58, 22, .06) !important;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .messages-thread-scroll article.mine .messages-bubble:not(#eg) {
+  border-color: #f0d9ad !important;
+  border-radius: 14px 14px 4px 14px !important;
+  background: linear-gradient(180deg, #fff8ea, #fdeccb) !important;
+}
+html[data-theme="executive-gold"] .messages-send-button:not(#eg) {
+  min-width: 72px;
+  border: 1px solid #e0a316 !important;
+  background: var(--gloss-gold) !important;
+  box-shadow: var(--gloss-gold-edge) !important;
+  color: var(--psc-black) !important;
+  font-weight: 700;
+}
+html[data-theme="executive-gold"] .messages-send-button:disabled:not(#eg) { border: 1px dashed #d9c9a3 !important; background: #f7f0e1 !important; box-shadow: none !important; color: #8a7f6a !important; opacity: 1 !important; }
+html[data-theme="executive-gold"] .messages-send-button:empty::after { content: "Send"; }
+html[data-theme="executive-gold"] .messages-composer:not(#eg),
+html[data-theme="executive-gold"] .messages-thread > form:not(#eg) { padding: 10px 14px !important; border: 0 !important; border-top: 1px solid var(--ws-hairline) !important; background: #ffffff !important; }
+
+@media (max-width: 760px) {
+  html[data-theme="executive-gold"] .team-chat-kpis > button > small { display: none; }
+  html[data-theme="executive-gold"] .messages-layout:not(#eg) { height: auto !important; }
+}
+html[data-theme="executive-gold"] .team-chat-kpis > button:not(#eg) { column-gap: 12px !important; row-gap: 0 !important; }
+html[data-theme="executive-gold"] .team-chat-kpis > button > strong:not(#eg) { margin: 0 !important; line-height: 1.1; }

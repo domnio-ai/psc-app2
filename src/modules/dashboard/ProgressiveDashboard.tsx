@@ -180,6 +180,11 @@ export default function ProgressiveDashboard({
 
       <div className="psc-dash-layout">
 
+      <div className="psc-frame psc-frame-workspaces">
+      <header className="psc-frame-head">
+        <h2>Your workspaces</h2>
+        <small>Select a card to see its records</small>
+      </header>
       <section className="pulse-card-first-grid module-kpi-strip dashboard-task-command-kpis" aria-label="Dashboard work areas">
         {[
 
@@ -210,8 +215,13 @@ export default function ProgressiveDashboard({
           </button>;
         })}
       </section>
+      </div>
 
-      <aside className="psc-dash-aside" aria-label="Your priorities">
+      <aside className="psc-dash-aside psc-frame" aria-label="Your priorities">
+        <header className="psc-frame-head">
+          <h2>Priorities</h2>
+          <small>Today and what needs action</small>
+        </header>
         <section className="psc-attention" aria-labelledby="psc-attention-title">
           <header>
             <h2 id="psc-attention-title">Needs your attention</h2>

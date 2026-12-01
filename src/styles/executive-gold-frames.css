@@ -1,0 +1,106 @@
+/* =============================================================================
+   Executive Gold · frames and boundaries
+   The content area is one framed canvas; related content sits in labelled
+   frames; cards have a defined edge with an inner highlight.
+   ============================================================================= */
+html[data-theme="executive-gold"] {
+  --frame-edge: #e2d4b2;
+  --frame-edge-strong: #d6c294;
+  --frame-fill: rgba(255, 255, 255, .62);
+  --card-edge: #e6d9bb;
+  --card-inner: inset 0 0 0 1px rgba(255, 255, 255, .9);
+}
+
+/* ---------- Content canvas: one framed surface beside the sidebar ---------- */
+@media (min-width: 851px) {
+  html[data-theme="executive-gold"] .dashboard-content {
+    margin: 14px 14px 14px 18px;
+    padding: 22px 22px 32px !important;
+    border: 1px solid var(--frame-edge);
+    border-radius: 26px;
+    background:
+      radial-gradient(60% 30% at 100% 0%, rgba(255, 211, 107, .10), transparent 70%),
+      #fffdf9 !important;
+    box-shadow: inset 0 1px 0 #ffffff, 0 1px 2px rgba(74, 58, 22, .04);
+  }
+}
+
+/* ---------- Labelled frames ---------- */
+html[data-theme="executive-gold"] .psc-frame {
+  position: relative;
+  padding: 16px;
+  border: 1px solid var(--frame-edge);
+  border-radius: 22px;
+  background: var(--frame-fill);
+  box-shadow: inset 0 1px 0 #ffffff;
+}
+html[data-theme="executive-gold"] .psc-frame-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 4px 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px dashed var(--frame-edge-strong);
+}
+html[data-theme="executive-gold"] .psc-frame-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #1f4e79 !important;
+}
+html[data-theme="executive-gold"] .psc-frame-head small { font-size: 12px; color: #7b7262; }
+html[data-theme="executive-gold"] .psc-frame-workspaces .pulse-card-first-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)) !important;
+  gap: 14px !important;
+  margin: 0 !important;
+}
+html[data-theme="executive-gold"] .psc-dash-aside.psc-frame { gap: 12px; }
+html[data-theme="executive-gold"] .psc-dash-aside .psc-frame-head { margin-bottom: 2px; }
+
+/* KPI strips and lists inside workspaces sit in frames too */
+html[data-theme="executive-gold"] .module-kpi-strip:not(.pulse-card-first-grid) {
+  padding: 12px !important;
+  border: 1px solid var(--frame-edge) !important;
+  border-radius: 20px !important;
+  background: var(--frame-fill) !important;
+  box-shadow: inset 0 1px 0 #ffffff;
+}
+html[data-theme="executive-gold"] .assignment-list-view {
+  padding: 10px;
+  border: 1px solid var(--frame-edge);
+  border-radius: 20px;
+  background: var(--frame-fill);
+}
+
+/* ---------- Cards: defined edge with an inner highlight ---------- */
+html[data-theme="executive-gold"] :is(
+  .pulse-card-first-card, .psc-attention, .psc-today, .pulse-card-first-header,
+  .module-kpi-strip > button, .module-command-centre-head, .workspace-header,
+  .assignment-list-view > article, .dashboard-task-requests
+):not(#eg) {
+  border: 1px solid var(--card-edge) !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] :is(.pulse-card-first-card, .module-kpi-strip > button, .assignment-list-view > article):not(#eg):hover {
+  border-color: var(--frame-edge-strong) !important;
+  box-shadow: var(--card-inner), var(--eg-float-lift) !important;
+}
+
+/* ---------- Sidebar: boundaries between sections ---------- */
+html[data-theme="executive-gold"] .sidebar .nav-section + .nav-section {
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, .14);
+}
+html[data-theme="executive-gold"] .sidebar .quick-access { border-style: solid; }
+
+@media (max-width: 850px) {
+  html[data-theme="executive-gold"] .psc-frame { padding: 12px; border-radius: 18px; }
+}
+
+/* Priorities frame lines up with the workspaces frame */
+html[data-theme="executive-gold"] .psc-dash-aside.psc-frame { position: static; top: auto; align-self: start; }

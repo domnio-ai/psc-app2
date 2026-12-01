@@ -58,7 +58,7 @@ html[data-theme="executive-gold"] .research-control-hero > div:first-child {
    action bar, the portfolio snapshot uses the KPI rail language, and the
    portfolio list is one ledger.
    ============================================================================= */
-html[data-theme="executive-gold"] .research-control-centre:not(#eg) { display: flex; flex-direction: column; gap: 14px; }
+html[data-theme="executive-gold"] .research-control-centre:not(#eg) > * + * { margin-top: 14px; }
 html[data-theme="executive-gold"] .research-control-hero:not(#eg) {
   display: flex;
   align-items: center;
@@ -227,7 +227,7 @@ html[data-theme="executive-gold"] .research-list-open:not(#eg):hover { border-co
    A decision desk: the three decision counts lead, then each queue is a framed
    panel with a count badge and hairline rows.
    ============================================================================= */
-html[data-theme="executive-gold"] .reviews-workspace:not(#eg) { display: flex; flex-direction: column; gap: 14px; }
+html[data-theme="executive-gold"] .reviews-workspace:not(#eg) > * + * { margin-top: 14px; }
 html[data-theme="executive-gold"] .reviews-workspace-head:not(#eg) {
   display: block;
   padding: 0 !important;
@@ -395,7 +395,7 @@ html[data-theme="executive-gold"] .reviews-management-empty-strip small { font-s
    One header, a slim status bar, then a mail-style workspace: quiet folder
    rail, a readable message list and a roomy reading pane.
    ============================================================================= */
-html[data-theme="executive-gold"] .notification-management-view:not(#eg) { display: flex; flex-direction: column; gap: 14px; }
+html[data-theme="executive-gold"] .notification-management-view:not(#eg) > * + * { margin-top: 14px; }
 /* "My activity inbox" repeats the workspace header */
 html[data-theme="executive-gold"] .notification-management-view > .assignment-page-head {
   position: absolute !important;
@@ -781,8 +781,9 @@ html[data-theme="executive-gold"] :is(.notice-toolbar, .notice-records, .notice-
    A bulletin: each notice carries its importance on its top edge (red urgent,
    gold important, green information) and pinned notices show a gold pin.
    ============================================================================= */
-html[data-theme="executive-gold"] .notice-board-view:not(#eg) { display: flex; flex-direction: column; gap: 14px; }
-html[data-theme="executive-gold"] .notice-workspace:not(#eg) { display: flex; flex-direction: column; gap: 14px; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .notice-board-view:not(#eg) > * + * { margin-top: 14px; }
+html[data-theme="executive-gold"] .notice-workspace:not(#eg) > * + * { margin-top: 14px; }
+html[data-theme="executive-gold"] .notice-workspace:not(#eg) { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
 html[data-theme="executive-gold"] :is(.notice-workspace-tabs, .notice-view-toggle):not(#eg) {
   display: inline-flex;
   align-items: center;
@@ -1060,7 +1061,7 @@ html[data-theme="executive-gold"] {
   --cal-leave: #56635d;       --cal-leave-tint: #edf0ee;
   --cal-event: #7a5a1e;       --cal-event-tint: #f6efe0;
 }
-html[data-theme="executive-gold"] .calendar-planning-shell:not(#eg) { display: flex; flex-direction: column; gap: 14px; }
+html[data-theme="executive-gold"] .calendar-planning-shell:not(#eg) > * + * { margin-top: 14px; }
 
 /* Planning counts: one strip */
 html[data-theme="executive-gold"] .calendar-planning-summary:not(#eg) {
@@ -1325,15 +1326,12 @@ html[data-theme="executive-gold"] .calendar-upcoming-panel p { font-size: 12.5px
   html[data-theme="executive-gold"] .calendar-grid > button > :is(em, i, b):not(#eg) { display: none; }
 }
 
-/* The Notice Board section is only shown on its own screen */
-html[data-theme] .notice-board-view[hidden] { display: none !important; }
-
 /* =============================================================================
    Meetings
    A compact command header, the eight meeting counts as a quiet two-row
    board, and the register as a ledger.
    ============================================================================= */
-html[data-theme="executive-gold"] .meetings-workspace:not(#eg) { display: flex; flex-direction: column; gap: 14px; }
+html[data-theme="executive-gold"] .meetings-workspace:not(#eg) > * + * { margin-top: 14px; }
 html[data-theme="executive-gold"] .meetings-command-head:not(#eg) {
   display: flex;
   align-items: center;
@@ -1495,7 +1493,7 @@ html[data-theme="executive-gold"] .meeting-status:is(.cancelled, .rejected):not(
    A records register: a status strip, quiet control panels, and a ledger
    whose columns fit the canvas with the record title leading each row.
    ============================================================================= */
-html[data-theme="executive-gold"] .document-management-view:not(#eg) { display: flex; flex-direction: column; gap: 12px; }
+html[data-theme="executive-gold"] .document-management-view:not(#eg) > * + * { margin-top: 12px; }
 
 /* Status strip */
 html[data-theme="executive-gold"] .repository-summary:not(#eg) {
@@ -1767,7 +1765,7 @@ html[data-theme="executive-gold"] {
   --viz-axis: #e6dcc5;
   --viz-surface: #ffffff;
 }
-html[data-theme="executive-gold"] .institutional-reports-shell:not(#eg) { display: flex; flex-direction: column; gap: 14px; }
+html[data-theme="executive-gold"] .institutional-reports-shell:not(#eg) > * + * { margin-top: 14px; }
 html[data-theme="executive-gold"] .institutional-reports-shell > header:first-child {
   position: absolute !important;
   width: 1px; height: 1px;
@@ -1803,7 +1801,7 @@ html[data-theme="executive-gold"] .reports-intelligence-tabs > button.active:not
   color: var(--psc-black) !important;
   box-shadow: 0 1px 2px rgba(74, 58, 22, .08), 0 4px 10px -6px rgba(74, 58, 22, .25) !important;
 }
-html[data-theme="executive-gold"] .institutional-intelligence:not(#eg) { display: flex; flex-direction: column; gap: 14px; }
+html[data-theme="executive-gold"] .institutional-intelligence:not(#eg) > * + * { margin-top: 14px; }
 
 /* Panels share the card surface */
 html[data-theme="executive-gold"] :is(.institutional-filter, .graph-card, .institutional-gauge, .management-decision-brief, .institutional-pulse, .institutional-attention, .institutional-insight, .reports-advanced-analysis, .graph-first-kpis > *):not(#eg) {
@@ -1974,7 +1972,7 @@ html[data-theme="executive-gold"] .graph-first-kpis :is(article, button) :is(str
    A staff directory: segmented tabs, one status strip, filters in the tool
    bar and members as a ledger with initials, role and account state.
    ============================================================================= */
-html[data-theme="executive-gold"] .user-management-view:not(#eg) { display: flex; flex-direction: column; gap: 12px; }
+html[data-theme="executive-gold"] .user-management-view:not(#eg) > * + * { margin-top: 12px; }
 html[data-theme="executive-gold"] .user-workspace-tabs:not(#eg) {
   display: inline-flex;
   flex-wrap: wrap;
@@ -2190,7 +2188,7 @@ html[data-theme="executive-gold"] .user-actions > button:not(#eg):hover { border
    A read-only ledger: three counts in one strip, filters on one row, and
    events as hairline rows; security-sensitive events carry a red rail.
    ============================================================================= */
-html[data-theme="executive-gold"] .audit-management-view:not(#eg) { display: flex; flex-direction: column; gap: 12px; }
+html[data-theme="executive-gold"] .audit-management-view:not(#eg) > * + * { margin-top: 12px; }
 html[data-theme="executive-gold"] .audit-summary:not(#eg) {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;

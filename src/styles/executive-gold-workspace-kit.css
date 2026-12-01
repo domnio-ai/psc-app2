@@ -184,7 +184,7 @@ html[data-theme="executive-gold"] .command-action-list > article > button:not(#e
 /* =============================================================================
    Tasks
    ============================================================================= */
-html[data-theme="executive-gold"] .tasks-control-centre:not(#eg) { display: flex; flex-direction: column; gap: 14px; }
+html[data-theme="executive-gold"] .tasks-control-centre:not(#eg) > * + * { margin-top: 14px; }
 html[data-theme="executive-gold"] .tasks-primary-actions:not(#eg) {
   display: flex;
   align-items: center;
@@ -198,7 +198,8 @@ html[data-theme="executive-gold"] .tasks-primary-actions:not(#eg) {
 }
 html[data-theme="executive-gold"] .tasks-primary-actions small { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--psc-green) !important; }
 html[data-theme="executive-gold"] .tasks-primary-actions nav { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-html[data-theme="executive-gold"] .tasks-command-centre:not(#eg) { display: flex; flex-direction: column; gap: 14px; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .tasks-command-centre:not(#eg) > * + * { margin-top: 14px; }
+html[data-theme="executive-gold"] .tasks-command-centre:not(#eg) { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
 
 @media (max-width: 760px) {
   html[data-theme="executive-gold"] .workspace-header-row:not(#eg) { flex-direction: column; align-items: stretch; }

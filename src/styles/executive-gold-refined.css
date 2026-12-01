@@ -333,3 +333,102 @@ html[data-theme="executive-gold"] .assignment-row-actions { display: grid; grid-
 html[data-theme="executive-gold"] .assignment-row-actions > button:first-child { grid-column: 1 / -1; }
 html[data-theme="executive-gold"] .assignment-row-actions > button:not(#eg) { white-space: nowrap; padding: 6px 10px; font-size: 12.5px; }
 html[data-theme="executive-gold"] .assignment-row-actions > button:not(:first-child):not(#eg) { padding: 4px 8px; font-size: 12px; }
+
+/* =============================================================================
+   Floating layout: the sidebar, top bar and cards sit above the page on soft,
+   layered shadows instead of being glued to the edges.
+   ============================================================================= */
+html[data-theme="executive-gold"] {
+  --eg-float: 0 1px 1px rgba(74, 58, 22, .04), 0 6px 12px -6px rgba(74, 58, 22, .10), 0 22px 40px -22px rgba(74, 58, 22, .32);
+  --eg-float-lift: 0 2px 3px rgba(74, 58, 22, .05), 0 12px 22px -10px rgba(74, 58, 22, .16), 0 32px 52px -26px rgba(74, 58, 22, .42);
+  --eg-gap: 14px;
+}
+html[data-theme="executive-gold"] .dashboard-shell,
+html[data-theme="executive-gold"] .dashboard-content {
+  background:
+    radial-gradient(60% 40% at 100% 0%, rgba(242, 179, 24, .10), transparent 70%),
+    radial-gradient(50% 40% at 0% 100%, rgba(184, 137, 47, .08), transparent 70%),
+    var(--app-background) !important;
+  background-attachment: fixed !important;
+}
+
+/* Sidebar: an inset, rounded panel */
+@media (min-width: 851px) {
+  html[data-theme="executive-gold"] .dashboard-shell { grid-template-columns: 286px 1fr; }
+  html[data-theme="executive-gold"] .dashboard-shell > .sidebar {
+    top: var(--eg-gap) !important;
+    height: calc(100vh - var(--eg-gap) * 2) !important;
+    margin: var(--eg-gap) 0 var(--eg-gap) var(--eg-gap);
+    border: 1px solid var(--eg-line) !important;
+    border-radius: 24px !important;
+    box-shadow: var(--eg-float) !important;
+  }
+  html[data-theme="executive-gold"] .dashboard-shell.sidebar-collapsed { grid-template-columns: 106px minmax(0, 1fr) !important; }
+}
+
+/* Top bar: frosted glass hovering over the content */
+html[data-theme="executive-gold"] .topbar {
+  position: sticky;
+  top: var(--eg-gap);
+  z-index: 15;
+  margin: var(--eg-gap) var(--eg-gap) 0 calc(var(--eg-gap) + 4px);
+  border: 1px solid rgba(227, 212, 176, .9) !important;
+  border-radius: 20px !important;
+  background: rgba(255, 252, 244, .78) !important;
+  -webkit-backdrop-filter: saturate(170%) blur(14px);
+  backdrop-filter: saturate(170%) blur(14px);
+  box-shadow: var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .dashboard-content { padding: 22px var(--eg-gap) 36px calc(var(--eg-gap) + 4px); }
+
+/* Cards and panels float, and lift a little on hover */
+html[data-theme="executive-gold"] :is(
+  .pulse-card-first-header, .pulse-card-first-card, .pulse-card, .psc-attention, .psc-today,
+  .dashboard-task-requests, .workspace-header, .module-command-centre-head, .module-kpi-strip > button,
+  .panel, .card, .stat-card, .settings-panel, .settings-card, .notice-card, .notification-card,
+  .research-card, .document-card, .report-card, .workspace-card, .calendar-panel
+):not(#eg) {
+  border-color: rgba(227, 212, 176, .85) !important;
+  box-shadow: var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] :is(
+  .pulse-card-first-card, .pulse-card, .module-kpi-strip > button, .notice-card, .research-card, .document-card, .report-card
+):not(#eg) {
+  transition: transform .22s cubic-bezier(.2, .7, .2, 1), box-shadow .22s ease, border-color .22s ease;
+}
+html[data-theme="executive-gold"] :is(
+  .pulse-card-first-card, .pulse-card, .module-kpi-strip > button, .notice-card, .research-card, .document-card, .report-card
+):not(#eg):hover {
+  transform: translateY(-4px);
+  box-shadow: var(--eg-float-lift) !important;
+  border-color: #d9bf80 !important;
+}
+html[data-theme="executive-gold"] .pulse-card-first-header { border-radius: 22px !important; }
+html[data-theme="executive-gold"] :is(.pulse-card-first-card, .psc-attention, .psc-today) { border-radius: 20px !important; }
+html[data-theme="executive-gold"] .module-kpi-strip { gap: 12px !important; }
+html[data-theme="executive-gold"] .module-kpi-strip > button { border-radius: 16px !important; }
+
+/* List rows float as separate cards */
+html[data-theme="executive-gold"] .assignment-list-view > article {
+  margin: 0 0 10px;
+  border: 1px solid rgba(227, 212, 176, .85) !important;
+  border-radius: 16px !important;
+  background: var(--surface-primary) !important;
+  box-shadow: 0 1px 1px rgba(74, 58, 22, .03), 0 8px 18px -12px rgba(74, 58, 22, .26) !important;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+html[data-theme="executive-gold"] .assignment-list-view > article:hover { transform: translateY(-2px); box-shadow: var(--eg-float) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="executive-gold"] :is(.pulse-card-first-card, .pulse-card, .module-kpi-strip > button, .assignment-list-view > article, .notice-card, .research-card, .document-card, .report-card):hover { transform: none !important; }
+}
+@media (max-width: 850px) {
+  html[data-theme="executive-gold"] .topbar { margin: 8px 8px 0; top: 8px; border-radius: 16px !important; }
+  html[data-theme="executive-gold"] .dashboard-content { padding: 16px 8px 28px; }
+}
+
+/* Thin, warm scrollbars that match the floating panels */
+html[data-theme="executive-gold"] .sidebar { scrollbar-width: thin; scrollbar-color: #dcc68e transparent; }
+html[data-theme="executive-gold"] .sidebar::-webkit-scrollbar { width: 6px; }
+html[data-theme="executive-gold"] .sidebar::-webkit-scrollbar-thumb { background: #dcc68e; border-radius: 99px; }
+html[data-theme="executive-gold"] .sidebar::-webkit-scrollbar-track { background: transparent; }

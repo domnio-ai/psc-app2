@@ -268,7 +268,7 @@ export default function ProgressiveDashboard({
       </header>
       <div className="pulse-cards pulse-child-cards module-kpi-strip dashboard-task-subtree-kpis dashboard-drilldown-kpis">
         {visibleCounts?Object.entries(visibleCounts).map(([label,count])=>{
-          const state=count>0&&["Overdue","Past Due","Returned","Changes Requested","Urgent","Action Required"].includes(label)?"pulse-critical":count>0&&["Almost Due","My Reviews","Under Review","Unread","Important","Today","Ready to Publish"].includes(label)?"pulse-highlight":"";
+          const state=count>0&&["Overdue","Past Due","Returned","Changes Requested","Urgent","Action Required"].includes(label)?"pulse-critical":count>0&&["Almost Due","My Reviews","Under Review","Unread","Important","Today","Ready to Publish"].includes(label)?"pulse-highlight":count>0&&["Completed","Published","Approved","Available"].includes(label)?"pulse-positive":"";
           const openCard = () => {
             if (["Tasks", "Assignments", "Research Repository"].includes(module)) {
               const sourceRows = data.modules[module]?.rows || [];

@@ -10760,7 +10760,7 @@ export default function App() {
                 </Suspense>
               </>
             )}
-            <section className="notice-board-view">
+            <section className="notice-board-view" hidden={active !== "Notice Board"}>
               <div className="assignment-page-head">
                 <div>
                   <p>NOTICE BOARD</p>

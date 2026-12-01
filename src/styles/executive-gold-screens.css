@@ -1324,3 +1324,168 @@ html[data-theme="executive-gold"] .calendar-upcoming-panel p { font-size: 12.5px
   html[data-theme="executive-gold"] .calendar-grid > button > span:first-child:not(#eg) { flex: 0 0 100%; width: 22px; }
   html[data-theme="executive-gold"] .calendar-grid > button > :is(em, i, b):not(#eg) { display: none; }
 }
+
+/* The Notice Board section is only shown on its own screen */
+html[data-theme] .notice-board-view[hidden] { display: none !important; }
+
+/* =============================================================================
+   Meetings
+   A compact command header, the eight meeting counts as a quiet two-row
+   board, and the register as a ledger.
+   ============================================================================= */
+html[data-theme="executive-gold"] .meetings-workspace:not(#eg) { display: flex; flex-direction: column; gap: 14px; }
+html[data-theme="executive-gold"] .meetings-command-head:not(#eg) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 18px !important;
+  border-radius: 18px !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .9) 0%, rgba(255, 255, 255, 0) 60%),
+    radial-gradient(60% 140% at 100% 0%, rgba(230, 140, 0, .10), transparent 60%),
+    #ffffff !important;
+}
+html[data-theme="executive-gold"] .meetings-command-head > div:first-child { max-width: 520px; }
+html[data-theme="executive-gold"] .meetings-command-head small { font-size: 11px !important; font-weight: 700; letter-spacing: .08em !important; color: var(--psc-green) !important; }
+html[data-theme="executive-gold"] .meetings-command-head h3 { margin: 2px 0 2px; font-size: 22px !important; line-height: 1.2; letter-spacing: -.02em; white-space: nowrap; }
+html[data-theme="executive-gold"] .meetings-command-head p { margin: 0; font-size: 13px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .meetings-command-actions:not(#eg) { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+html[data-theme="executive-gold"] .meetings-command-actions > button:not(#eg) { min-height: 32px; padding: 6px 12px !important; font-size: 12.5px !important; }
+/* Back, Dashboard and Close are navigation: keep them quiet and grouped */
+html[data-theme="executive-gold"] .meetings-command-actions > button:nth-child(-n + 3):not(#eg) {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ws-ink-3) !important;
+}
+html[data-theme="executive-gold"] .meetings-command-actions > button:nth-child(-n + 3):not(#eg):hover { background: #f6efe0 !important; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .meetings-command-actions > button:nth-child(3):not(#eg) { margin-right: 6px; border-right: 1px solid var(--ws-hairline) !important; border-radius: 9px 0 0 9px !important; }
+
+/* Meeting counts */
+html[data-theme="executive-gold"] .meetings-command-kpis:not(#eg) { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 10px !important; }
+html[data-theme="executive-gold"] .meetings-command-kpis > button:not(#eg) {
+  display: grid !important;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: "num title" "num hint";
+  align-items: center;
+  column-gap: 12px;
+  min-height: 0 !important;
+  padding: 12px 14px 12px 18px !important;
+  text-align: left;
+}
+html[data-theme="executive-gold"] .meetings-command-kpis > button > strong { grid-area: num; font-size: 26px !important; }
+html[data-theme="executive-gold"] .meetings-command-kpis > button > span { grid-area: title; font-size: 13px !important; font-weight: 650 !important; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .meetings-command-kpis > button > small:not(#eg) {
+  grid-area: hint;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  line-height: 1.35;
+  color: var(--ws-ink-3) !important;
+}
+
+/* Register */
+html[data-theme="executive-gold"] .meetings-list-panel:not(#eg) {
+  padding: 0 !important;
+  overflow: hidden;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .meetings-section-head:not(#eg) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--ws-hairline) !important;
+  background: var(--ws-head-fill) !important;
+}
+html[data-theme="executive-gold"] .meetings-section-head > div { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+html[data-theme="executive-gold"] .meetings-section-head h3 { margin: 0; font-size: 15px !important; }
+html[data-theme="executive-gold"] .meetings-section-head span { font-size: 12.5px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .meetings-section-head > button:not(#eg) { min-height: 30px; padding: 4px 12px !important; font-size: 12.5px !important; background: #ffffff !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .meetings-register-tools:not(#eg) { display: flex; align-items: center; gap: 8px; padding: 12px 16px !important; border: 0 !important; border-bottom: 1px solid var(--ws-hairline) !important; background: #ffffff !important; }
+html[data-theme="executive-gold"] .meetings-search:not(#eg) { flex: 1; }
+html[data-theme="executive-gold"] .meetings-filter-state:not(#eg) { padding: 4px 10px !important; border: 1px solid var(--ws-hairline) !important; border-radius: 999px !important; background: #fbf7ee !important; box-shadow: none !important; font-size: 12px; color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] .meetings-table:not(#eg) { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .meetings-table-head:not(#eg) {
+  margin: 0 !important;
+  padding: 10px 16px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: var(--ws-head-fill) !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] .meetings-table-head > span:not(#eg) {
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-size: 11.5px !important;
+  font-weight: 650 !important;
+  letter-spacing: .02em !important;
+  text-transform: none !important;
+  color: var(--ws-ink-3) !important;
+}
+html[data-theme="executive-gold"] .meetings-table > article:not(#eg) {
+  margin: 0 !important;
+  padding: 12px 16px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html[data-theme="executive-gold"] .meetings-table-head + article:not(#eg) { border-top: 0 !important; }
+html[data-theme="executive-gold"] .meetings-table > article:not(#eg):hover { background: var(--ws-row-hover) !important; box-shadow: inset 3px 0 0 var(--psc-gold) !important; }
+html[data-theme="executive-gold"] .meetings-table > article strong { font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+html[data-theme="executive-gold"] .meetings-table > article small { font-size: 12px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .meetings-table > article > button:not(#eg) {
+  justify-self: end;
+  min-height: 30px;
+  padding: 5px 14px !important;
+  border: 1px solid #e3d6b6 !important;
+  border-radius: 9px !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(74, 58, 22, .08) !important;
+  font-size: 12.5px !important;
+  font-weight: 650;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .meetings-table > article > button:not(#eg):hover { border-color: var(--psc-gold) !important; background: var(--psc-gold-soft) !important; }
+html[data-theme="executive-gold"] .meeting-status:not(#eg) {
+  display: inline-block;
+  padding: 2px 9px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: #f4f1ea !important;
+  box-shadow: none !important;
+  font-size: 11.5px !important;
+  font-weight: 650;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .meeting-status:is(.scheduled, .approved):not(#eg) { background: var(--psc-gold-soft) !important; color: var(--psc-gold-text) !important; }
+html[data-theme="executive-gold"] .meeting-status:is(.completed, .minutes-approved):not(#eg) { background: var(--psc-green-soft) !important; color: var(--psc-green) !important; }
+html[data-theme="executive-gold"] .meeting-status:is(.cancelled, .rejected):not(#eg) { background: var(--psc-red-soft) !important; color: var(--psc-red) !important; }
+
+@media (max-width: 1100px) {
+  html[data-theme="executive-gold"] .meetings-command-kpis:not(#eg) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+@media (max-width: 760px) {
+  html[data-theme="executive-gold"] .meetings-command-head h3 { white-space: normal; }
+  html[data-theme="executive-gold"] .meetings-command-actions:not(#eg) { justify-content: flex-start; }
+  html[data-theme="executive-gold"] .meetings-command-kpis > button > small { display: none; }
+  html[data-theme="executive-gold"] .meetings-register-tools:not(#eg) { flex-wrap: wrap; }
+  html[data-theme="executive-gold"] .meetings-search:not(#eg) { flex: 1 1 100%; }
+  html[data-theme="executive-gold"] .meetings-table-head { display: none !important; }
+  html[data-theme="executive-gold"] .meetings-table > article:not(#eg) { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; gap: 6px 12px; }
+  html[data-theme="executive-gold"] .meetings-table > article > div:first-child { grid-column: 1 / -1; }
+}

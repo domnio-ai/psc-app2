@@ -47,19 +47,21 @@ html[data-theme="executive-gold"] {
   --tone-violet: var(--psc-gold-text);  --tone-violet-tint: var(--psc-gold-soft);
   --tone-red: var(--psc-red);           --tone-red-tint: var(--psc-red-soft);
 
-  /* PSC Green sidebar */
-  --eg-nav-top: #1f7f52;
-  --eg-nav-bottom: #145c3a;
-  --eg-nav-gold: #ffc35a;
+  /* Black-and-forest-green sidebar */
+  --psc-forest: #1b4733;
+  --eg-nav-top: #1c2421;
+  --eg-nav-bottom: #1b4733;
+  --eg-nav-gold: #f5b544;
 }
 
-/* ---------- PSC Green sidebar ---------- */
+/* ---------- Sidebar: PSC Black flowing into deep forest green ---------- */
 html[data-theme="executive-gold"] .dashboard-shell > .sidebar {
-  border-color: #145c3a !important;
+  border-color: #16201c !important;
   background:
-    linear-gradient(118deg, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, .05) 26%, rgba(255, 255, 255, 0) 27%),
-    radial-gradient(120% 28% at 0% 0%, rgba(230, 140, 0, .28), transparent 70%),
-    linear-gradient(180deg, #208556 0%, #187048 55%, #145c3a 100%) !important;
+    linear-gradient(118deg, rgba(255, 255, 255, .10) 0%, rgba(255, 255, 255, .03) 26%, rgba(255, 255, 255, 0) 27%),
+    radial-gradient(120% 24% at 0% 0%, rgba(230, 140, 0, .20), transparent 70%),
+    radial-gradient(140% 40% at 50% 100%, rgba(23, 106, 67, .55), transparent 70%),
+    linear-gradient(180deg, #1c2421 0%, #1c2a24 45%, #1b3a2b 75%, #1b4733 100%) !important;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, .32),
     inset 1px 0 0 rgba(255, 255, 255, .12),
@@ -94,3 +96,15 @@ html[data-theme="executive-gold"] :is(.danger, .reject):not(#eg):hover:not(:disa
 html[data-theme="executive-gold"] .module-kpi-strip > .kpi-red:not(.pulse-card-first-card) strong { color: var(--psc-red) !important; }
 html[data-theme="executive-gold"] :is(input, textarea, select):focus { border-color: var(--psc-gold) !important; box-shadow: 0 0 0 3px rgba(230, 140, 0, .2) !important; }
 html[data-theme="executive-gold"] :focus-visible { outline-color: var(--psc-gold) !important; }
+
+/* Green accents inside the black-and-green sidebar */
+html[data-theme="executive-gold"] .sidebar nav button:not(.active) .icon {
+  background-image: linear-gradient(180deg, rgba(46, 140, 94, .45), rgba(23, 106, 67, .30)) !important;
+  color: #f5b544 !important;
+}
+html[data-theme="executive-gold"] .sidebar :is(nav button, .quick-access button):not(.active):not(#eg):hover {
+  background: rgba(23, 106, 67, .35) !important;
+  border-color: rgba(120, 200, 160, .25) !important;
+}
+html[data-theme="executive-gold"] .sidebar .nav-section + .nav-section { border-top-color: rgba(255, 255, 255, .10); }
+html[data-theme="executive-gold"] .sidebar .brand::after { content: none; }

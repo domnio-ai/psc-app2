@@ -378,7 +378,7 @@ test('settings self-heal a missing system row and the client safely normalizes r
 test('PSC Slate is an additive persisted theme scoped away from existing themes',()=>{
   assert.match(app,/"PSC Slate"/)
   assert.match(themePreferences,/\| "PSC Slate"/)
-  assert.match(backend,/z\.enum\(\['Dark','Light','System','Gold Grey','Navy Blue','PSC Slate','Low-Contrast Navy','Executive Gold','Sage Ivory','PSC Gold'\]\)/)
+  assert.match(backend,/z\.enum\(\['Dark','Light','System','Gold Grey','Navy Blue','PSC Slate','Low-Contrast Navy','Executive Gold','Sage Ivory'\]\)/)
   assert.match(schema,/theme_mode IN\('Dark','Light','System','Gold Grey','Navy Blue','PSC Slate','Low-Contrast Navy','Executive Gold','Sage Ivory'\)/)
   assert.match(pscSlateTheme,/html\[data-theme="psc-slate"\]/)
   assert.doesNotMatch(pscSlateTheme,/html\[data-theme="(?:light|dark|navy-blue|gold-grey)"\]/)
@@ -394,7 +394,7 @@ test('Low-Contrast Navy is selectable, non-default, gradient-free and isolated',
   assert.match(lowContrastNavyTheme,/--app-background:#111927/)
   assert.match(lowContrastNavyTheme,/--surface-primary:#182234/)
   assert.match(lowContrastNavyTheme,/--sidebar-background:#101925/)
-  assert.match(themePreferences,/themeMode: "PSC Gold"/)
+  assert.match(themePreferences,/themeMode: "Executive Gold"/)
   assert.doesNotMatch(app,/themeMode: "Low-Contrast Navy"/)
 })
 

@@ -106,5 +106,6 @@
 @import "./styles/app2-executive-components.css";
 @import "./styles/app2-primitives.css";
 
-/* PSC Gold is the default identity and loads last. */
-@import "./styles/psc-gold-theme.css";
+
+/* Executive Gold refinements: layout fixes and polish in the theme's own palette. */
+@import "./styles/executive-gold-refined.css";

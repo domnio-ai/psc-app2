@@ -293,7 +293,7 @@ const defaultPreferences: PreferenceForm = {
   importantEmailNotifications: true,
   deadlineReminders: true,
   compactLayout: false,
-  themeMode: "PSC Gold",
+  themeMode: "Executive Gold",
   accentColor: "Gold",
 };
 
@@ -2407,7 +2407,7 @@ export default function App() {
             important_email_notifications: true,
             deadline_reminders: true,
             compact_layout: false,
-            theme_mode: "PSC Gold" as const,
+            theme_mode: "Executive Gold" as const,
             accent_color: "Gold" as const,
           };
           setSettingsData({ ...result, system, preferences });
@@ -2428,7 +2428,7 @@ export default function App() {
             importantEmailNotifications: preferences.important_email_notifications ?? true,
             deadlineReminders: preferences.deadline_reminders ?? true,
             compactLayout: preferences.compact_layout,
-            themeMode: preferences.theme_mode || "PSC Gold",
+            themeMode: preferences.theme_mode || "Executive Gold",
             accentColor: preferences.accent_color || "Gold",
           };
 
@@ -9253,8 +9253,8 @@ export default function App() {
                 <h1>Good {now.getHours() < 12 ? "morning" : now.getHours() < 17 ? "afternoon" : "evening"}, {user.name.split(" ")[0]}</h1>
                 <p>{now.toLocaleDateString("en-KE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · {user.role}</p>
               </> : <>
-                <h1>RESEARCH DEPARTMENT</h1>
-                <p>ASSIGNMENT & KNOWLEDGE MANAGEMENT SYSTEM</p>
+                <h1>{currentWorkspace.title}</h1>
+                <p>Research Department · Public Service Commission</p>
               </>}
             </div>
             <div className="header-actions">
@@ -9811,7 +9811,7 @@ export default function App() {
                       <h4>Colour theme</h4>
                       <div className="theme-options">
                         {(
-                          ["PSC Gold", "Dark", "Light", "System", "Gold Grey", "Navy Blue", "PSC Slate", "Low-Contrast Navy", "Executive Gold", "Sage Ivory"] as const
+                          ["Dark", "Light", "System", "Gold Grey", "Navy Blue", "PSC Slate", "Low-Contrast Navy", "Executive Gold", "Sage Ivory"] as const
                         ).map((theme) => (
                           <button
                             type="button"
@@ -9828,9 +9828,7 @@ export default function App() {
                             />
                             <strong>{theme === "Executive Gold" ? "PSC Executive" : theme}</strong>
                             <small>
-                              {theme === "PSC Gold"
-                                ? "APP2 default: PSC gold on charcoal with warm paper surfaces"
-                                : theme === "Navy Blue"
+                              {theme === "Navy Blue"
                                 ? "Low-contrast, eye-friendly navy"
                                 : theme === "Low-Contrast Navy"
                                   ? "Restrained dark institutional workspace"

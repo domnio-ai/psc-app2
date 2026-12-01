@@ -1825,7 +1825,7 @@ export type SettingsResponse = {
     important_email_notifications: boolean;
     deadline_reminders: boolean;
     compact_layout: boolean;
-    theme_mode: "Dark" | "Light" | "System" | "Gold Grey" | "Navy Blue" | "PSC Slate" | "Low-Contrast Navy" | "Executive Gold" | "Sage Ivory" | "PSC Gold";
+    theme_mode: "Dark" | "Light" | "System" | "Gold Grey" | "Navy Blue" | "PSC Slate" | "Low-Contrast Navy" | "Executive Gold" | "Sage Ivory";
     accent_color: "Gold" | "Blue" | "Green";
     updated_at?: string;
   };
@@ -4387,7 +4387,7 @@ export const api = {
       importantEmailNotifications: boolean;
       deadlineReminders: boolean;
       compactLayout: boolean;
-      themeMode: "Dark" | "Light" | "System" | "Gold Grey" | "Navy Blue" | "PSC Slate" | "Low-Contrast Navy" | "Executive Gold" | "Sage Ivory" | "PSC Gold";
+      themeMode: "Dark" | "Light" | "System" | "Gold Grey" | "Navy Blue" | "PSC Slate" | "Low-Contrast Navy" | "Executive Gold" | "Sage Ivory";
       accentColor: "Gold" | "Blue" | "Green";
     },
   ) =>

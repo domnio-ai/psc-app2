@@ -10,7 +10,6 @@ await db.query(await fs.readFile(new URL('../migrations/20261125_02_notice_audie
 await db.query(await fs.readFile(new URL('../migrations/20261125_03_meeting_action_task_links.sql',import.meta.url),'utf8'))
 await db.query(await fs.readFile(new URL('../migrations/20261125_04_public_holiday_calendar.sql',import.meta.url),'utf8'))
 await db.query(await fs.readFile(new URL('../migrations/20261121_01_auth_rate_limit_buckets.sql',import.meta.url),'utf8'))
-await db.query(await fs.readFile(new URL('../migrations/20261201_01_psc_gold_theme.sql',import.meta.url),'utf8'))
 if(process.env.APP2_SEED_DEMO_ACCOUNTS==='true'){
   const demoPassword=String(process.env.APP2_DEMO_PASSWORD||'')
   if(demoPassword.length<16)throw new Error('APP2_DEMO_PASSWORD must contain at least 16 characters when demo-account seeding is explicitly enabled.')

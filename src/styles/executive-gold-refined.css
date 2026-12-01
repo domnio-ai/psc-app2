@@ -1,0 +1,335 @@
+/* =============================================================================
+   Executive Gold · refinements
+   Polishes the default APP2 theme without changing its palette: every colour
+   comes from executive-gold-theme.css variables. Gold is the single accent;
+   red is reserved for overdue or failed states. Loads last and applies only
+   while Executive Gold is the active theme.
+   Selectors use :not(#eg) where they must outrank app2-button-system.css.
+   ============================================================================= */
+
+html[data-theme="executive-gold"] {
+  --eg-gold: #b8892f;
+  --eg-gold-bright: #ffc21a;
+  --eg-gold-pill: linear-gradient(110deg, #ffd65a, #f2b318);
+  --eg-gold-soft: #f8efd8;
+  --eg-line: #e3d4b0;
+  --eg-shadow: 0 1px 2px rgba(74, 58, 22, .06), 0 8px 22px -14px rgba(74, 58, 22, .28);
+  --eg-shadow-lift: 0 2px 4px rgba(74, 58, 22, .06), 0 16px 30px -16px rgba(74, 58, 22, .38);
+  --eg-radius: 16px;
+}
+
+/* ---------- Skip links: hidden until a keyboard user focuses them ---------- */
+html[data-theme="executive-gold"] :is(.skip-to-main, .pulse-skip-link) {
+  position: absolute !important;
+  left: 12px; top: 8px;
+  z-index: 100;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--text-primary);
+  color: #fff !important;
+  transform: translateY(-160%);
+  transition: transform .15s;
+}
+html[data-theme="executive-gold"] :is(.skip-to-main, .pulse-skip-link):focus { transform: none; }
+
+/* ---------- Floating logo card ---------- */
+@keyframes eg-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+html[data-theme="executive-gold"] .psc-logo-float {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 13px;
+  border: 1px solid var(--eg-line);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 16px 32px -16px rgba(120, 88, 24, .55), 0 3px 8px rgba(74, 58, 22, .08);
+  animation: eg-float 6s ease-in-out infinite;
+}
+html[data-theme="executive-gold"] .psc-logo-float img {
+  display: block;
+  width: auto !important;
+  height: 42px !important;
+  max-width: none;
+  object-fit: contain;
+  filter: none !important;
+}
+html[data-theme="executive-gold"] .psc-logo-float img + img { padding-left: 12px; border-left: 1px solid #efe4c9; }
+@media (prefers-reduced-motion: reduce) { html[data-theme="executive-gold"] .psc-logo-float { animation: none; } }
+
+/* ---------- Sidebar ---------- */
+/* The sidebar is a flex column: sections keep their natural height and the sidebar scrolls instead. */
+html[data-theme="executive-gold"] .sidebar > * { flex-shrink: 0; }
+html[data-theme="executive-gold"] .sidebar .brand {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 0 !important;
+  height: auto;
+  padding: 20px 10px 16px;
+  border-bottom: 1px solid var(--eg-line);
+}
+html[data-theme="executive-gold"] .sidebar .brand > div { display: block; position: static; width: auto; }
+html[data-theme="executive-gold"] .sidebar .brand strong { display: block; font-size: 13.5px; letter-spacing: .03em; line-height: 1.25; }
+html[data-theme="executive-gold"] .sidebar .brand span:not(.psc-logo-float) { display: block; margin-top: 2px; font-size: 11px; letter-spacing: .2em; }
+html[data-theme="executive-gold"] .sidebar .brand small { display: block; margin-top: 6px; font-size: 10.5px; letter-spacing: .12em; font-weight: 700; color: var(--accent-primary) !important; }
+html[data-theme="executive-gold"] .sidebar .sidebar-collapse:not(#eg) {
+  position: absolute;
+  top: 20px; right: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px; height: 28px;
+  padding: 0;
+  border-radius: 999px !important;
+  border: 1px solid var(--eg-line) !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+
+/* Menu: quiet rows instead of a box around every item; the active item keeps the gold pill */
+html[data-theme="executive-gold"] .sidebar .nav-section-title {
+  display: block;
+  margin: 16px 10px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+html[data-theme="executive-gold"] .sidebar :is(nav button, .quick-access button):not(#eg) {
+  gap: 11px;
+  margin: 1px 0;
+  padding: 8px 11px;
+  border: 1px solid transparent !important;
+  border-radius: 11px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 13.5px;
+  font-weight: 500 !important;
+  transition: background-color .15s, border-color .15s;
+}
+html[data-theme="executive-gold"] .sidebar :is(nav button, .quick-access button) .icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 20px;
+  width: 20px;
+  color: var(--accent-primary) !important;
+}
+html[data-theme="executive-gold"] .sidebar :is(nav button, .quick-access button):not(#eg):hover {
+  background: var(--interaction-hover-bg) !important;
+  border-color: var(--interaction-hover-border) !important;
+}
+html[data-theme="executive-gold"] .sidebar nav button.active:not(#eg) {
+  background: var(--eg-gold-pill) !important;
+  border-color: #e6a915 !important;
+  color: #2a2000 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 8px 18px -10px rgba(214, 150, 0, .85) !important;
+}
+html[data-theme="executive-gold"] .sidebar nav button.active .icon { color: #2a2000 !important; }
+html[data-theme="executive-gold"] .sidebar nav button b,
+html[data-theme="executive-gold"] .sidebar .pulse-nav-badge {
+  min-width: 22px;
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--surface-secondary) !important;
+  color: var(--text-secondary) !important;
+  font-size: 11px;
+  font-weight: 700 !important;
+  text-align: center;
+}
+html[data-theme="executive-gold"] .sidebar nav button.active :is(b, .pulse-nav-badge) { background: #2a2000 !important; color: var(--eg-gold-bright) !important; }
+html[data-theme="executive-gold"] .sidebar .quick-access { border-color: var(--eg-line) !important; border-radius: 14px !important; }
+
+/* Collapsed sidebar: one logo, no drift */
+html[data-theme="executive-gold"] .sidebar-collapsed .sidebar .brand { align-items: center; padding: 18px 0 44px; }
+html[data-theme="executive-gold"] .sidebar-collapsed .sidebar .brand .psc-logo-float { padding: 6px; animation: none; }
+html[data-theme="executive-gold"] .sidebar-collapsed .sidebar .brand .psc-logo-float img { height: 32px !important; }
+html[data-theme="executive-gold"] .sidebar-collapsed .sidebar .brand .psc-logo-float img + img { display: none; }
+html[data-theme="executive-gold"] .sidebar-collapsed .sidebar .sidebar-collapse:not(#eg) { top: auto; bottom: 8px; right: 50%; transform: translateX(50%); }
+
+/* ---------- Top bar ---------- */
+html[data-theme="executive-gold"] .topbar { box-shadow: 0 1px 0 var(--eg-line) !important; }
+html[data-theme="executive-gold"] :is(.header-search, .topbar .user):not(#eg) { border-radius: 999px !important; }
+html[data-theme="executive-gold"] .header-search:focus-within { border-color: var(--eg-gold) !important; box-shadow: 0 0 0 3px rgba(184, 137, 47, .18) !important; }
+
+/* ---------- Cards and panels: one consistent surface ---------- */
+html[data-theme="executive-gold"] :is(.pulse-card-first-card, .pulse-card, .module-kpi-strip > *)::after { content: none !important; display: none !important; }
+
+/* ---------- Dashboard home ---------- */
+html[data-theme="executive-gold"] .pulse-card-first-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 22px 26px !important;
+  border: 1px solid var(--eg-line) !important;
+  border-radius: 18px !important;
+  background: linear-gradient(120deg, var(--surface-primary) 0%, #fbf3df 70%, #f5e6bf 100%) !important;
+  box-shadow: var(--eg-shadow) !important;
+}
+html[data-theme="executive-gold"] .pulse-card-first-header h1 { margin: 4px 0 6px; font-size: 28px; }
+html[data-theme="executive-gold"] .psc-hero-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+html[data-theme="executive-gold"] .psc-hero-actions { display: flex; align-items: center; gap: 8px; }
+html[data-theme="executive-gold"] .psc-hero-refresh:not(#eg) { display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; }
+html[data-theme="executive-gold"] .pulse-card-first-scope {
+  padding: 9px 13px;
+  border: 1px solid var(--eg-line) !important;
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, .8) !important;
+  text-align: right;
+}
+html[data-theme="executive-gold"] .pulse-card-first-scope > span { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; }
+html[data-theme="executive-gold"] .pulse-live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 999px; background: #34704f; box-shadow: 0 0 0 3px rgba(52, 112, 79, .18); }
+
+html[data-theme="executive-gold"] .psc-dash-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 18px;
+  align-items: start;
+  margin-top: 18px;
+}
+html[data-theme="executive-gold"] .psc-dash-layout > .pulse-card-first-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)) !important;
+  gap: 14px !important;
+  margin: 0 !important;
+}
+/* Workspace cards: one gold accent instead of a different colour per card */
+html[data-theme="executive-gold"] .pulse-card-first-card:not(#eg) {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 160px;
+  padding: 17px 17px 15px !important;
+  text-align: left;
+  border: 1px solid var(--eg-line) !important;
+  border-top: 1px solid var(--eg-line) !important;
+  border-radius: var(--eg-radius) !important;
+  background: linear-gradient(160deg, var(--surface-primary) 55%, #fbf4e3) !important;
+  box-shadow: var(--eg-shadow) !important;
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+html[data-theme="executive-gold"] .pulse-card-first-card::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 3px;
+  background: var(--eg-gold-pill);
+}
+html[data-theme="executive-gold"] .pulse-card-first-card:not(#eg):hover { transform: translateY(-3px); border-color: #d9bf80 !important; box-shadow: var(--eg-shadow-lift) !important; }
+html[data-theme="executive-gold"] .pulse-card-first-card > span { font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-primary) !important; }
+html[data-theme="executive-gold"] .pulse-card-first-card > strong { font-size: 15px; font-weight: 700 !important; }
+html[data-theme="executive-gold"] .pulse-card-first-card > b { font-size: 34px; font-weight: 800 !important; letter-spacing: -.02em; line-height: 1.05; color: var(--text-primary) !important; }
+html[data-theme="executive-gold"] .pulse-card-first-card > small { color: var(--text-secondary) !important; line-height: 1.4; }
+html[data-theme="executive-gold"] .pulse-card-first-card > em { margin-top: auto; font-style: normal; font-weight: 700; font-size: 12.5px; color: var(--accent-primary) !important; }
+html[data-theme="executive-gold"] .pulse-card-first-alert::before { background: var(--danger); }
+html[data-theme="executive-gold"] .psc-card-icon {
+  position: absolute; top: 14px; right: 14px;
+  display: grid; place-items: center;
+  width: 32px; height: 32px;
+  border-radius: 10px;
+  background: var(--eg-gold-soft);
+  border: 1px solid var(--eg-line);
+  color: var(--accent-primary);
+}
+
+/* Priorities column */
+html[data-theme="executive-gold"] .psc-dash-aside { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 100px; }
+html[data-theme="executive-gold"] :is(.psc-attention, .psc-today) {
+  padding: 16px;
+  border: 1px solid var(--eg-line);
+  border-radius: var(--eg-radius);
+  background: var(--surface-primary);
+  box-shadow: var(--eg-shadow);
+}
+html[data-theme="executive-gold"] :is(.psc-attention, .psc-today) > header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #efe5cd; }
+html[data-theme="executive-gold"] :is(.psc-attention, .psc-today) h2 { margin: 0; font-size: 15px; }
+html[data-theme="executive-gold"] .psc-attention > header > b { min-width: 26px; padding: 2px 8px; border-radius: 999px; text-align: center; background: var(--eg-gold-pill); color: #2a2000 !important; font-size: 12px; }
+html[data-theme="executive-gold"] .psc-today > header small { font-size: 12px; color: var(--text-muted); }
+html[data-theme="executive-gold"] :is(.psc-attention ol, .psc-today ul) { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+html[data-theme="executive-gold"] :is(.psc-attention, .psc-today) li > button:not(#eg) {
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  padding: 8px 10px;
+  text-align: left;
+  border: 1px solid transparent !important;
+  border-radius: 11px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-weight: 400 !important;
+}
+html[data-theme="executive-gold"] .psc-attention li > button:not(#eg) { flex-direction: column; gap: 2px; }
+html[data-theme="executive-gold"] :is(.psc-attention, .psc-today) li > button:not(#eg):hover { background: var(--interaction-hover-bg) !important; border-color: var(--interaction-hover-border) !important; }
+html[data-theme="executive-gold"] .psc-attention-kind { font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-primary); }
+html[data-theme="executive-gold"] :is(.psc-attention, .psc-today) li strong { font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+html[data-theme="executive-gold"] :is(.psc-attention, .psc-today) li small { font-size: 12px; color: var(--text-muted); }
+html[data-theme="executive-gold"] .psc-today li span { display: flex; flex-direction: column; }
+html[data-theme="executive-gold"] .psc-today time { flex: 0 0 50px; font-weight: 700; font-size: 12.5px; color: var(--accent-primary); }
+html[data-theme="executive-gold"] .psc-empty { margin: 4px 2px 8px; font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+html[data-theme="executive-gold"] .psc-link:not(#eg) {
+  margin-top: 8px; padding: 4px 2px;
+  border: 0 !important; background: none !important; box-shadow: none !important;
+  color: var(--accent-primary) !important; font-size: 13px;
+}
+html[data-theme="executive-gold"] .psc-link:not(#eg):hover { text-decoration: underline; }
+
+/* Task Requests: a compact band below the cards */
+html[data-theme="executive-gold"] .dashboard-content > div:has(> .dashboard-task-requests) { display: flex; flex-direction: column; }
+html[data-theme="executive-gold"] .dashboard-task-requests {
+  order: 2;
+  display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+  margin-top: 18px;
+  padding: 15px 20px !important;
+  border: 1px solid var(--eg-line) !important;
+  border-radius: var(--eg-radius) !important;
+  background: var(--surface-primary) !important;
+  box-shadow: var(--eg-shadow) !important;
+}
+html[data-theme="executive-gold"] .dashboard-task-request-action:not(#eg) { min-width: 220px; }
+
+@media (max-width: 1180px) {
+  html[data-theme="executive-gold"] .psc-dash-layout { grid-template-columns: 1fr; }
+  html[data-theme="executive-gold"] .psc-dash-aside { position: static; display: grid; grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 700px) {
+  html[data-theme="executive-gold"] .psc-dash-aside { grid-template-columns: 1fr; }
+  html[data-theme="executive-gold"] .psc-hero-controls { align-items: stretch; width: 100%; }
+}
+
+/* ---------- Workspace KPI strips (Assignments, Tasks and others) ---------- */
+html[data-theme="executive-gold"] .module-kpi-strip > button:not(#eg) {
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid var(--eg-line) !important;
+  border-radius: 14px !important;
+  background: var(--surface-primary) !important;
+  box-shadow: var(--eg-shadow) !important;
+}
+html[data-theme="executive-gold"] .module-kpi-strip > button::before {
+  content: "";
+  position: absolute; left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: var(--eg-gold-pill);
+}
+html[data-theme="executive-gold"] .module-kpi-strip > .kpi-red::before { background: var(--danger); }
+html[data-theme="executive-gold"] .module-kpi-strip > .kpi-red strong { color: var(--danger) !important; }
+
+/* ---------- Assignments list: columns fit, actions stay visible ---------- */
+html[data-theme="executive-gold"] .assignment-list-view { overflow-x: auto; }
+html[data-theme="executive-gold"] .assignment-list-view > :is(article, header, div) {
+  grid-template-columns: minmax(200px, 2.2fr) minmax(80px, .7fr) minmax(140px, 1.3fr) 84px minmax(100px, 1fr) minmax(112px, .9fr) 90px 150px !important;
+  column-gap: 14px !important;
+  align-items: center;
+}
+html[data-theme="executive-gold"] .assignment-list-view > :first-child:not(article) { padding: 10px 15px !important; }
+html[data-theme="executive-gold"] .assignment-row-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+html[data-theme="executive-gold"] .assignment-row-actions > button:first-child { grid-column: 1 / -1; }
+html[data-theme="executive-gold"] .assignment-row-actions > button:not(#eg) { white-space: nowrap; padding: 6px 10px; font-size: 12.5px; }
+html[data-theme="executive-gold"] .assignment-row-actions > button:not(:first-child):not(#eg) { padding: 4px 8px; font-size: 12px; }

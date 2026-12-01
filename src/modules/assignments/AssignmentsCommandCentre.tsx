@@ -119,7 +119,7 @@ export default function AssignmentsCommandCentre({
           <h3>Assignment workspace</h3>
           <p>Open work, deadlines, reviews and finalisation in one place.</p>
         </div>
-        <span>{mine} active in your work context</span>
+        <span>{mine} assigned to you</span>
       </header>
 
       <section className="module-kpi-strip module-kpi-strip-compact" aria-label="Assignment operational filters">

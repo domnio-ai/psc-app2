@@ -116,16 +116,6 @@ const implemented = {
     provider: "felixUsage",
     frequency: "Live",
   },
-  "leave-utilisation": {
-    title: "Leave Requests & Approved Days",
-    description: "Leave request volumes, decisions and approved working days from recorded leave requests.",
-    category: "Workforce",
-    level: "BOTH",
-    permission: "VIEW_OPERATIONAL_REPORTS",
-    filters: ["period", "date_range", "directorate", "status", "search"],
-    provider: "leaveUtilisation",
-    frequency: "Live",
-  },
   "meeting-delivery": {
     title: "Meeting Delivery & Follow-up",
     description: "Meeting schedules, approval status, minutes, attendance, decisions and outstanding actions.",

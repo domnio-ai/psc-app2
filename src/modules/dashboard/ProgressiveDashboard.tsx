@@ -8,6 +8,10 @@ import {
  toggleDashboardWorkspacePin,
 } from './dashboardNavigationMemory';
 import DashboardCommandPalette from './DashboardCommandPalette';
+import {
+ AlarmClock, Bell, BriefcaseBusiness, CalendarDays, ChartColumn, ClipboardCheck, FileText, FlaskConical,
+ ListChecks, Megaphone, Presentation, RefreshCw, Users, type LucideIcon,
+} from 'lucide-react';
 import './pulse.css';
 import './dashboard-task-command-centre.css';
 import './dashboard-drilldown.css';
@@ -26,6 +30,18 @@ type DashboardTaskRequestChoice = {
  status:string;
 };
 type RecordPickerState = { title:string; description:string; items:DashboardRecordChoice[]; actions?:DashboardPickerAction[]; emptyMessage:string } | null;
+
+/* One icon per workspace card, matching the sidebar. */
+const moduleIcons:Record<string,LucideIcon>={
+ 'Needs My Attention':AlarmClock,'Assignments':BriefcaseBusiness,'Tasks':ListChecks,'Research Repository':FlaskConical,
+ 'Reviews & Approvals':ClipboardCheck,'Notifications':Bell,'Calendar':CalendarDays,'Meetings':Presentation,
+ 'Notice Board':Megaphone,'Document Repository':FileText,'Team & Users':Users,'Reports & Analytics':ChartColumn,
+};
+const attentionDue=(value?:string)=>{
+ const day=dashboardDay(value);
+ if(!day)return '';
+ return new Date(`${day}T12:00:00`).toLocaleDateString('en-KE',{day:'numeric',month:'short'});
+};
 
 const moduleMeta:Record<string,ModuleMeta>={
  'Needs My Attention':{eyebrow:'Immediate action',description:'New assignments, deadlines, returned work and reviews requiring your action',tone:'danger'},
@@ -129,7 +145,7 @@ export default function ProgressiveDashboard({
  const visibleCounts=resolvedCounts&&attentionFilterLabels?Object.fromEntries(attentionFilterLabels.map(label=>[label,resolvedCounts[label]||0])):resolvedCounts;
  return <section className={`pulse-dashboard ${!module?'pulse-dashboard-home':'pulse-dashboard-module'}`} aria-label="Progressive dashboard">
   <a className="pulse-skip-link" href="#pulse-dashboard-content">Skip to dashboard content</a>
-  <nav className="pulse-breadcrumb pulse-command-bar" aria-label="Dashboard breadcrumb">
+  {module&&<nav className="pulse-breadcrumb pulse-command-bar" aria-label="Dashboard breadcrumb">
     <div className="pulse-command-path">
       <button onClick={()=>choose('')}>Dashboard</button>
       {module&&<><span>›</span><span>{module}</span></>}
@@ -140,7 +156,7 @@ export default function ProgressiveDashboard({
       <DashboardCommandPalette workspaces={authorisedWorkspaces} records={commandRecords} labelForWorkspace={commandWorkspaceLabel} onInspectWorkspace={choose} onOpenWorkspace={openFullWorkspace} onOpenRecord={openCommandRecord}/>
       <button onClick={onRefresh}>Refresh</button>
     </div>
-  </nav>
+  </nav>}
 
   {error&&<p className="pulse-refresh-warning" role="alert">Refresh failed. Showing the last successful snapshot. {repairDisplayText(error)}</p>}
 
@@ -153,8 +169,16 @@ export default function ProgressiveDashboard({
           <h1>{managementView?'Management overview':'My work'}</h1>
           <p>{managementView?'Authorised priorities and operational status. Select a card for detail.':'Your work, decisions and updates. Select a card for detail.'}</p>
         </div>
-        <div className="pulse-card-first-scope"><span>Scope</span><strong>{data.scope}</strong><small>Authorised view</small></div>
+        <div className="psc-hero-controls">
+          <div className="pulse-card-first-scope"><span><i className="pulse-live-dot" aria-hidden="true"/>Live · updated {new Date(data.generatedAt).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit'})}</span><strong>{data.scope}</strong><small>Authorised view</small></div>
+          <div className="psc-hero-actions">
+            <DashboardCommandPalette workspaces={authorisedWorkspaces} records={commandRecords} labelForWorkspace={commandWorkspaceLabel} onInspectWorkspace={choose} onOpenWorkspace={openFullWorkspace} onOpenRecord={openCommandRecord}/>
+            <button type="button" className="psc-hero-refresh" onClick={onRefresh} aria-label="Refresh dashboard"><RefreshCw size={16} aria-hidden="true"/>Refresh</button>
+          </div>
+        </div>
       </section>
+
+      <div className="psc-dash-layout">
 
       <section className="pulse-card-first-grid module-kpi-strip dashboard-task-command-kpis" aria-label="Dashboard work areas">
         {[
@@ -175,7 +199,9 @@ export default function ProgressiveDashboard({
           const value=m==='Meetings'?'Open':data.cardCounts?.[m]??(m==='Needs My Attention'?data.attention.length:m==='Notifications'?data.unread.length:m==='Calendar'?data.calendar.length:data.modules[m]?.counts.All??0);
           const detail=m==='Meetings'?'Schedule meetings, agendas, minutes and decisions':m==='Needs My Attention'?'Items requiring action':m==='Notifications'?`${data.unread.length} unread update${data.unread.length===1?'':'s'}`:m==='Calendar'?`${data.calendar.length} scheduled · ${data.calendarCounts.Today||0} today · ${data.calendarCounts['Next 7 days']||0} next 7 days`:m==='Research Repository'?'Current governed research, including ready to publish':m==='Team & Users'?'People in authorised scope':meta.description;
           const alert=m==='Needs My Attention'&&Number(value)>0;
-          return <button key={m} type="button" className={`pulse-card-first-card pulse-tone-${meta.tone} ${alert?'pulse-card-first-alert':''}`} onClick={()=>m==='Meetings'?onNavigate('Meetings'):["Tasks", "Assignments", "Research Repository"].includes(m)?choose(m):openModuleActionPicker(m,"All")}>
+          const CardIcon=moduleIcons[m];
+          return <button key={m} type="button" aria-label={`${m==='Research Repository'?'Research Workspace':m}: ${value}. ${detail}`} className={`pulse-card-first-card pulse-tone-${meta.tone} ${alert?'pulse-card-first-alert':''}`} onClick={()=>m==='Meetings'?onNavigate('Meetings'):["Tasks", "Assignments", "Research Repository"].includes(m)?choose(m):openModuleActionPicker(m,"All")}>
+            {CardIcon&&<i className="psc-card-icon" aria-hidden="true"><CardIcon size={18} strokeWidth={1.9}/></i>}
             <span>{meta.eyebrow}</span>
             <strong>{m==='Research Repository'?'Research Workspace':m}</strong>
             <b>{value}</b>
@@ -185,10 +211,37 @@ export default function ProgressiveDashboard({
         })}
       </section>
 
-      <section className="pulse-card-first-guidance" aria-label="Dashboard guidance">
-        <strong>Details appear only when you select a card.</strong>
-        <span>This keeps the landing dashboard concise. Choose a status card to select a specific record or open the relevant workspace.</span>
-      </section>
+      <aside className="psc-dash-aside" aria-label="Your priorities">
+        <section className="psc-attention" aria-labelledby="psc-attention-title">
+          <header>
+            <h2 id="psc-attention-title">Needs your attention</h2>
+            <b>{data.attention.length}</b>
+          </header>
+          {data.attention.length?<ol>
+            {data.attention.slice(0,6).map(row=><li key={row.key}>
+              <button type="button" onClick={()=>onOpen(row)}>
+                <span className="psc-attention-kind">{repairDisplayText(row.module==='Research Repository'?'Research':row.module)}</span>
+                <strong>{repairDisplayText(row.title)}</strong>
+                <small>{repairDisplayText(row.status)}{row.dueDate?` · due ${attentionDue(row.dueDate)}`:''}</small>
+              </button>
+            </li>)}
+          </ol>:<p className="psc-empty">You are all caught up. New work, returned items and reviews will appear here.</p>}
+          {data.attention.length>6&&<button type="button" className="psc-link" onClick={()=>choose('Needs My Attention')}>View all {data.attention.length}</button>}
+        </section>
+        <section className="psc-today" aria-labelledby="psc-today-title">
+          <header><h2 id="psc-today-title">Today</h2><small>{new Date(`${data.today}T12:00:00`).toLocaleDateString('en-KE',{weekday:'long',day:'numeric',month:'long'})}</small></header>
+          {data.calendar.filter(event=>event.day===data.today).length?<ul>
+            {data.calendar.filter(event=>event.day===data.today).slice(0,5).map(event=><li key={event.id}>
+              <button type="button" onClick={()=>onCalendar(event)}>
+                <time>{event.start_at?new Date(event.start_at).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit'}):'All day'}</time>
+                <span><strong>{repairDisplayText(event.title)}</strong><small>{repairDisplayText(event.type||'Event')}</small></span>
+              </button>
+            </li>)}
+          </ul>:<p className="psc-empty">Nothing scheduled today. {data.calendarCounts['Next 7 days']||0} item(s) in the next 7 days.</p>}
+          <button type="button" className="psc-link" onClick={()=>onNavigate('Calendar')}>Open calendar</button>
+        </section>
+      </aside>
+      </div>
     </div>
   ):(
     <div className="pulse-module-overview dashboard-task-subtree dashboard-drilldown-home">

@@ -9258,10 +9258,9 @@ export default function App() {
               </>}
             </div>
             <div className="header-actions">
-              {active === "Dashboard" && <div className="header-dashboard-live">
-                <span className={Boolean(pulse.error) ? "failed" : "live"}><i/>{Boolean(pulse.error) ? "Refresh failed" : "Live"}</span>
-                <small>{pulse.data ? `Updated ${new Date(pulse.data.generatedAt).toLocaleTimeString("en-KE", { hour: "2-digit", minute: "2-digit" })}` : "Loading..."}</small>
-                <button onClick={pulse.refresh}>Refresh</button>
+              {active === "Dashboard" && Boolean(pulse.error) && <div className="header-dashboard-live">
+                <span className="failed"><i/>Refresh failed</span>
+                <button onClick={pulse.refresh}>Retry</button>
               </div>}
               <AppLiveClock variant="header" />
               <div className="header-search-wrap">

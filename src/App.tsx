@@ -1,4 +1,9 @@
 import type {PulseRow, PulseCalendar} from "./modules/dashboard/pulseTypes";
+import {
+  ArrowRight, Bell, Bot, BriefcaseBusiness, CalendarDays, CalendarOff, ChartColumn, ClipboardCheck, Clock,
+  FileText, FlaskConical, LayoutDashboard, Library, ListChecks, Megaphone, Menu, MessagesSquare, Plus,
+  Presentation, ScrollText, Search, Settings, Sparkles, TriangleAlert, Upload, Users, type LucideIcon,
+} from "lucide-react";
 import ProgressiveDashboard, {PulseBell} from "./modules/dashboard/ProgressiveDashboard";
 import DashboardRecordPickerModal from "./modules/dashboard/DashboardRecordPickerModal";
 import {usePulse} from "./modules/dashboard/usePulse";
@@ -441,47 +446,53 @@ const initialTeam: TeamMember[] = [
   },
 ];
 
+/* Line icons (lucide-react). Each workspace has its own icon so the menu can be scanned at a glance. */
 const icons = {
-  dashboard: "D",
-  assignments: "A",
-  knowledge: "K",
-  research: "R",
-  documents: "DOC",
-  team: "T",
-  reports: "RPT",
-  notifications: "!",
-  messages: "MSG",
-  calendar: "C",
-  audit: "LOG",
-  settings: "S",
-  plus: "+",
-  upload: "UP",
-  menu: "=",
-  search: "?",
-  bell: "!",
-  arrow: ">",
-  clock: "T",
-  check: "✓",
-  warning: "!",
-  announce: "N",
-};
+  dashboard: LayoutDashboard,
+  assignments: BriefcaseBusiness,
+  tasks: ListChecks,
+  knowledge: Library,
+  research: FlaskConical,
+  ai: Sparkles,
+  felix: Bot,
+  documents: FileText,
+  team: Users,
+  reports: ChartColumn,
+  notifications: Bell,
+  messages: MessagesSquare,
+  calendar: CalendarDays,
+  meetings: Presentation,
+  leave: CalendarOff,
+  audit: ScrollText,
+  settings: Settings,
+  plus: Plus,
+  upload: Upload,
+  menu: Menu,
+  search: Search,
+  bell: Bell,
+  arrow: ArrowRight,
+  clock: Clock,
+  check: ClipboardCheck,
+  warning: TriangleAlert,
+  announce: Megaphone,
+} satisfies Record<string, LucideIcon>;
 
 const navItems: [IconName, string][] = [
   ["dashboard", "Dashboard"],
   ["assignments", "Assignments"],
-  ["assignments", "Tasks"],
+  ["tasks", "Tasks"],
   ["check", "Reviews & Approvals"],
   ["knowledge", "Document Repository"],
   ["research", "Research Repository"],
-  ["research", "AI Researcher"],
-  ["settings", "Felix Administration"],
+  ["ai", "AI Researcher"],
+  ["felix", "Felix Administration"],
   ["team", "Team & Users"],
   ["reports", "Reports & Analytics"],
   ["notifications", "Notifications"],
   ["messages", "Messages"],
   ["announce", "Notice Board"],
   ["calendar", "Calendar"],
-  ["calendar", "Meetings"],
+  ["meetings", "Meetings"],
   ["audit", "Audit Logs"],
   ["settings", "Settings"],
 ];
@@ -768,9 +779,10 @@ const workspaceMeta: Record<
 };
 
 function Icon({ name }: { name: IconName }) {
+  const Glyph = icons[name];
   return (
     <span className="icon" aria-hidden="true">
-      {icons[name]}
+      <Glyph size={18} strokeWidth={1.9} />
     </span>
   );
 }
@@ -9157,7 +9169,7 @@ export default function App() {
                   className={active === "Leave" ? "active" : ""}
                   onClick={() => navigateSidebar("Leave")}
                 >
-                  <Icon name="calendar" />
+                  <Icon name="leave" />
                   <span>Leave</span>
                 </button>
               </section>

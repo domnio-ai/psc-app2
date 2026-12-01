@@ -1,14 +1,12 @@
 /* =============================================================================
    APP2 · PSC GOLD
-   The default APP2 identity: PSC gold on deep charcoal, warm paper surfaces,
-   Spectral headings over Inter, and the PSC / Government of Kenya logos on a
-   floating card. Loads last; applies only to html[data-theme="psc-gold"], so the
-   other themes in Settings keep working.
-   Selectors use :not(#psc) where they must outrank the shared button layer.
+   The default APP2 identity: a light workspace with PSC gold accents, ivory
+   surfaces, Manrope headings over Inter, gold ribbon artwork, and the PSC /
+   Government of Kenya logos on a floating card.
+   Loads last and applies only to html[data-theme="psc-gold"], so the other
+   themes in Settings keep working. Selectors use :not(#psc) where they must
+   outrank the shared button layer (app2-button-system.css).
    ============================================================================= */
-
-@font-face { font-family: "Spectral"; font-style: normal; font-weight: 600; font-display: swap; src: url("/fonts/spectral/spectral-latin-600-normal.woff2") format("woff2"); }
-@font-face { font-family: "Spectral"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/spectral/spectral-latin-700-normal.woff2") format("woff2"); }
 
 html[data-theme="psc-gold"] {
   color-scheme: light;
@@ -17,23 +15,27 @@ html[data-theme="psc-gold"] {
   --psc-gold: #e68c00;
   --psc-gold-bright: #f3ab2f;
   --psc-gold-deep: #9a5f00;          /* gold that passes contrast as text on white */
-  --psc-gold-soft: #fbf3e1;
-  --psc-gold-wash: rgba(230, 140, 0, .12);
-  --psc-ink: #18201c;                /* charcoal */
-  --psc-ink-2: #222c27;
-  --psc-ink-3: #2e3a34;
-  --psc-paper: #f8f6f0;
+  --psc-gold-ink: #5c3a00;           /* darkest gold, for text on gold tints */
+  --psc-gold-soft: #fdf6e7;
+  --psc-gold-tint: #fff1d4;
+  --psc-gold-line: #f0dcb4;
+  --psc-ink: #2b2418;                /* warm near-black for figures and headings */
+  --psc-paper: #fbf9f4;
   --psc-green: #176a43;
   --psc-red: #b3261e;
   --psc-gradient: linear-gradient(135deg, #e68c00 0%, #f3ab2f 100%);
   --psc-gradient-hover: linear-gradient(135deg, #cf7c00 0%, #e89a1c 100%);
-  --psc-hairline: linear-gradient(90deg, transparent, rgba(230, 140, 0, .55) 18%, rgba(230, 140, 0, .55) 82%, transparent);
-  --psc-font-heading: "Spectral", Georgia, "Times New Roman", serif;
+  --psc-hairline: linear-gradient(90deg, transparent, rgba(230, 140, 0, .5) 18%, rgba(230, 140, 0, .5) 82%, transparent);
+  --psc-ribbons:
+    radial-gradient(120% 80% at 110% -10%, rgba(243, 171, 47, .30) 0 18%, transparent 46%),
+    radial-gradient(90% 70% at 115% 105%, rgba(230, 140, 0, .18) 0 14%, transparent 44%),
+    repeating-radial-gradient(circle at 105% 50%, rgba(214, 140, 20, .12) 0 1px, transparent 1px 26px);
+  --psc-font-heading: Manrope, Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif;
   --psc-font-body: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  --psc-shadow-sm: 0 1px 2px rgba(24, 32, 28, .05);
-  --psc-shadow: 0 1px 2px rgba(24, 32, 28, .04), 0 10px 28px -14px rgba(24, 32, 28, .18);
-  --psc-shadow-lift: 0 2px 4px rgba(24, 32, 28, .05), 0 18px 36px -16px rgba(24, 32, 28, .28);
-  --psc-shadow-float: 0 18px 40px -14px rgba(24, 32, 28, .45), 0 4px 10px rgba(24, 32, 28, .12);
+  --psc-shadow-sm: 0 1px 2px rgba(60, 45, 20, .05);
+  --psc-shadow: 0 1px 2px rgba(60, 45, 20, .04), 0 10px 28px -16px rgba(60, 45, 20, .20);
+  --psc-shadow-lift: 0 2px 4px rgba(60, 45, 20, .05), 0 18px 36px -18px rgba(122, 74, 0, .30);
+  --psc-shadow-float: 0 18px 38px -16px rgba(122, 74, 0, .45), 0 4px 10px rgba(60, 45, 20, .10);
   --psc-radius: 18px;
   --psc-radius-sm: 10px;
   --psc-sidebar-w: 272px;
@@ -42,19 +44,19 @@ html[data-theme="psc-gold"] {
   --app-background: var(--psc-paper);
   --surface-page: var(--psc-paper);
   --surface-primary: #ffffff;
-  --surface-secondary: #f3eee2;
-  --surface-elevated: #eadfc6;
+  --surface-secondary: #f5efe2;
+  --surface-elevated: #eee3cb;
   --surface-card: #ffffff;
-  --text-primary: #1a1f1c;
-  --text-secondary: #4a524d;
-  --text-muted: #6b726d;
-  --border-default: #e5dfd0;
-  --border-strong: #c9bd9e;
-  --border-color: #e5dfd0;
-  --sidebar-background: var(--psc-ink);
-  --header-background: rgba(255, 255, 255, .86);
+  --text-primary: #1f1c17;
+  --text-secondary: #4d483f;
+  --text-muted: #6e675b;
+  --border-default: #e8e0cf;
+  --border-strong: #cdbf9f;
+  --border-color: #e8e0cf;
+  --sidebar-background: #ffffff;
+  --header-background: rgba(255, 255, 255, .88);
   --input-background: #ffffff;
-  --input-border: #c9bd9e;
+  --input-border: #cdbf9f;
   --accent-primary: var(--psc-gold-deep);
   --button-primary-bg: var(--psc-gold);
   --button-primary-text: var(--psc-ink);
@@ -69,20 +71,20 @@ html[data-theme="psc-gold"] {
   --blue: #1f4e79;
   --primary: var(--psc-gold);
   --primary-hover: #cf7c00;
-  --secondary: #4a524d;
+  --secondary: #4d483f;
   --bg: var(--psc-paper);
   --bg-2: #ffffff;
   --panel: #ffffff;
-  --panel-2: #f3eee2;
-  --line: #e5dfd0;
-  --muted: #6b726d;
-  --text: #1a1f1c;
+  --panel-2: #f5efe2;
+  --line: #e8e0cf;
+  --muted: #6e675b;
+  --text: #1f1c17;
   --input-bg: #ffffff;
-  --app2-heading-blue: #1a1f1c;
+  --app2-heading-blue: #1f1c17;
   --app2-heading-gold: var(--psc-gold-deep);
   --app2-heading-green: var(--psc-green);
-  --app2-copy: #4a524d;
-  --app2-copy-muted: #6b726d;
+  --app2-copy: #4d483f;
+  --app2-copy-muted: #6e675b;
   --app2-gold: var(--psc-gold);
   --app2-font-family: var(--psc-font-body);
   --app2-radius-card: var(--psc-radius);
@@ -91,20 +93,20 @@ html[data-theme="psc-gold"] {
   --app2-radius-button: var(--psc-radius-sm);
   --app2-shadow-card: var(--psc-shadow);
   --app2-shadow-hover: var(--psc-shadow-lift);
-  --app2-border-card: 1px solid #ece6d8;
-  --app2-border-soft: 1px solid #efe9dc;
-  --app2-gold-gradient: linear-gradient(145deg, #ffffff, #fbf3e1);
-  --app2-neutral-gradient: linear-gradient(145deg, #ffffff, #fbf9f4);
-  --app2-panel-header-gradient: linear-gradient(180deg, #ffffff, #fbf9f4);
+  --app2-border-card: 1px solid #ede6d6;
+  --app2-border-soft: 1px solid #f0eadd;
+  --app2-gold-gradient: linear-gradient(145deg, #ffffff, #fdf6e7);
+  --app2-neutral-gradient: linear-gradient(145deg, #ffffff, #fcfaf5);
+  --app2-panel-header-gradient: linear-gradient(180deg, #ffffff, #fcfaf5);
   --app2-focus-ring: 3px solid rgba(230, 140, 0, .55);
   --repository-surface: #ffffff;
   --repository-row: #ffffff;
   --repository-row-hover: var(--psc-gold-soft);
-  --repository-head: #f3eee2;
-  --repository-text: #1a1f1c;
-  --repository-muted: #4a524d;
-  --repository-border: #e5dfd0;
-  --repository-track: #efe7d4;
+  --repository-head: #f5efe2;
+  --repository-text: #1f1c17;
+  --repository-muted: #4d483f;
+  --repository-border: #e8e0cf;
+  --repository-track: #f0e7d3;
   --border: var(--border-default);
   --surface-raised: var(--surface-elevated);
   --accent: var(--accent-primary);
@@ -116,12 +118,12 @@ html[data-theme="psc-gold"] {
   --muted-text: var(--text-secondary);
   --sidebar-control-bg: transparent;
   --sidebar-control-border: transparent;
-  --sidebar-text: #ede7d9;
-  --sidebar-muted: #a9a595;
+  --sidebar-text: #3a352c;
+  --sidebar-muted: #8a8172;
   --interaction-hover-bg: var(--psc-gold-soft);
   --interaction-hover-border: #efd3a0;
-  --interaction-hover-text: #1a1f1c;
-  --interaction-active-bg: #f6e4bf;
+  --interaction-hover-text: #1f1c17;
+  --interaction-active-bg: var(--psc-gold-tint);
   --interaction-focus: var(--psc-gold);
 }
 
@@ -141,16 +143,30 @@ html[data-theme="psc-gold"] .dashboard-content {
 html[data-theme="psc-gold"] body { -webkit-font-smoothing: antialiased; }
 html[data-theme="psc-gold"] :is(h1, h2, h3, legend, .modal-title) {
   font-family: var(--psc-font-heading) !important;
-  font-weight: 600;
-  letter-spacing: -.005em;
+  font-weight: 700;
+  letter-spacing: -.02em;
   color: var(--text-primary);
 }
 html[data-theme="psc-gold"] :is(h4, h5, h6, strong, b) { color: var(--text-primary); }
 html[data-theme="psc-gold"] :is(.muted, .meta, .secondary, small) { color: var(--text-secondary); }
 html[data-theme="psc-gold"] a { color: #1f4e79; }
 html[data-theme="psc-gold"] a:hover { color: var(--psc-gold-deep); }
-html[data-theme="psc-gold"] ::selection { background: rgba(230, 140, 0, .28); }
+html[data-theme="psc-gold"] ::selection { background: rgba(230, 140, 0, .25); }
 html[data-theme="psc-gold"] :focus-visible { outline: 3px solid var(--psc-gold) !important; outline-offset: 2px; }
+
+/* Skip links stay hidden until a keyboard user focuses them */
+html[data-theme="psc-gold"] :is(.skip-to-main, .pulse-skip-link) {
+  position: absolute !important;
+  left: 12px; top: 8px;
+  z-index: 100;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--psc-ink);
+  color: #fff !important;
+  transform: translateY(-160%);
+  transition: transform .15s;
+}
+html[data-theme="psc-gold"] :is(.skip-to-main, .pulse-skip-link):focus { transform: none; }
 
 /* ---------- Floating logo card (sidebar and sign-in) ---------- */
 @keyframes psc-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
@@ -159,6 +175,7 @@ html[data-theme="psc-gold"] .psc-logo-float {
   align-items: center;
   gap: 12px;
   padding: 10px 14px;
+  border: 1px solid #f3e6c8;
   border-radius: 16px;
   background: #fff;
   box-shadow: var(--psc-shadow-float);
@@ -167,13 +184,14 @@ html[data-theme="psc-gold"] .psc-logo-float {
 html[data-theme="psc-gold"] .psc-logo-float img {
   display: block;
   height: 46px;
-  width: auto;
+  width: auto !important;
+  max-width: none;
   object-fit: contain;
   filter: none !important;
 }
 html[data-theme="psc-gold"] .psc-logo-float img + img {
   padding-left: 12px;
-  border-left: 1px solid #ece6d8;
+  border-left: 1px solid #efe7d6;
 }
 @media (prefers-reduced-motion: reduce) {
   html[data-theme="psc-gold"] .psc-logo-float { animation: none; }
@@ -182,25 +200,32 @@ html[data-theme="psc-gold"] .psc-logo-float img + img {
 /* ---------- Shell ---------- */
 html[data-theme="psc-gold"] .dashboard-shell { grid-template-columns: var(--psc-sidebar-w) 1fr; }
 
+/* Sidebar: white with a fine gold edge */
 html[data-theme="psc-gold"] .sidebar {
   padding: 0 14px 18px !important;
   background:
-    radial-gradient(120% 40% at 0% 0%, rgba(230, 140, 0, .16), transparent 60%),
-    linear-gradient(180deg, var(--psc-ink-2), var(--psc-ink)) !important;
-  border-right: 0 !important;
-  box-shadow: 6px 0 24px -12px rgba(24, 32, 28, .55) !important;
-  color: var(--sidebar-text) !important;
-  scrollbar-color: #3b4842 transparent;
+    radial-gradient(120% 26% at 0% 0%, rgba(243, 171, 47, .14), transparent 70%),
+    #ffffff !important;
+  border-right: 1px solid #efe6d2 !important;
+  box-shadow: 8px 0 24px -20px rgba(60, 45, 20, .35) !important;
+  color: var(--text-primary) !important;
+  scrollbar-color: #e6d9bb transparent;
 }
+/* The sidebar is a flex column: its sections keep their natural height and the sidebar scrolls instead. */
+html[data-theme="psc-gold"] .sidebar > * { flex-shrink: 0; }
 html[data-theme="psc-gold"] .sidebar .brand {
+  min-height: 0 !important;
   position: relative;
+  display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 14px;
+  gap: 12px;
+  height: auto;
   margin: 0 -14px 6px;
-  padding: 22px 18px 18px;
+  padding: 22px 18px 16px;
   border-bottom: 0;
 }
+html[data-theme="psc-gold"] .sidebar .brand > div { display: block; position: static; width: auto; }
 html[data-theme="psc-gold"] .sidebar .brand::after {
   content: "";
   position: absolute;
@@ -210,25 +235,32 @@ html[data-theme="psc-gold"] .sidebar .brand::after {
 }
 html[data-theme="psc-gold"] .sidebar .brand .psc-logo-float img { height: 42px; }
 html[data-theme="psc-gold"] .sidebar .brand strong {
+  display: block;
   font-family: var(--psc-font-heading) !important;
-  font-size: 15px;
-  letter-spacing: .04em;
-  color: #fff !important;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: .02em;
+  line-height: 1.25;
+  color: var(--text-primary) !important;
 }
-html[data-theme="psc-gold"] .sidebar .brand span { color: var(--sidebar-muted) !important; font-size: 11px; letter-spacing: .18em; }
-html[data-theme="psc-gold"] .sidebar .brand small { color: var(--psc-gold-bright) !important; font-size: 10.5px; letter-spacing: .14em; font-weight: 600; }
-html[data-theme="psc-gold"] .sidebar .sidebar-collapse {
+html[data-theme="psc-gold"] .sidebar .brand span:not(.psc-logo-float) { display: block; margin-top: 2px; color: var(--text-muted) !important; font-size: 11px; letter-spacing: .2em; }
+html[data-theme="psc-gold"] .sidebar .brand small { display: block; margin-top: 6px; color: var(--psc-gold-deep) !important; font-size: 10.5px; letter-spacing: .14em; font-weight: 700; }
+html[data-theme="psc-gold"] .sidebar .sidebar-collapse:not(#psc) {
   position: absolute;
-  top: 18px; right: 14px;
+  top: 20px; right: 14px;
+  display: grid;
+  place-items: center;
   width: 30px; height: 30px;
+  padding: 0;
   border-radius: 999px !important;
-  border: 1px solid #3b4842 !important;
-  background: transparent !important;
-  color: var(--sidebar-muted) !important;
+  border: 1px solid #ece2cc !important;
+  background: #fff !important;
+  color: var(--text-muted) !important;
+  box-shadow: none !important;
 }
-html[data-theme="psc-gold"] .sidebar .sidebar-collapse:hover { color: var(--psc-gold-bright) !important; border-color: var(--psc-gold) !important; }
+html[data-theme="psc-gold"] .sidebar .sidebar-collapse:not(#psc):hover { color: var(--psc-gold-deep) !important; border-color: var(--psc-gold) !important; }
 
-html[data-theme="psc-gold"] .sidebar .nav-section { margin-top: 10px; }
+html[data-theme="psc-gold"] .sidebar .nav-section { margin-top: 8px; }
 html[data-theme="psc-gold"] .sidebar .nav-section-title {
   display: block;
   margin: 14px 10px 6px;
@@ -236,16 +268,17 @@ html[data-theme="psc-gold"] .sidebar .nav-section-title {
   font-weight: 700;
   letter-spacing: .16em;
   text-transform: uppercase;
-  color: #b89a5c !important;
+  color: #a2896a !important;
 }
 html[data-theme="psc-gold"] .sidebar :is(nav button, .quick-access button):not(#psc) {
+  position: relative;
   gap: 12px;
   margin: 1px 0;
   padding: 9px 12px;
   border: 0 !important;
   border-radius: 12px !important;
   background: transparent !important;
-  color: var(--sidebar-text) !important;
+  color: #3a352c !important;
   font-family: var(--psc-font-body) !important;
   font-size: 13.5px;
   font-weight: 500 !important;
@@ -253,54 +286,75 @@ html[data-theme="psc-gold"] .sidebar :is(nav button, .quick-access button):not(#
   transition: background-color .15s, color .15s, transform .15s;
 }
 html[data-theme="psc-gold"] .sidebar :is(nav button, .quick-access button) .icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 20px;
   width: 20px;
-  font-size: 18px;
-  color: #d9a85a !important;
+  color: #b07a1c !important;
 }
 html[data-theme="psc-gold"] .sidebar :is(nav button, .quick-access button):not(#psc):hover {
-  background: rgba(230, 140, 0, .14) !important;
-  color: #fff !important;
+  background: var(--psc-gold-soft) !important;
+  color: var(--text-primary) !important;
   transform: translateX(2px);
 }
 html[data-theme="psc-gold"] .sidebar nav button.active:not(#psc) {
-  background: var(--psc-gradient) !important;
-  color: var(--psc-ink) !important;
+  background: linear-gradient(90deg, var(--psc-gold-tint), #fff8e8) !important;
+  color: var(--psc-gold-ink) !important;
   font-weight: 700 !important;
-  box-shadow: 0 10px 22px -12px rgba(230, 140, 0, .95) !important;
+  box-shadow: inset 0 0 0 1px #f3dcaa !important;
   transform: none;
 }
-html[data-theme="psc-gold"] .sidebar nav button.active .icon { color: var(--psc-ink) !important; }
+html[data-theme="psc-gold"] .sidebar nav button.active::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 8px; bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--psc-gradient);
+}
+html[data-theme="psc-gold"] .sidebar nav button.active .icon { color: var(--psc-gold-deep) !important; }
 html[data-theme="psc-gold"] .sidebar nav button b,
 html[data-theme="psc-gold"] .sidebar .pulse-nav-badge {
   min-width: 22px;
+  margin-left: auto;
   padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, .1) !important;
-  color: var(--psc-gold-bright) !important;
+  background: #f5efe2 !important;
+  color: #6b5a3c !important;
   font-size: 11px;
   font-weight: 700 !important;
   text-align: center;
 }
 html[data-theme="psc-gold"] .sidebar nav button.active b,
 html[data-theme="psc-gold"] .sidebar nav button.active .pulse-nav-badge {
-  background: var(--psc-ink) !important;
-  color: var(--psc-gold-bright) !important;
+  background: var(--psc-gold) !important;
+  color: #fff !important;
 }
 html[data-theme="psc-gold"] .sidebar .quick-access {
   margin-top: 18px;
   padding: 6px;
-  border: 1px solid #34413a !important;
+  border: 1px solid #f0e6cf !important;
   border-radius: 16px !important;
-  background: rgba(255, 255, 255, .03) !important;
+  background: linear-gradient(180deg, #fffaf0, #ffffff) !important;
 }
 html[data-theme="psc-gold"] .sidebar .quick-access h3 {
   padding: 8px 10px 6px;
   border: 0;
-  font-size: 13px;
-  color: var(--psc-gold-bright) !important;
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--psc-gold-deep) !important;
 }
 
-/* Top bar: frosted light glass with a gold rule */
+/* Collapsed sidebar: one logo, no drift */
+html[data-theme="psc-gold"] .sidebar-collapsed .sidebar .brand { align-items: center; padding: 18px 0 44px; }
+html[data-theme="psc-gold"] .sidebar-collapsed .sidebar .brand .psc-logo-float { padding: 6px; animation: none; }
+html[data-theme="psc-gold"] .sidebar-collapsed .sidebar .brand .psc-logo-float img { height: 34px; }
+html[data-theme="psc-gold"] .sidebar-collapsed .sidebar .brand .psc-logo-float img + img { display: none; }
+html[data-theme="psc-gold"] .sidebar-collapsed .sidebar .sidebar-collapse:not(#psc) { top: auto; bottom: 8px; right: 50%; transform: translateX(50%); }
+html[data-theme="psc-gold"] .sidebar-collapsed .sidebar nav button.active::before { display: none; }
+
+/* Top bar: frosted glass with a gold rule */
 html[data-theme="psc-gold"] .topbar {
   position: sticky;
   top: 0;
@@ -309,7 +363,7 @@ html[data-theme="psc-gold"] .topbar {
   -webkit-backdrop-filter: saturate(160%) blur(12px);
   backdrop-filter: saturate(160%) blur(12px);
   border: 0 !important;
-  box-shadow: 0 1px 0 #ece6d8 !important;
+  box-shadow: 0 1px 0 #efe7d6 !important;
   color: var(--text-primary) !important;
 }
 html[data-theme="psc-gold"] .topbar::after {
@@ -319,10 +373,10 @@ html[data-theme="psc-gold"] .topbar::after {
   height: 2px;
   background: var(--psc-hairline);
 }
-html[data-theme="psc-gold"] .topbar .title h1 { font-size: 22px; letter-spacing: -.01em; color: var(--text-primary) !important; }
-html[data-theme="psc-gold"] .topbar .title p { color: var(--text-secondary) !important; font-size: 12.5px; }
+html[data-theme="psc-gold"] .topbar .title h1 { font-size: 21px; color: var(--text-primary) !important; }
+html[data-theme="psc-gold"] .topbar .title p { color: var(--text-secondary) !important; font-size: 12.5px; letter-spacing: .01em; }
 html[data-theme="psc-gold"] :is(.header-search, .topbar .user):not(#psc) {
-  border: 1px solid #e5dfd0 !important;
+  border: 1px solid #e8e0cf !important;
   border-radius: 999px !important;
   background: #fff !important;
   color: var(--text-primary) !important;
@@ -330,15 +384,16 @@ html[data-theme="psc-gold"] :is(.header-search, .topbar .user):not(#psc) {
 }
 html[data-theme="psc-gold"] .header-search:focus-within {
   border-color: var(--psc-gold) !important;
-  box-shadow: 0 0 0 4px rgba(230, 140, 0, .18) !important;
+  box-shadow: 0 0 0 4px rgba(230, 140, 0, .16) !important;
 }
 html[data-theme="psc-gold"] .header-search input { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+html[data-theme="psc-gold"] .header-search .icon { color: var(--text-muted) !important; }
 html[data-theme="psc-gold"] .topbar .user-icon {
   background: var(--psc-gradient) !important;
-  color: var(--psc-ink) !important;
+  color: #fff !important;
   font-weight: 700;
 }
-html[data-theme="psc-gold"] .topbar :is(.user strong) { color: var(--text-primary) !important; }
+html[data-theme="psc-gold"] .topbar .user strong { color: var(--text-primary) !important; }
 html[data-theme="psc-gold"] .topbar :is(.user small, .live-time, .live-time span, .live-time small) { color: var(--text-secondary) !important; }
 html[data-theme="psc-gold"] .menu-button:not(#psc) { border-radius: 12px !important; }
 
@@ -349,9 +404,9 @@ html[data-theme="psc-gold"] .workspace-header {
   position: relative;
   overflow: hidden;
   padding: 18px 22px 18px 26px !important;
-  border: 1px solid #ece6d8 !important;
+  border: 1px solid #ede6d6 !important;
   border-radius: var(--psc-radius) !important;
-  background: #fff !important;
+  background: linear-gradient(110deg, #ffffff 60%, #fff8e9) !important;
   box-shadow: var(--psc-shadow) !important;
 }
 html[data-theme="psc-gold"] .workspace-header::before {
@@ -374,7 +429,7 @@ html[data-theme="psc-gold"] .workspace-icon {
   border-radius: 14px !important;
   background: var(--psc-gold-soft) !important;
   color: var(--psc-gold-deep) !important;
-  border: 1px solid #f0dcb4 !important;
+  border: 1px solid var(--psc-gold-line) !important;
 }
 html[data-theme="psc-gold"] .breadcrumbs :is(button, span) { font-size: 12px; }
 
@@ -388,13 +443,13 @@ html[data-theme="psc-gold"] :is(
 ) {
   background: #fff !important;
   background-image: none !important;
-  border: 1px solid #ece6d8 !important;
+  border: 1px solid #ede6d6 !important;
   border-radius: var(--psc-radius) !important;
   color: var(--text-primary) !important;
   box-shadow: var(--psc-shadow) !important;
 }
 html[data-theme="psc-gold"] .modal-backdrop {
-  background: rgba(24, 32, 28, .55) !important;
+  background: rgba(43, 36, 24, .38) !important;
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
@@ -412,20 +467,20 @@ html[data-theme="psc-gold"] :is(
   .settings-save, .sign-in, .approve
 ):not(#psc):not(:disabled) {
   background: var(--psc-gradient) !important;
-  border: 1px solid #d98300 !important;
-  color: var(--psc-ink) !important;
-  box-shadow: 0 8px 18px -10px rgba(207, 124, 0, .9) !important;
+  border: 1px solid #df8a08 !important;
+  color: #2b1d00 !important;
+  box-shadow: 0 8px 18px -12px rgba(207, 124, 0, .9) !important;
 }
 html[data-theme="psc-gold"] :is(
   .primary, .primary-action, .app-action-primary, .meetings-primary, .external-primary,
   .settings-save, .sign-in, .approve
 ):not(#psc):hover:not(:disabled) {
   background: var(--psc-gradient-hover) !important;
-  box-shadow: 0 12px 22px -10px rgba(207, 124, 0, .95) !important;
+  box-shadow: 0 12px 22px -12px rgba(207, 124, 0, .95) !important;
 }
 html[data-theme="psc-gold"] :is(.secondary, .app-action-secondary, .task-modal-secondary):not(#psc):not(:disabled) {
   background: #fff !important;
-  border: 1px solid #c9bd9e !important;
+  border: 1px solid var(--border-strong) !important;
   color: var(--text-primary) !important;
 }
 html[data-theme="psc-gold"] :is(.secondary, .app-action-secondary, .task-modal-secondary):not(#psc):hover:not(:disabled) {
@@ -454,31 +509,31 @@ html[data-theme="psc-gold"] :is(input:not([type="checkbox"]):not([type="radio"])
 }
 html[data-theme="psc-gold"] :is(input, textarea, select):focus {
   border-color: var(--psc-gold) !important;
-  box-shadow: 0 0 0 4px rgba(230, 140, 0, .18) !important;
+  box-shadow: 0 0 0 4px rgba(230, 140, 0, .16) !important;
   outline: none;
 }
-html[data-theme="psc-gold"] :is(input, textarea)::placeholder { color: #8a908b !important; opacity: 1; }
+html[data-theme="psc-gold"] :is(input, textarea)::placeholder { color: #8f887b !important; opacity: 1; }
 html[data-theme="psc-gold"] :is(input[type="checkbox"], input[type="radio"], progress) { accent-color: var(--psc-gold); }
 
 /* ---------- Tables ---------- */
 html[data-theme="psc-gold"] :is(table, .data-table, .report-table) { background: #fff; color: var(--text-primary); }
 html[data-theme="psc-gold"] :is(th, .table-head) {
-  background: #f6f1e6 !important;
-  color: #4a524d !important;
+  background: #f8f3e8 !important;
+  color: #5a5446 !important;
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: .06em;
   text-transform: uppercase;
-  border-color: #e5dfd0 !important;
+  border-color: #e8e0cf !important;
 }
-html[data-theme="psc-gold"] td { border-color: #efe9dc !important; }
-html[data-theme="psc-gold"] tbody tr:hover > td { background: #fdf9f0; }
+html[data-theme="psc-gold"] td { border-color: #f1ebdf !important; }
+html[data-theme="psc-gold"] tbody tr:hover > td { background: #fffaf0; }
 
 /* ---------- Badges ---------- */
 html[data-theme="psc-gold"] .status-badge {
   border-radius: 999px !important;
   background: var(--psc-gold-soft) !important;
-  border: 1px solid #f0dcb4 !important;
+  border: 1px solid var(--psc-gold-line) !important;
   color: var(--psc-gold-deep) !important;
   font-weight: 700;
 }
@@ -488,14 +543,13 @@ html[data-theme="psc-gold"] .pulse-card-first-header {
   position: relative;
   overflow: hidden;
   padding: 26px 30px !important;
-  border: 0 !important;
+  border: 1px solid #f1e3c4 !important;
   border-radius: 22px !important;
   background:
-    radial-gradient(70% 140% at 100% 0%, rgba(230, 140, 0, .35), transparent 60%),
-    radial-gradient(40% 90% at 0% 100%, rgba(23, 106, 67, .35), transparent 70%),
-    linear-gradient(135deg, var(--psc-ink-2), var(--psc-ink)) !important;
-  color: #fff !important;
-  box-shadow: var(--psc-shadow-lift) !important;
+    var(--psc-ribbons),
+    linear-gradient(120deg, #ffffff 0%, #fff8e9 55%, #fdeccb 100%) !important;
+  color: var(--text-primary) !important;
+  box-shadow: var(--psc-shadow) !important;
 }
 html[data-theme="psc-gold"] .pulse-card-first-header::after {
   content: "";
@@ -505,25 +559,25 @@ html[data-theme="psc-gold"] .pulse-card-first-header::after {
   border-radius: 3px 3px 0 0;
   background: var(--psc-gradient);
 }
-html[data-theme="psc-gold"] .pulse-card-first-header :is(h1, strong) { color: #fff !important; }
+html[data-theme="psc-gold"] .pulse-card-first-header :is(h1, strong) { color: var(--text-primary) !important; }
 html[data-theme="psc-gold"] .pulse-card-first-header h1 { font-size: 30px; margin: 4px 0 6px; }
-html[data-theme="psc-gold"] .pulse-card-first-header p { color: rgba(255, 255, 255, .78) !important; }
-html[data-theme="psc-gold"] .pulse-hero-eyebrow { color: var(--psc-gold-bright) !important; letter-spacing: .18em; font-weight: 700; font-size: 11px; }
+html[data-theme="psc-gold"] .pulse-card-first-header p { color: var(--text-secondary) !important; }
+html[data-theme="psc-gold"] .pulse-hero-eyebrow { color: var(--psc-gold-deep) !important; letter-spacing: .18em; font-weight: 700; font-size: 11px; }
 html[data-theme="psc-gold"] .pulse-card-first-scope {
-  border: 1px solid rgba(255, 255, 255, .16) !important;
+  border: 1px solid var(--psc-gold-line) !important;
   border-radius: 16px !important;
-  background: rgba(255, 255, 255, .07) !important;
-  color: #fff !important;
+  background: rgba(255, 255, 255, .75) !important;
+  color: var(--text-primary) !important;
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
-html[data-theme="psc-gold"] .pulse-card-first-scope :is(span, small) { color: rgba(255, 255, 255, .7) !important; }
+html[data-theme="psc-gold"] .pulse-card-first-scope :is(span, small) { color: var(--text-muted) !important; }
 
 html[data-theme="psc-gold"] .pulse-card-first-card:not(#psc) {
   position: relative;
   overflow: hidden;
   text-align: left;
-  border: 1px solid #ece6d8 !important;
+  border: 1px solid #ede6d6 !important;
   border-radius: var(--psc-radius) !important;
   background: #fff !important;
   color: var(--text-primary) !important;
@@ -531,6 +585,8 @@ html[data-theme="psc-gold"] .pulse-card-first-card:not(#psc) {
   font-weight: 400 !important;
   transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
 }
+/* Older stylesheets draw decorative circles on cards; this theme does not use them. */
+html[data-theme="psc-gold"] :is(.pulse-card-first-card, .pulse-card, .module-kpi-strip > *)::after { content: none !important; display: none !important; }
 html[data-theme="psc-gold"] .pulse-card-first-card::before {
   content: "";
   position: absolute;
@@ -553,14 +609,15 @@ html[data-theme="psc-gold"] .pulse-card-first-card > span {
 }
 html[data-theme="psc-gold"] .pulse-card-first-card > strong {
   font-family: var(--psc-font-heading) !important;
-  font-size: 18px;
-  font-weight: 600 !important;
+  font-size: 17px;
+  font-weight: 700 !important;
   color: var(--text-primary) !important;
 }
 html[data-theme="psc-gold"] .pulse-card-first-card > b {
   font-family: var(--psc-font-heading) !important;
-  font-size: 38px;
-  font-weight: 700 !important;
+  font-size: 36px;
+  font-weight: 800 !important;
+  letter-spacing: -.03em;
   line-height: 1;
   color: var(--psc-ink) !important;
 }
@@ -571,67 +628,62 @@ html[data-theme="psc-gold"] .pulse-card-first-card > em {
   font-size: 12.5px;
   color: var(--psc-gold-deep) !important;
 }
-/* The first card is the featured one: charcoal with a gold figure */
+/* The first card is the featured one: soft gold */
 html[data-theme="psc-gold"] .pulse-card-first-card:first-child:not(#psc) {
-  border-color: transparent !important;
-  background: radial-gradient(90% 120% at 100% 0%, rgba(230, 140, 0, .28), transparent 60%), var(--psc-ink) !important;
-  color: #fff !important;
+  border-color: #f0d49c !important;
+  background: linear-gradient(150deg, #fff4dc 0%, #ffe6b3 100%) !important;
 }
-html[data-theme="psc-gold"] .pulse-card-first-card:first-child > :is(strong, small) { color: rgba(255, 255, 255, .9) !important; }
-html[data-theme="psc-gold"] .pulse-card-first-card:first-child > :is(b, span, em) { color: var(--psc-gold-bright) !important; }
+html[data-theme="psc-gold"] .pulse-card-first-card:first-child > b { color: #7a4a00 !important; }
 html[data-theme="psc-gold"] .pulse-card-first-alert:not(#psc) { border-color: #e2b1ad !important; }
 html[data-theme="psc-gold"] .pulse-card-first-alert::before { background: var(--psc-red); }
 html[data-theme="psc-gold"] .pulse-card-first-guidance {
-  border: 1px dashed #e0d4b8 !important;
+  border: 1px dashed #e4d7b9 !important;
   border-radius: var(--psc-radius) !important;
   background: var(--psc-gold-soft) !important;
   color: var(--text-secondary) !important;
 }
 html[data-theme="psc-gold"] .pulse-card:not(#psc) {
-  border: 1px solid #ece6d8 !important;
+  border: 1px solid #ede6d6 !important;
   border-radius: var(--psc-radius) !important;
   background: #fff !important;
   box-shadow: var(--psc-shadow) !important;
 }
-@media (prefers-reduced-motion: reduce) {
-  html[data-theme="psc-gold"] :is(.pulse-card-first-card, .sidebar nav button, .sidebar .quick-access button):not(#psc):hover { transform: none; }
-}
 
-/* ---------- Sign-in ---------- */
+/* ---------- Sign-in: light ivory with gold ribbons ---------- */
 html[data-theme="psc-gold"] .login-theme-boundary .login-page {
   background:
-    radial-gradient(60% 70% at 85% 15%, rgba(230, 140, 0, .28), transparent 60%),
-    linear-gradient(100deg, rgba(24, 32, 28, .97) 0%, rgba(24, 32, 28, .9) 45%, rgba(24, 32, 28, .62) 100%),
-    url("/img/psc-signin-hero.jpg") 70% center / cover no-repeat,
-    var(--psc-ink) !important;
-  color: #fff !important;
+    var(--psc-ribbons),
+    radial-gradient(70% 90% at 0% 100%, rgba(243, 171, 47, .16), transparent 60%),
+    linear-gradient(135deg, #ffffff 0%, #fbf7ee 55%, #f8efdb 100%) !important;
+  color: var(--text-primary) !important;
 }
 html[data-theme="psc-gold"] .login-theme-boundary .login-page::after {
   content: "";
   position: absolute;
   left: 0; right: 0; bottom: 0;
   height: 4px;
-  background: linear-gradient(90deg, var(--psc-green) 0 33.34%, var(--psc-red) 33.34% 66.67%, #000 66.67%);
+  background: var(--psc-gradient);
 }
 html[data-theme="psc-gold"] .login-glow { display: none; }
-html[data-theme="psc-gold"] .login-brand { color: #fff; }
+html[data-theme="psc-gold"] .login-brand { color: var(--text-primary); }
 html[data-theme="psc-gold"] .login-brand .dual-logos { margin-bottom: 8px; }
 html[data-theme="psc-gold"] .login-brand .dual-logos img { height: 64px; }
-html[data-theme="psc-gold"] .login-brand .login-kicker { color: var(--psc-gold-bright) !important; letter-spacing: .2em; margin-top: 26px; }
+html[data-theme="psc-gold"] .login-brand .login-kicker { color: var(--psc-gold-deep) !important; letter-spacing: .2em; margin-top: 26px; }
 html[data-theme="psc-gold"] .login-brand h1 {
   font-family: var(--psc-font-heading) !important;
-  font-size: clamp(44px, 5.6vw, 76px);
-  font-weight: 700;
-  line-height: .98;
-  letter-spacing: -.02em;
-  color: #fff !important;
+  font-size: clamp(42px, 5.2vw, 70px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -.035em;
+  color: var(--psc-ink) !important;
   margin: 14px 0 12px;
 }
 html[data-theme="psc-gold"] .login-brand h2 {
   font-family: var(--psc-font-body) !important;
-  font-size: clamp(18px, 2vw, 24px);
+  font-size: clamp(18px, 2vw, 23px);
   font-weight: 600;
-  color: var(--psc-gold-bright) !important;
+  letter-spacing: 0;
+  color: var(--psc-gold-deep) !important;
 }
 html[data-theme="psc-gold"] .login-brand h2::after {
   content: "";
@@ -642,38 +694,40 @@ html[data-theme="psc-gold"] .login-brand h2::after {
   background: var(--psc-gradient);
 }
 html[data-theme="psc-gold"] .login-purpose {
-  border: 1px solid rgba(255, 255, 255, .14) !important;
+  border: 1px solid #f0e2c4 !important;
   border-radius: 18px !important;
-  background: rgba(255, 255, 255, .06) !important;
+  background: rgba(255, 255, 255, .72) !important;
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
+  box-shadow: var(--psc-shadow) !important;
 }
-html[data-theme="psc-gold"] .login-purpose article { border-color: rgba(255, 255, 255, .1) !important; }
+html[data-theme="psc-gold"] .login-purpose article { border-color: #f2e8d3 !important; }
 html[data-theme="psc-gold"] .login-purpose article span,
-html[data-theme="psc-gold"] .login-purpose > div > span { color: var(--psc-gold-bright) !important; }
-html[data-theme="psc-gold"] .login-purpose article strong { color: #fff !important; font-family: var(--psc-font-heading) !important; }
-html[data-theme="psc-gold"] .login-purpose :is(article p) { color: rgba(255, 255, 255, .78) !important; }
+html[data-theme="psc-gold"] .login-purpose > div > span { color: var(--psc-gold-deep) !important; }
+html[data-theme="psc-gold"] .login-purpose article strong { color: var(--text-primary) !important; font-family: var(--psc-font-heading) !important; }
+html[data-theme="psc-gold"] .login-purpose article p { color: var(--text-secondary) !important; }
 html[data-theme="psc-gold"] .login-purpose b {
-  border-color: rgba(230, 140, 0, .45) !important;
-  background: rgba(230, 140, 0, .1);
-  color: #fff !important;
+  border-color: #f0d49c !important;
+  background: #fff7e6;
+  color: var(--psc-gold-ink) !important;
 }
 
 html[data-theme="psc-gold"] .login-card {
+  overflow: hidden;
   padding: 36px 36px 30px !important;
-  border: 0 !important;
+  border: 1px solid #f0e6cf !important;
   border-radius: 26px !important;
   background: #fff !important;
   color: var(--text-primary) !important;
-  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .7) !important;
+  box-shadow: 0 30px 70px -30px rgba(122, 74, 0, .35), 0 2px 6px rgba(60, 45, 20, .06) !important;
 }
 html[data-theme="psc-gold"] .login-card::before {
   height: 4px !important;
-  border-radius: 26px 26px 0 0;
+  border-radius: 0 !important;
   background: var(--psc-gradient) !important;
 }
 html[data-theme="psc-gold"] .login-card .login-kicker { color: var(--psc-gold-deep) !important; letter-spacing: .18em; }
-html[data-theme="psc-gold"] .login-card h2 { font-family: var(--psc-font-heading) !important; font-size: 34px; color: var(--text-primary) !important; }
+html[data-theme="psc-gold"] .login-card h2 { font-family: var(--psc-font-heading) !important; font-size: 32px; font-weight: 800; letter-spacing: -.03em; color: var(--text-primary) !important; }
 html[data-theme="psc-gold"] .login-card > p { color: var(--text-secondary) !important; font-size: 14px; }
 html[data-theme="psc-gold"] .login-time { color: var(--text-muted) !important; }
 html[data-theme="psc-gold"] .login-card form > label { color: var(--text-primary) !important; font-size: 13px; }
@@ -686,18 +740,21 @@ html[data-theme="psc-gold"] .login-card .sign-in:not(#psc) {
   font-size: 15px;
   font-weight: 700 !important;
 }
+html[data-theme="psc-gold"] .login-card .form-options { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+html[data-theme="psc-gold"] .login-card .form-options > label { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+html[data-theme="psc-gold"] .login-card .form-options input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
 html[data-theme="psc-gold"] .login-card .form-options button:not(#psc) {
   background: none !important;
   border: 0 !important;
   box-shadow: none !important;
-  color: var(--psc-green) !important;
+  color: var(--psc-gold-deep) !important;
   padding: 0;
 }
 html[data-theme="psc-gold"] .login-card .form-options button:not(#psc):hover { text-decoration: underline; }
 html[data-theme="psc-gold"] .login-directory-status {
   border-radius: 14px;
   background: var(--psc-gold-soft);
-  border: 1px solid #f0dcb4;
+  border: 1px solid var(--psc-gold-line);
 }
 html[data-theme="psc-gold"] .login-error {
   border-radius: 12px;
@@ -706,39 +763,28 @@ html[data-theme="psc-gold"] .login-error {
   background: #fdeeec;
   color: #7f1d1d;
 }
+
+/* Settings: theme swatch */
+.theme-preview.psc-gold { background: linear-gradient(135deg, #fff8e9 0 50%, #e68c00 50% 100%) !important; }
+
+/* ---------- Narrow screens ---------- */
 @media (max-width: 850px) {
+  /* Phones: the sign-in form comes straight after the brand; vision and mission stay on wider screens */
+  html[data-theme="psc-gold"] .login-theme-boundary .login-page { gap: 22px; padding: 28px 18px 36px; }
+  html[data-theme="psc-gold"] .login-purpose { display: none; }
   html[data-theme="psc-gold"] .login-brand .dual-logos { justify-content: center; }
+  html[data-theme="psc-gold"] .login-brand h1 { font-size: 40px; margin: 10px 0 8px; }
   html[data-theme="psc-gold"] .login-brand h2::after { margin-inline: auto; }
+  html[data-theme="psc-gold"] .login-brand .login-kicker { margin-top: 16px; }
+  html[data-theme="psc-gold"] .login-card { padding: 26px 22px 22px !important; }
   html[data-theme="psc-gold"] .dashboard-content { padding: 16px 14px 28px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="psc-gold"] :is(.pulse-card-first-card, .sidebar nav button, .sidebar .quick-access button):not(#psc):hover { transform: none; }
 }
 
 @media print {
   html[data-theme="psc-gold"] :is(.sidebar, .topbar) { display: none !important; }
   html[data-theme="psc-gold"] .dashboard-shell { display: block; }
-}
-
-/* Settings: theme swatch */
-.theme-preview.psc-gold { background: linear-gradient(135deg, #18201c 0 50%, #e68c00 50% 100%) !important; }
-
-/* Collapsed sidebar: one logo, no drift, centred */
-html[data-theme="psc-gold"] .sidebar-collapsed .sidebar .brand { align-items: center; padding: 18px 0 14px; }
-html[data-theme="psc-gold"] .sidebar-collapsed .sidebar .brand .psc-logo-float { padding: 6px; animation: none; }
-html[data-theme="psc-gold"] .sidebar-collapsed .sidebar .brand .psc-logo-float img { height: 34px; }
-html[data-theme="psc-gold"] .sidebar-collapsed .sidebar .brand .psc-logo-float img + img { display: none; }
-html[data-theme="psc-gold"] .sidebar-collapsed .sidebar .sidebar-collapse { top: auto; bottom: 6px; right: 50%; transform: translateX(50%); }
-
-/* Sign-in polish: keep the gold rule inside the card's corners; align the options row */
-html[data-theme="psc-gold"] .login-card { overflow: hidden; }
-html[data-theme="psc-gold"] .login-card::before { border-radius: 0 !important; }
-html[data-theme="psc-gold"] .login-card .form-options { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
-html[data-theme="psc-gold"] .login-card .form-options > label { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; color: var(--text-primary); }
-html[data-theme="psc-gold"] .login-card .form-options input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
-
-/* Phones: the sign-in form comes straight after the brand; vision and mission stay on wider screens */
-@media (max-width: 850px) {
-  html[data-theme="psc-gold"] .login-theme-boundary .login-page { gap: 22px; padding: 28px 18px 36px; }
-  html[data-theme="psc-gold"] .login-purpose { display: none; }
-  html[data-theme="psc-gold"] .login-brand h1 { font-size: 40px; margin: 10px 0 8px; }
-  html[data-theme="psc-gold"] .login-brand .login-kicker { margin-top: 16px; }
-  html[data-theme="psc-gold"] .login-card { padding: 26px 22px 22px !important; }
 }

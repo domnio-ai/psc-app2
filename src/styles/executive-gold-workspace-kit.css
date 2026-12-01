@@ -1,0 +1,210 @@
+/* =============================================================================
+   Executive Gold · shared workspace kit
+   The pieces every full workspace reuses: the compact workspace header,
+   legible disabled buttons, segmented view tabs, quiet context strips,
+   framed empty states and the action-centre panels. Loads after
+   executive-gold-workspaces.css.
+   ============================================================================= */
+
+/* ---------- Workspace header: one compact row on every full workspace ---------- */
+html[data-theme="executive-gold"] .workspace-header:not(#eg) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 18px 16px !important;
+  border-radius: 18px !important;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .9) 0%, rgba(255, 255, 255, 0) 60%),
+    radial-gradient(60% 140% at 100% 0%, rgba(230, 140, 0, .10), transparent 60%),
+    #ffffff !important;
+}
+html[data-theme="executive-gold"] .workspace-header:not(#eg)::after {
+  right: 24px;
+  width: 96px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(90deg, var(--psc-green) 0 50%, var(--psc-gold) 50% 100%) !important;
+}
+html[data-theme="executive-gold"] .workspace-header .breadcrumbs:not(#eg) { margin: 0; padding: 0; border: 0; background: none; }
+html[data-theme="executive-gold"] .workspace-header .breadcrumbs ol { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; font-size: 12px; list-style: none; }
+html[data-theme="executive-gold"] .workspace-header .breadcrumbs button:not(#eg) {
+  min-height: 0;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  font-size: 12px !important;
+  font-weight: 600;
+  color: var(--psc-gold-text) !important;
+}
+html[data-theme="executive-gold"] .workspace-header .breadcrumbs button:not(#eg):hover { text-decoration: underline; }
+html[data-theme="executive-gold"] .workspace-header .breadcrumbs [aria-current] { color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .workspace-header-row:not(#eg) { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+html[data-theme="executive-gold"] .workspace-heading:not(#eg) { display: flex; align-items: center; gap: 14px; min-width: 0; }
+html[data-theme="executive-gold"] .workspace-heading > div > p { display: none; }   /* the generic "WORKSPACE" label */
+html[data-theme="executive-gold"] .workspace-heading h1:not(#eg) { margin: 0; font-size: 22px !important; line-height: 1.2; letter-spacing: -.02em; }
+html[data-theme="executive-gold"] .workspace-heading > div > span { display: block; margin-top: 2px; font-size: 13px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .workspace-icon:not(#eg) {
+  display: grid;
+  place-items: center;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #f0d9ad !important;
+  border-radius: 13px !important;
+  background: linear-gradient(180deg, #fff6e4, #fdeccb) !important;
+  color: var(--psc-gold-text) !important;
+  box-shadow: inset 0 1px 0 #ffffff, 0 4px 10px -6px rgba(154, 95, 0, .45) !important;
+}
+html[data-theme="executive-gold"] .workspace-icon .icon { display: grid; place-items: center; background: none !important; color: inherit !important; }
+html[data-theme="executive-gold"] .workspace-actions:not(#eg) { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+html[data-theme="executive-gold"] .workspace-actions > button:not(#eg) { min-height: 32px; padding: 6px 12px !important; font-size: 12.5px !important; }
+
+/* ---------- Disabled primary buttons stay legible ---------- */
+html[data-theme="executive-gold"] :is(.primary, .primary-action, .app-action-primary, .settings-save):disabled:not(#eg) {
+  opacity: 1 !important;
+  border: 1px dashed #d9c9a3 !important;
+  background: #f7f0e1 !important;
+  color: #8a7f6a !important;
+  -webkit-text-fill-color: #8a7f6a;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  cursor: not-allowed;
+}
+
+/* ---------- Segmented view tabs ---------- */
+html[data-theme="executive-gold"] :is(.tasks-view-tabs, .module-command-nav):not(#eg) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--card-edge);
+  border-radius: 14px;
+  background: #f6efe0;
+  box-shadow: inset 0 1px 2px rgba(74, 58, 22, .06);
+}
+html[data-theme="executive-gold"] :is(.tasks-view-tabs, .module-command-nav) > button:not(#eg) {
+  min-height: 34px;
+  padding: 6px 14px !important;
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--ws-ink-3) !important;
+  transform: none !important;
+}
+html[data-theme="executive-gold"] :is(.tasks-view-tabs, .module-command-nav) > button:not(#eg):hover { color: var(--psc-black) !important; background: rgba(255, 255, 255, .6) !important; }
+html[data-theme="executive-gold"] :is(.tasks-view-tabs, .module-command-nav) > button:is(.active, [aria-current], [aria-pressed="true"]):not(#eg) {
+  border-color: var(--card-edge) !important;
+  background: #ffffff !important;
+  color: var(--psc-black) !important;
+  box-shadow: 0 1px 2px rgba(74, 58, 22, .08), 0 4px 10px -6px rgba(74, 58, 22, .25) !important;
+}
+/* Command nav items carry a title and a hint; show them on one line */
+html[data-theme="executive-gold"] .module-command-nav > button:not(#eg) { display: inline-flex; align-items: center; gap: 8px; }
+html[data-theme="executive-gold"] .module-command-nav > button > b:not(#eg) {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--psc-gold-soft) !important;
+  color: var(--psc-gold-text) !important;
+  font-size: 11px;
+}
+html[data-theme="executive-gold"] .module-command-nav > button > span { display: flex; align-items: baseline; gap: 6px; }
+html[data-theme="executive-gold"] .module-command-nav > button > span strong { font-size: 13px; color: inherit; }
+html[data-theme="executive-gold"] .module-command-nav > button > span small { font-size: 11.5px; font-weight: 500; color: var(--ws-ink-3); }
+
+/* ---------- Context strips: a quiet line, not another card ---------- */
+html[data-theme="executive-gold"] .tasks-context-strip:not(#eg) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 2px 6px 10px !important;
+  border: 0 !important;
+  border-bottom: 1px dashed var(--frame-edge-strong) !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] .tasks-context-strip small { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--psc-green) !important; }
+html[data-theme="executive-gold"] .tasks-context-strip span { font-size: 12.5px; color: var(--ws-ink-3); }
+
+/* ---------- Empty states: an invitation, framed ---------- */
+html[data-theme="executive-gold"] :is(.tasks-empty, .empty-state):not(#eg) {
+  padding: 28px 20px !important;
+  border: 1px dashed var(--frame-edge-strong) !important;
+  border-radius: 16px !important;
+  background: repeating-linear-gradient(135deg, rgba(230, 140, 0, .03) 0 10px, transparent 10px 20px), #fffdf8 !important;
+  box-shadow: none !important;
+  text-align: center;
+}
+
+/* ---------- Action centre and delivery health panels ---------- */
+html[data-theme="executive-gold"] :is(.module-action-centre, .module-delivery-health):not(#eg) {
+  padding: 16px 18px !important;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] :is(.module-action-centre, .module-delivery-health) > header small { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--psc-green) !important; }
+html[data-theme="executive-gold"] :is(.module-action-centre, .module-delivery-health) > header :is(h3, h4) { margin: 2px 0 8px; font-size: 17px; }
+html[data-theme="executive-gold"] .command-pressure-chips > span:not(#eg) { padding: 2px 9px; border: 0 !important; border-radius: 999px; font-size: 11.5px; font-weight: 650; }
+html[data-theme="executive-gold"] .command-pressure-chips > .chip-red:not(#eg) { background: var(--psc-red-soft) !important; color: var(--psc-red) !important; }
+html[data-theme="executive-gold"] .command-pressure-chips > .chip-amber:not(#eg) { background: var(--psc-gold-soft) !important; color: var(--psc-gold-text) !important; }
+html[data-theme="executive-gold"] .command-pressure-chips > .chip-violet:not(#eg) { background: #eceeed !important; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .command-action-list > article:not(#eg) {
+  padding: 12px 4px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] .command-action-list > article:not(#eg):hover { background: var(--ws-row-hover) !important; }
+html[data-theme="executive-gold"] .command-action-copy em:not(#eg) { border: 0 !important; background: none !important; padding: 0 !important; font-style: normal; font-size: 12px; color: var(--psc-gold-text) !important; }
+html[data-theme="executive-gold"] .command-action-status b { color: var(--psc-red); }
+/* "Open exact record" is a normal action, not a warning */
+html[data-theme="executive-gold"] .command-action-list > article > button:not(#eg) {
+  border: 1px solid #e3d6b6 !important;
+  background: #ffffff !important;
+  color: var(--psc-black) !important;
+  box-shadow: 0 1px 2px rgba(74, 58, 22, .08) !important;
+  white-space: nowrap;
+}
+html[data-theme="executive-gold"] .command-action-list > article > button:not(#eg):hover { border-color: var(--psc-gold) !important; background: var(--psc-gold-soft) !important; }
+
+/* =============================================================================
+   Tasks
+   ============================================================================= */
+html[data-theme="executive-gold"] .tasks-control-centre:not(#eg) { display: flex; flex-direction: column; gap: 14px; }
+html[data-theme="executive-gold"] .tasks-primary-actions:not(#eg) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px !important;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .tasks-primary-actions small { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--psc-green) !important; }
+html[data-theme="executive-gold"] .tasks-primary-actions nav { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+html[data-theme="executive-gold"] .tasks-command-centre:not(#eg) { display: flex; flex-direction: column; gap: 14px; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+
+@media (max-width: 760px) {
+  html[data-theme="executive-gold"] .workspace-header-row:not(#eg) { flex-direction: column; align-items: stretch; }
+  html[data-theme="executive-gold"] .workspace-actions:not(#eg) { justify-content: flex-start; }
+  html[data-theme="executive-gold"] :is(.tasks-primary-actions, .tasks-context-strip):not(#eg) { flex-direction: column; align-items: stretch; }
+  html[data-theme="executive-gold"] .tasks-primary-actions nav { justify-content: flex-start; }
+  html[data-theme="executive-gold"] :is(.tasks-view-tabs, .module-command-nav):not(#eg) { flex-wrap: nowrap; overflow-x: auto; width: 100%; }
+  html[data-theme="executive-gold"] .module-command-nav > button > span small { display: none; }
+}

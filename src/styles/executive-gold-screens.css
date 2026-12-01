@@ -1,0 +1,223 @@
+/* =============================================================================
+   Executive Gold · screens
+   Screen-specific refinements built on the workspace kit, one section per
+   screen. Loads after executive-gold-workspace-kit.css.
+   ============================================================================= */
+
+/* Shared segmented controls used by several screens */
+html[data-theme="executive-gold"] :is(.research-segmented-group, .research-view-switch):not(#eg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px !important;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 14px !important;
+  background: #f6efe0 !important;
+  box-shadow: inset 0 1px 2px rgba(74, 58, 22, .06) !important;
+}
+html[data-theme="executive-gold"] :is(.research-segmented-group, .research-view-switch) > button:not(#eg) {
+  min-height: 32px;
+  padding: 5px 13px !important;
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--ws-ink-3) !important;
+}
+html[data-theme="executive-gold"] :is(.research-segmented-group, .research-view-switch) > button:is(.active, [aria-selected="true"], [aria-pressed="true"]):not(#eg) {
+  border-color: var(--card-edge) !important;
+  background: #ffffff !important;
+  color: var(--psc-black) !important;
+  box-shadow: 0 1px 2px rgba(74, 58, 22, .08), 0 4px 10px -6px rgba(74, 58, 22, .25) !important;
+}
+html[data-theme="executive-gold"] :is(.research-segmented-group, .research-view-switch) > button b:not(#eg) {
+  margin-left: 6px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(28, 36, 33, .08) !important;
+  color: inherit !important;
+  font-size: 11px;
+}
+html[data-theme="executive-gold"] .research-view-switch > span { padding: 0 6px; font-size: 12px; color: var(--ws-ink-3); }
+
+/* Visually hidden but still read aloud */
+html[data-theme="executive-gold"] .eg-sr-only,
+html[data-theme="executive-gold"] .research-control-hero > div:first-child {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* =============================================================================
+   Research Workspace
+   The workspace header already names the screen; the inner hero becomes the
+   action bar, the portfolio snapshot uses the KPI rail language, and the
+   portfolio list is one ledger.
+   ============================================================================= */
+html[data-theme="executive-gold"] .research-control-centre:not(#eg) { display: flex; flex-direction: column; gap: 14px; }
+html[data-theme="executive-gold"] .research-control-hero:not(#eg) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 0 !important;
+  padding: 12px 16px !important;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .research-control-hero:not(#eg)::before,
+html[data-theme="executive-gold"] .research-control-hero:not(#eg)::after { content: none !important; }
+html[data-theme="executive-gold"] .research-control-hero > div:first-child > span { font-size: 13px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .research-control-actions:not(#eg) { display: flex; align-items: center; gap: 8px; flex: 1; flex-wrap: wrap; justify-content: flex-end; }
+html[data-theme="executive-gold"] .research-control-actions > .research-scope-context { margin-right: auto; }
+html[data-theme="executive-gold"] .research-scope-context:not(#eg) {
+  padding: 4px 10px;
+  border: 1px solid var(--ws-hairline) !important;
+  border-radius: 999px;
+  background: #fbf7ee !important;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ws-ink-3) !important;
+}
+
+/* Portfolio snapshot */
+html[data-theme="executive-gold"] .research-control-summary:not(#eg) {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important;
+  gap: 10px !important;
+  padding: 12px !important;
+  border: 1px solid var(--frame-edge) !important;
+  border-radius: 20px !important;
+  background: var(--frame-fill) !important;
+  box-shadow: inset 0 1px 0 #ffffff !important;
+}
+html[data-theme="executive-gold"] .research-summary-card { --tone: var(--ws-neutral-rail); }
+html[data-theme="executive-gold"] .research-summary-card:is([data-tone="portfolio"], [data-tone="current"], [data-tone="planning"]) { --tone: var(--psc-black); }
+html[data-theme="executive-gold"] .research-summary-card:is([data-tone="active"], [data-tone="publish"]) { --tone: var(--psc-green); }
+html[data-theme="executive-gold"] .research-summary-card:is([data-tone="review"], [data-tone="due-soon"]) { --tone: var(--psc-gold); }
+html[data-theme="executive-gold"] .research-summary-card:is([data-tone="changes"], [data-tone="overdue"]) { --tone: var(--psc-red); }
+html[data-theme="executive-gold"] .research-summary-card[data-empty] { --tone: var(--ws-neutral-rail); }
+html[data-theme="executive-gold"] .research-summary-card:not(#eg) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 0 !important;
+  padding: 12px 12px 12px 16px !important;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 14px !important;
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 46%, #fbf7ee 100%) !important;
+  box-shadow: inset 0 1px 0 #ffffff, var(--eg-float) !important;
+  text-align: left;
+  overflow: hidden;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+html[data-theme="executive-gold"] .research-summary-card:not(#eg)::before {
+  content: "" !important;
+  position: absolute;
+  inset: 10px auto 10px 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--tone) !important;
+}
+html[data-theme="executive-gold"] .research-summary-card:not(#eg):hover { border-color: var(--frame-edge-strong) !important; box-shadow: inset 0 1px 0 #ffffff, var(--eg-float-lift) !important; }
+html[data-theme="executive-gold"] .research-summary-card.active:not(#eg) { border-color: var(--psc-gold) !important; box-shadow: 0 0 0 3px rgba(230, 140, 0, .16), var(--eg-float) !important; }
+html[data-theme="executive-gold"] .research-summary-card small { font-size: 12px !important; font-weight: 650 !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] .research-summary-card strong { font-size: 26px !important; font-weight: 750 !important; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .research-summary-card:is([data-tone="changes"], [data-tone="overdue"]):not([data-empty]) strong { color: var(--psc-red) !important; }
+html[data-theme="executive-gold"] .research-summary-card span { font-size: 11.5px !important; font-weight: 600; color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] .research-summary-card:hover span { color: var(--psc-gold-text) !important; }
+
+/* Navigation and tool bar */
+html[data-theme="executive-gold"] .research-control-navigation:not(#eg) { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .research-control-toolbar:not(#eg) {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px !important;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .research-control-search { flex: 1 1 320px; }
+html[data-theme="executive-gold"] .research-control-toolbar label > span { font-size: 12px !important; font-weight: 650; letter-spacing: 0 !important; text-transform: none !important; color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] .research-control-status:not(#eg) { padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .research-result-count:not(#eg) { margin-left: auto; padding-bottom: 8px; font-size: 12.5px; font-weight: 600; color: var(--ws-ink-3) !important; }
+
+/* Portfolio list: one ledger */
+html[data-theme="executive-gold"] .research-control-group-unified:not(#eg) {
+  padding: 0 !important;
+  overflow: hidden;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .research-unified-list-head:not(#eg) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px !important;
+  border-bottom: 1px solid var(--ws-hairline) !important;
+  background: var(--ws-head-fill) !important;
+}
+html[data-theme="executive-gold"] .research-unified-list-head > div { display: flex; align-items: baseline; gap: 10px; }
+html[data-theme="executive-gold"] .research-unified-list-head h3 { margin: 0; font-size: 15px; }
+html[data-theme="executive-gold"] .research-unified-list-head span { font-size: 12.5px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .research-unified-list-head b:not(#eg) { padding: 1px 9px; border-radius: 999px; background: var(--psc-black) !important; color: #ffc35a !important; font-size: 12px; font-variant-numeric: tabular-nums; }
+html[data-theme="executive-gold"] .research-control-list:not(#eg) { display: flex; flex-direction: column; gap: 0 !important; padding: 0 !important; }
+html[data-theme="executive-gold"] .research-portfolio-list-row:not(#eg) {
+  margin: 0 !important;
+  padding: 12px 16px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html[data-theme="executive-gold"] .research-portfolio-list-row:first-child:not(#eg) { border-top: 0 !important; }
+html[data-theme="executive-gold"] .research-portfolio-list-row:not(#eg):hover { background: var(--ws-row-hover) !important; box-shadow: inset 3px 0 0 var(--psc-gold) !important; }
+html[data-theme="executive-gold"] .research-list-title-line small { font-size: 11.5px; font-weight: 650; letter-spacing: .03em; font-variant-numeric: tabular-nums; color: var(--psc-gold-text) !important; }
+html[data-theme="executive-gold"] .research-list-main > span { color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .research-list-cell small { font-size: 11px !important; font-weight: 600; letter-spacing: 0 !important; text-transform: none !important; color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] .research-list-cell strong { font-size: 13px; font-variant-numeric: tabular-nums; }
+html[data-theme="executive-gold"] .research-list-status-pill:not(#eg) {
+  padding: 3px 10px !important;
+  border: 1px solid var(--ws-hairline) !important;
+  border-radius: 999px !important;
+  background: #f4f1ea !important;
+  box-shadow: none !important;
+  font-size: 11.5px !important;
+  font-weight: 650;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .research-list-open:not(#eg) {
+  border: 1px solid #e3d6b6 !important;
+  border-radius: 9px !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(74, 58, 22, .08) !important;
+  font-size: 12.5px !important;
+  font-weight: 650;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .research-list-open:not(#eg):hover { border-color: var(--psc-gold) !important; background: var(--psc-gold-soft) !important; }
+
+@media (max-width: 760px) {
+  html[data-theme="executive-gold"] .research-control-hero:not(#eg) { flex-direction: column; align-items: stretch; }
+  html[data-theme="executive-gold"] .research-control-actions:not(#eg) { justify-content: flex-start; }
+  html[data-theme="executive-gold"] .research-control-summary:not(#eg) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; padding: 8px !important; gap: 8px !important; }
+  html[data-theme="executive-gold"] .research-summary-card span { display: none; }
+  html[data-theme="executive-gold"] .research-summary-card strong { font-size: 22px !important; }
+  html[data-theme="executive-gold"] .research-segmented-group:not(#eg) { max-width: 100%; overflow-x: auto; }
+}

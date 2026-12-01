@@ -108,6 +108,7 @@ export default function ResearchPortfolioSummary({
             type="button"
             className={isActive ? "research-summary-card active" : "research-summary-card"}
             data-tone={item.tone}
+            data-empty={Number(item.value) === 0 ? "true" : undefined}
             onClick={() => onSelectFilter(item.filter, item.label)}
             aria-pressed={isActive}
             aria-label={`${item.label}: ${item.value}. ${item.detail}`}

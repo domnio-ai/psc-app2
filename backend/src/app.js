@@ -22,6 +22,7 @@ import {mailStatus,sendMail} from './mailer.js'
 import {createPasswordLinkService} from './password-link-service.js'
 import {clearRequestSubjectRateLimit,createAuthRateLimiter,createAuthRateLimitMiddlewareFor,createPostgresRateLimitStore} from './auth-rate-limit.js'
 import {installProtectedRawUploadHandling} from './protected-upload-body.js'
+import {assertUniqueAccountEmail,officialEmailSchema} from './users/user-email.js'
 import {sessionExpiryFromMinutes} from './session-expiry.js'
 import {createAdminEmailCooldown} from './admin-email-rate-limit.js'
 import {deliverPendingInternalEmails,deliverPendingNotificationEmails,scheduleNotificationMaintenance,syncImportantNotificationReminders} from './notification-email-service.js'
@@ -207,7 +208,7 @@ app.use('/api/felix', authenticate, async (req, res) => {
 })
 
 const validate=schema=>(req,res,next)=>{const result=schema.safeParse(req.body);if(!result.success)return res.status(400).json({error:'Please correct the submitted information.',details:result.error.flatten()});req.validated=result.data;next()}
-const loginSchema=z.object({email:z.string().email().max(255),password:z.string().min(8).max(128)})
+const loginSchema=z.object({email:officialEmailSchema,password:z.string().min(8).max(128)})
 const passwordSchema=z.string()
   .min(10)
   .max(128)
@@ -1300,17 +1301,19 @@ app.post('/api/auth/login',validate(loginSchema),limitLogin,async(req,res,next)=
 app.get('/api/auth/me',authenticate,(req,res)=>res.json(req.user))
 app.post('/api/auth/logout',authenticate,async(req,res,next)=>{try{await transaction(async client=>{await client.query('UPDATE users SET token_version=token_version+1,updated_at=NOW() WHERE id=$1',[req.user.id]);await audit(client,req.user.id,'LOGOUT','session',req.user.id,{})});res.status(204).end()}catch(error){next(error)}})
 app.post('/api/auth/change-password',authenticate,validate(z.object({currentPassword:z.string().min(8).max(128),newPassword:passwordSchema})),limitChangePassword,async(req,res,next)=>{try{const current=(await query('SELECT password_hash FROM users WHERE id=$1',[req.user.id])).rows[0];if(!current||!await bcrypt.compare(req.validated.currentPassword,current.password_hash))return res.status(400).json({error:'The current password is incorrect.'});if(await bcrypt.compare(req.validated.newPassword,current.password_hash))return res.status(400).json({error:'Choose a password different from the current password.'});const hash=await bcrypt.hash(req.validated.newPassword,12);const updated=(await query('UPDATE users SET password_hash=$1,must_change_password=FALSE,token_version=token_version+1,updated_at=NOW() WHERE id=$2 RETURNING id,name,email,role,division,status,token_version,must_change_password',[hash,req.user.id])).rows[0];void clearRequestSubjectRateLimit(req,authRateLimiter).catch(()=>{});res.json({token:await createSessionToken(updated),user:updated})}catch(error){next(error)}})
-app.post('/api/auth/forgot-password',validate(z.object({email:z.string().email().max(255)})),limitForgotPassword,async(req,res,next)=>{try{
+app.post('/api/auth/forgot-password',validate(z.object({email:officialEmailSchema})),limitForgotPassword,async(req,res,next)=>{try{
+  // Respond after a fixed minimum time and send the link afterwards, so response
+  // timing does not reveal whether an account exists.
+  const responseStartedAt=Date.now()
   const user=(await query('SELECT id,name,email FROM users WHERE lower(email)=lower($1) AND active=TRUE',[req.validated.email])).rows[0]
-  if(user){
-    try{
-      await passwordLinkService.sendPasswordLink(user,{purpose:'reset'})
-    }catch(error){
-      console.error('PASSWORD_RESET_EMAIL_FAILED',{code:error?.code||'EMAIL_DELIVERY_FAILED'})
-    }
-  }
+  await new Promise(resolve=>setTimeout(resolve,Math.max(0,300-(Date.now()-responseStartedAt))))
   res.set('Cache-Control','no-store')
   res.json({message:'If an active account matches that email address, password reset instructions will be sent to its registered email address.'})
+  if(user)setImmediate(()=>{
+    passwordLinkService.sendPasswordLink(user,{purpose:'reset'}).catch(error=>{
+      console.error('PASSWORD_RESET_EMAIL_FAILED',{code:error?.code||'EMAIL_DELIVERY_FAILED'})
+    })
+  })
 }catch(error){next(error)}})
 app.post('/api/auth/reset-password',validate(z.object({token:z.string().length(64),newPassword:passwordSchema})),limitResetPassword,async(req,res,next)=>{try{
   const tokenHash=crypto.createHash('sha256').update(req.validated.token).digest('hex')
@@ -1342,9 +1345,10 @@ LEFT JOIN LATERAL(SELECT lr.id,lr.start_date,lr.end_date,lt.name leave_type_name
  WHERE lr.user_id=u.id AND lr.status='Approved' AND CURRENT_DATE BETWEEN lr.start_date AND lr.end_date ORDER BY lr.start_date LIMIT 1) current_leave ON TRUE
 LEFT JOIN assignment_members am ON am.user_id=u.id LEFT JOIN assignments a ON a.id=am.assignment_id
 WHERE $1::boolean OR u.id=ANY($2::uuid[]) GROUP BY u.id,s.id,current_leave.id,current_leave.leave_type_name,current_leave.start_date,current_leave.end_date ORDER BY CASE u.role WHEN 'Director' THEN 1 WHEN 'Deputy Director' THEN 2 WHEN 'Assistant Director' THEN 3 WHEN 'Researcher' THEN 4 ELSE 5 END,u.name`,[all,ids]);res.json(result.rows)}catch(error){next(error)}})
-app.post('/api/users',authenticate,authorize('System Admin'),validate(z.object({name:z.string().min(3).max(160),email:z.string().email().max(255),role:z.enum(roles),division:z.string().min(2).max(160),supervisorId:z.string().uuid().nullable().default(null)})),async(req,res,next)=>{try{
+app.post('/api/users',authenticate,authorize('System Admin'),validate(z.object({name:z.string().min(3).max(160),email:officialEmailSchema,role:z.enum(roles),division:z.string().min(2).max(160),supervisorId:z.string().uuid().nullable().default(null)})),async(req,res,next)=>{try{
   const initialPasswordHash=await bcrypt.hash(crypto.randomBytes(48).toString('hex'),12)
   const created=await transaction(async client=>{
+    await assertUniqueAccountEmail(client,req.validated.email)
     const supervisor=await validateSupervisor(client,req.validated.role,req.validated.supervisorId)
     const row=(await client.query('INSERT INTO users(name,email,password_hash,role,division,supervisor_id,must_change_password) VALUES($1,lower($2),$3,$4,$5,$6,TRUE) RETURNING id,name,email,role,division,supervisor_id,status,active,must_change_password',[req.validated.name.trim(),req.validated.email.trim(),initialPasswordHash,req.validated.role,req.validated.division.trim(),supervisor?.id||null])).rows[0]
     await audit(client,req.user.id,'USER_CREATED','user',row.id,{email:row.email,role:row.role,division:row.division,supervisorId:row.supervisor_id})
@@ -1359,13 +1363,14 @@ app.post('/api/users',authenticate,authorize('System Admin'),validate(z.object({
     console.error('USER_SETUP_EMAIL_FAILED',{userId:created.id,code:error?.code||'EMAIL_DELIVERY_FAILED'})
   }
   res.status(201).json({...created,setup_email_sent:setupEmailSent})
-}catch(error){if(error.code==='23505')return res.status(409).json({error:'An account already exists for this email address.'});next(error)}})
+}catch(error){if(error.code==='23505'||error.code==='USER_EMAIL_CONFLICT')return res.status(409).json({error:'An account already exists for this email address.'});next(error)}})
 
-app.patch('/api/users/:id',authenticate,authorize('System Admin','Director','Deputy Director','Assistant Director'),validate(z.object({name:z.string().min(3).max(160),email:z.string().email().max(255),role:z.enum(roles),division:z.string().min(2).max(160),supervisorId:z.string().uuid().nullable().default(null),status:z.enum(['Available','Busy','Away']),active:z.boolean()})),async(req,res,next)=>{try{
+app.patch('/api/users/:id',authenticate,authorize('System Admin','Director','Deputy Director','Assistant Director'),validate(z.object({name:z.string().min(3).max(160),email:officialEmailSchema,role:z.enum(roles),division:z.string().min(2).max(160),supervisorId:z.string().uuid().nullable().default(null),status:z.enum(['Available','Busy','Away']),active:z.boolean()})),async(req,res,next)=>{try{
 if(!await canManageUser(req.user,req.params.id))return res.status(403).json({error:'You may edit only users inside your authorised reporting scope.'})
 const updated=await transaction(async client=>{
- const current=(await client.query('SELECT id,role,active,supervisor_id FROM users WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0]
+ const current=(await client.query('SELECT id,role,active,supervisor_id,email FROM users WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0]
  if(!current)return {kind:'missing'}
+ await assertUniqueAccountEmail(client,req.validated.email,req.params.id)
  const admin=req.user.role==='System Admin'
  if(!admin&&current.role==='System Admin')return {kind:'protected'}
  const nextRole=admin?req.validated.role:current.role,nextSupervisor=admin?req.validated.supervisorId:current.supervisor_id,nextActive=admin?req.validated.active:current.active
@@ -1375,14 +1380,14 @@ const updated=await transaction(async client=>{
  token_version=CASE WHEN active<>$7 THEN token_version+1 ELSE token_version END,updated_at=NOW() WHERE id=$8
  RETURNING id,name,email,role,division,supervisor_id,status,active,must_change_password`,
  [req.validated.name.trim(),req.validated.email.trim(),nextRole,req.validated.division.trim(),admin?(supervisor?.id||null):current.supervisor_id,req.validated.status,nextActive,req.params.id])).rows[0]
- await audit(client,req.user.id,'USER_UPDATED','user',row.id,{managerScoped:!admin,role:row.role,division:row.division,status:row.status,active:row.active})
+ await audit(client,req.user.id,'USER_UPDATED','user',row.id,{managerScoped:!admin,previousEmail:current.email,email:row.email,role:row.role,division:row.division,status:row.status,active:row.active})
  return {kind:'updated',row}
 })
 if(updated.kind==='missing')return res.status(404).json({error:'Member not found.'})
 if(updated.kind==='protected')return res.status(403).json({error:'System Administrator accounts can only be edited by a System Administrator.'})
 if(updated.kind==='last-admin')return res.status(409).json({error:'The final active administrator cannot be demoted or deactivated.'})
 res.json(updated.row)
-}catch(error){if(error.code==='23505')return res.status(409).json({error:'That email address is already in use.'});next(error)}})
+}catch(error){if(error.code==='23505'||error.code==='USER_EMAIL_CONFLICT')return res.status(409).json({error:'That email address is already in use.'});next(error)}})
 app.patch('/api/users/:id/role',authenticate,authorize('System Admin'),validate(z.object({role:z.enum(roles)})),async(req,res,next)=>{try{const updated=await transaction(async client=>{const current=(await client.query('SELECT role,supervisor_id FROM users WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];if(!current)return {kind:'missing'};await validateSupervisor(client,req.validated.role,current.supervisor_id,req.params.id);if(current.role==='System Admin'&&req.validated.role!=='System Admin'){const count=Number((await client.query("SELECT COUNT(*) total FROM users WHERE role='System Admin' AND active=TRUE")).rows[0].total);if(count<=1)return {kind:'last-admin'}}const row=(await client.query('UPDATE users SET role=$1,updated_at=NOW() WHERE id=$2 RETURNING id,name,email,role,division,status,active',[req.validated.role,req.params.id])).rows[0];await audit(client,req.user.id,'ROLE_CHANGED','user',req.params.id,req.validated);return {kind:'updated',row}});if(updated.kind==='missing')return res.status(404).json({error:'Member not found.'});if(updated.kind==='last-admin')return res.status(409).json({error:'The final active administrator cannot be demoted.'});res.json(updated.row)}catch(error){next(error)}})
 app.post('/api/users/:id/reset-password',authenticate,authorize('System Admin','Director','Deputy Director','Assistant Director'),validate(z.object({purpose:z.enum(['reset','setup']).default('reset')})),async(req,res,next)=>{try{
   if(!await canManageUser(req.user,req.params.id))return res.status(403).json({error:'You may reset passwords only for users inside your authorised reporting scope.'})

@@ -1,5 +1,6 @@
 export const reportCategories = [
   "Assignments",
+  "Workforce",
   "Performance",
   "Workload",
   "Strategic",
@@ -8,6 +9,9 @@ export const reportCategories = [
   "Felix / AI",
   "Audit & Compliance",
   "Management",
+  "Workforce",
+  "Meetings",
+  "Notices",
 ];
 const implemented = {
   "assignment-status": {
@@ -91,6 +95,17 @@ const implemented = {
     provider: "documentActivity",
     frequency: "Live",
   },
+  "leave-register-utilisation": {
+    title: "Leave Register & Utilisation",
+    description:
+      "Permission-scoped leave requests, decision status and approved weekday utilisation over the selected period.",
+    category: "Workforce",
+    level: "BOTH",
+    permission: "VIEW_OPERATIONAL_REPORTS",
+    filters: ["period", "date_range", "directorate", "status", "leave_type"],
+    provider: "leaveUtilisation",
+    frequency: "Live",
+  },
   "felix-usage-quality": {
     title: "Felix Usage & Quality",
     description: "Felix indexing activity and available quality evidence.",
@@ -99,6 +114,26 @@ const implemented = {
     permission: "VIEW_FELIX_ANALYTICS",
     filters: ["period", "date_range"],
     provider: "felixUsage",
+    frequency: "Live",
+  },
+  "meeting-delivery": {
+    title: "Meeting Delivery & Follow-up",
+    description: "Meeting schedules, approval status, minutes, attendance, decisions and outstanding actions.",
+    category: "Meetings",
+    level: "BOTH",
+    permission: "VIEW_OPERATIONAL_REPORTS",
+    filters: ["period", "date_range", "directorate", "status", "search"],
+    provider: "meetingDelivery",
+    frequency: "Live",
+  },
+  "notice-readership": {
+    title: "Notice Publication & Readership",
+    description: "Notice publication status and recipient notification read receipts; this is not a formal acknowledgement register.",
+    category: "Notices",
+    level: "BOTH",
+    permission: "VIEW_OPERATIONAL_REPORTS",
+    filters: ["period", "date_range", "directorate", "status", "search"],
+    provider: "noticeReadership",
     frequency: "Live",
   },
 };
@@ -297,7 +332,7 @@ export const reportRegistry = new Map([
       category,
       level,
       description:
-        "Report definition prepared; the required source fields are not yet available in App2.",
+        "Report definition prepared; the required source fields are not yet available in APP2.",
       permission:
         category === "Audit & Compliance"
           ? "VIEW_AUDIT_REPORTS"

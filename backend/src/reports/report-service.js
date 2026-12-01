@@ -1,13 +1,17 @@
 import { query, transaction } from "../db.js";
 import { audit } from "../audit.js";
+import { isManagementRole } from "../auth.js";
 import {
   getReportDefinition,
   reportCategories,
   reportRegistry,
 } from "./report-registry.js";
+import { researchLifecycleStatusSql } from "../research-status.js";
+
+export const REPORT_EXPORT_MAX_ROWS = 25_000;
 
 const rolePermissions = {
-  Administrator: [
+  "System Admin": [
     "VIEW_REPORTS",
     "VIEW_OPERATIONAL_REPORTS",
     "VIEW_EXECUTIVE_REPORTS",
@@ -19,7 +23,7 @@ const rolePermissions = {
     "MANAGE_REPORT_DEFINITIONS",
     "MANAGE_REPORT_ACCESS",
   ],
-  "Research Manager": [
+  "Deputy Director": [
     "VIEW_REPORTS",
     "VIEW_OPERATIONAL_REPORTS",
     "VIEW_EXECUTIVE_REPORTS",
@@ -28,30 +32,35 @@ const rolePermissions = {
     "GENERATE_REPORTS",
     "EXPORT_REPORTS",
   ],
-  Reviewer: ["VIEW_REPORTS", "VIEW_OPERATIONAL_REPORTS", "EXPORT_REPORTS"],
-  "Research Officer": [
+  "Researcher": [
     "VIEW_REPORTS",
     "VIEW_OPERATIONAL_REPORTS",
     "EXPORT_REPORTS",
   ],
 };
-export const reportPermissions = (user) => rolePermissions[user.role] || [];
+export const reportPermissions = (user) =>
+  rolePermissions[user.role] || (isManagementRole(user.role) ? rolePermissions["Deputy Director"] : []);
 export const canAccessReport = (user, definition) =>
   Boolean(
     definition?.enabled &&
       reportPermissions(user).includes(definition.permission),
   );
 export const reportScope = (user) =>
-  ["Administrator", "Research Manager"].includes(user.role)
+  ['System Admin','Director'].includes(user.role)
     ? { type: "ORGANISATION", division: null, userId: null }
-    : {
-        type: user.role === "Research Officer" ? "OWN" : "DIRECTORATE",
-        division: user.division,
-        userId: user.role === "Research Officer" ? user.id : null,
-      };
-const parseFilters = (input) => {
-  const page = Math.max(1, Number(input.page) || 1),
-    pageSize = Math.min(100, Math.max(10, Number(input.pageSize) || 25));
+    : ['Deputy Director','Assistant Director'].includes(user.role)
+      ? { type: "TEAM", division: user.division, userId: user.id }
+      : { type: "OWN", division: user.division, userId: user.id };
+const parseFilters = (input, { maxPageSize = 100 } = {}) => {
+  const allowedPageSize = Math.min(
+    REPORT_EXPORT_MAX_ROWS,
+    Math.max(10, Number(maxPageSize) || 100),
+  );
+  const page = Math.max(1, Number(input.page) || 1);
+  let pageSize = Math.min(100, Math.max(10, Number(input.pageSize) || 25));
+  if (maxPageSize > 100) {
+    pageSize = Math.min(allowedPageSize, Math.max(10, Number(input.pageSize) || 25));
+  }
   const from = String(input.from || ""),
     to = String(input.to || "");
   if (from && !/^\d{4}-\d{2}-\d{2}$/.test(from))
@@ -77,15 +86,19 @@ const parseFilters = (input) => {
     pageSize,
   };
 };
+const teamUserIds = placeholder => `(WITH RECURSIVE managed AS(SELECT id FROM users WHERE id=${placeholder} AND active=TRUE UNION ALL SELECT u.id FROM users u JOIN managed m ON u.supervisor_id=m.id WHERE u.active=TRUE) SELECT id FROM managed)`;
+const userScopeSql=(scope,alias='u')=>scope.type==='ORGANISATION'?'TRUE':scope.type==='TEAM'?`${alias}.id IN ${teamUserIds('$1')}`:scope.type==='DIRECTORATE'?`${alias}.division=$1`:`${alias}.id=$1`;
 const scopeSql = (scope, alias = "a", memberAlias = "am") =>
   scope.type === "ORGANISATION"
     ? { sql: "TRUE", values: [] }
     : scope.type === "DIRECTORATE"
       ? { sql: `${alias}.division=$SCOPE1`, values: [scope.division] }
-      : {
-          sql: `EXISTS(SELECT 1 FROM assignment_members ${memberAlias} WHERE ${memberAlias}.assignment_id=${alias}.id AND ${memberAlias}.user_id=$SCOPE1)`,
-          values: [scope.userId],
-        };
+      : scope.type === "TEAM"
+        ? { sql: `(${alias}.created_by IN ${teamUserIds('$SCOPE1')} OR EXISTS(SELECT 1 FROM assignment_members ${memberAlias} WHERE ${memberAlias}.assignment_id=${alias}.id AND ${memberAlias}.user_id IN ${teamUserIds('$SCOPE1')}))`, values: [scope.userId] }
+        : {
+            sql: `EXISTS(SELECT 1 FROM assignment_members ${memberAlias} WHERE ${memberAlias}.assignment_id=${alias}.id AND ${memberAlias}.user_id=$SCOPE1)`,
+            values: [scope.userId],
+          };
 const renumber = (sql, start) => {
   let index = start;
   return sql.replaceAll("$SCOPE1", () => `$${index++}`);
@@ -107,7 +120,7 @@ const assignmentWhere = (
   if (filters.from) add(`${alias}.${periodField}::date>=?`, filters.from);
   if (filters.to) add(`${alias}.${periodField}::date<=?`, filters.to);
   if (filters.division) {
-    if (scope.type !== "ORGANISATION" && filters.division !== scope.division)
+    if (scope.type === "DIRECTORATE" && filters.division !== scope.division)
       throw Object.assign(
         new Error("Requested directorate is outside your permitted scope."),
         { status: 403 },
@@ -247,7 +260,7 @@ async function workloadDistribution(filters, scope) {
   }
   const rows = (
     await query(
-      `SELECT u.id,u.name,u.division,COUNT(DISTINCT a.id)FILTER(WHERE a.status<>'Completed')::int active,COUNT(DISTINCT a.id)FILTER(WHERE a.status='Completed')::int completed,COUNT(DISTINCT a.id)FILTER(WHERE a.status<>'Completed' AND a.due_date<CURRENT_DATE)::int overdue FROM users u LEFT JOIN assignment_members am ON am.user_id=u.id LEFT JOIN assignments a ON a.id=am.assignment_id AND ${w.sql} WHERE u.active=TRUE ${officer} GROUP BY u.id ORDER BY active DESC,u.name`,
+      `SELECT u.id,u.name,u.division,COUNT(DISTINCT a.id)FILTER(WHERE a.status<>'Completed')::int active,COUNT(DISTINCT a.id)FILTER(WHERE a.status='Completed')::int completed,COUNT(DISTINCT a.id)FILTER(WHERE a.status<>'Completed' AND a.due_date<CURRENT_DATE)::int overdue FROM users u LEFT JOIN assignment_members am ON am.user_id=u.id LEFT JOIN assignments a ON a.id=am.assignment_id AND ${w.sql} WHERE u.active=TRUE AND ${userScopeSql(scope)} ${officer} GROUP BY u.id ORDER BY active DESC,u.name`,
       values,
     )
   ).rows;
@@ -370,8 +383,8 @@ async function executiveOverview(filters, scope) {
       w.values,
     ),
     query(
-      "SELECT COUNT(DISTINCT assignment_id)::int total FROM assignment_reviews WHERE decision IN('Submitted','Under Review')",
-      [],
+      `SELECT COUNT(DISTINCT ar.assignment_id)::int total FROM assignment_reviews ar JOIN assignments a ON a.id=ar.assignment_id WHERE ar.decision IN('Submitted','Under Review') AND ${w.sql}`,
+      w.values,
     ),
   ]);
   const total = base.kpis.find((x) => x.key === "total").value,
@@ -410,7 +423,7 @@ async function executiveOverview(filters, scope) {
         key: "decisions",
         title: "Management decisions required",
         rows: [],
-        message: "No structured management-decision records exist in App2.",
+        message: "No structured management-decision records exist in APP2.",
       },
     ],
     columns: [
@@ -437,6 +450,11 @@ async function researchOutputs(filters, scope) {
     values.push(scope.userId);
     where += ` AND(p.lead_id=$${values.length} OR EXISTS(SELECT 1 FROM research_collaborators rc WHERE rc.project_id=p.id AND rc.user_id=$${values.length}))`;
   }
+  if (scope.type === "TEAM") {
+    values.push(scope.userId);
+    const n=values.length;
+    where += ` AND(p.lead_id IN ${teamUserIds(`$${n}`)} OR EXISTS(SELECT 1 FROM research_collaborators rc WHERE rc.project_id=p.id AND rc.user_id IN ${teamUserIds(`$${n}`)}) OR EXISTS(SELECT 1 FROM research_reviewers rr WHERE rr.project_id=p.id AND rr.reviewer_id IN ${teamUserIds(`$${n}`)} AND rr.active=TRUE))`;
+  }
   if (filters.from) {
     values.push(filters.from);
     where += ` AND p.created_at::date>=$${values.length}`;
@@ -447,11 +465,11 @@ async function researchOutputs(filters, scope) {
   }
   if (filters.status) {
     values.push(filters.status);
-    where += ` AND p.status=$${values.length}`;
+    where += ` AND ${researchLifecycleStatusSql('p')}=$${values.length}`;
   }
-  const [status, trend, rows] = await Promise.all([
+  const [status, trend, rows, delivery] = await Promise.all([
     query(
-      `SELECT status label,COUNT(*)::int value FROM research_projects p WHERE ${where} GROUP BY status ORDER BY status`,
+      `SELECT ${researchLifecycleStatusSql('p')} label,COUNT(*)::int value FROM research_projects p WHERE ${where} GROUP BY 1 ORDER BY 1`,
       values,
     ),
     query(
@@ -459,23 +477,47 @@ async function researchOutputs(filters, scope) {
       values,
     ),
     query(
-      `SELECT p.id,p.title,p.status,p.start_date,p.end_date,u.name lead_name FROM research_projects p JOIN users u ON u.id=p.lead_id WHERE ${where} ORDER BY p.updated_at DESC`,
+      `SELECT p.id,p.title,${researchLifecycleStatusSql('p')} status,p.start_date,p.end_date,u.name lead_name,
+        (SELECT COUNT(*)::int FROM research_milestones m WHERE m.project_id=p.id) milestone_count,
+        (SELECT COUNT(*)::int FROM research_milestones m WHERE m.project_id=p.id AND m.status='Completed') completed_milestones,
+        (SELECT COUNT(DISTINCT mt.task_id)::int FROM research_milestone_tasks mt JOIN research_milestones m ON m.id=mt.milestone_id WHERE m.project_id=p.id) linked_task_count,
+        (SELECT COUNT(DISTINCT mt.task_id)::int FROM research_milestone_tasks mt JOIN research_milestones m ON m.id=mt.milestone_id JOIN assignment_tasks t ON t.id=mt.task_id WHERE m.project_id=p.id AND t.status='Completed' AND t.archived_at IS NULL) completed_linked_task_count
+       FROM research_projects p JOIN users u ON u.id=p.lead_id WHERE ${where} ORDER BY p.updated_at DESC`,
+      values,
+    ),
+    query(
+      `SELECT COUNT(DISTINCT m.id)::int milestones,
+        COUNT(DISTINCT m.id) FILTER(WHERE m.status='Completed')::int completed_milestones,
+        COUNT(DISTINCT mt.task_id)::int linked_tasks,
+        COUNT(DISTINCT mt.task_id) FILTER(WHERE t.status='Completed' AND t.archived_at IS NULL)::int completed_linked_tasks,
+        COUNT(DISTINCT m.id) FILTER(WHERE m.due_date<CURRENT_DATE AND m.status<>'Completed')::int overdue_milestones
+       FROM research_projects p
+       LEFT JOIN research_milestones m ON m.project_id=p.id
+       LEFT JOIN research_milestone_tasks mt ON mt.milestone_id=m.id
+       LEFT JOIN assignment_tasks t ON t.id=mt.task_id
+       WHERE ${where}`,
       values,
     ),
   ]);
   const total = rows.rows.length,
-    completed = rows.rows.filter((row) => row.status === "Completed").length;
+    completed = rows.rows.filter((row) => row.status === "Completed").length,
+    deliverySummary = delivery.rows[0] || {};
   return {
     kpis: [
       kpi("total", "Total outputs", total),
       kpi("completed", "Completed", completed, "good"),
       kpi("ongoing", "Ongoing", total - completed),
+      kpi("milestones", "Milestones", deliverySummary.milestones || 0),
+      kpi("milestones-completed", "Milestones completed", deliverySummary.completed_milestones || 0, "good"),
+      kpi("linked-tasks", "Milestone-linked tasks", deliverySummary.linked_tasks || 0),
+      kpi("linked-tasks-completed", "Linked tasks completed", deliverySummary.completed_linked_tasks || 0, "good"),
+      kpi("milestones-overdue", "Overdue milestones", deliverySummary.overdue_milestones || 0, deliverySummary.overdue_milestones ? "warning" : "neutral"),
     ],
     charts: [
       chart("status", "Research status", "donut", status.rows, "status"),
       chart("trend", "Research output trend", "line", trend.rows),
     ],
-    columns: ["title", "lead_name", "status", "start_date", "end_date"],
+    columns: ["title", "lead_name", "status", "start_date", "end_date", "milestone_count", "completed_milestones", "linked_task_count", "completed_linked_task_count"],
     rows: rows.rows,
     pagination: {
       page: 1,
@@ -492,9 +534,11 @@ async function documentActivity(filters, scope) {
       ? "TRUE"
       : scope.type === "DIRECTORATE"
         ? "k.directorate=$1"
-        : "k.created_by=$1";
+        : scope.type === "TEAM"
+          ? `(k.created_by IN ${teamUserIds('$1')} OR k.reviewer_id IN ${teamUserIds('$1')} OR k.approved_by IN ${teamUserIds('$1')} OR EXISTS(SELECT 1 FROM repository_entity_links rel WHERE rel.knowledge_id=k.id AND((rel.entity_type='assignment' AND EXISTS(SELECT 1 FROM assignment_members ram WHERE ram.assignment_id=rel.entity_id AND ram.user_id IN ${teamUserIds('$1')}))OR(rel.entity_type='task' AND EXISTS(SELECT 1 FROM assignment_tasks rt WHERE rt.id=rel.entity_id AND(rt.owner_id IN ${teamUserIds('$1')} OR rt.reviewer_id IN ${teamUserIds('$1')})))OR(rel.entity_type='research' AND EXISTS(SELECT 1 FROM research_projects rp WHERE rp.id=rel.entity_id AND(rp.lead_id IN ${teamUserIds('$1')} OR EXISTS(SELECT 1 FROM research_collaborators rrc WHERE rrc.project_id=rp.id AND rrc.user_id IN ${teamUserIds('$1')})))))) )`
+          : "k.created_by=$1";
   if (scope.type === "DIRECTORATE") values.push(scope.division);
-  if (scope.type === "OWN") values.push(scope.userId);
+  if (scope.type === "TEAM" || scope.type === "OWN") values.push(scope.userId);
   if (filters.from) {
     values.push(filters.from);
     where += ` AND k.created_at::date>=$${values.length}`;
@@ -729,7 +773,9 @@ const taskWhere = (filters, scope, periodField = "created_at") => {
       ? "TRUE"
       : scope.type === "DIRECTORATE"
         ? `a.division=$1`
-        : `(t.owner_id=$1 OR EXISTS(SELECT 1 FROM assignment_members tam WHERE tam.assignment_id=t.assignment_id AND tam.user_id=$1))`;
+        : scope.type === "TEAM"
+          ? `(a.created_by IN ${teamUserIds('$1')} OR t.owner_id IN ${teamUserIds('$1')} OR t.reviewer_id IN ${teamUserIds('$1')} OR EXISTS(SELECT 1 FROM assignment_members tam WHERE tam.assignment_id=t.assignment_id AND tam.user_id IN ${teamUserIds('$1')}))`
+          : `(t.owner_id=$1 OR EXISTS(SELECT 1 FROM assignment_members tam WHERE tam.assignment_id=t.assignment_id AND tam.user_id=$1))`;
   if (scope.type !== "ORGANISATION")
     values.push(scope.type === "DIRECTORATE" ? scope.division : scope.userId);
   const add = (clause, value) => {
@@ -739,7 +785,7 @@ const taskWhere = (filters, scope, periodField = "created_at") => {
   if (filters.from) add(`t.${periodField}::date>=?`, filters.from);
   if (filters.to) add(`t.${periodField}::date<=?`, filters.to);
   if (filters.division) {
-    if (scope.type !== "ORGANISATION" && filters.division !== scope.division)
+    if (scope.type === "DIRECTORATE" && filters.division !== scope.division)
       throw Object.assign(
         new Error("Requested directorate is outside your permitted scope."),
         { status: 403 },
@@ -934,7 +980,7 @@ async function allWorkload(filters, scope) {
     tw = taskWhere(filters, scope);
   const tasks = (
       await query(
-        `SELECT u.id,u.name,u.division,COUNT(t.id)FILTER(WHERE t.status<>'Completed')::int active,COUNT(t.id)FILTER(WHERE t.status='Completed')::int completed,COUNT(t.id)FILTER(WHERE t.status<>'Completed' AND t.due_date<CURRENT_DATE)::int overdue FROM users u LEFT JOIN assignment_tasks t ON t.owner_id=u.id LEFT JOIN assignments a ON a.id=t.assignment_id WHERE u.active=TRUE AND(${tw.sql.replaceAll("t.archived_at IS NULL", "(t.archived_at IS NULL OR t.id IS NULL)")}) GROUP BY u.id ORDER BY u.name`,
+        `SELECT u.id,u.name,u.division,COUNT(t.id)FILTER(WHERE t.status<>'Completed')::int active,COUNT(t.id)FILTER(WHERE t.status='Completed')::int completed,COUNT(t.id)FILTER(WHERE t.status<>'Completed' AND t.due_date<CURRENT_DATE)::int overdue FROM users u LEFT JOIN assignment_tasks t ON t.owner_id=u.id LEFT JOIN assignments a ON a.id=t.assignment_id WHERE u.active=TRUE AND ${userScopeSql(scope)} AND(${tw.sql.replaceAll("t.archived_at IS NULL", "(t.archived_at IS NULL OR t.id IS NULL)")}) GROUP BY u.id ORDER BY u.name`,
         tw.values,
       )
     ).rows,
@@ -1112,6 +1158,319 @@ async function allDirectoratePerformance(filters, scope) {
     },
   };
 }
+async function leaveUtilisation(filters, scope) {
+  // Leave data follows the same organisation/team/self scope as operational reports.
+  const values = scope.type === "ORGANISATION" ? [] : [scope.userId];
+  const fromIndex = values.length + 1;
+  const toIndex = values.length + 2;
+  values.push(filters.from || null, filters.to || null);
+
+  let where = userScopeSql(scope, "u");
+  if (filters.from) where += " AND lr.end_date >= $" + fromIndex + "::date";
+  if (filters.to) where += " AND lr.start_date <= $" + toIndex + "::date";
+
+  const add = (clause, value) => {
+    values.push(value);
+    where += " AND " + clause.replaceAll("?", "$" + values.length);
+  };
+  if (filters.division) add("u.division=?", filters.division);
+  if (filters.status) add("lr.status=?", filters.status);
+  if (filters.category) {
+    add("(lt.code ILIKE '%'||?||'%' OR lt.name ILIKE '%'||?||'%')", filters.category);
+  }
+  if (filters.search) {
+    add("(u.name ILIKE '%'||?||'%' OR lt.name ILIKE '%'||?||'%' OR lt.code ILIKE '%'||?||'%')", filters.search);
+  }
+
+  // The selected period is intersected with each leave request. Cross-year
+  // requests are allocated only to weekdays inside the selected date range.
+  const periodWeekdays =
+    "(SELECT COUNT(*)::int FROM generate_series(" +
+    "GREATEST(lr.start_date,COALESCE($" + fromIndex + "::date,lr.start_date))," +
+    "LEAST(lr.end_date,COALESCE($" + toIndex + "::date,lr.end_date))," +
+    "INTERVAL '1 day') AS leave_day(day) " +
+    "WHERE EXTRACT(ISODOW FROM leave_day.day)<6)";
+  const baseSql = [
+    "SELECT lr.id,u.name AS employee_name,u.division,u.role AS employee_role,",
+    "lt.code AS leave_type_code,lt.name AS leave_type_name,lr.start_date,lr.end_date,",
+    "lr.status,lr.working_days AS request_working_days,",
+    periodWeekdays + " AS period_working_days,approver.name AS approver_name,",
+    "lr.submitted_at,lr.decided_at,",
+    "(lr.status='Approved' AND CURRENT_DATE BETWEEN lr.start_date AND lr.end_date) AS currently_on_leave",
+    "FROM leave_requests lr",
+    "JOIN users u ON u.id=lr.user_id",
+    "JOIN leave_types lt ON lt.code=lr.leave_type_code",
+    "LEFT JOIN users approver ON approver.id=lr.approver_id",
+    "WHERE " + where
+  ].join(" ");
+
+  const [summary, statuses, leaveTypes, list] = await Promise.all([
+    query(
+      "SELECT COUNT(*)::int total_requests," +
+      "COUNT(*) FILTER(WHERE status='Approved')::int approved_requests," +
+      "COUNT(*) FILTER(WHERE status='Pending')::int pending_requests," +
+      "COUNT(*) FILTER(WHERE status='Returned')::int returned_requests," +
+      "COUNT(*) FILTER(WHERE status='Rejected')::int rejected_requests," +
+      "COUNT(*) FILTER(WHERE status='Cancelled')::int cancelled_requests," +
+      "COALESCE(SUM(period_working_days) FILTER(WHERE status='Approved'),0)::int approved_weekdays," +
+      "COUNT(*) FILTER(WHERE currently_on_leave)::int currently_on_leave " +
+      "FROM (" + baseSql + ") leave_rows",
+      values
+    ),
+    query(
+      "SELECT status label,COUNT(*)::int value FROM (" + baseSql + ") leave_rows " +
+      "GROUP BY status ORDER BY status",
+      values
+    ),
+    query(
+      "SELECT leave_type_name label," +
+      "COALESCE(SUM(period_working_days) FILTER(WHERE status='Approved'),0)::int value " +
+      "FROM (" + baseSql + ") leave_rows GROUP BY leave_type_name " +
+      "ORDER BY value DESC,leave_type_name",
+      values
+    ),
+    paginate(
+      "SELECT * FROM (" + baseSql + ") leave_rows ORDER BY start_date DESC,employee_name ASC",
+      "SELECT COUNT(*) total FROM (" + baseSql + ") leave_rows",
+      values,
+      filters
+    )
+  ]);
+
+  const s = summary.rows[0] || {};
+  return {
+    kpis: [
+      kpi("requests", "Leave requests", Number(s.total_requests || 0)),
+      kpi("approved", "Approved", Number(s.approved_requests || 0), "good"),
+      kpi("pending", "Pending", Number(s.pending_requests || 0), Number(s.pending_requests || 0) ? "warning" : "good"),
+      kpi("returned", "Returned", Number(s.returned_requests || 0)),
+      kpi("approved-weekdays", "Approved weekdays in period", Number(s.approved_weekdays || 0)),
+      kpi("currently-away", "Currently on approved leave", Number(s.currently_on_leave || 0))
+    ],
+    charts: [
+      chart("leave-status", "Leave request status", "donut", statuses.rows, "status"),
+      chart("leave-type", "Approved weekdays by leave type", "bar", leaveTypes.rows, "leave_type_name")
+    ],
+    columns: [
+      "employee_name","division","leave_type_name","start_date","end_date","status",
+      "request_working_days","period_working_days","approver_name","submitted_at","decided_at","currently_on_leave"
+    ],
+    ...list,
+    notices: [
+      "Weekday utilisation counts exclude Saturdays and Sundays. Public holidays are not deducted because a governed public-holiday calendar is not yet available in the leave data model.",
+      "Leave reasons and supporting-document details are intentionally excluded from this management report."
+    ]
+  };
+}
+
+async function meetingDelivery(filters, scope) {
+  const values = [];
+  let where = "TRUE";
+  if (scope.type === "OWN") {
+    values.push(scope.userId);
+    const p = "$" + values.length;
+    where += " AND (m.created_by=" + p + " OR m.chair_id=" + p + " OR m.secretary_id=" + p +
+      " OR m.reviewer_id=" + p + " OR m.schedule_approver_id=" + p +
+      " OR EXISTS(SELECT 1 FROM meeting_participants mp WHERE mp.meeting_id=m.id AND mp.user_id=" + p + "))";
+  } else if (scope.type === "TEAM") {
+    values.push(scope.userId);
+    const managed = teamUserIds("$" + values.length);
+    where += " AND (m.created_by IN " + managed + " OR m.chair_id IN " + managed +
+      " OR m.secretary_id IN " + managed + " OR m.reviewer_id IN " + managed +
+      " OR m.schedule_approver_id IN " + managed +
+      " OR EXISTS(SELECT 1 FROM meeting_participants mp WHERE mp.meeting_id=m.id AND mp.user_id IN " + managed + "))";
+  } else if (scope.type === "DIRECTORATE") {
+    values.push(scope.division);
+    where += " AND creator.division=$" + values.length;
+  }
+  if (filters.division) {
+    values.push(filters.division);
+    where += " AND creator.division=$" + values.length;
+  }
+  if (filters.from) {
+    values.push(filters.from);
+    where += " AND m.start_at::date >= $" + values.length + "::date";
+  }
+  if (filters.to) {
+    values.push(filters.to);
+    where += " AND m.start_at::date <= $" + values.length + "::date";
+  }
+  if (filters.status) {
+    values.push(filters.status);
+    where += " AND (m.status=$" + values.length + " OR m.schedule_approval_status=$" + values.length + ")";
+  }
+  if (filters.search) {
+    values.push(filters.search);
+    where += " AND (m.title ILIKE '%'||$" + values.length + "||'%' OR m.description ILIKE '%'||$" +
+      values.length + "||'%' OR m.meeting_type ILIKE '%'||$" + values.length + "||'%')";
+  }
+
+  const latestMinutesStatus = "(SELECT mm.status FROM meeting_minutes mm WHERE mm.meeting_id=m.id ORDER BY mm.version_no DESC LIMIT 1)";
+  const [summary, statuses, scheduleStatuses, list] = await Promise.all([
+    query(
+      "SELECT COUNT(*)::int total, COUNT(*) FILTER (WHERE m.status='Completed')::int completed, " +
+      "COUNT(*) FILTER (WHERE m.schedule_approval_status='Pending Approval')::int pending_schedule_approval, " +
+      "COUNT(*) FILTER (WHERE " + latestMinutesStatus + "='Approved')::int latest_minutes_approved, " +
+      "COUNT(*) FILTER (WHERE EXISTS(SELECT 1 FROM meeting_decisions md WHERE md.meeting_id=m.id))::int meetings_with_decisions, " +
+      "COALESCE(SUM((SELECT COUNT(*)::int FROM meeting_actions ma WHERE ma.meeting_id=m.id AND ma.status<>'Completed')),0)::int outstanding_actions " +
+      "FROM meetings m JOIN users creator ON creator.id=m.created_by WHERE " + where,
+      values
+    ),
+    query(
+      "SELECT m.status label,COUNT(*)::int value FROM meetings m JOIN users creator ON creator.id=m.created_by WHERE " +
+      where + " GROUP BY m.status ORDER BY m.status",
+      values
+    ),
+    query(
+      "SELECT m.schedule_approval_status label,COUNT(*)::int value FROM meetings m JOIN users creator ON creator.id=m.created_by WHERE " +
+      where + " GROUP BY m.schedule_approval_status ORDER BY m.schedule_approval_status",
+      values
+    ),
+    paginate(
+      "SELECT m.id,m.title,m.meeting_type,m.status,m.schedule_approval_status,m.start_at,m.end_at," +
+      "creator.name created_by_name,creator.division," +
+      "(SELECT COUNT(*)::int FROM meeting_participants mp WHERE mp.meeting_id=m.id) participant_count," +
+      "(SELECT COUNT(*)::int FROM meeting_participants mp WHERE mp.meeting_id=m.id AND mp.response_status='Accepted') accepted_count," +
+      "(SELECT COUNT(*)::int FROM meeting_participants mp WHERE mp.meeting_id=m.id AND mp.attendance_status IN('Present','Virtual')) attended_count," +
+      "(SELECT COUNT(*)::int FROM meeting_decisions md WHERE md.meeting_id=m.id) decision_count," +
+      "(SELECT COUNT(*)::int FROM meeting_actions ma WHERE ma.meeting_id=m.id) action_count," +
+      "(SELECT COUNT(*)::int FROM meeting_actions ma WHERE ma.meeting_id=m.id AND ma.status<>'Completed') outstanding_action_count," +
+      latestMinutesStatus + " minutes_status FROM meetings m JOIN users creator ON creator.id=m.created_by WHERE " +
+      where + " ORDER BY m.start_at DESC",
+      "SELECT COUNT(*) total FROM meetings m JOIN users creator ON creator.id=m.created_by WHERE " + where,
+      values,
+      filters
+    )
+  ]);
+  const totals = summary.rows[0] || {};
+  return {
+    kpis: [
+      kpi("meetings", "Meetings", Number(totals.total || 0)),
+      kpi("completed", "Marked completed", Number(totals.completed || 0), "good"),
+      kpi("pending-approval", "Awaiting schedule approval", Number(totals.pending_schedule_approval || 0), totals.pending_schedule_approval ? "warning" : "good"),
+      kpi("minutes-approved", "Latest minutes approved", Number(totals.latest_minutes_approved || 0)),
+      kpi("decisions", "Meetings with decisions", Number(totals.meetings_with_decisions || 0)),
+      kpi("open-actions", "Outstanding actions", Number(totals.outstanding_actions || 0), totals.outstanding_actions ? "warning" : "good")
+    ],
+    charts: [
+      chart("status", "Meeting status", "donut", statuses.rows, "status"),
+      chart("schedule-approval", "Schedule approval status", "bar", scheduleStatuses.rows, "schedule_approval_status")
+    ],
+    columns: ["title","meeting_type","created_by_name","division","start_at","end_at","status","schedule_approval_status","participant_count","accepted_count","attended_count","minutes_status","decision_count","action_count","outstanding_action_count"],
+    ...list,
+    notices: [
+      "Meeting completion, approved minutes, attendance, decisions and action counts are reported as separate recorded workflow states; a scheduled or approved meeting is not treated as a completed meeting."
+    ]
+  };
+}
+
+async function noticeReadership(filters, scope) {
+  const values = [];
+  let where = "TRUE";
+  if (scope.type === "OWN") {
+    values.push(scope.userId);
+    const p = "$" + values.length;
+    where += " AND (a.created_by=" + p +
+      " OR EXISTS(SELECT 1 FROM notifications ns WHERE ns.entity_type='notice' AND ns.entity_id=a.id::text AND ns.user_id=" + p + "))";
+  } else if (scope.type === "TEAM") {
+    values.push(scope.userId);
+    const managed = teamUserIds("$" + values.length);
+    where += " AND (a.created_by IN " + managed +
+      " OR EXISTS(SELECT 1 FROM notifications ns WHERE ns.entity_type='notice' AND ns.entity_id=a.id::text AND ns.user_id IN " + managed + "))";
+  }
+  if (filters.division) {
+    if (scope.type === "OWN" && filters.division !== scope.division)
+      throw Object.assign(new Error("Requested directorate is outside your permitted scope."), { status: 403 });
+    values.push(filters.division);
+    where += " AND creator.division=$" + values.length;
+  }
+  if (filters.from) {
+    values.push(filters.from);
+    where += " AND a.created_at::date >= $" + values.length + "::date";
+  }
+  if (filters.to) {
+    values.push(filters.to);
+    where += " AND a.created_at::date <= $" + values.length + "::date";
+  }
+  if (filters.status) {
+    values.push(filters.status);
+    where += " AND a.status=$" + values.length;
+  }
+  if (filters.search) {
+    values.push(filters.search);
+    where += " AND (a.title ILIKE '%'||$" + values.length + "||'%' OR a.body ILIKE '%'||$" + values.length + "||'%')";
+  }
+
+  const recipientJoin = "LEFT JOIN (" +
+    "SELECT entity_id,user_id,BOOL_OR(read_at IS NOT NULL) was_read FROM notifications " +
+    "WHERE entity_type='notice' GROUP BY entity_id,user_id" +
+    ") recipients ON recipients.entity_id=a.id::text";
+  const [summary, statuses, severityRows, list] = await Promise.all([
+    query(
+      "SELECT COUNT(DISTINCT a.id)::int total, " +
+      "COUNT(DISTINCT a.id) FILTER (WHERE a.status='Published')::int published, " +
+      "COUNT(DISTINCT a.id) FILTER (WHERE a.status='Pending Approval')::int pending, " +
+      "COUNT(DISTINCT a.id) FILTER (WHERE a.status='Rejected')::int rejected, " +
+      "COUNT(recipients.user_id)::int recipients, " +
+      "COUNT(recipients.user_id) FILTER (WHERE recipients.was_read)::int read_recipients, " +
+      "COUNT(recipients.user_id) FILTER (WHERE recipients.user_id IS NOT NULL AND NOT recipients.was_read)::int unread_recipients " +
+      "FROM alerts a JOIN users creator ON creator.id=a.created_by " + recipientJoin + " WHERE " + where,
+      values
+    ),
+    query(
+      "SELECT a.status label,COUNT(DISTINCT a.id)::int value FROM alerts a " +
+      "JOIN users creator ON creator.id=a.created_by WHERE " + where + " GROUP BY a.status ORDER BY a.status",
+      values
+    ),
+    query(
+      "SELECT a.severity label,COUNT(DISTINCT a.id)::int value FROM alerts a " +
+      "JOIN users creator ON creator.id=a.created_by WHERE " + where + " GROUP BY a.severity ORDER BY a.severity",
+      values
+    ),
+    paginate(
+      "SELECT a.id,a.title,a.severity,a.audience_role,a.status,a.created_at,a.expires_at," +
+      "creator.name created_by_name,creator.division," +
+      "COUNT(recipients.user_id)::int recipient_count," +
+      "COUNT(recipients.user_id) FILTER (WHERE recipients.was_read)::int read_count," +
+      "COUNT(recipients.user_id) FILTER (WHERE recipients.user_id IS NOT NULL AND NOT recipients.was_read)::int unread_count," +
+      "CASE WHEN COUNT(recipients.user_id)=0 THEN NULL ELSE " +
+      "ROUND((COUNT(recipients.user_id) FILTER (WHERE recipients.was_read))*100.0/COUNT(recipients.user_id),1) END read_rate " +
+      "FROM alerts a JOIN users creator ON creator.id=a.created_by " + recipientJoin + " WHERE " + where +
+      " GROUP BY a.id,creator.name,creator.division ORDER BY a.created_at DESC",
+      "SELECT COUNT(*) total FROM alerts a JOIN users creator ON creator.id=a.created_by WHERE " + where,
+      values,
+      filters
+    )
+  ]);
+  const totals = summary.rows[0] || {};
+  const recipientTotal = Number(totals.recipients || 0);
+  const readTotal = Number(totals.read_recipients || 0);
+  return {
+    kpis: [
+      kpi("notices", "Notices", Number(totals.total || 0)),
+      kpi("published", "Published", Number(totals.published || 0), "good"),
+      kpi("pending", "Pending approval", Number(totals.pending || 0), totals.pending ? "warning" : "neutral"),
+      kpi("recipients", "Recipient notification records", recipientTotal),
+      kpi("read", "Recipients with a read receipt", readTotal, "good"),
+      kpi("read-rate", "Read receipt rate", recipientTotal ? (Math.round((readTotal * 1000) / recipientTotal) / 10) + "%" : "—")
+    ],
+    charts: [
+      chart("status", "Notice publication status", "donut", statuses.rows, "status"),
+      chart("severity", "Notice severity", "bar", severityRows.rows, "severity"),
+      chart("readership", "Recipient read receipts", "bar", [
+        { label: "Read", value: readTotal },
+        { label: "Unread", value: Number(totals.unread_recipients || 0) }
+      ], "read_status")
+    ],
+    columns: ["title","severity","audience_role","created_by_name","division","status","created_at","expires_at","recipient_count","read_count","unread_count","read_rate"],
+    ...list,
+    notices: [
+      "Readership is calculated from per-user notice notification read receipts. Opening a notice is not treated as a separate formal acknowledgement, and the current source schema does not provide an acknowledgement register.",
+      "Recipient totals count unique users with a notice notification record; they do not infer recipients from audience settings."
+    ]
+  };
+}
+
 const providers = {
   assignmentStatus: allWorkStatus,
   overdueAgeing: allWorkOverdue,
@@ -1121,6 +1480,9 @@ const providers = {
   researchOutputs,
   documentActivity,
   felixUsage,
+  meetingDelivery,
+  noticeReadership,
+  leaveUtilisation,
 };
 export async function reportCatalogue(user) {
   const permissions = reportPermissions(user);
@@ -1145,7 +1507,7 @@ export async function reportCatalogue(user) {
     .filter((def) => def.enabled && permissions.includes(def.permission));
 }
 export async function reportSummary(user) {
-  if (!["Administrator", "Research Manager"].includes(user.role))
+  if (!isManagementRole(user.role))
     throw Object.assign(
       new Error(
         "The organisation-wide report summary is available only to managers.",
@@ -1194,7 +1556,7 @@ export async function reportSummary(user) {
     generatedAt: new Date().toISOString(),
   };
 }
-export async function reportData(user, key, input) {
+export async function reportData(user, key, input, options = {}) {
   const definition = getReportDefinition(key);
   if (!definition)
     throw Object.assign(new Error("Report not found."), { status: 404 });
@@ -1229,7 +1591,7 @@ export async function reportData(user, key, input) {
       available: false,
       notices: [definition.unavailableReason],
     };
-  const filters = parseFilters(input),
+  const filters = parseFilters(input, options),
     scope = reportScope(user),
     result = await providers[definition.provider](filters, scope);
   return {
@@ -1243,8 +1605,13 @@ export async function reportData(user, key, input) {
     exportModel: {
       title: definition.title,
       period: { from: filters.from || null, to: filters.to || null },
+      generatedAt: new Date().toISOString(),
+      scope,
+      recordCount: result.pagination?.total ?? result.rows.length,
       kpis: result.kpis,
       charts: result.charts,
+      sections: result.sections || [],
+      notices: result.notices || [],
       columns: result.columns,
       rows: result.rows,
     },
@@ -1254,7 +1621,9 @@ export async function auditReportAccess(user, key, denied = false) {
   if (
     denied ||
     ["EXECUTIVE"].includes(getReportDefinition(key)?.level) ||
-    getReportDefinition(key)?.category === "Audit & Compliance"
+    ["Audit & Compliance", "Workforce", "Meetings", "Notices"].includes(
+      getReportDefinition(key)?.category,
+    )
   )
     await transaction((client) =>
       audit(
@@ -1309,22 +1678,27 @@ export async function saveReportView(
         "UPDATE user_report_views SET is_default=FALSE WHERE user_id=$1 AND report_key=$2",
         [user.id, key],
       );
-    return (
+    const row=(
       await client.query(
         `INSERT INTO user_report_views(user_id,report_key,name,filters,is_default)VALUES($1,$2,$3,$4,$5)ON CONFLICT(user_id,report_key,name)DO UPDATE SET filters=EXCLUDED.filters,is_default=EXCLUDED.is_default,updated_at=NOW() RETURNING id,name,filters,is_default,created_at,updated_at`,
         [user.id, key, name.trim(), filters || {}, Boolean(isDefault)],
       )
     ).rows[0];
+    await audit(client,user.id,"REPORT_VIEW_SAVED","report_view",row.id,{reportKey:key,name:row.name,isDefault:row.is_default,filterKeys:Object.keys(filters||{})});
+    return row;
   });
 }
 export async function deleteReportView(user, key, id) {
-  const removed = await query(
-    "DELETE FROM user_report_views WHERE id=$1 AND user_id=$2 AND report_key=$3 RETURNING id",
-    [id, user.id, key],
-  );
-  if (!removed.rowCount)
-    throw Object.assign(new Error("Saved view not found."), { status: 404 });
-  return { id };
+  return transaction(async(client)=>{
+    const removed=await client.query(
+      "DELETE FROM user_report_views WHERE id=$1 AND user_id=$2 AND report_key=$3 RETURNING id,name",
+      [id,user.id,key],
+    );
+    if(!removed.rowCount)
+      throw Object.assign(new Error("Saved view not found."),{status:404});
+    await audit(client,user.id,"REPORT_VIEW_DELETED","report_view",id,{reportKey:key,name:removed.rows[0].name});
+    return {id};
+  });
 }
 export async function recordReportExport(user, key, format, filters, rowCount) {
   await transaction(async (client) => {

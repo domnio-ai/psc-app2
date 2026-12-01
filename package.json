@@ -9,15 +9,31 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@lexical/code": "0.52.0",
+    "@lexical/history": "0.52.0",
+    "@lexical/html": "0.52.0",
+    "@lexical/link": "0.52.0",
+    "@lexical/list": "0.52.0",
+    "@lexical/react": "0.52.0",
+    "@lexical/rich-text": "0.52.0",
+    "@lexical/selection": "0.52.0",
+    "@lexical/table": "0.52.0",
+    "@lexical/utils": "0.52.0",
     "@vitejs/plugin-react": "^5.0.4",
+    "lexical": "0.52.0",
     "pdfjs-dist": "^6.2.108",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "typescript": "~5.9.3",
-    "vite": "^7.1.7"
+    "vite": "^7.3.7"
   },
   "devDependencies": {
     "@types/react": "^19.1.16",
     "@types/react-dom": "^19.1.9"
+  },
+  "overrides": {
+    "postcss": {
+      "source-map-js": "1.2.4"
+    }
   }
 }

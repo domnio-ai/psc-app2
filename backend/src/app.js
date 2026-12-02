@@ -36,6 +36,7 @@ import {registerReportRoutes} from './reports/report-routes.js'
 import {registerRecommendationRoutes} from './reports/recommendation-routes.js'
 import {registerResearchProposalRoutes} from './research-proposals-routes.js'
 import {registerReportImportRoutes} from './report-import.js'
+import {registerReportVersionRoutes} from './report-versions.js'
 import {buildResearchDraftArtifact,saveResearchDraftRepositoryVersion} from './research-draft-repository.js'
 import {RESEARCH_PROJECT_STATUSES,researchCurrentSql,researchDueSoonSql,researchLifecycleStatusSql,researchOverdueSql,researchReadyToPublishSql} from './research-status.js'
 import {buildAssignmentDraftSnapshot,buildTaskDraftSnapshot,buildTaskReportDraftSnapshot,buildGeneratedReportDraftSnapshot,savePrivateDraftRepositoryVersion,promotePrivateDraftToPublished,archivePrivateOperationalDrafts} from './private-draft-repository.js'
@@ -8885,6 +8886,7 @@ app.patch('/api/settings/system',authenticate,authorize('System Admin'),validate
 app.patch('/api/settings/preferences',authenticate,validate(preferenceSchema),async(req,res,next)=>{try{const v=req.validated;const row=(await query('INSERT INTO user_preferences(user_id,email_notifications,in_app_notifications,important_email_notifications,deadline_reminders,compact_layout,theme_mode,accent_color)VALUES($1,$2,$3,$4,$5,$6,$7,$8)ON CONFLICT(user_id)DO UPDATE SET email_notifications=$2,in_app_notifications=$3,important_email_notifications=$4,deadline_reminders=$5,compact_layout=$6,theme_mode=$7,accent_color=$8,updated_at=NOW()RETURNING *',[req.user.id,v.emailNotifications,v.inAppNotifications,v.importantEmailNotifications,v.deadlineReminders,v.compactLayout,v.themeMode,v.accentColor])).rows[0];res.json(row)}catch(error){next(error)}})
 
 registerMeetingsRoutes(app)
+registerReportVersionRoutes(app,{authenticate,loadGeneratedDocumentAccess,canAccessResearch})
 
 app.use((_req,res)=>res.status(404).json({error:'API endpoint not found.'}))
 app.use((error,_req,res,_next)=>{console.error(error);const status=Number(error.statusCode||error.status)||500;res.status(status).json({error:status>=500&&config.environment==='production'?'The service could not complete your request.':error.message})})

@@ -4,6 +4,7 @@ import type { App2LexicalReportEditorHandle } from "../../report-editor/App2Lexi
 import { prepareReportImage } from "../../report-editor/reportImageProcessing";
 import "../styles/research-report-workspace.css";
 
+import ReportVersionCompare from "../../report-editor/ReportVersionCompare";
 const App2LexicalReportEditor = lazy(
   () => import("../../report-editor/App2LexicalReportEditor"),
 );
@@ -69,6 +70,8 @@ type Props = {
   totalSectionCount?: number;
   onChange: (value: string) => void;
   onClose: () => void;
+  /** Research project whose submitted report versions can be compared. */
+  versionCompareId?: string;
   /** Background save of the current section only (no repository version). Resolves true when saved. */
   onAutoSave?: (latestValue: string) => Promise<boolean>;
   onSave: (latestValue?: string) => void | boolean | { saved?: boolean; message?: string } | Promise<void | boolean | { saved?: boolean; message?: string }>;
@@ -110,6 +113,7 @@ export default function ResearchReportWorkspace(props: Props) {
   const [findQuery, setFindQuery] = useState("");
   const [replaceWith, setReplaceWith] = useState("");
   const [findStatus, setFindStatus] = useState("");
+  const [compareOpen, setCompareOpen] = useState(false);
   const runFind = (backwards = false) => {
     if (!findQuery.trim()) return setFindStatus("");
     const result = editorRef.current?.find(findQuery, { backwards });
@@ -366,6 +370,7 @@ export default function ResearchReportWorkspace(props: Props) {
                 </>}
                 <span className="find-status" role="status" aria-live="polite">{findStatus}</span>
               </div>
+              {props.versionCompareId && <button type="button" onClick={() => setCompareOpen(true)}>Compare versions</button>}
               <div className="readiness-card"><span className="tool-label">Readiness</span><strong>{props.readySectionCount || 0} / {props.totalSectionCount || props.sectionCount} sections with content</strong><progress max={100} value={completion} /><small>{completion}% drafted</small></div>
               <div className="reviewer-card"><span className="tool-label">Formal reviewer</span><select value={reviewerId} disabled={!editable} onChange={(event) => setReviewerId(event.target.value)}><option value="">{props.reviewerOptions?.length ? "Select formal reviewer" : "No eligible reviewers available"}</option>{(props.reviewerOptions || []).map((reviewer) => <option key={reviewer.id} value={reviewer.id}>{reviewer.name} — {reviewer.role}</option>)}</select><small>The formal reviewer is confirmed in the governed Review stage.</small></div>
               <button type="button" className="primary-action" disabled={readOnlySection || !props.canSubmitForReview || working} onClick={() => guarded(async () => { if (!props.onProceedForReview) throw new Error("Review handoff is unavailable."); await props.onProceedForReview(currentValue()); })}>Proceed to Review</button>
@@ -435,6 +440,7 @@ export default function ResearchReportWorkspace(props: Props) {
 
 
       </section>
+      {compareOpen && props.versionCompareId && <ReportVersionCompare area="research" id={props.versionCompareId} onClose={() => setCompareOpen(false)} />}
     </div>
   );
 

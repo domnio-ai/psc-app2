@@ -14691,6 +14691,7 @@ export default function App() {
 
             {!researchReportIsLocked && researchSectionWorkspaceMode && selectedReportSection && (
               <ResearchReportWorkspace
+                versionCompareId={selectedResearch.id}
                 key={selectedReportSection.id}
                 title={selectedReportSection.title}
                 reportTitle={`${selectedResearch.title} — Research Report`}
@@ -16170,6 +16171,7 @@ export default function App() {
                           selectedAssignmentTask.status !== "Blocked" && (
                             <Suspense fallback={<div className="report-loading">Loading report section...</div>}>
                               <TaskReportSectionPanel
+                                taskId={selectedAssignmentTask.id}
                                 previewOpen={assignmentTaskReportPreviewOpen}
                                 key={`${selectedAssignmentTask.id}-${taskReportSectionModal.key}`}
                                 sectionKey={taskReportSectionModal.key}

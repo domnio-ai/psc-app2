@@ -1,3 +1,4 @@
+import ReportVersionCompare from "../../report-editor/ReportVersionCompare";
 import { FormEvent, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, type GeneratedDocument, type GeneratedDocumentControl } from "../../../api";
@@ -19,6 +20,7 @@ const normalize = (value: string) =>
     .replaceAll("\u00c2\u00b7", "·");
 
 export default function AssignmentReportReader({ token, document, assignmentTitle, onClose, onReviewComplete }: Props) {
+  const [compareOpen, setCompareOpen] = useState(false);
   const [pdfUrl, setPdfUrl] = useState("");
   const [docxHtml, setDocxHtml] = useState("");
   const [loading, setLoading] = useState(Boolean(document.external_import));
@@ -139,6 +141,7 @@ export default function AssignmentReportReader({ token, document, assignmentTitl
 
   return createPortal((
     <div className="assignment-report-reader-backdrop">
+      {compareOpen && <ReportVersionCompare area="assignment" id={document.id} onClose={() => setCompareOpen(false)} />}
       <section className="assignment-report-reader" aria-label="Assignment Report reader">
         <header>
           <div>
@@ -183,6 +186,7 @@ export default function AssignmentReportReader({ token, document, assignmentTitl
                 Print
               </button>
             )}
+            {document.context === "Assignment" && <button type="button" onClick={() => setCompareOpen(true)}>Compare versions</button>}
             <button type="button" onClick={onClose}>Close Reader</button>
           </div>
         </header>

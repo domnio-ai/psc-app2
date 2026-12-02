@@ -441,6 +441,7 @@ function LegacyAssignmentReportBuilder({
       <TaskSectionWorkspace
       key={section.id}
       workspaceVariant="assignment-report"
+      versionCompare={{ area: "assignment", id: report.id }}
       title={section.title}
       reportTitle={normalizeReportMarkup(report.title)}
       contextTitle={

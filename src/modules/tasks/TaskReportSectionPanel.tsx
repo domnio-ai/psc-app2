@@ -20,6 +20,8 @@ type TemplateOption = {
 };
 
 type Props = {
+  /** Task whose submitted report versions can be compared. */
+  taskId?: string;
   previewOpen?: boolean;
   sectionKey: string;
   currentReviewerId?: string | null;
@@ -103,6 +105,7 @@ export default function TaskReportSectionPanel({
   onSubmitForReview,
   onClose,
   onOpenFinalDocument,
+  taskId,
 }: Props) {
   return (
       <TaskSectionWorkspace
@@ -125,6 +128,7 @@ export default function TaskReportSectionPanel({
       saveLabel="Save Draft"
       closeLabel="Return to Task"
       workspaceVariant="task-report"
+      versionCompare={taskId ? { area: "task", id: taskId } : undefined}
       reviewerOptions={reviewerOptions}
       reviewerLocked
       submissionNoteEnabled={false}

@@ -1731,6 +1731,13 @@ export type NoticeItem = {
   reviewed_by_name?: string;
   can_manage?: boolean;
 };
+export type ReportVersionArea = "assignment" | "research" | "task";
+export type ReportVersionSection = { title: string; html: string };
+export type ReportVersionSet = {
+  title: string;
+  current: { label: string; sections: ReportVersionSection[] };
+  versions: { id: string; number: number; status: string; createdAt: string; createdByName: string | null; sections: ReportVersionSection[] }[];
+};
 export type ProposalStatus="Draft"|"Submitted"|"Returned"|"Approved"|"Rejected";
 export type ResearchProposal={id:string;title:string;concept_note:string;research_question:string;justification:string;objectives:string;methodology:string;resources:string;start_day:string|null;end_day:string|null;status:ProposalStatus;proposer_id:string;proposer_name:string;proposer_role:string;approver_id:string|null;approver_name:string|null;decision_note:string;decided_by_name:string|null;decided_at:string|null;submitted_at:string|null;project_id:string|null;created_at:string;updated_at:string;can_edit:boolean;can_decide:boolean;can_open_project:boolean};
 export type ResearchProposalInput={title:string;conceptNote:string;researchQuestion:string;justification:string;objectives:string;methodology:string;resources:string;expectedStart:string|null;expectedEnd:string|null};
@@ -3440,6 +3447,17 @@ export const api = {
     if (!response.ok)
       throw new Error(payload.error || "The external report could not be imported.");
     return payload as ExternalAssignmentReportImport;
+  },
+  /** Submitted versions and the current draft of a report, for comparison. */
+  reportVersions: async (area: ReportVersionArea, id: string) => {
+    let token = "";
+    try {
+      const stored = localStorage.getItem("psc-app2-session") || sessionStorage.getItem("psc-app2-session");
+      token = stored ? String(JSON.parse(stored).token || "") : "";
+    } catch {
+      token = "";
+    }
+    return request<ReportVersionSet>(`/report-versions/${area}/${id}`, {}, token);
   },
   /** Convert a Word .docx file to clean report HTML on the server (mammoth). */
   convertDocxForReport: async (file: File) => {

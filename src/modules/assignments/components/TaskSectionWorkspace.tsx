@@ -1,4 +1,5 @@
 import { api } from "../../../api";
+import ReportVersionCompare from "../../report-editor/ReportVersionCompare";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 
@@ -121,6 +122,8 @@ type Props = {
   onChange: (value: string) => void;
   onImmediateChange?: (value: string) => void;
   onClose: () => void;
+  /** Record whose submitted versions can be compared (shows "Compare versions"). */
+  versionCompare?: { area: "assignment" | "task"; id: string };
   /** Save the current section, then download the WHOLE report as Word. */
   onDownloadFullReportWord?: (latestValue: string) => void | Promise<void>;
   onSave: (
@@ -181,6 +184,7 @@ export default function TaskSectionWorkspace(props: Props) {
   const [findStatus, setFindStatus] = useState("");
   const [linkDraft, setLinkDraft] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
   const findInputRef = useRef<HTMLInputElement | null>(null);
   const [cursorPosition, setCursorPosition] = useState(0);
   const [preview, setPreview] = useState(props.initialPreview ?? mode === "review");
@@ -2122,6 +2126,11 @@ export default function TaskSectionWorkspace(props: Props) {
                     </>
                   )}
                   <span className="find-status" role="status" aria-live="polite">{findStatus}</span>
+                  {props.versionCompare && (
+                    <button type="button" title="See what changed between submitted versions and the current draft" onClick={() => setCompareOpen(true)}>
+                      Compare versions
+                    </button>
+                  )}
                   <button
                     type="button"
                     title="Create link"
@@ -2793,6 +2802,9 @@ export default function TaskSectionWorkspace(props: Props) {
           </div>
         </footer>
       </section>
+      {compareOpen && props.versionCompare && (
+        <ReportVersionCompare area={props.versionCompare.area} id={props.versionCompare.id} onClose={() => setCompareOpen(false)} />
+      )}
     </div>,
     document.body,
   );

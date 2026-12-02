@@ -196,7 +196,7 @@ test('assignment report uses saved draft content instead of per-section Ready ga
 })
 
 test('submitting an assignment report closes the builder and opens the Reports review handoff',()=>{
-  assert.match(app,/const reviewerName =[\s\S]*assignmentReportReviewerCandidates\.find/)
+  assert.match(app,/const reviewerName =[\s\S]*assignmentReportReviewerOptions\.find/)
   assert.match(app,/setBuilderDocument\(null\)[\s\S]*setAssignmentWorkspaceTab\("Reports"\)/)
   assert.match(app,/Final Assignment Report sent to \$\{reviewerName\} for review/)
   assert.match(app,/Approval will publish the controlled final copy automatically/)
@@ -310,7 +310,7 @@ test('popup backdrops cannot dismiss App2 windows',()=>{
 test('notice board prioritises current actionable information with persistent details',()=>{
   assert.match(noticeBoard,/const \[lifecycle,setLifecycle\]=useState\('Current'\)/)
   assert.match(noticeBoard,/Number\(Boolean\(b\.is_pinned\)\)-Number\(Boolean\(a\.is_pinned\)\)/)
-  assert.match(noticeBoard,/urgent notice.*require attention/)
+  assert.match(noticeBoard,/urgent notice\{urgentCount===1\?' requires':'s require'\} attention/)
   assert.match(noticeBoard,/role="dialog" aria-modal="true"/)
   assert.doesNotMatch(noticeBoard,/notice-detail-backdrop" onClick=/)
   assert.match(noticeBoardStyles,/\.notice-attention-summary/)

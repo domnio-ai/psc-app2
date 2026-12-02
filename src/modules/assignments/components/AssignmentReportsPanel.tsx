@@ -211,12 +211,12 @@ export default function AssignmentReportsPanel({
               <div className="assignment-import-handoff-actions">
                 <button type="button" onClick={() => onPreview(primaryReport.id)}>Read Imported Report</button>
                 <select value={reportReviewer} onChange={(event) => setReviewerByReport((current) => ({ ...current, [primaryReport.id]: event.target.value }))}>
-                  <option value="">{reviewers.length ? "Select reviewer" : "No eligible reviewers available"}</option>
+                  <option value="">{reviewers.some((reviewer) => reviewer.id !== currentUserId) ? "Select reviewer" : "No eligible reviewers available"}</option>
                   {reviewers.filter((reviewer) => reviewer.id !== currentUserId).map((reviewer) => (
                     <option key={reviewer.id} value={reviewer.id}>{reviewer.name} — {reviewer.role}</option>
                   ))}
                 </select>
-                        {!reviewers.length && <small>Ask an authorised assignment manager to add a reviewer to the assignment team or correct the reporting line. The author cannot review their own report.</small>}
+                        {!reviewers.some((reviewer) => reviewer.id !== currentUserId) && <small>Ask an authorised assignment manager to add a reviewer to the assignment team or correct the reporting line. The author cannot review their own report.</small>}
                 <input value={reportNote} onChange={(event) => setNoteByReport((current) => ({ ...current, [primaryReport.id]: event.target.value }))} placeholder="Submission note (optional)" />
                 <button type="button" className="primary" disabled={!reportReviewer || busy === "submit-import"} onClick={() => run("submit-import", () => onSubmit(primaryReport.id, reportReviewer, reportNote))}>Submit for Review</button>
                 <button type="button" className="danger" disabled={busy === "discard-import"} onClick={() => run("discard-import", () => onDiscardImport ? onDiscardImport(primaryReport.id) : Promise.resolve())}>Discard Import</button>
@@ -229,12 +229,12 @@ export default function AssignmentReportsPanel({
                   <button type="button" className="primary" onClick={() => onOpen(primaryReport.id)}>Continue Editing</button>
                   <button type="button" onClick={() => onPreview(primaryReport.id)}>Preview</button>
                   <select value={reportReviewer} onChange={(event) => setReviewerByReport((current) => ({ ...current, [primaryReport.id]: event.target.value }))}>
-                    <option value="">{reviewers.length ? "Select reviewer" : "No eligible reviewers available"}</option>
+                    <option value="">{reviewers.some((reviewer) => reviewer.id !== currentUserId) ? "Select reviewer" : "No eligible reviewers available"}</option>
                     {reviewers.filter((reviewer) => reviewer.id !== currentUserId).map((reviewer) => (
                       <option key={reviewer.id} value={reviewer.id}>{reviewer.name} — {reviewer.role}</option>
                     ))}
                   </select>
-                  {!reviewers.length && <small>Ask an authorised assignment manager to add a reviewer to the assignment team or correct the reporting line. The author cannot review their own report.</small>}
+                  {!reviewers.some((reviewer) => reviewer.id !== currentUserId) && <small>Ask an authorised assignment manager to add a reviewer to the assignment team or correct the reporting line. The author cannot review their own report.</small>}
                   <input value={reportNote} onChange={(event) => setNoteByReport((current) => ({ ...current, [primaryReport.id]: event.target.value }))} placeholder="Submission note (optional)" />
                   <button type="button" className="primary" disabled={!reportReviewer || busy === "submit"} onClick={() => run("submit", () => onSubmit(primaryReport.id, reportReviewer, reportNote))}>Submit for Review</button>
                 </>

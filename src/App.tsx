@@ -4061,6 +4061,31 @@ export default function App() {
       people.findIndex((candidate) => candidate.id === person.id) === index,
   );
 
+  // The Reports tab built reviewer choices in the browser from team members and the lead's
+  // supervisor/peers; when the lead's reporting line was not in the loaded user list only the
+  // author remained, so the list was empty and the report could not be submitted. Use the
+  // server's authoritative list (same one the report editor uses) and fall back if it refuses.
+  const [serverReportReviewers, setServerReportReviewers] = useState<{ assignmentId: string; rows: Array<{ id: string; name: string; role: string }> } | null>(null);
+  useEffect(() => {
+    if (!token || !selectedAssignmentId) return;
+    let cancelled = false;
+    api
+      .assignmentReportReviewers(token, selectedAssignmentId)
+      .then((rows) => {
+        if (!cancelled) setServerReportReviewers({ assignmentId: selectedAssignmentId, rows: rows.map((row) => ({ id: row.id, name: row.name, role: row.role })) });
+      })
+      .catch(() => {
+        if (!cancelled) setServerReportReviewers(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token, selectedAssignmentId, assignmentWorkspaceTab]);
+  const assignmentReportReviewerOptions =
+    serverReportReviewers && serverReportReviewers.assignmentId === selectedAssignmentId && serverReportReviewers.rows.length
+      ? serverReportReviewers.rows
+      : assignmentReportReviewerCandidates;
+
   const selectedTaskResponsibility = !selectedAssignmentTask
     ? null
     : selectedAssignmentTask.contribution_status === "Accepted"
@@ -5822,7 +5847,7 @@ export default function App() {
     comments: string,
   ) => {
     const reviewerName =
-      assignmentReportReviewerCandidates.find((candidate) => candidate.id === reviewerId)?.name ||
+      assignmentReportReviewerOptions.find((candidate) => candidate.id === reviewerId)?.name ||
       "the assigned reviewer";
     await api.submitAssignmentReport(token, documentId, {
       reviewerId,
@@ -15477,7 +15502,7 @@ export default function App() {
                 status: "Final approved source",
               })),
             taskCount: assignmentTasks.length,
-            reviewers: assignmentReportReviewerCandidates,
+            reviewers: assignmentReportReviewerOptions,
             canReview,
             onSubmitForReview: submitAssignmentReportForReview,
             canEditAssignmentReport: Boolean(isManager || isAssignmentLead),
@@ -15892,7 +15917,7 @@ export default function App() {
                   knowledge: knowledgeRows.filter((item) =>
                     item.assignments?.some((assignment) => assignment.id === selectedAssignmentId),
                   ),
-                  reviewers: assignmentReportReviewerCandidates,
+                  reviewers: assignmentReportReviewerOptions,
                   currentUserId: user?.id,
                   canManage: Boolean(isAssignmentLead || isManager),
                   isCurrentUserLead: isAssignmentLead,

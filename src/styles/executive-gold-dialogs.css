@@ -1,0 +1,248 @@
+/* =============================================================================
+   Executive Gold · dialogs
+   One look for every pop-up: a dark frosted backdrop, a white panel on a
+   deep layered shadow, a quiet header with a green label, white fields with
+   hairline edges, and the gold primary in the footer. Full-screen editors
+   (task/report/record workspaces) keep their own layouts.
+   Loads after executive-gold-screens.css.
+   ============================================================================= */
+html[data-theme="executive-gold"] {
+  --dlg-scrim: rgba(20, 28, 25, .52);
+  --dlg-shadow: 0 2px 4px rgba(28, 36, 33, .08), 0 24px 48px -16px rgba(28, 36, 33, .35), 0 60px 120px -40px rgba(28, 36, 33, .45);
+}
+
+/* ---------- Backdrops ---------- */
+html[data-theme="executive-gold"] :is(
+  .modal-backdrop, .command-popup-backdrop, .task-request-backdrop, .research-source-choice-backdrop,
+  .workflow-next-action-backdrop, .task-direct-assign-backdrop, .task-delete-dialog-backdrop,
+  .task-assignment-backdrop, .research-preview-modal-backdrop, .research-brief-preview-backdrop,
+  .pulse-command-backdrop, .notice-detail-backdrop, .messages-modal-backdrop,
+  .messages-member-manager-backdrop, .meeting-schedule-backdrop
+):not(#eg) {
+  background: var(--dlg-scrim) !important;
+  -webkit-backdrop-filter: blur(5px) saturate(.9);
+  backdrop-filter: blur(5px) saturate(.9);
+}
+
+/* ---------- Panels ---------- */
+html[data-theme="executive-gold"] :is(
+  [role="dialog"], [role="alertdialog"], .modal, .profile-modal, .task-request-modal, .task-direct-assign-modal,
+  .task-delete-dialog, .task-assignment-modal, .research-preview-modal, .messages-modal,
+  .workflow-next-action-dialog, .deletion-request-modal, .notice-detail, .repository-activity-dialog
+):not(:is(.task-workspace-backdrop, .section-workspace-backdrop, .research-report-workspace-backdrop, .repository-record-workspace-backdrop, .research-workspace-frame) *):not(.floating-chat):not(#eg) {
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 22px !important;
+  background: #ffffff !important;
+  box-shadow: var(--dlg-shadow) !important;
+  color: var(--psc-black);
+}
+
+/* Header: white with a faint gold wash, ruled from the body */
+html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"], .profile-modal, .research-preview-modal, .messages-modal, .notice-detail):not(:is(.task-workspace-backdrop, .section-workspace-backdrop, .research-report-workspace-backdrop, .repository-record-workspace-backdrop, .research-workspace-frame) *) > header:not(#eg) {
+  border: 0 !important;
+  border-bottom: 1px solid var(--ws-hairline) !important;
+  border-radius: 21px 21px 0 0 !important;
+  background:
+    radial-gradient(60% 160% at 100% 0%, rgba(230, 140, 0, .08), transparent 60%),
+    #ffffff !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"]) > header :is(small, .eyebrow, .task-modal-eyebrow):first-child,
+html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"]) > header > div > small:first-child {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: .1em !important;
+  color: var(--psc-green) !important;
+}
+html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"]) > header :is(h2, h3):not(#eg) {
+  font-size: 20px !important;
+  font-weight: 750 !important;
+  letter-spacing: -.015em;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"]) > header p { color: var(--ws-ink-3) !important; }
+
+/* Close buttons: a quiet square that warms on hover */
+html[data-theme="executive-gold"] :is(.meeting-schedule-close, .task-modal-close, .modal-close, [aria-label^="Close"]):is([role="dialog"] *, .modal *, .profile-modal *):not(.floating-chat *):not(#eg) {
+  min-width: 34px;
+  min-height: 34px;
+  border: 1px solid var(--ws-hairline) !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] :is(.meeting-schedule-close, .task-modal-close, .modal-close, [aria-label^="Close"]):is([role="dialog"] *, .modal *, .profile-modal *):not(.floating-chat *):not(#eg):hover { border-color: var(--psc-gold) !important; background: var(--psc-gold-soft) !important; }
+
+/* Footer: white, ruled, gold primary */
+html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"], .profile-modal, .messages-modal, .research-preview-modal) > footer:not(#eg),
+html[data-theme="executive-gold"] :is(.messages-modal-footer, .research-preview-modal-footer):not(#eg) {
+  border: 0 !important;
+  border-top: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 0 21px 21px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"], .profile-modal) :is(.meetings-primary, .task-modal-primary, .modal-primary, .primary):not(:disabled):not(.danger):not(#eg) {
+  border: 1px solid #e0a316 !important;
+  background: var(--gloss-gold) !important;
+  box-shadow: var(--gloss-gold-edge), 0 8px 18px -10px rgba(214, 150, 0, .9) !important;
+  color: var(--psc-black) !important;
+  font-weight: 700 !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .4);
+}
+html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"], .profile-modal) footer button:not(:is(.meetings-primary, .task-modal-primary, .modal-primary, .primary, .danger)):not(#eg) {
+  border: 1px solid #e3d6b6 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  color: var(--psc-black) !important;
+}
+
+/* Body surfaces and grouped sections */
+html[data-theme="executive-gold"] :is(.meeting-schedule-body, .messages-modal-body, .research-preview-modal-body):not(#eg) { background: #fbf8f1 !important; }
+html[data-theme="executive-gold"] :is(.meeting-schedule-section, .meeting-schedule-field-group):not(#eg) {
+  border: 1px solid var(--ws-hairline) !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(74, 58, 22, .05) !important;
+}
+html[data-theme="executive-gold"] .meeting-schedule-section-head:not(#eg) { border-bottom: 1px solid var(--ws-hairline) !important; background: none !important; }
+html[data-theme="executive-gold"] .meeting-schedule-section-head small { font-size: 11px !important; font-weight: 700; letter-spacing: .1em; color: var(--psc-green) !important; }
+/* Step numbers in grouped forms */
+html[data-theme="executive-gold"] .meeting-schedule-field-group > header > :is(b, span):first-child:not(#eg),
+html[data-theme="executive-gold"] .meeting-schedule-field-group [class*="step"]:not(#eg) {
+  border: 0 !important;
+  border-radius: 9px !important;
+  background: var(--psc-black) !important;
+  color: #ffc35a !important;
+  box-shadow: none !important;
+}
+
+/* Fields inside dialogs */
+html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"], .modal, .profile-modal) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea):not(#eg) {
+  border: 1px solid #e3d6b6 !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+  box-shadow: inset 0 1px 2px rgba(74, 58, 22, .05) !important;
+  font-weight: 500 !important;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"], .modal, .profile-modal) :is(input, select, textarea):not(#eg):focus { border-color: var(--psc-gold) !important; box-shadow: 0 0 0 3px rgba(230, 140, 0, .18) !important; }
+html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"], .modal, .profile-modal) :is(input, select, textarea)::placeholder { color: #9a917f; font-weight: 450; }
+html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"], .modal, .profile-modal) label { color: var(--psc-black); }
+html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"], .modal, .profile-modal) input[type="checkbox"] { accent-color: var(--psc-green); }
+
+/* Destructive confirmations keep PSC red for the confirming action */
+html[data-theme="executive-gold"] :is(.task-delete-dialog, .logout-modal, .deletion-request-modal) :is(.danger, .task-modal-primary.danger):not(#eg):not(:disabled) {
+  border-color: var(--psc-red) !important;
+  background: var(--psc-red) !important;
+  color: #ffffff !important;
+  text-shadow: none !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"]):not(:is(.task-workspace-backdrop, .section-workspace-backdrop, .research-report-workspace-backdrop, .repository-record-workspace-backdrop, .research-workspace-frame) *):not(.floating-chat) {
+    animation: eg-dialog-in .18s cubic-bezier(.2, .7, .2, 1);
+  }
+}
+@keyframes eg-dialog-in { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+
+/* ---------- Top-bar pop-overs: notification inbox ---------- */
+html[data-theme="executive-gold"] .pulse-inbox:not(#eg) {
+  overflow: hidden auto;
+  padding: 0 !important;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 18px !important;
+  background: #ffffff !important;
+  box-shadow: var(--dlg-shadow) !important;
+}
+html[data-theme="executive-gold"] .pulse-inbox > header:not(#eg) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--ws-hairline) !important;
+  background: linear-gradient(180deg, #1c2421 0%, #1b3a2b 100%) !important;
+}
+html[data-theme="executive-gold"] .pulse-inbox > header strong { font-size: 14px; color: #ffffff !important; }
+html[data-theme="executive-gold"] .pulse-inbox > header button:not(#eg) {
+  min-width: 28px;
+  min-height: 28px;
+  border: 1px solid rgba(255, 255, 255, .25) !important;
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, .08) !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+}
+html[data-theme="executive-gold"] .pulse-inbox > button:not(#eg) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  margin: 0 !important;
+  padding: 12px 14px 12px 28px !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  text-align: left;
+  transform: none !important;
+}
+html[data-theme="executive-gold"] .pulse-inbox > button:not(#eg)::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: 18px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--psc-gold);
+}
+html[data-theme="executive-gold"] .pulse-inbox > button:not(#eg):hover { background: var(--ws-row-hover) !important; }
+html[data-theme="executive-gold"] .pulse-inbox > button strong { font-size: 13px; font-weight: 650; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .pulse-inbox > button span { font-size: 12.5px; line-height: 1.45; color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] .pulse-inbox > button small { margin-top: 2px; font-size: 12px; font-weight: 650; color: var(--psc-gold-text) !important; }
+
+/* ---------- Profile and sign-out dialogs ---------- */
+html[data-theme="executive-gold"] .profile-modal > .close:not(#eg) {
+  min-width: 32px;
+  min-height: 32px;
+  border: 1px solid var(--ws-hairline) !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .logout-identity:not(#eg) {
+  border: 1px solid var(--ws-hairline) !important;
+  border-radius: 14px !important;
+  background: #fbf8f1 !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] .logout-identity > span:not(#eg) {
+  display: grid;
+  place-items: center;
+  border: 1px solid #c77800 !important;
+  border-radius: 50% !important;
+  background: linear-gradient(180deg, #fff3da, #fde3b0) !important;
+  color: var(--psc-black) !important;
+  font-weight: 750;
+}
+html[data-theme="executive-gold"] .logout-actions > .logout-cancel:not(#eg) {
+  border: 1px solid #e3d6b6 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] .logout-actions > .danger:not(#eg) {
+  border-color: var(--psc-red) !important;
+  background: var(--psc-red) !important;
+  color: #ffffff !important;
+}

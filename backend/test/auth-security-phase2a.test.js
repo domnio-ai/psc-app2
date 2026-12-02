@@ -188,7 +188,7 @@ test('the live app installs early raw-upload authentication before body parsers 
   assert.match(source, /app\.set\('trust proxy',config\.trustProxyHops\)/)
   assert.match(source, /app\.post\('\/api\/auth\/change-password',authenticate,[\s\S]*?limitChangePassword/)
   assert.match(uploadHandling, /for \(const routePath of protectedRawUploadPaths\) app\.use\(routePath, authenticate\)[\s\S]*for \(const routePath of protectedRawUploadPaths\) app\.use\(routePath, parserByPath\[routePath\] \|\| parser\)/)
-  assert.equal(protectedRawUploadPaths.length, 10)
+  assert.equal(protectedRawUploadPaths.length, 11)
 })
 
 test('forgot-password response no longer exposes development reset tokens', async () => {

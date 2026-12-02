@@ -3196,3 +3196,26 @@ html[data-theme="executive-gold"] .work-plan-links li { display: grid; grid-temp
 html[data-theme="executive-gold"] .work-plan-links li::before { display: none; }
 html[data-theme="executive-gold"] .work-plan-kind { font-size: 11px; font-weight: 700; color: var(--psc-gold-text); }
 html[data-theme="executive-gold"] .work-plan-links li button:not(#eg) { padding: 3px 10px !important; border: 1px solid var(--card-edge) !important; border-radius: 8px !important; background: #fff !important; font-size: 12px !important; }
+
+/* Research data collection instruments (feature 9) */
+html[data-theme="executive-gold"] .research-instruments { margin-bottom: 18px; padding: 16px 18px; border: 1px solid var(--card-edge); border-radius: 14px; background: #fff; box-shadow: var(--eg-float, 0 1px 2px rgba(28,36,33,.06)); }
+html[data-theme="executive-gold"] .research-instruments > header { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; }
+html[data-theme="executive-gold"] .research-instruments h3 { margin: 0; font-size: 15px; color: var(--psc-black); }
+html[data-theme="executive-gold"] .research-instruments > header p { max-width: 70ch; margin: 4px 0 0; font-size: 12.5px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .research-instruments-new { margin-top: 12px; padding: 12px !important; border: 1px solid #eee4cc; border-radius: 12px; background: #fffdf8; }
+html[data-theme="executive-gold"] .research-instruments .rec-empty { margin-top: 12px; }
+html[data-theme="executive-gold"] .research-instruments-list { margin: 12px 0 0; padding: 0; list-style: none; }
+html[data-theme="executive-gold"] .research-instruments-list > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--ws-hairline); }
+html[data-theme="executive-gold"] .research-instruments-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+html[data-theme="executive-gold"] .research-instruments-main strong { font-size: 13.5px; color: var(--psc-black); }
+html[data-theme="executive-gold"] .research-instruments-main > span { font-size: 12px; color: var(--ws-ink-3); }
+html[data-theme="executive-gold"] .research-instruments-progress { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+html[data-theme="executive-gold"] .research-instruments-progress small { font-size: 11.5px; color: var(--ws-ink-3); white-space: nowrap; }
+html[data-theme="executive-gold"] .research-instruments-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+html[data-theme="executive-gold"] .research-instruments-actions button:not(.rec-primary):not(#eg), html[data-theme="executive-gold"] .research-instruments-inline button:not(.rec-primary):not(#eg) { min-height: 30px; padding: 4px 11px !important; border: 1px solid var(--card-edge) !important; border-radius: 8px !important; background: #fff !important; box-shadow: none !important; color: var(--psc-black) !important; font-size: 12.5px !important; }
+html[data-theme="executive-gold"] .research-instruments .rec-primary:not(#eg) { min-height: 30px; padding: 4px 13px !important; border: 1px solid #e0a316 !important; border-radius: 9px !important; background: var(--gloss-gold) !important; box-shadow: var(--gloss-gold-edge) !important; color: var(--psc-black) !important; font-size: 12.5px !important; font-weight: 700; }
+html[data-theme="executive-gold"] .research-instruments-hint { font-size: 12px; color: var(--psc-gold-text); }
+html[data-theme="executive-gold"] .research-instruments-inline { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #fbf8f1; }
+html[data-theme="executive-gold"] .research-instruments-inline label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 650; }
+html[data-theme="executive-gold"] .research-instruments-inline input:not(#eg) { min-height: 32px; padding: 4px 9px !important; border: 1px solid var(--card-edge) !important; border-radius: 8px !important; background: #fff !important; font-size: 13px; }
+html[data-theme="executive-gold"] .research-instruments-file { align-self: center; font-size: 12.5px; font-weight: 650; }

@@ -1,3 +1,4 @@
+import ResearchInstrumentsPanel from "./ResearchInstrumentsPanel";
 import type { Dispatch, SetStateAction } from "react";
 import "../evidence/research-evidence-guided.css";
 import ResearchReferencePanel from "./ResearchReferencePanel";
@@ -75,6 +76,7 @@ export default function ResearchEvidencePanel({
 }: Props) {
   return (
     <>
+      <ResearchInstrumentsPanel projectId={selectedResearch.id} />
       <ResearchReferencePanel project={selectedResearch} stage="Resources" />
       <section className="research-sources-panel research-repository-evidence-panel research-evidence-guided research-evidence-repository">
         <div className="research-evidence-intro">

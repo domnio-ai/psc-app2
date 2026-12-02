@@ -1742,6 +1742,8 @@ export type NoticeItem = {
 };
 export type ReportVersionArea = "assignment" | "research" | "task";
 export type ReportCommentArea = ReportVersionArea;
+export type ResearchInstrumentVersion = { id: string; version_number: number; original_name: string; size_bytes: number; change_note: string; created_at: string; uploaded_by_name: string };
+export type ResearchInstrument = { id: string; title: string; instrument_type: string; status: "Draft" | "Approved for use" | "In the field" | "Closed"; target_responses: number | null; collected_responses: number; notes: string; approved_by_name: string | null; created_by_name: string; versions: ResearchInstrumentVersion[] };
 export type LibraryReference = { id: string; source_type: string; title: string; author: string; publication_year: number | null; publisher: string; url: string; identifier: string; notes: string; cited_in?: number; duplicate?: boolean };
 export type WorkPlanTarget = { id: string; plan_year: number; directorate: string; code: string; title: string; description: string; measure: string; target_value: number; due_day: string | null; owner_name: string | null; status: "Active" | "Achieved" | "Dropped"; linked: number; completed: number };
 export type WorkPlanLink = { id: string; entity_type: "assignment" | "research"; entity_id: string; title: string; status: string; due_day: string | null };
@@ -3465,6 +3467,38 @@ export const api = {
     if (!response.ok)
       throw new Error(payload.error || "The external report could not be imported.");
     return payload as ExternalAssignmentReportImport;
+  },
+  researchInstruments: (projectId: string) =>
+    request<{ canEdit: boolean; canApprove: boolean; instruments: ResearchInstrument[] }>(`/research/${projectId}/instruments`, {}, storedSessionToken()),
+  addResearchInstrument: (projectId: string, body: { title: string; instrumentType: string; targetResponses: number | null; notes: string }) =>
+    request<{ instruments: ResearchInstrument[] }>(`/research/${projectId}/instruments`, { method: "POST", body: JSON.stringify(body) }, storedSessionToken()),
+  updateResearchInstrument: (projectId: string, id: string, body: { status?: ResearchInstrument["status"]; collectedResponses?: number }) =>
+    request<{ instruments: ResearchInstrument[] }>(`/research/${projectId}/instruments/${id}`, { method: "PATCH", body: JSON.stringify(body) }, storedSessionToken()),
+  uploadResearchInstrumentVersion: async (projectId: string, id: string, file: File, note: string) => {
+    const response = await workflowFetch(`${API_URL}/research/${projectId}/instruments/${id}/versions`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${storedSessionToken()}`,
+        "Content-Type": "application/octet-stream",
+        "X-File-Name": encodeURIComponent(file.name),
+        "X-File-Type": file.type || "application/octet-stream",
+        "X-Change-Note": encodeURIComponent(note),
+      },
+      body: file,
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "The file could not be uploaded.");
+    return payload as { instruments: ResearchInstrument[] };
+  },
+  downloadResearchInstrument: async (projectId: string, id: string, versionId: string, fileName: string) => {
+    const response = await workflowFetch(`${API_URL}/research/${projectId}/instruments/${id}/versions/${versionId}/download`, { headers: { Authorization: `Bearer ${storedSessionToken()}` } });
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "The file could not be downloaded.");
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
   },
   referenceLibrary: (q: string) => request<LibraryReference[]>(`/references?q=${encodeURIComponent(q)}`, {}, storedSessionToken()),
   addReference: (body: { sourceType: string; title: string; author: string; publicationYear: number | null; publisher: string; url: string; identifier: string; notes: string }) =>

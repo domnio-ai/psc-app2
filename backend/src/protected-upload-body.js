@@ -9,6 +9,7 @@ export const protectedRawUploadPaths = Object.freeze([
   '/api/meetings/:id/transcription/audio',
   '/api/meetings/:id/attachments',
   '/api/report-import/docx',
+  '/api/research/:id/instruments/:instrumentId/versions',
 ])
 
 export function installProtectedRawUploadHandling(app, { authenticate, parser, parserByPath = {} }) {

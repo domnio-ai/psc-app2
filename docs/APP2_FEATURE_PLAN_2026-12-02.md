@@ -1,0 +1,37 @@
+# APP2 feature plan — 2 December 2026
+
+Features proposed during the workflow audit, in the order recommended for building.
+Each one follows the existing patterns: a SQL migration in `backend/migrations`, routes in
+`backend/src`, role checks through the existing scope helpers, an audit-log entry for every
+change, notifications through `notify()`, and a screen in the Executive Gold style.
+
+| # | Feature | What it adds | Builds on | Size |
+|---|---------|--------------|-----------|------|
+| 1 | Notice acknowledgement tracking | Author and managers see who has and hasn't acknowledged a notice; send a reminder to those outstanding | `notice_acknowledgements` (exists), notice detail dialog | S |
+| 2 | Recommendation tracking | Each recommendation in a published report becomes a tracked item: owner (ministry/department/officer), due date, status (Not started / In progress / Implemented / Not accepted), evidence of implementation; dashboard of overdue recommendations | Implementation Action Matrix section, `meeting_actions` model, Calendar | M |
+| 3 | Research proposal approval | A "Proposal" stage before Planning: concept note, justification, resources; Deputy Director approves, returns or rejects; only approved proposals become active projects | `research_projects.status`, Reviews & Approvals queue | M |
+| 4 | Report version compare | Side-by-side or inline differences between two saved versions of a report section | `generated_document_versions`, `research_report_versions`, `task_report_versions` | M |
+| 5 | Reviewer comments in the editor | Reviewers anchor comments to a passage; authors reply and resolve; open comments block submission | `generated_document_comments`, Lexical editor | L |
+| 6 | Research request intake | Ministries/departments submit research requests (topic, question, urgency, contact); triage queue; accepted requests become proposals | Notice-style intake form, Reviews & Approvals | M |
+| 7 | Work plan and performance targets | Annual work plan targets per directorate; assignments and research link to targets; progress per target in Reports | Reports & Analytics, assignments, research | L |
+| 8 | References and bibliography | Reusable reference library; cite in reports; generated bibliography section | `generated_document_references`, `research_sources` | M |
+| 9 | Data collection instruments | Questionnaires/interview guides attached to a study, versioned, with collection status | Research Evidence tab, repository | M |
+| 10 | Project budgets | Budget lines and expenditure per research project/assignment, with variance | Research and assignment workspaces | M |
+| 11 | Training and qualifications register | Staff training, certifications and expiry, feeding workload planning | Team & Users | S–M |
+
+Sizes: S ≈ half a day, M ≈ 1–2 days, L ≈ 3+ days of build and test, each verified live.
+
+## Decisions needed before building
+- **Recommendation tracking (2):** who owns follow-up — the report author, the directorate,
+  or a named officer in the receiving ministry (external people have no APP2 account)?
+- **Proposal approval (3):** who approves — the requester's Deputy Director, the Director,
+  or both in sequence? Does this apply to existing Planning projects?
+- **Intake (6):** do external ministries get accounts, or does PSC staff log requests on their behalf?
+- **Budgets (10):** which currency/vote heads, and who may edit actuals?
+
+## Also found in the audit (not features — bugs or design questions)
+- Document uploads require the reviewer to come from the uploader's own reporting subtree
+  (a Deputy Director's document is reviewed by her subordinate). Confirm this is intended.
+- Two different users are both named "Dominic Kibet"; pickers cannot tell them apart.
+- Test accounts with no supervisor (the Researcher, the System Admin) route approvals to the
+  System Admin or cannot schedule meetings until an approver is appointed.

@@ -35,6 +35,7 @@ import {buildReportReferencesSection,hasAuthoredReferencesSection} from './repor
 import {registerReportRoutes} from './reports/report-routes.js'
 import {registerRecommendationRoutes} from './reports/recommendation-routes.js'
 import {registerResearchProposalRoutes} from './research-proposals-routes.js'
+import {registerResearchRequestRoutes} from './research-requests-routes.js'
 import {registerReportImportRoutes} from './report-import.js'
 import {registerReportVersionRoutes} from './report-versions.js'
 import {registerReportCommentRoutes,assertNoOpenReportComments} from './report-comments.js'
@@ -1301,6 +1302,7 @@ app.get('/api/health',async(_req,res,next)=>{try{await query('SELECT 1');res.set
 registerReportRoutes(app,{validate,governedDate})
 registerRecommendationRoutes(app,{validate})
 registerResearchProposalRoutes(app,{validate})
+registerResearchRequestRoutes(app,{validate})
 registerReportImportRoutes(app)
 registerLeaveManagementRoutes(app,{authenticate,validate})
 app.get('/api/auth/login-directory',async(_req,res,next)=>{try{if(!config.exposeLoginDirectory)return res.json([]);res.set('Cache-Control','no-store');res.json((await query('SELECT name,email,role FROM users WHERE active=TRUE ORDER BY name,email')).rows)}catch(error){next(error)}})

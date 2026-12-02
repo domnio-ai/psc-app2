@@ -39,7 +39,7 @@ test('returning or declining needs a note; approval creates the project in Plann
 
 test('the Research Workspace has a Proposals tab with a decision count',()=>{
   const entry=read('src/modules/research/ResearchWorkspaceEntry.tsx');
-  assert.match(entry,/type Mode = "Workspace" \| "Imported" \| "Proposals";/);
+  assert.match(entry,/type Mode = "Workspace" \| "Imported" \| "Proposals"[ |";A-Za-z]*;/);
   assert.match(entry,/\{ id: "Proposals", label:/);
   assert.match(entry,/<ResearchProposals token=\{token\} userId=\{userId\}/);
   const ui=read('src/modules/research/ResearchProposals.tsx');

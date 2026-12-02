@@ -6,6 +6,7 @@ import ResearchPortfolioListRow from "./components/ResearchPortfolioListRow";
 import ResearchPortfolioSummary from "./components/ResearchPortfolioSummary";
 import App2Tabs from "../../components/App2Tabs";
 import ResearchProposals from "./ResearchProposals";
+import ResearchRequests from "./ResearchRequests";
 import {
   loadResearchScope,
   type ResearchScopeView,
@@ -13,7 +14,7 @@ import {
 import "./research-control-centre.css";
 import { currentResearchWorkflowStatuses, researchDeadlineState, researchStatusOf } from "./researchStatus";
 
-type Mode = "Workspace" | "Imported" | "Proposals";
+type Mode = "Workspace" | "Imported" | "Proposals" | "Requests";
 type PortfolioView = "List" | "Cards";
 
 type Props = {
@@ -67,6 +68,7 @@ export default function ResearchWorkspaceEntry({
 }: Props) {
   const [mode, setMode] = useState<Mode>("Workspace");
   const [proposalsAwaiting, setProposalsAwaiting] = useState(0);
+  const [requestsWaiting, setRequestsWaiting] = useState(0);
   useEffect(() => {
     if (!active) return;
     void api.researchProposals(token).then((rows) => setProposalsAwaiting(rows.filter((row) => row.can_decide).length)).catch(() => undefined);
@@ -377,6 +379,7 @@ export default function ResearchWorkspaceEntry({
             { id: "Workspace", label: "Research Workspaces", panelId: "research-workspace-panel" },
             { id: "Imported", label: <>Imported Research <b>{externalResearchRows.length}</b></>, panelId: "research-imported-panel" },
             { id: "Proposals", label: <>Proposals{proposalsAwaiting > 0 && <b title="Awaiting your decision">{proposalsAwaiting}</b>}</>, panelId: "research-proposals-panel" },
+            { id: "Requests", label: <>Requests{requestsWaiting > 0 && <b title="Waiting for triage">{requestsWaiting}</b>}</>, panelId: "research-requests-panel" },
           ]}
         />
 
@@ -396,7 +399,7 @@ export default function ResearchWorkspaceEntry({
         )}
       </div>
 
-      {mode !== "Proposals" && <div className="research-control-toolbar research-control-toolbar-pro research-command-centre-toolbar">
+      {mode !== "Proposals" && mode !== "Requests" && <div className="research-control-toolbar research-control-toolbar-pro research-command-centre-toolbar">
         <label className="research-control-search">
           <span>{mode === "Workspace" ? "Search research" : "Search imported research"}</span>
           <input
@@ -451,7 +454,9 @@ export default function ResearchWorkspaceEntry({
         </strong>
       </div>}
 
-      {mode === "Proposals" ? (
+      {mode === "Requests" ? (
+        <ResearchRequests onCount={setRequestsWaiting} onOpenProposals={() => changeMode("Proposals")} />
+      ) : mode === "Proposals" ? (
         <ResearchProposals token={token} userId={userId} userRole={userRole} onCount={setProposalsAwaiting} onOpenProject={(projectId) => onOpenWorkspace({ id: projectId } as ResearchProject)} />
       ) : mode === "Workspace" ? (
         <div id="research-workspace-panel" role="tabpanel" aria-labelledby="research-record-tab-workspace" className="research-control-groups">

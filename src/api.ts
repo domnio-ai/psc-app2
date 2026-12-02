@@ -1742,6 +1742,8 @@ export type NoticeItem = {
 };
 export type ReportVersionArea = "assignment" | "research" | "task";
 export type ReportCommentArea = ReportVersionArea;
+export type ResearchRequestInput = { requestingInstitution: string; requesterName: string; requesterContact: string; receivedVia: string; receivedOn: string; topic: string; researchQuestion: string; background: string; urgency: string; neededBy: string | null };
+export type ResearchRequest = { id: string; reference: string; requesting_institution: string; requester_name: string; requester_contact: string; received_via: string; received_day: string; topic: string; research_question: string; background: string; urgency: "Routine" | "Priority" | "Urgent"; needed_day: string | null; status: "Logged" | "Accepted" | "Declined"; triage_note: string; assigned_to_name: string | null; logged_by_name: string; decided_by_name: string | null; proposal_id: string | null; proposal_status: string | null };
 export type ReportComment = { id: string; body: string; quote: string; section_title: string; author_id: string; author_name: string; created_at: string; resolved_at: string | null; resolved_by_name: string | null };
 export type ReportCommentThread = ReportComment & { replies: ReportComment[] };
 type ReportCommentSet = { open: number; threads: ReportCommentThread[] };
@@ -3461,6 +3463,11 @@ export const api = {
       throw new Error(payload.error || "The external report could not be imported.");
     return payload as ExternalAssignmentReportImport;
   },
+  researchRequests: () => request<{ canTriage: boolean; requests: ResearchRequest[] }>(`/research-requests`, {}, storedSessionToken()),
+  researchRequestAssignees: () => request<{ id: string; name: string; role: string; division: string }[]>(`/research-requests/assignees`, {}, storedSessionToken()),
+  logResearchRequest: (body: ResearchRequestInput) => request<ResearchRequest>(`/research-requests`, { method: "POST", body: JSON.stringify(body) }, storedSessionToken()),
+  decideResearchRequest: (id: string, decision: "Accept" | "Decline", note: string, assigneeId: string | null) =>
+    request<ResearchRequest>(`/research-requests/${id}/decision`, { method: "POST", body: JSON.stringify({ decision, note, assigneeId }) }, storedSessionToken()),
   reportComments: (area: ReportCommentArea, id: string) => request<ReportCommentSet>(`/report-comments/${area}/${id}`, {}, storedSessionToken()),
   addReportComment: (area: ReportCommentArea, id: string, body: { sectionTitle: string; quote: string; body: string; parentId?: string }) =>
     request<ReportCommentSet>(`/report-comments/${area}/${id}`, { method: "POST", body: JSON.stringify(body) }, storedSessionToken()),

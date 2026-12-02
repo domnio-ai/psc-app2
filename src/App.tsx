@@ -497,6 +497,9 @@ const navItems: [IconName, string][] = [
   ["settings", "Settings"],
 ];
 
+// Sidebar items that open as a Dashboard drill-down first ("Open full workspace" goes further).
+const SIDEBAR_DASHBOARD_SCREENS = ['Assignments','Tasks','Research Repository','Reviews & Approvals','Reports & Analytics','Document Repository','Notice Board','Calendar','Team & Users'];
+
 const navGroups: { label: string; items: string[] }[] = [
   { label: "Main", items: ["Dashboard"] },
   {
@@ -791,6 +794,8 @@ export default function App() {
   const [felixLauncherDismissed, setFelixLauncherDismissed] = useState(false);
   const [now, setNow] = useState(new Date());
   const [active, setActive] = useState("Dashboard");
+  // The address the app was opened at, before any screen code rewrites it.
+  const initialPathRef = useRef(window.location.pathname);
   const [dashboardModule,setDashboardModule] = useState("");
   const dashboardReturnRef=useRef<{url:string;scrolls:{element:Element;top:number}[];windowY:number}|null>(null);
   const closeAssignmentToOrigin=()=>{
@@ -2579,7 +2584,7 @@ export default function App() {
   const navigateSidebar = (destination:string) => {
     dashboardReturnRef.current=null;
     if(destination==='Notifications'){navigateTo('Notifications');return;}
-    const shared=['Assignments','Tasks','Research Repository','Reviews & Approvals','Reports & Analytics','Document Repository','Notice Board','Calendar','Team & Users'];
+    const shared=SIDEBAR_DASHBOARD_SCREENS;
     if(destination==='Dashboard'||shared.includes(destination)){
       setDashboardModule(destination==='Dashboard'?'':destination);
       setDashboardActionQueue(null);
@@ -2587,6 +2592,179 @@ export default function App() {
       setMenuOpen(false);
     }else navigateTo(destination);
   };
+
+  // ---- Record workspaces and the address bar follow the active screen ----------------
+  // Screens are React state. Record workspaces (assignment, research, repository record)
+  // rendered over every screen, so after a sidebar click the previous record still covered
+  // the new screen, and the address bar kept the previous record's path. A workspace left
+  // through the sidebar is now hidden (kept mounted, so unsaved edits survive) until its own
+  // screen is shown again, and the address bar tracks the screen.
+  const screenKey = active === "Dashboard" ? `Dashboard|${dashboardModule}` : active;
+  const [recordOwners, setRecordOwners] = useState<Partial<Record<"assignment" | "research" | "repository", string>>>({});
+  const detachedRecordPathRef = useRef<string | null>(null);
+  const [detachedRecords, setDetachedRecords] = useState<Partial<Record<"assignment" | "research" | "repository", boolean>>>({});
+  const openRecordKinds = {
+    assignment: Boolean(selectedAssignment || builderDocument),
+    research: Boolean(selectedResearch),
+    repository: Boolean(repositoryWorkspaceDocument),
+  };
+  useEffect(() => {
+    setRecordOwners((current) => {
+      const next = { ...current };
+      (Object.keys(openRecordKinds) as Array<keyof typeof openRecordKinds>).forEach((kind) => {
+        if (!openRecordKinds[kind]) delete next[kind];
+        else if (!next[kind]) next[kind] = screenKey;
+      });
+      return next;
+    });
+    setDetachedRecords((current) => {
+      const next = { ...current };
+      (Object.keys(openRecordKinds) as Array<keyof typeof openRecordKinds>).forEach((kind) => {
+        if (!openRecordKinds[kind]) delete next[kind];
+      });
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!Object.values(openRecordKinds).some(Boolean)) detachedRecordPathRef.current = null;
+  }, [openRecordKinds.assignment, openRecordKinds.research, openRecordKinds.repository]);
+  useEffect(() => {
+    // Returning to the screen a record was opened from shows it again, at its own address.
+    const returning = (Object.keys(detachedRecords) as Array<keyof typeof openRecordKinds>)
+      .some((kind) => detachedRecords[kind] && recordOwners[kind] === screenKey);
+    if (!returning) return;
+    if (detachedRecordPathRef.current) {
+      window.history.replaceState(window.history.state, "", detachedRecordPathRef.current);
+      detachedRecordPathRef.current = null;
+    }
+    setDetachedRecords((current) => {
+      const next = { ...current };
+      (Object.keys(next) as Array<keyof typeof openRecordKinds>).forEach((kind) => {
+        if (recordOwners[kind] === screenKey) delete next[kind];
+      });
+      return next;
+    });
+  }, [screenKey, recordOwners, detachedRecords]);
+  const detachRecordsForSidebar = () => {
+    if (Object.values(openRecordKinds).some(Boolean) && !detachedRecordPathRef.current) {
+      detachedRecordPathRef.current = `${window.location.pathname}${window.location.search}`;
+    }
+    setDetachedRecords((current) => {
+      const next = { ...current };
+      (Object.keys(openRecordKinds) as Array<keyof typeof openRecordKinds>).forEach((kind) => {
+        if (openRecordKinds[kind]) next[kind] = true;
+      });
+      return next;
+    });
+  };
+  const recordShown = (kind: keyof typeof openRecordKinds) =>
+    openRecordKinds[kind] && !(detachedRecords[kind] && recordOwners[kind] !== screenKey);
+  useEffect(() => {
+    const hidden = (Object.keys(openRecordKinds) as Array<keyof typeof openRecordKinds>)
+      .filter((kind) => openRecordKinds[kind] && !recordShown(kind));
+    if (hidden.length) document.documentElement.dataset.hiddenRecords = hidden.join(" ");
+    else delete document.documentElement.dataset.hiddenRecords;
+  });
+
+  const screenSlug = (label: string) =>
+    ({
+      "Research Repository": "research",
+      "Reviews & Approvals": "reviews",
+      "Reports & Analytics": "reports",
+      "Document Repository": "documents",
+      "Team & Users": "team",
+    } as Record<string, string>)[label] || label.toLowerCase().replaceAll(" & ", "-").replaceAll(" ", "-");
+  const screenPath =
+    active === "Dashboard"
+      ? dashboardModule ? `/${screenSlug(dashboardModule)}` : "/"
+      : SIDEBAR_DASHBOARD_SCREENS.includes(active)
+        ? `/${screenSlug(active)}/workspace`
+        : `/${screenSlug(active)}`;
+  const recordPathOwned = Boolean(
+    (openRecordKinds.assignment && recordShown("assignment")) ||
+      (selectedResearch && recordShown("research")) ||
+      (repositoryWorkspaceDocument && recordShown("repository")),
+  );
+  const initialRouteHandledRef = useRef(false);
+  useEffect(() => {
+    // After sign-in, open the screen named in the address bar (/tasks, /calendar,
+    // /assignments/workspace …). Record paths such as /assignments/<id>/… are left to the
+    // record loaders.
+    if (!user || initialRouteHandledRef.current) return;
+    initialRouteHandledRef.current = true;
+    const parts = window.location.pathname.split("/").filter(Boolean);
+    if (!parts.length || parts.length > 2 || (parts.length === 2 && parts[1] !== "workspace")) return;
+    const label = [...navItems.map(([, item]) => item), "Leave"].find((item) => screenSlug(item) === parts[0]);
+    if (!label || !canSeeNavigationItem(label)) return;
+    if (parts[1] === "workspace") navigateTo(label);
+    else navigateSidebar(label);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
+  const pendingRecordLinkRef = useRef(false);
+  const lastSyncedScreenRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (recordPathOwned) pendingRecordLinkRef.current = false;
+    if (!user || recordPathOwned) return;
+    if (lastSyncedScreenRef.current === null) {
+      // First pass after sign-in: keep a record deep link in place for its loader.
+      lastSyncedScreenRef.current = screenPath;
+      if (window.location.pathname.split("/").filter(Boolean).length > 2) return;
+    }
+    lastSyncedScreenRef.current = screenPath;
+    // A record opened from a link is still loading: keep its address until it shows.
+    if (pendingRecordLinkRef.current) return;
+    if (window.location.pathname !== screenPath) {
+      window.history.replaceState(window.history.state, "", `${screenPath}${window.location.search}`);
+    }
+  }, [user, screenPath, recordPathOwned]);
+
+  // Assignment tabs keep the address bar in step (/assignments/<id>/overview|evidence|reports|activity).
+  const assignmentTabSlug: Record<AssignmentWorkspaceTab, string> = { Overview: "overview", Documents: "evidence", Reports: "reports", Activity: "activity" };
+  useEffect(() => {
+    if (!selectedAssignmentId || !selectedAssignment || builderDocument || !recordShown("assignment")) return;
+    const path = `/assignments/${selectedAssignmentId}/${assignmentTabSlug[assignmentWorkspaceTab]}`;
+    if (window.location.pathname !== path) window.history.replaceState(window.history.state, "", path);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedAssignmentId, selectedAssignment, assignmentWorkspaceTab, builderDocument, detachedRecords, screenKey]);
+
+  // Opening the app at a record address reopens that record (access is still checked by the API).
+  const recordDeepLinkHandledRef = useRef(false);
+  useEffect(() => {
+    if (!user || !token || recordDeepLinkHandledRef.current) return;
+    const path = initialPathRef.current;
+    const assignmentLink = path.match(/^\/assignments\/([0-9a-f-]{36})\/(overview|evidence|reports|activity)$/i);
+    const researchLink = path.match(/^\/research\/([0-9a-f-]{36})\/(overview|work|evidence|resources|report|review|activity)$/i);
+    if (!assignmentLink && !researchLink) {
+      recordDeepLinkHandledRef.current = true;
+      return;
+    }
+    if (researchLink) {
+      recordDeepLinkHandledRef.current = true;
+      const slug = researchLink[2].toLowerCase();
+      const tab = (slug === "evidence" || slug === "resources" ? "Resources" : slug.charAt(0).toUpperCase() + slug.slice(1)) as "Overview" | "Work" | "Resources" | "Report" | "Review" | "Activity";
+      pendingRecordLinkRef.current = true;
+      void openResearchWorkspace({ id: researchLink[1] } as ResearchProject, tab).finally(() => {
+        // If the project could not be opened, let the address follow the screen again.
+        window.setTimeout(() => { pendingRecordLinkRef.current = false; }, 0);
+      });
+      return;
+    }
+    if (assignmentLink) {
+      const row = assignmentRows.find((item) => item.id === assignmentLink[1]);
+      if (!row) {
+        if (assignmentRows.length) recordDeepLinkHandledRef.current = true;
+        return;
+      }
+      recordDeepLinkHandledRef.current = true;
+      const slug = assignmentLink[2].toLowerCase();
+      const tab = (Object.keys(assignmentTabSlug) as AssignmentWorkspaceTab[]).find((key) => assignmentTabSlug[key] === slug) || "Overview";
+      pendingRecordLinkRef.current = true;
+      setActive("Assignments");
+      void openAssignmentDetails(row).then(() => setAssignmentWorkspaceTab(tab)).finally(() => {
+        window.setTimeout(() => { pendingRecordLinkRef.current = false; }, 0);
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, token, assignmentRows]);
   const openDashboardReports = (subject: string) => {
     const scope =
       user?.role === "System Admin"
@@ -9145,7 +9323,7 @@ export default function App() {
                         data-tooltip={navigationDescriptions[label]}
                         aria-current={(active === "Dashboard" ? dashboardModule || "Dashboard" : active) === label ? "page" : undefined}
                         className={`${(active === "Dashboard" ? dashboardModule || "Dashboard" : active) === label ? "active" : ""} ${navigationHighlighted ? "pulse-nav-highlight" : ""}`}
-                        onClick={() => navigateSidebar(label)}
+                        onClick={() => { detachRecordsForSidebar(); navigateSidebar(label); }}
                       >
                         <Icon name={icon} />
                         <span>{navigationDisplayLabel(label)}</span>
@@ -9169,7 +9347,7 @@ export default function App() {
                   data-tooltip={navigationDescriptions.Leave}
                   aria-current={active === "Leave" ? "page" : undefined}
                   className={active === "Leave" ? "active" : ""}
-                  onClick={() => navigateSidebar("Leave")}
+                  onClick={() => { detachRecordsForSidebar(); navigateSidebar("Leave"); }}
                 >
                   <Icon name="leave" />
                   <span>Leave</span>

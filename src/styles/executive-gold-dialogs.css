@@ -246,3 +246,18 @@ html[data-theme="executive-gold"] .logout-actions > .danger:not(#eg) {
   background: var(--psc-red) !important;
   color: #ffffff !important;
 }
+
+/* ---------- Record workspaces left through the sidebar ----------
+   App.tsx sets html[data-hidden-records] for record workspaces whose screen is not
+   showing; they stay mounted (unsaved edits survive) but stop covering the page.
+   Not theme-scoped: this is behaviour, not styling. */
+html[data-hidden-records~="research"] :is(.research-workspace-frame, .research-report-workspace-backdrop),
+html[data-hidden-records~="assignment"] :is(.collab-drawer.assignment-workspace, .assignment-workspace-backdrop, .section-workspace-backdrop),
+html[data-hidden-records~="repository"] .repository-record-workspace-backdrop {
+  display: none !important;
+}
+
+/* Assignment workspace: the tab bar scrolls inside .assignment-phase4, which already starts
+   below the overlay's own header, so the page-level 84px sticky offset pushed it down over
+   the first row of content. */
+.assignment-workspace.collab-drawer.governed-workspace .assignment-phase4 > .assignment-workspace-tabs { top: 0 !important; }

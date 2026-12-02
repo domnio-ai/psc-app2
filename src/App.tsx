@@ -2496,10 +2496,10 @@ export default function App() {
         .replace(/\s+/g, " ");
       const exact = navigationDescriptions[label];
       if (exact) element.title = exact;
-      else if (element.tagName === "SELECT")
-        element.title = `Choose ${label || "an option"} from this dropdown menu.`;
-      else if (label)
-        element.title = `Use ${label} to continue to the described action.`;
+      // Only real descriptions: a generic "Use X to continue" tooltip repeats the label, and a
+      // dropdown's textContent is every option run together ("CalibriArialGeorgia...").
+      else if (element.tagName === "SELECT" && element.getAttribute("aria-label"))
+        element.title = `Choose ${element.getAttribute("aria-label")}`;
     };
 
     const describeTree = (root: ParentNode) => {
@@ -4693,7 +4693,11 @@ export default function App() {
       const taskForSave = selectedAssignmentTask;
       const richTitleMigration = sectionOverride?.key === "title" &&
         taskReportContainsRichMedia(sectionOverride.value);
-      const reportMode = richTitleMigration ? "blank" : currentTaskReportDocumentMode();
+      // The editor always shows and saves the WHOLE report, whichever outline section is
+      // selected. Saving it into a structured field flattened the report into the title,
+      // so every editor save is stored as the whole document.
+      const wholeDocumentSave = Boolean(sectionOverride);
+      const reportMode = wholeDocumentSave || richTitleMigration ? "blank" : currentTaskReportDocumentMode();
       const structuredSectionOverride =
         reportMode === "blank" ? undefined : sectionOverride;
       const { status, payload } = buildTaskContributionPayload(
@@ -4705,7 +4709,7 @@ export default function App() {
       );
       const governedPayload = {
         ...payload,
-        contributionTitle: taskReportSafeTitle(richTitleMigration
+        contributionTitle: taskReportSafeTitle(richTitleMigration || wholeDocumentSave
           ? selectedAssignmentTask.contribution_title || `${selectedAssignmentTask.title} - Task Report`
           : payload.contributionTitle),
         reportMode,
@@ -6459,7 +6463,10 @@ export default function App() {
             ? `Task could not be started: ${error.message}`
             : "Task could not be started. The TASK remains Not Started.",
         );
-        return;
+        // The Tasks screen shows this message itself; the assignment notice is not visible there.
+        return error instanceof Error
+          ? `Task could not be started: ${error.message}`
+          : "Task could not be started. The TASK remains Not Started.";
       }
     }
 

@@ -3441,6 +3441,24 @@ export const api = {
       throw new Error(payload.error || "The external report could not be imported.");
     return payload as ExternalAssignmentReportImport;
   },
+  /** Convert a Word .docx file to clean report HTML on the server (mammoth). */
+  convertDocxForReport: async (file: File) => {
+    let token = "";
+    try {
+      const stored = localStorage.getItem("psc-app2-session") || sessionStorage.getItem("psc-app2-session");
+      token = stored ? String(JSON.parse(stored).token || "") : "";
+    } catch {
+      token = "";
+    }
+    const response = await workflowFetch(`${API_URL}/report-import/docx`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" },
+      body: file,
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "The Word file could not be imported.");
+    return payload as { html: string; warnings: number };
+  },
   openImportedAssignmentReport: async (
     token: string,
     id: string,

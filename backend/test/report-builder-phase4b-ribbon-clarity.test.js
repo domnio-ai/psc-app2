@@ -19,8 +19,10 @@ test("TaskSectionWorkspace exposes descriptive Word-like ribbon labels", () => {
     "Right",
     "Justify",
     "Paragraph",
-    "Heading 1",
-    "Heading 2",
+    // The document title is level 1, so the section styles are named by role, not by number.
+    "Heading",
+    "Subheading",
+    "Minor heading",
     "Quote",
     "Link",
     "Unlink",

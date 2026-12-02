@@ -21,7 +21,7 @@ import { HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
 import { $generateHtmlFromNodes, $generateNodesFromDOM } from "@lexical/html";
 import { CodeNode } from "@lexical/code";
 import { LinkNode, TOGGLE_LINK_COMMAND } from "@lexical/link";
-import { ListItemNode, ListNode, INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND } from "@lexical/list";
+import { $isListNode, ListItemNode, ListNode, INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND, REMOVE_LIST_COMMAND } from "@lexical/list";
 import {
   HeadingNode,
   QuoteNode,
@@ -31,6 +31,8 @@ import {
 } from "@lexical/rich-text";
 import {
   $applyNodeReplacement,
+  $createRangeSelection,
+  $setSelection,
   ParagraphNode,
   $getNodeByKey,
   $getNearestNodeFromDOMNode,
@@ -396,7 +398,15 @@ export type App2LexicalReportEditorHandle = {
     patch: { src?: string; alt?: string; width?: string; alignment?: ImageAlignment },
   ) => boolean;
   removeImage: (image: HTMLImageElement) => boolean;
+  /** Select the next (or previous) match after the cursor, wrapping round. Matches may span formatting. */
+  find: (query: string, options?: { backwards?: boolean; matchCase?: boolean }) => FindResult;
+  /** Replace the selected match, then select the next one. */
+  replace: (query: string, replacement: string, options?: { matchCase?: boolean }) => FindResult;
+  /** Replace every match inside a single text run; returns how many were replaced. */
+  replaceAll: (query: string, replacement: string, options?: { matchCase?: boolean }) => number;
 };
+
+export type FindResult = { found: boolean; index: number; total: number };
 
 type EditorBridge = App2LexicalReportEditorHandle;
 
@@ -469,6 +479,105 @@ const findSelectedImageKey = (editor: LexicalEditor, image: HTMLImageElement): N
   });
   return result;
 };
+
+const BLOCK_SELECTOR = "p,h1,h2,h3,h4,h5,h6,li,blockquote,td,th,pre";
+
+// Map the editor's visible text to DOM text nodes so a search can match words that are
+// split across formatting (for example "be<b>ta</b>"), but never across two paragraphs.
+const collectEditorText = (root: HTMLElement) => {
+  const nodes: Text[] = [];
+  const starts: number[] = [];
+  let text = "";
+  let lastBlock: Element | null = null;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode() as Text | null;
+  while (node) {
+    const block = node.parentElement?.closest(BLOCK_SELECTOR) ?? null;
+    if (lastBlock && block !== lastBlock) text += "\u0000";
+    lastBlock = block;
+    nodes.push(node);
+    starts.push(text.length);
+    text += node.data;
+    node = walker.nextNode() as Text | null;
+  }
+  return { nodes, starts, text };
+};
+
+const locateOffset = (map: ReturnType<typeof collectEditorText>, offset: number, preferEnd = false) => {
+  for (let index = 0; index < map.nodes.length; index += 1) {
+    const start = map.starts[index];
+    const end = start + map.nodes[index].data.length;
+    if (offset < end || (preferEnd && offset === end)) return { node: map.nodes[index], offset: Math.max(0, offset - start) };
+  }
+  const last = map.nodes[map.nodes.length - 1];
+  return last ? { node: last, offset: last.data.length } : null;
+};
+
+const findMatches = (text: string, query: string, matchCase: boolean) => {
+  const haystack = matchCase ? text : text.toLocaleLowerCase();
+  const needle = matchCase ? query : query.toLocaleLowerCase();
+  const matches: number[] = [];
+  if (!needle) return matches;
+  let at = haystack.indexOf(needle);
+  while (at >= 0) {
+    matches.push(at);
+    at = haystack.indexOf(needle, at + needle.length);
+  }
+  return matches;
+};
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Reflect the formatting under the cursor on the toolbar: buttons tagged
+// data-format-button="bold|italic|...|bullet|number|h2|h3|h4|quote|paragraph|left|center|right|justify"
+// inside the nearest [data-format-host] get aria-pressed and a pressed style.
+function FormatStatePlugin() {
+  const [editor] = useLexicalComposerContext();
+  useEffect(() => {
+    const publish = () => {
+      const state: Record<string, boolean> = {};
+      editor.getEditorState().read(() => {
+        const selection = $getSelection();
+        if (!$isRangeSelection(selection)) return;
+        state.bold = selection.hasFormat("bold");
+        state.italic = selection.hasFormat("italic");
+        state.underline = selection.hasFormat("underline");
+        state.strikethrough = selection.hasFormat("strikethrough");
+        const anchor = selection.anchor.getNode();
+        const item = $getNearestNodeOfType(anchor, ListItemNode);
+        const list = item?.getParent();
+        if ($isListNode(list)) {
+          state.bullet = list.getListType() === "bullet";
+          state.number = list.getListType() === "number";
+        }
+        const block = anchor.getKey() === "root" ? null : anchor.getTopLevelElement();
+        if (block) {
+          const type = block.getType();
+          const tag = "getTag" in block && typeof block.getTag === "function" ? String(block.getTag()) : "";
+          state.h2 = tag === "h2";
+          state.h3 = tag === "h3";
+          state.h4 = tag === "h4";
+          state.quote = type === "quote";
+          state.paragraph = type === "paragraph" || type === "app2-paragraph";
+          const align = "getFormatType" in block ? String(block.getFormatType() || "left") : "left";
+          state.left = align === "left" || align === "start" || align === "";
+          state.center = align === "center";
+          state.right = align === "right" || align === "end";
+          state.justify = align === "justify";
+        }
+      });
+      const host = editor.getRootElement()?.closest("[data-format-host]");
+      if (!host) return;
+      host.querySelectorAll<HTMLElement>("[data-format-button]").forEach((button) => {
+        const key = button.dataset.formatButton || "";
+        button.setAttribute("aria-pressed", state[key] ? "true" : "false");
+      });
+    };
+    publish();
+    return editor.registerUpdateListener(() => publish());
+  }, [editor]);
+  return null;
+}
 
 function EditorBridgePlugin({
   apiRef,
@@ -557,8 +666,20 @@ function EditorBridgePlugin({
         editor.focus();
         if (name === "undo") return editor.dispatchCommand(HISTORY_UNDO_COMMAND, undefined);
         if (name === "redo") return editor.dispatchCommand(HISTORY_REDO_COMMAND, undefined);
-        if (name === "insertUnorderedList") return editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined);
-        if (name === "insertOrderedList") return editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND, undefined);
+        if (name === "insertUnorderedList" || name === "insertOrderedList") {
+          // Pressing the list button again turns the list back into paragraphs.
+          const wanted = name === "insertUnorderedList" ? "bullet" : "number";
+          let current: string | null = null;
+          editor.getEditorState().read(() => {
+            const selection = $getSelection();
+            if (!$isRangeSelection(selection)) return;
+            const item = $getNearestNodeOfType(selection.anchor.getNode(), ListItemNode);
+            const list = item?.getParent();
+            if ($isListNode(list)) current = list.getListType();
+          });
+          if (current === wanted) return editor.dispatchCommand(REMOVE_LIST_COMMAND, undefined);
+          return editor.dispatchCommand(wanted === "bullet" ? INSERT_UNORDERED_LIST_COMMAND : INSERT_ORDERED_LIST_COMMAND, undefined);
+        }
         if (name === "createLink") return argument && safeLinkHref(argument) ? editor.dispatchCommand(TOGGLE_LINK_COMMAND, argument.trim()) : false;
         if (name === "unlink") return editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
         if (name === "insertTable") return editor.dispatchCommand(INSERT_TABLE_COMMAND, { rows: "3", columns: "3", includeHeaders: { rows: true, columns: false } });
@@ -581,7 +702,8 @@ function EditorBridgePlugin({
             case "fontSize": {
               const size = Number(argument);
               if (Number.isFinite(size) && size >= 6 && size <= 96 && $isRangeSelection(selection)) {
-                $patchStyleText(selection, { "font-size": `${size}px` });
+                // Sizes are points, as in Word: "12" is 12 pt, not 12 screen pixels.
+                $patchStyleText(selection, { "font-size": `${size}pt` });
                 result = true;
               }
               return;
@@ -593,6 +715,7 @@ function EditorBridgePlugin({
             case "formatBlock":
               if (argument === "h2") $setBlocksType(selection, () => $createApp2HeadingNode("h2"));
               else if (argument === "h3") $setBlocksType(selection, () => $createApp2HeadingNode("h3"));
+              else if (argument === "h4") $setBlocksType(selection, () => $createApp2HeadingNode("h4"));
               else if (argument === "blockquote") $setBlocksType(selection, () => $createQuoteNode());
               else if (argument === "p") $setBlocksType(selection, () => $createApp2ParagraphNode());
               else return;
@@ -698,6 +821,78 @@ function EditorBridgePlugin({
           }
         }, { discrete: true });
         return result;
+      },
+      find: (query, options = {}) => {
+        const root = editor.getRootElement();
+        if (!root || !query) return { found: false, index: 0, total: 0 };
+        const map = collectEditorText(root);
+        const matches = findMatches(map.text, query, Boolean(options.matchCase));
+        if (!matches.length) return { found: false, index: 0, total: 0 };
+        // Start from the cursor: after the current selection going forward, before it going back.
+        let cursorStart = -1;
+        let cursorEnd = -1;
+        const domSelection = window.getSelection();
+        if (domSelection && domSelection.rangeCount && root.contains(domSelection.anchorNode)) {
+          const range = domSelection.getRangeAt(0);
+          const position = (node: Node, offset: number) => {
+            const index = map.nodes.indexOf(node as Text);
+            return index >= 0 ? map.starts[index] + offset : -1;
+          };
+          cursorStart = position(range.startContainer, range.startOffset);
+          cursorEnd = position(range.endContainer, range.endOffset);
+        }
+        let pick: number;
+        if (options.backwards) {
+          const before = cursorStart >= 0 ? matches.filter((at) => at < cursorStart) : [];
+          pick = before.length ? before[before.length - 1] : matches[matches.length - 1];
+        } else {
+          pick = matches.find((at) => at >= Math.max(0, cursorEnd)) ?? matches[0];
+        }
+        const start = locateOffset(map, pick);
+        const end = locateOffset(map, pick + query.length, true);
+        if (!start || !end) return { found: false, index: 0, total: matches.length };
+        editor.update(() => {
+          const startNode = $getNearestNodeFromDOMNode(start.node);
+          const endNode = $getNearestNodeFromDOMNode(end.node);
+          if (!$isTextNode(startNode) || !$isTextNode(endNode)) return;
+          const selection = $createRangeSelection();
+          selection.anchor.set(startNode.getKey(), start.offset, "text");
+          selection.focus.set(endNode.getKey(), end.offset, "text");
+          $setSelection(selection);
+        }, { discrete: true });
+        const range = document.createRange();
+        range.setStart(start.node, start.offset);
+        range.setEnd(end.node, end.offset);
+        domSelection?.removeAllRanges();
+        domSelection?.addRange(range);
+        start.node.parentElement?.scrollIntoView({ block: "center", behavior: "smooth" });
+        return { found: true, index: matches.indexOf(pick) + 1, total: matches.length };
+      },
+      replace: (query, replacement, options = {}) => {
+        if (!latestEditableRef.current || !query) return { found: false, index: 0, total: 0 };
+        editor.update(() => {
+          const selection = $getSelection();
+          if (!$isRangeSelection(selection)) return;
+          const selected = selection.getTextContent();
+          const same = options.matchCase ? selected === query : selected.toLocaleLowerCase() === query.toLocaleLowerCase();
+          if (same) selection.insertText(replacement);
+        }, { discrete: true });
+        return bridge.find(query, options);
+      },
+      replaceAll: (query, replacement, options = {}) => {
+        if (!latestEditableRef.current || !query) return 0;
+        let count = 0;
+        const pattern = new RegExp(escapeRegExp(query), options.matchCase ? "g" : "gi");
+        editor.update(() => {
+          for (const node of $getRoot().getAllTextNodes()) {
+            const text = node.getTextContent();
+            const hits = text.match(pattern);
+            if (!hits) continue;
+            count += hits.length;
+            node.setTextContent(text.replace(pattern, () => replacement));
+          }
+        }, { discrete: true });
+        return count;
       },
       insertImage: (src, alt = "", width = REPORT_IMAGE_DEFAULT_WIDTH) => {
         if (!latestEditableRef.current || !safeImageSource(src)) return false;
@@ -815,6 +1010,9 @@ export const App2LexicalReportEditor = forwardRef<
     insertImage: (src, alt, width) => nestedTableContent ? false : apiRef.current?.insertImage(src, alt, width) ?? false,
     updateImage: (image, patch) => nestedTableContent ? false : apiRef.current?.updateImage(image, patch) ?? false,
     removeImage: (image) => nestedTableContent ? false : apiRef.current?.removeImage(image) ?? false,
+    find: (query, options) => nestedTableContent ? { found: false, index: 0, total: 0 } : apiRef.current?.find(query, options) ?? { found: false, index: 0, total: 0 },
+    replace: (query, replacement, options) => nestedTableContent ? { found: false, index: 0, total: 0 } : apiRef.current?.replace(query, replacement, options) ?? { found: false, index: 0, total: 0 },
+    replaceAll: (query, replacement, options) => nestedTableContent ? 0 : apiRef.current?.replaceAll(query, replacement, options) ?? 0,
   }), [normalizedValue, nestedTableContent]);
 
   if (nestedTableContent) {
@@ -850,6 +1048,7 @@ export const App2LexicalReportEditor = forwardRef<
         <ListPlugin />
         <LinkPlugin />
         <TablePlugin hasCellMerge={true} hasCellBackgroundColor={true} hasHorizontalScroll={true} hasNestedTables={false} />
+        <FormatStatePlugin />
         <EditorBridgePlugin
           apiRef={apiRef}
           value={normalizedValue}

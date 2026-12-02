@@ -146,7 +146,45 @@ export default function AssignmentReportReader({ token, document, assignmentTitl
             <h2>{normalize(document.title)}</h2>
             <p>{assignmentTitle || document.reference} · Version {document.version} · {document.status}</p>
           </div>
-          <button type="button" onClick={onClose}>Close Reader</button>
+          <div className="assignment-report-reader-tools">
+            {!document.external_import && document.sections.length > 1 && (
+              <label className="assignment-report-reader-contents">
+                <span>Contents</span>
+                <select
+                  aria-label="Go to section"
+                  value=""
+                  onChange={(event) => {
+                    const target = window.document.getElementById(`reader-section-${event.target.value}`);
+                    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                >
+                  <option value="">Go to section…</option>
+                  {document.sections.map((section, index) => (
+                    <option key={section.id} value={section.id}>{index + 1}. {section.title}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {!document.external_import && (
+              <button
+                type="button"
+                onClick={() => {
+                  // Print only the document, not the screen around it.
+                  const root = window.document.documentElement;
+                  root.classList.add("printing-report-reader");
+                  const done = () => {
+                    root.classList.remove("printing-report-reader");
+                    window.removeEventListener("afterprint", done);
+                  };
+                  window.addEventListener("afterprint", done);
+                  window.print();
+                }}
+              >
+                Print
+              </button>
+            )}
+            <button type="button" onClick={onClose}>Close Reader</button>
+          </div>
         </header>
 
         {(error || reviewNotice) && <div className={`assignment-report-reader-feedback ${error ? "error" : "success"}`} role="status">{error || reviewNotice}</div>}
@@ -193,7 +231,7 @@ export default function AssignmentReportReader({ token, document, assignmentTitl
               <footer>Public Service Commission · APP2 controlled publication</footer>
             </section>
             {document.sections.map((section) => (
-              <section key={section.id}>
+              <section key={section.id} id={`reader-section-${section.id}`}>
                 <h2>{section.title}</h2>
                 <div dangerouslySetInnerHTML={{ __html: normalize(section.content || "") }} />
               </section>

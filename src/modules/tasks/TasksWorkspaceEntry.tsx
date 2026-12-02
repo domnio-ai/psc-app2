@@ -21,7 +21,7 @@ type Props = {
   currentUserName: string;
   currentUserRole: string;
   isManager: boolean;
-  onOpenTask: (taskId: string) => void | Promise<void>;
+  onOpenTask: (taskId: string) => void | string | Promise<void | string>;
   prefillRequestAssignmentId?: string | null;
   onPrefillRequestConsumed?: () => void;
   requestedTaskRequestView?: "Task Requests" | "Requests for Approval" | null;
@@ -295,6 +295,11 @@ export default function TasksWorkspaceEntry({
   const [requestBusy, setRequestBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // Opening a task can fail on the server (for example when it cannot be started); show why here.
+  const openTaskWithFeedback = async (taskId: string) => {
+    const problem = await onOpenTask(taskId);
+    if (typeof problem === "string" && problem) setNotice(problem);
+  };
   const [view, setView] = useState<View>("My Tasks");
   const [dashboardShortcut, setDashboardShortcut] = useState<TaskDashboardShortcut | null>(null);
   const [status, setStatus] = useState<StatusFilter>("Active");
@@ -838,14 +843,14 @@ export default function TasksWorkspaceEntry({
         requests={requests}
         currentUserId={currentUserId}
         isManager={isManager}
-        onOpenTask={onOpenTask}
+        onOpenTask={(taskId) => openTaskWithFeedback(taskId)}
         onFocus={(focus) => {
           const matches = rows.filter((task) =>
             taskMatchesCommandFocus(task, currentUserId, focus, isManager),
           );
       
           if (matches.length === 1) {
-            void onOpenTask(matches[0].id);
+            void openTaskWithFeedback(matches[0].id);
             return;
           }
       
@@ -979,7 +984,7 @@ export default function TasksWorkspaceEntry({
                 </dl>
                 <div className="task-request-actions">
                   <button type="button" onClick={() => downloadTaskRequestPack(request)}>Download request brief</button>
-                  {request.task_id && <button type="button" onClick={() => void onOpenTask(request.task_id!)}>Open approved Task</button>}
+                  {request.task_id && <button type="button" onClick={() => void openTaskWithFeedback(request.task_id!)}>Open approved Task</button>}
                 </div>
               </article>
             ))}
@@ -1082,7 +1087,7 @@ export default function TasksWorkspaceEntry({
                   </dl>
                   <div className="standalone-task-actions">
                     <button type="button" className="secondary" onClick={() => downloadTaskPack(task)}>Download offline work pack</button>
-                    <button type="button" onClick={() => void onOpenTask(task.id)}>
+                    <button type="button" onClick={() => void openTaskWithFeedback(task.id)}>
                       {reviewMode ? "Review Task" : own ? (task.status === "Not Started" ? "Start Task" : "Continue Work") : "Open Task"}
                     </button>
                   </div>

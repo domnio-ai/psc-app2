@@ -1,3 +1,4 @@
+import { api } from "../../../api";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 
@@ -174,6 +175,11 @@ export default function TaskSectionWorkspace(props: Props) {
   const autoSaveTimerRef = useRef<ReturnType<typeof window.setTimeout> | null>(null);
   const autoSaveInFlightRef = useRef(false);
   const [find, setFind] = useState("");
+  const [replaceText, setReplaceText] = useState("");
+  const [findStatus, setFindStatus] = useState("");
+  const [linkDraft, setLinkDraft] = useState<string | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const findInputRef = useRef<HTMLInputElement | null>(null);
   const [cursorPosition, setCursorPosition] = useState(0);
   const [preview, setPreview] = useState(props.initialPreview ?? mode === "review");
   const [maximized, setMaximized] = useState(
@@ -699,20 +705,49 @@ export default function TaskSectionWorkspace(props: Props) {
         GlobalWorkerOptions.workerSrc = worker.default;
         const pdf = await getDocument({ data: await file.arrayBuffer() })
           .promise;
-        const pages: string[] = [];
+        // Rebuild lines from each text item's position, then start a new paragraph where
+        // the vertical gap is larger than a normal line (instead of one paragraph per page).
+        const paragraphs: string[] = [];
         for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
           const page = await pdf.getPage(pageNumber);
           const text = await page.getTextContent();
-          const content = text.items
-            .map((item) => ("str" in item ? item.str : ""))
-            .join(" ")
-            .trim();
-          pages.push(`<h2>Page ${pageNumber}</h2><p>${safeName(content)}</p>`);
+          const lines: { y: number; text: string; height: number }[] = [];
+          for (const item of text.items) {
+            if (!("str" in item)) continue;
+            const y = Math.round(item.transform[5]);
+            const height = Math.abs(item.height || item.transform[3] || 10);
+            const line = lines.find((candidate) => Math.abs(candidate.y - y) <= 2);
+            if (line) line.text += (line.text && !line.text.endsWith(" ") && item.str && !item.str.startsWith(" ") ? " " : "") + item.str;
+            else lines.push({ y, text: item.str, height });
+            if ("hasEOL" in item && item.hasEOL && line) line.text += " ";
+          }
+          lines.sort((a, b) => b.y - a.y);
+          let current = "";
+          let previous: { y: number; height: number } | null = null;
+          for (const line of lines) {
+            const value = line.text.replace(/\s+/g, " ").trim();
+            if (!value) continue;
+            const gap = previous ? previous.y - line.y : 0;
+            if (previous && gap > Math.max(previous.height, line.height) * 1.6 && current) {
+              paragraphs.push(current);
+              current = "";
+            }
+            current = current ? `${current} ${value}` : value;
+            previous = { y: line.y, height: line.height };
+          }
+          if (current) paragraphs.push(current);
         }
-        html = pages.join('<div class="imported-page-break"></div>');
+        html = paragraphs.map((paragraph) => `<p>${safeName(paragraph)}</p>`).join("");
+      } else if (extension === "docx") {
+        html = (await api.convertDocxForReport(file)).html;
       } else if (["html", "htm", "doc"].includes(extension || "")) {
+        const fileText = await file.text();
+        // Word 97-2003 .doc files are binary; only .doc files saved as web pages can be read here.
+        if (extension === "doc" && !/<html|<body|<p[\s>]/i.test(fileText.slice(0, 4000))) {
+          throw new Error("This is an older Word (.doc) file. In Word, choose File › Save As › Word Document (.docx), then import the .docx file.");
+        }
         const parsed = new DOMParser().parseFromString(
-          await file.text(),
+          fileText,
           "text/html",
         );
         parsed
@@ -736,21 +771,21 @@ export default function TaskSectionWorkspace(props: Props) {
             return line ? `<p>${safeName(line)}</p>` : "<p><br></p>";
           })
           .join("");
-      } else if (extension === "docx") {
-        throw new Error(
-          "Convert this DOCX to PDF or Word 97–2003 (.doc), then import it. APP2 preserves those formats as editable content.",
-        );
       } else {
-        throw new Error("Use PDF, Word .doc, HTML, text or Markdown.");
+        throw new Error("Use a Word (.docx), PDF, HTML, text or Markdown file.");
       }
       if (!html.trim())
         throw new Error(
           "No readable text was found in this report. A scanned PDF may require OCR first.",
         );
+      const existingText = String(currentEditorValue() || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").trim();
+      if (existingText && !window.confirm("Replace the text of this section with the imported file? You can undo this with Undo.")) return;
       setSelectedTemplateId("__blank__");
       setTemplatePreviewOpen(false);
       latestValueRef.current = html;
+      reportEditorRef.current?.setHTML(html);
       onChange(html);
+      scheduleTaskReportAutoSave();
     } catch (error) {
       setReportImportError(
         error instanceof Error
@@ -769,14 +804,78 @@ export default function TaskSectionWorkspace(props: Props) {
     if (!selectedImage) return;
     reportEditorRef.current?.updateImage(selectedImage, { alignment });
   };
+  const commandHints: Record<string, string> = {
+    mergeCells: "Select two or more table cells first (drag across them), then merge.",
+    splitCell: "Place the cursor in a merged cell to split it.",
+    addRowAfter: "Place the cursor in a table first.",
+    addColumnAfter: "Place the cursor in a table first.",
+    deleteRow: "Place the cursor in a table first.",
+    deleteColumn: "Place the cursor in a table first.",
+    toggleHeaderRow: "Place the cursor in a table first.",
+    deleteTable: "Place the cursor in a table first.",
+    createLink: "Select the words to link first.",
+  };
   const command = (name: string, argument?: string) => {
-    reportEditorRef.current?.executeCommand(name, argument);
+    const ok = reportEditorRef.current?.executeCommand(name, argument) ?? false;
+    if (!ok && commandHints[name]) {
+      setWorkflowTone("info");
+      setWorkflowMessage(commandHints[name]);
+    }
+    return ok;
   };
-  const createEditorLink = () => {
-    const href = window.prompt("Enter link address");
-    if (!href?.trim()) return;
-    command("createLink", href.trim());
+  // Inline link box instead of the browser's prompt(): type or paste the address, Enter to apply.
+  const createEditorLink = () => setLinkDraft("https://");
+  const applyEditorLink = () => {
+    const href = (linkDraft || "").trim();
+    setLinkDraft(null);
+    if (!href || href === "https://") return;
+    command("createLink", href);
   };
+  useEffect(() => {
+    const sync = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.();
+      return;
+    }
+    const shell = reportEditorHostRef.current?.closest(".section-workspace-shell") as HTMLElement | null;
+    void (shell ?? document.documentElement).requestFullscreen?.();
+  };
+  const runFind = (backwards = false) => {
+    if (!find.trim()) {
+      setFindStatus("");
+      return;
+    }
+    const result = reportEditorRef.current?.find(find, { backwards });
+    setFindStatus(result?.found ? `${result.index} of ${result.total}` : "No matches in this section");
+  };
+  const replaceCurrent = () => {
+    if (!find.trim()) return;
+    const result = reportEditorRef.current?.replace(find, replaceText);
+    setFindStatus(result?.found ? `${result.index} of ${result.total}` : "No more matches");
+  };
+  const replaceEvery = () => {
+    if (!find.trim()) return;
+    const count = reportEditorRef.current?.replaceAll(find, replaceText) ?? 0;
+    setFindStatus(count ? `Replaced ${count}` : "No matches in this section");
+  };
+  useEffect(() => {
+    // Ctrl/Cmd+F inside the workspace opens the find box instead of the browser's.
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "f") return;
+      const host = reportEditorHostRef.current;
+      if (!host || !host.isConnected) return;
+      event.preventDefault();
+      if (props.workspaceVariant === "task-report") setActiveRibbonTab("Review");
+      window.setTimeout(() => findInputRef.current?.focus(), 0);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.workspaceVariant]);
   const toggleMaximized = () =>
     setMaximized((current) => {
       const next = !current;
@@ -894,31 +993,6 @@ export default function TaskSectionWorkspace(props: Props) {
           .find((node) => wanted.includes(normalizeHeading(node.innerText || node.textContent || "")))
       : undefined;
     (heading || editor)?.scrollIntoView({ behavior: "smooth", block: "center" });
-  };
-  const findNext = () => {
-    const editor =
-      reportEditorHostRef.current?.querySelector<HTMLElement>(
-        ".app2-lexical-document",
-      ) ?? null;
-    if (!editor || !find) return;
-    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
-    let node = walker.nextNode();
-    while (node) {
-      const index = (node.textContent || "")
-        .toLowerCase()
-        .indexOf(find.toLowerCase());
-      if (index >= 0) {
-        const range = document.createRange();
-        range.setStart(node, index);
-        range.setEnd(node, index + find.length);
-        const selection = window.getSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(range);
-        editor.focus();
-        return;
-      }
-      node = walker.nextNode();
-    }
   };
   const formattedHtml = () => {
     const normalizedValue = normalizeReportHtml(value);
@@ -1082,6 +1156,7 @@ export default function TaskSectionWorkspace(props: Props) {
       aria-label={`${editMode ? "Edit" : "Review"} ${title}`}
     >
       <section
+        data-format-host="true"
         className={`section-workspace-shell${maximized ? " maximized" : ""}${props.workspaceVariant === "assignment-report" ? " assignment-report-v2" : ""}${props.workspaceVariant === "task-report" ? " task-report-builder-v1 task-report-builder-refined" : ""}`}
         data-workspace-variant={props.workspaceVariant || "default"}
       >
@@ -1590,7 +1665,9 @@ export default function TaskSectionWorkspace(props: Props) {
             {props.workspaceVariant === "task-report" &&
               activeRibbonTab === "References" && (
                 <div className="task-report-ribbon-empty">
-                  References tools are not required for this TASK Report.
+                  {props.workspaceVariant === "task-report"
+                    ? "References tools are not required for this TASK Report."
+                    : "List your sources in the “References and Supporting Evidence” section of this report. Citation tools are planned."}
                 </div>
               )}
             {editMode && (
@@ -1656,7 +1733,7 @@ export default function TaskSectionWorkspace(props: Props) {
                       type="button"
                       title="Bold"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("bold")}
+                      data-format-button="bold" onClick={() => command("bold")}
                     >
                       Bold
                     </button>
@@ -1664,7 +1741,7 @@ export default function TaskSectionWorkspace(props: Props) {
                       type="button"
                       title="Italic"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("italic")}
+                      data-format-button="italic" onClick={() => command("italic")}
                     >
                       Italic
                     </button>
@@ -1672,7 +1749,7 @@ export default function TaskSectionWorkspace(props: Props) {
                       type="button"
                       title="Underline"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("underline")}
+                      data-format-button="underline" onClick={() => command("underline")}
                     >
                       Underline
                     </button>
@@ -1680,7 +1757,7 @@ export default function TaskSectionWorkspace(props: Props) {
                       type="button"
                       title="Strikethrough"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("strikeThrough")}
+                      data-format-button="strikethrough" onClick={() => command("strikeThrough")}
                     >
                       Strike
                     </button>
@@ -1696,14 +1773,14 @@ export default function TaskSectionWorkspace(props: Props) {
                     <button
                       type="button"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("insertUnorderedList")}
+                      data-format-button="bullet" onClick={() => command("insertUnorderedList")}
                     >
                       • List
                     </button>
                     <button
                       type="button"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("insertOrderedList")}
+                      data-format-button="number" onClick={() => command("insertOrderedList")}
                     >
                       1. List
                     </button>
@@ -1720,7 +1797,7 @@ export default function TaskSectionWorkspace(props: Props) {
                       type="button"
                       title="Align left"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("justifyLeft")}
+                      data-format-button="left" onClick={() => command("justifyLeft")}
                     >
                       Left
                     </button>
@@ -1728,7 +1805,7 @@ export default function TaskSectionWorkspace(props: Props) {
                       type="button"
                       title="Align center"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("justifyCenter")}
+                      data-format-button="center" onClick={() => command("justifyCenter")}
                     >
                       Centre
                     </button>
@@ -1736,7 +1813,7 @@ export default function TaskSectionWorkspace(props: Props) {
                       type="button"
                       title="Align right"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("justifyRight")}
+                      data-format-button="right" onClick={() => command("justifyRight")}
                     >
                       Right
                     </button>
@@ -1744,7 +1821,7 @@ export default function TaskSectionWorkspace(props: Props) {
                       type="button"
                       title="Justify"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("justifyFull")}
+                      data-format-button="justify" onClick={() => command("justifyFull")}
                     >
                       Justify
                     </button>
@@ -1778,28 +1855,28 @@ export default function TaskSectionWorkspace(props: Props) {
                     <button
                       type="button"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("justifyLeft")}
+                      data-format-button="left" onClick={() => command("justifyLeft")}
                     >
                       Align left
                     </button>
                     <button
                       type="button"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("justifyCenter")}
+                      data-format-button="center" onClick={() => command("justifyCenter")}
                     >
                       Centre
                     </button>
                     <button
                       type="button"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("justifyRight")}
+                      data-format-button="right" onClick={() => command("justifyRight")}
                     >
                       Align right
                     </button>
                     <button
                       type="button"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("justifyFull")}
+                      data-format-button="justify" onClick={() => command("justifyFull")}
                     >
                       Justify
                     </button>
@@ -1814,28 +1891,38 @@ export default function TaskSectionWorkspace(props: Props) {
                   <button
                     type="button"
                     onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => command("formatBlock", "p")}
+                    data-format-button="paragraph" onClick={() => command("formatBlock", "p")}
                   >
                     Paragraph
                   </button>
                   <button
                     type="button"
                     onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => command("formatBlock", "h2")}
+                    data-format-button="h2" onClick={() => command("formatBlock", "h2")}
+                    title="Heading: main heading inside this section"
                   >
-                    Heading 1
+                    Heading
                   </button>
                   <button
                     type="button"
                     onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => command("formatBlock", "h3")}
+                    data-format-button="h3" onClick={() => command("formatBlock", "h3")}
+                    title="Subheading"
                   >
-                    Heading 2
+                    Subheading
                   </button>
                   <button
                     type="button"
                     onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => command("formatBlock", "blockquote")}
+                    data-format-button="h4" onClick={() => command("formatBlock", "h4")}
+                    title="Minor heading"
+                  >
+                    Minor heading
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    data-format-button="quote" onClick={() => command("formatBlock", "blockquote")}
                   >
                     Quote
                   </button>
@@ -1984,23 +2071,55 @@ export default function TaskSectionWorkspace(props: Props) {
                 )}
 {(props.workspaceVariant !== "task-report" || activeRibbonTab === "Review") && (
                   <>
-                <div className="ribbon-group editing-tools">
+                <div className="ribbon-group editing-tools find-replace-tools">
                   <label>
                     Find
                     <input
+                      ref={findInputRef}
                       value={find}
-                      onChange={(event) => setFind(event.target.value)}
+                      placeholder="Find in this section"
+                      aria-label="Find in this section"
+                      onChange={(event) => { setFind(event.target.value); setFindStatus(""); }}
                       onKeyDown={(event) => {
                         if (event.key === "Enter") {
                           event.preventDefault();
-                          findNext();
+                          runFind(event.shiftKey);
                         }
                       }}
                     />
                   </label>
-                  <button type="button" onClick={findNext}>
+                  <button type="button" aria-label="Previous match" title="Previous match (Shift+Enter)" onMouseDown={(event) => event.preventDefault()} onClick={() => runFind(true)}>
+                    ↑
+                  </button>
+                  <button type="button" title="Next match (Enter)" onMouseDown={(event) => event.preventDefault()} onClick={() => runFind()}>
                     Find next
                   </button>
+                  {editMode && (
+                    <>
+                      <label>
+                        Replace
+                        <input
+                          value={replaceText}
+                          placeholder="Replace with"
+                          aria-label="Replace with"
+                          onChange={(event) => setReplaceText(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") {
+                              event.preventDefault();
+                              replaceCurrent();
+                            }
+                          }}
+                        />
+                      </label>
+                      <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={replaceCurrent} disabled={!find.trim()}>
+                        Replace
+                      </button>
+                      <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={replaceEvery} disabled={!find.trim()}>
+                        Replace all
+                      </button>
+                    </>
+                  )}
+                  <span className="find-status" role="status" aria-live="polite">{findStatus}</span>
                   <button
                     type="button"
                     title="Create link"
@@ -2009,6 +2128,22 @@ export default function TaskSectionWorkspace(props: Props) {
                   >
                     Link
                   </button>
+                  {linkDraft !== null && (
+                    <span className="inline-link-editor">
+                      <input
+                        autoFocus
+                        aria-label="Link address"
+                        value={linkDraft}
+                        onChange={(event) => setLinkDraft(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") { event.preventDefault(); applyEditorLink(); }
+                          if (event.key === "Escape") { event.preventDefault(); setLinkDraft(null); }
+                        }}
+                      />
+                      <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={applyEditorLink}>Apply</button>
+                      <button type="button" aria-label="Cancel link" onClick={() => setLinkDraft(null)}>×</button>
+                    </span>
+                  )}
                   <button
                     type="button"
                     title="Remove link"
@@ -2170,8 +2305,8 @@ export default function TaskSectionWorkspace(props: Props) {
 {(props.workspaceVariant !== "task-report" || activeRibbonTab === "View") && (
                   <>
             <div className="ribbon-group view-tools">
-              <button type="button" onClick={toggleMaximized}>
-                {maximized ? "Window view" : "Full screen"}
+              <button type="button" aria-pressed={isFullscreen} onClick={toggleFullscreen}>
+                {isFullscreen ? "Exit full screen" : "Full screen"}
               </button>
               <small>View</small>
             </div>
@@ -2180,11 +2315,11 @@ export default function TaskSectionWorkspace(props: Props) {
 {(props.workspaceVariant !== "task-report" || activeRibbonTab === "View") && (
                   <>
             <div className="ribbon-group output-tools">
-              <button type="button" onClick={downloadWord}>
-                Word
+              <button type="button" onClick={downloadWord} title="Download this section as a Word file">
+                Section to Word
               </button>
-              <button type="button" onClick={printSection}>
-                Print
+              <button type="button" onClick={printSection} title="Print this section only">
+                Print section
               </button>
               <small>Output</small>
             </div>
@@ -2449,7 +2584,7 @@ export default function TaskSectionWorkspace(props: Props) {
                         props.onImmediateChange?.(html);
                       }}
                       editable={!(props.workspaceVariant === "task-report" && workflowAction === "preview")}
-                      ariaLabel={`${reportTitle} editor`}
+                      ariaLabel={`${reportTitle || title || "Report"} editor`}
                     />
                   </Suspense>
                 </div>

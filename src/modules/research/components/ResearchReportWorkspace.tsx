@@ -107,6 +107,24 @@ export default function ResearchReportWorkspace(props: Props) {
   const [linkedWorkId, setLinkedWorkId] = useState("");
   const [reviewerId, setReviewerId] = useState("");
   const [message, setMessage] = useState("");
+  const [findQuery, setFindQuery] = useState("");
+  const [replaceWith, setReplaceWith] = useState("");
+  const [findStatus, setFindStatus] = useState("");
+  const runFind = (backwards = false) => {
+    if (!findQuery.trim()) return setFindStatus("");
+    const result = editorRef.current?.find(findQuery, { backwards });
+    setFindStatus(result?.found ? `${result.index} of ${result.total}` : "No matches in this section");
+  };
+  const replaceOne = () => {
+    if (!findQuery.trim()) return;
+    const result = editorRef.current?.replace(findQuery, replaceWith);
+    setFindStatus(result?.found ? `${result.index} of ${result.total}` : "No more matches");
+  };
+  const replaceEvery = () => {
+    if (!findQuery.trim()) return;
+    const count = editorRef.current?.replaceAll(findQuery, replaceWith) ?? 0;
+    setFindStatus(count ? `Replaced ${count}` : "No matches in this section");
+  };
   const [working, setWorking] = useState(false);
 
   const readOnlySection = props.mode === "review" || props.canEditSection !== true;
@@ -246,7 +264,7 @@ export default function ResearchReportWorkspace(props: Props) {
   });
 
   const shell = (
-    <div className="research-report-workspace-backdrop" role="presentation">
+    <div className="research-report-workspace-backdrop" role="presentation" data-format-host="true">
       <section
         className={`research-report-workspace${maximized ? " maximized" : ""} page-${pageWidth}`}
         role="dialog"
@@ -306,8 +324,8 @@ export default function ResearchReportWorkspace(props: Props) {
             <>
               <div className="tool-group"><span className="tool-label">History</span><button type="button" disabled={!editable} onClick={() => run("undo")}>Undo</button><button type="button" disabled={!editable} onClick={() => run("redo")}>Redo</button></div>
               <div className="tool-group"><span className="tool-label">Font</span><select value={fontFamily} disabled={!editable} onChange={(event) => { setFontFamily(event.target.value); run("fontName", event.target.value); }}><option>Calibri</option><option>Arial</option><option>Georgia</option><option>Times New Roman</option></select><select value={fontSize} disabled={!editable} onChange={(event) => { setFontSize(event.target.value); run("fontSize", event.target.value); }}>{[10,11,12,14,16,18,20,24].map((size) => <option key={size} value={size}>{size}</option>)}</select></div>
-              <div className="tool-group"><span className="tool-label">Format</span><button type="button" disabled={!editable} onClick={() => run("bold")}><b>B</b></button><button type="button" disabled={!editable} onClick={() => run("italic")}><i>I</i></button><button type="button" disabled={!editable} onClick={() => run("underline")}><u>U</u></button><button type="button" disabled={!editable} onClick={() => run("strikeThrough")}>S</button></div>
-              <div className="tool-group"><span className="tool-label">Paragraph</span><button type="button" disabled={!editable} onClick={() => run("insertUnorderedList")}>• List</button><button type="button" disabled={!editable} onClick={() => run("insertOrderedList")}>1. List</button><button type="button" disabled={!editable} onClick={() => run("justifyLeft")}>Left</button><button type="button" disabled={!editable} onClick={() => run("justifyCenter")}>Centre</button><button type="button" disabled={!editable} onClick={() => run("justifyRight")}>Right</button><button type="button" disabled={!editable} onClick={() => run("justifyFull")}>Justify</button></div>
+              <div className="tool-group"><span className="tool-label">Format</span><button type="button" disabled={!editable} data-format-button="bold" aria-label="Bold" title="Bold (Ctrl+B)" onClick={() => run("bold")}><b>B</b></button><button type="button" disabled={!editable} data-format-button="italic" aria-label="Italic" title="Italic (Ctrl+I)" onClick={() => run("italic")}><i>I</i></button><button type="button" disabled={!editable} data-format-button="underline" aria-label="Underline" title="Underline (Ctrl+U)" onClick={() => run("underline")}><u>U</u></button><button type="button" disabled={!editable} data-format-button="strikethrough" aria-label="Strikethrough" title="Strikethrough" onClick={() => run("strikeThrough")}>S</button></div>
+              <div className="tool-group"><span className="tool-label">Paragraph</span><button type="button" disabled={!editable} data-format-button="bullet" onClick={() => run("insertUnorderedList")}>• List</button><button type="button" disabled={!editable} data-format-button="number" onClick={() => run("insertOrderedList")}>1. List</button><button type="button" disabled={!editable} data-format-button="left" onClick={() => run("justifyLeft")}>Left</button><button type="button" disabled={!editable} data-format-button="center" onClick={() => run("justifyCenter")}>Centre</button><button type="button" disabled={!editable} data-format-button="right" onClick={() => run("justifyRight")}>Right</button><button type="button" disabled={!editable} data-format-button="justify" onClick={() => run("justifyFull")}>Justify</button></div>
               <div className="tool-group"><span className="tool-label">Editing</span><button type="button" disabled={!editable} onClick={() => { const href = window.prompt("Link URL"); if (href) run("createLink", href); }}>Link</button><button type="button" disabled={!editable} onClick={() => run("unlink")}>Unlink</button><button type="button" disabled={!editable} onClick={() => run("removeFormat")}>Clear formatting</button></div>
             </>
           )}
@@ -323,7 +341,8 @@ export default function ResearchReportWorkspace(props: Props) {
           {activeTab === "Layout" && (
             <>
               <div className="tool-group"><span className="tool-label">Page width</span><button type="button" className={pageWidth === "page" ? "active-tool" : ""} onClick={() => setPageWidth("page")}>A4 page</button><button type="button" className={pageWidth === "wide" ? "active-tool" : ""} onClick={() => setPageWidth("wide")}>Wide</button><button type="button" className={pageWidth === "full" ? "active-tool" : ""} onClick={() => setPageWidth("full")}>Full width</button></div>
-              <div className="tool-group"><span className="tool-label">Structure</span><button type="button" disabled={!editable} onClick={() => run("formatBlock", "p")}>Normal</button><button type="button" disabled={!editable} onClick={() => run("formatBlock", "h2")}>Heading 2</button><button type="button" disabled={!editable} onClick={() => run("formatBlock", "h3")}>Heading 3</button><button type="button" disabled={!editable} onClick={() => run("formatBlock", "blockquote")}>Quote</button></div>
+              <div className="tool-group"><span className="tool-label">Structure</span><button type="button" disabled={!editable} data-format-button="paragraph" onClick={() => run("formatBlock", "p")}>Normal</button><button type="button" disabled={!editable} data-format-button="h2" onClick={() => run("formatBlock", "h2")}>Heading</button><button type="button" disabled={!editable} data-format-button="h3" onClick={() => run("formatBlock", "h3")}>Subheading</button><button type="button" disabled={!editable} data-format-button="h4" onClick={() => run("formatBlock", "h4")}>Minor heading</button><button type="button" disabled={!editable} data-format-button="quote" onClick={() => run("formatBlock", "blockquote")}>Quote</button></div>
+              <div className="tool-group"><span className="tool-label">Indent</span><button type="button" disabled={!editable} onClick={() => run("outdent")}>Decrease indent</button><button type="button" disabled={!editable} onClick={() => run("indent")}>Increase indent</button></div>
             </>
           )}
 
@@ -336,6 +355,17 @@ export default function ResearchReportWorkspace(props: Props) {
 
           {activeTab === "Review" && (
             <div className="review-panel">
+              <div className="tool-group find-replace-tools"><span className="tool-label">Find and replace</span>
+                <input aria-label="Find in this section" placeholder="Find in this section" value={findQuery} onChange={(event) => { setFindQuery(event.target.value); setFindStatus(""); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); runFind(event.shiftKey); } }} />
+                <button type="button" aria-label="Previous match" onMouseDown={(event) => event.preventDefault()} onClick={() => runFind(true)}>↑</button>
+                <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => runFind()}>Find next</button>
+                {editable && <>
+                  <input aria-label="Replace with" placeholder="Replace with" value={replaceWith} onChange={(event) => setReplaceWith(event.target.value)} />
+                  <button type="button" disabled={!findQuery.trim()} onMouseDown={(event) => event.preventDefault()} onClick={replaceOne}>Replace</button>
+                  <button type="button" disabled={!findQuery.trim()} onMouseDown={(event) => event.preventDefault()} onClick={replaceEvery}>Replace all</button>
+                </>}
+                <span className="find-status" role="status" aria-live="polite">{findStatus}</span>
+              </div>
               <div className="readiness-card"><span className="tool-label">Readiness</span><strong>{props.readySectionCount || 0} / {props.totalSectionCount || props.sectionCount} sections with content</strong><progress max={100} value={completion} /><small>{completion}% drafted</small></div>
               <div className="reviewer-card"><span className="tool-label">Formal reviewer</span><select value={reviewerId} disabled={!editable} onChange={(event) => setReviewerId(event.target.value)}><option value="">{props.reviewerOptions?.length ? "Select formal reviewer" : "No eligible reviewers available"}</option>{(props.reviewerOptions || []).map((reviewer) => <option key={reviewer.id} value={reviewer.id}>{reviewer.name} — {reviewer.role}</option>)}</select><small>The formal reviewer is confirmed in the governed Review stage.</small></div>
               <button type="button" className="primary-action" disabled={readOnlySection || !props.canSubmitForReview || working} onClick={() => guarded(async () => { if (!props.onProceedForReview) throw new Error("Review handoff is unavailable."); await props.onProceedForReview(currentValue()); })}>Proceed to Review</button>

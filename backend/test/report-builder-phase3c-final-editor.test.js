@@ -22,9 +22,9 @@ test("Task Report image paste remains connected to the shared Lexical editor hos
   assert.match(workspace, /app2-lexical-document/);
 });
 
-test("font sizing preserves direct CSS pixel values in the shared engine", () => {
+test("font sizes are applied in points, as in Word", () => {
   const editor = read("src/modules/report-editor/App2LexicalReportEditor.tsx");
   const workspace = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
   assert.match(workspace, /command\("fontSize", event\.target\.value\)/);
-  assert.match(editor, /\$patchStyleText\(selection, \{ "font-size": `\$\{size\}px` \}\)/);
+  assert.match(editor, /\$patchStyleText\(selection, \{ "font-size": `\$\{size\}pt` \}\)/);
 });

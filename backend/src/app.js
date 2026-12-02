@@ -35,6 +35,7 @@ import {buildReportReferencesSection,hasAuthoredReferencesSection} from './repor
 import {registerReportRoutes} from './reports/report-routes.js'
 import {registerRecommendationRoutes} from './reports/recommendation-routes.js'
 import {registerResearchProposalRoutes} from './research-proposals-routes.js'
+import {registerReportImportRoutes} from './report-import.js'
 import {buildResearchDraftArtifact,saveResearchDraftRepositoryVersion} from './research-draft-repository.js'
 import {RESEARCH_PROJECT_STATUSES,researchCurrentSql,researchDueSoonSql,researchLifecycleStatusSql,researchOverdueSql,researchReadyToPublishSql} from './research-status.js'
 import {buildAssignmentDraftSnapshot,buildTaskDraftSnapshot,buildTaskReportDraftSnapshot,buildGeneratedReportDraftSnapshot,savePrivateDraftRepositoryVersion,promotePrivateDraftToPublished,archivePrivateOperationalDrafts} from './private-draft-repository.js'
@@ -363,9 +364,11 @@ const taskReportContentHtml=value=>{
 }
 const buildBlankTaskContributionReport=({title,content,task,assignment,ownerName,preparedBy})=>{
   const safeContent=taskReportContentHtml(content)||'<p class="app2-task-report-empty">&nbsp;</p>'
-  const savedAt=task?.contribution_updated_at||task?.updated_at||'Not saved yet'
+  const savedRaw=task?.contribution_updated_at||task?.updated_at
+  // Readable Nairobi time instead of the raw Date string ("Wed Dec 02 2026 22:13:02 GMT+0300 ...").
+  const savedAt=savedRaw&&!Number.isNaN(new Date(savedRaw).getTime())?new Date(savedRaw).toLocaleString('en-GB',{timeZone:'Africa/Nairobi',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'Not saved yet'
   const metadata=[
-    ['Reference',task?.reference||task?.id||'Not recorded'],
+    ['Reference',task?.reference||(task?.id?`TSK-${String(task.id).slice(0,8).toUpperCase()}`:'Not recorded')],
     ['Assignment',assignment?.title||'Not specified'],
     ['Prepared by',preparedBy||ownerName||'Not recorded'],
     ['Status','Draft'],
@@ -1296,6 +1299,7 @@ app.get('/api/health',async(_req,res,next)=>{try{await query('SELECT 1');res.set
 registerReportRoutes(app,{validate,governedDate})
 registerRecommendationRoutes(app,{validate})
 registerResearchProposalRoutes(app,{validate})
+registerReportImportRoutes(app)
 registerLeaveManagementRoutes(app,{authenticate,validate})
 app.get('/api/auth/login-directory',async(_req,res,next)=>{try{if(!config.exposeLoginDirectory)return res.json([]);res.set('Cache-Control','no-store');res.json((await query('SELECT name,email,role FROM users WHERE active=TRUE ORDER BY name,email')).rows)}catch(error){next(error)}})
 app.post('/api/auth/login',validate(loginSchema),limitLogin,async(req,res,next)=>{try{const result=await query(`SELECT u.id,u.name,u.email,u.password_hash,u.role,u.division,u.status,u.active,u.token_version,u.must_change_password,u.supervisor_id,

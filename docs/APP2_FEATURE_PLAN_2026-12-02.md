@@ -41,3 +41,26 @@ Sizes: S ≈ half a day, M ≈ 1–2 days, L ≈ 3+ days of build and test, each
 - Two different users are both named "Dominic Kibet"; pickers cannot tell them apart.
 - Test accounts with no supervisor (the Researcher, the System Admin) route approvals to the
   System Admin or cannot schedule meetings until an approver is appointed.
+
+## Status (3 December 2026): all 11 features built, tested live and committed locally
+| # | Feature | Where | Commit |
+|---|---|---|---|
+| 1 | Notice acknowledgement tracking | Notice Board › notice | 0762031 |
+| 2 | Recommendation tracking | Reports & Analytics › Recommendations | f539b97 |
+| 3 | Research proposal approval | Research Workspace › Proposals | 10d445d |
+| 4 | Report version compare | Editors › Review › Compare versions; assignment reader | 303f9d6 |
+| 5 | Review comments anchored to passages | Editors › Review › Comments; assignment reader | fc5e381 |
+| 6 | Research request intake | Research Workspace › Requests | f03795a |
+| 7 | Work plan and performance targets | Reports & Analytics › Work plan | e1cf772 |
+| 8 | Reference library, citations, bibliography | Editors › References (research: Insert) | 5db67a4 |
+| 9 | Data collection instruments | Research › Evidence | 60c9422 |
+| 10 | Project budgets | Assignment and research Overview | 00c7190 |
+| 11 | Training and qualifications register | Team & Users › Training | 15ea6e3 |
+
+Assumptions to confirm (budgets, decision 10 above): amounts are Kenya shillings only;
+categories are suggestions that can be overridden; the record's lead and managers record
+actual spending.
+
+New migrations to run in production (in order, via `npm run db:migrate:production`):
+20261202_01 … 20261202_06 and 20261203_01 … 20261203_03. All are pinned in
+`backend/src/production-migration-plan.js`.

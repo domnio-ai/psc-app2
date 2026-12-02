@@ -1742,6 +1742,8 @@ export type NoticeItem = {
 };
 export type ReportVersionArea = "assignment" | "research" | "task";
 export type ReportCommentArea = ReportVersionArea;
+export type StaffTrainingEntry = { id: string; user_id: string; user_name: string; user_role: string; title: string; training_type: string; provider: string; completed_day: string | null; expires_day: string | null; certificate_ref: string; notes: string; expiry_state: "Expired" | "Expiring soon" | "Current" | "No expiry" };
+type StaffTrainingInput = { userId: string; title: string; trainingType: string; provider: string; completedOn: string | null; expiresOn: string | null; certificateRef: string; notes: string };
 export type BudgetLine = { id: string; category: string; description: string; planned: number; actual: number; currency: string; updated_at: string; updated_by_name: string | null };
 type BudgetSet = { canEdit: boolean; categories: string[]; lines: BudgetLine[] };
 type BudgetLineInput = { category: string; description: string; plannedAmount: number; actualAmount: number };
@@ -3471,6 +3473,10 @@ export const api = {
       throw new Error(payload.error || "The external report could not be imported.");
     return payload as ExternalAssignmentReportImport;
   },
+  staffTraining: () => request<{ seesTeam: boolean; people: { id: string; name: string; role: string; division: string }[]; entries: StaffTrainingEntry[] }>(`/training`, {}, storedSessionToken()),
+  addStaffTraining: (body: StaffTrainingInput) => request<StaffTrainingEntry>(`/training`, { method: "POST", body: JSON.stringify(body) }, storedSessionToken()),
+  updateStaffTraining: (id: string, body: StaffTrainingInput) => request<StaffTrainingEntry>(`/training/${id}`, { method: "PATCH", body: JSON.stringify(body) }, storedSessionToken()),
+  deleteStaffTraining: (id: string) => request<void>(`/training/${id}`, { method: "DELETE" }, storedSessionToken()),
   budget: (entityType: "assignment" | "research", entityId: string) => request<BudgetSet>(`/budgets/${entityType}/${entityId}`, {}, storedSessionToken()),
   addBudgetLine: (entityType: "assignment" | "research", entityId: string, body: BudgetLineInput) =>
     request<BudgetSet>(`/budgets/${entityType}/${entityId}`, { method: "POST", body: JSON.stringify(body) }, storedSessionToken()),

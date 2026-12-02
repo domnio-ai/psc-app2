@@ -67,6 +67,7 @@ const CalendarView = lazy(() => import("./CalendarView"));
 const MeetingsWorkspace = lazy(() => import("./modules/meetings/MeetingsWorkspace"));
 const UserLeaveManagement = lazy(() => import("./modules/users/UserLeaveManagement"));
 const NotificationCenter = lazy(() => import("./NotificationCenter"));
+const StaffTrainingRegister = lazy(() => import("./modules/users/StaffTrainingRegister"));
 const MessagesWorkspace = lazy(() => import("./modules/messages/MessagesWorkspace"));
 const IncomingMessagePopup = lazy(() => import("./modules/messages/IncomingMessagePopup"));
 const FloatingChatWindow = lazy(() => import("./modules/messages/FloatingChatWindow"));
@@ -1801,7 +1802,7 @@ export default function App() {
   const [userRoleFilter, setUserRoleFilter] = useState("All");
   const [userStatusFilter, setUserStatusFilter] = useState("All");
   const [userDivisionFilter, setUserDivisionFilter] = useState("All");
-  const [userWorkspaceTab, setUserWorkspaceTab] = useState<"Users" | "Teams" | "Leave" | "Approvals" | "Calendar" | "Administration">("Users");
+  const [userWorkspaceTab, setUserWorkspaceTab] = useState<"Users" | "Teams" | "Leave" | "Approvals" | "Calendar" | "Training" | "Administration">("Users");
   const [userEditor, setUserEditor] = useState<ApiUser | "new" | null>(null);
   const [userForm, setUserForm] = useState({
     name: "",
@@ -10559,6 +10560,7 @@ export default function App() {
                   ["Leave", "Leave", userRows.filter((member) => member.availability_status === "On Leave").length],
                   ...(isManager ? [["Approvals", "Approvals", null] as const] : []),
                   ["Calendar", "Calendar", null],
+                  ["Training", "Training", null],
                   ...(canAdministerUsers ? [["Administration", "Administration", null] as const] : []),
                 ] as const).map(([value,label,count]) => (
                   <button
@@ -10911,6 +10913,11 @@ export default function App() {
                       ))}
                     </div>
                   </section>
+                  )}
+                  {userWorkspaceTab === "Training" && user.id && (
+                    <Suspense fallback={<div className="report-loading">Loading training register...</div>}>
+                      <StaffTrainingRegister currentUserId={user.id} />
+                    </Suspense>
                   )}
                   {(userWorkspaceTab === "Leave" || userWorkspaceTab === "Approvals") && (
                     <Suspense fallback={<div className="report-loading">Loading leave and availability...</div>}>

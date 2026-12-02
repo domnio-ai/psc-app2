@@ -3241,3 +3241,9 @@ html[data-theme="executive-gold"] .budget-edit-row td { vertical-align: middle; 
 html[data-theme="executive-gold"] .budget-edit-row input:not(#eg) { width: 100%; min-height: 32px; margin: 2px 0; padding: 4px 8px !important; border: 1px solid var(--card-edge) !important; border-radius: 8px !important; background: #fff !important; font-size: 13px; box-sizing: border-box; }
 html[data-theme="executive-gold"] .budget-edit-actions { text-align: right; white-space: nowrap; }
 @media (max-width: 900px) { html[data-theme="executive-gold"] .budget-figures { grid-template-columns: 1fr 1fr; } }
+
+/* Training register (feature 11) */
+html[data-theme="executive-gold"] .staff-training { padding: 4px 0 18px; }
+html[data-theme="executive-gold"] .staff-training .rec-figures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html[data-theme="executive-gold"] .staff-training-filter { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 650; }
+html[data-theme="executive-gold"] .staff-training-filter select:not(#eg) { min-height: 34px; padding: 4px 10px !important; border: 1px solid var(--card-edge) !important; border-radius: 10px !important; background: #fff !important; font-size: 13px; }

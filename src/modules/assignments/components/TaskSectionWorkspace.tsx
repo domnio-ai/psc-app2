@@ -1,6 +1,7 @@
 import { api } from "../../../api";
 import ReportVersionCompare from "../../report-editor/ReportVersionCompare";
 import ReportCommentsPanel from "../../report-editor/ReportCommentsPanel";
+import ReferencesDialog from "../../report-editor/ReferencesDialog";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 
@@ -187,6 +188,7 @@ export default function TaskSectionWorkspace(props: Props) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [referencesOpen, setReferencesOpen] = useState(false);
   const [openCommentCount, setOpenCommentCount] = useState<number | null>(null);
   const findInputRef = useRef<HTMLInputElement | null>(null);
   const [cursorPosition, setCursorPosition] = useState(0);
@@ -1673,11 +1675,23 @@ export default function TaskSectionWorkspace(props: Props) {
           >
             {props.workspaceVariant === "task-report" &&
               activeRibbonTab === "References" && (
-                <div className="task-report-ribbon-empty">
-                  {props.workspaceVariant === "task-report"
-                    ? "References tools are not required for this TASK Report."
-                    : "List your sources in the “References and Supporting Evidence” section of this report. Citation tools are planned."}
-                </div>
+                props.versionCompare ? (
+                  <div className="ribbon-group references-tools">
+                    <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => setReferencesOpen(true)} title="Cite a source from the department's reference library">
+                      Cite a source
+                    </button>
+                    <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => setReferencesOpen(true)} title="Insert the list of sources cited in this report">
+                      Insert bibliography
+                    </button>
+                    <small>Sources</small>
+                  </div>
+                ) : (
+                  <div className="task-report-ribbon-empty">
+                    {props.workspaceVariant === "task-report"
+                      ? "References tools are not required for this TASK Report."
+                      : "List your sources in the “References and Supporting Evidence” section of this report."}
+                  </div>
+                )
               )}
             {editMode && (
               <>
@@ -2812,6 +2826,16 @@ export default function TaskSectionWorkspace(props: Props) {
       </section>
       {compareOpen && props.versionCompare && (
         <ReportVersionCompare area={props.versionCompare.area} id={props.versionCompare.id} onClose={() => setCompareOpen(false)} />
+      )}
+      {referencesOpen && props.versionCompare && (
+        <ReferencesDialog
+          area={props.versionCompare.area}
+          id={props.versionCompare.id}
+          editable={editMode}
+          onInsertCitation={(text) => reportEditorRef.current?.insertText(text) ?? false}
+          onInsertBibliography={(html) => reportEditorRef.current?.insertHTML(html) ?? false}
+          onClose={() => setReferencesOpen(false)}
+        />
       )}
       {commentsOpen && props.versionCompare && (
         <ReportCommentsPanel

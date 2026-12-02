@@ -404,6 +404,10 @@ export type App2LexicalReportEditorHandle = {
     patch: { src?: string; alt?: string; width?: string; alignment?: ImageAlignment },
   ) => boolean;
   removeImage: (image: HTMLImageElement) => boolean;
+  /** Insert plain text at the cursor (false when the cursor is not in the report). */
+  insertText: (text: string) => boolean;
+  /** Insert report HTML (headings, lists, links) at the cursor. */
+  insertHTML: (html: string) => boolean;
   /** Select the next (or previous) match after the cursor, wrapping round. Matches may span formatting. */
   find: (query: string, options?: { backwards?: boolean; matchCase?: boolean }) => FindResult;
   /** Replace the selected match, then select the next one. */
@@ -828,6 +832,31 @@ function EditorBridgePlugin({
         }, { discrete: true });
         return result;
       },
+      insertText: (text) => {
+        if (!latestEditableRef.current) return false;
+        let done = false;
+        editor.update(() => {
+          const selection = $getSelection();
+          if (!$isRangeSelection(selection)) return;
+          selection.insertText(selection.isCollapsed() ? `${text} ` : text);
+          done = true;
+        }, { discrete: true });
+        return done;
+      },
+      insertHTML: (html) => {
+        if (!latestEditableRef.current) return false;
+        let done = false;
+        editor.update(() => {
+          const selection = $getSelection();
+          if (!$isRangeSelection(selection)) return;
+          const dom = new DOMParser().parseFromString(sanitizeReportHtmlForEditor(html), "text/html");
+          const nodes = $generateNodesFromDOM(editor, dom);
+          if (!nodes.length) return;
+          $insertNodes(nodes);
+          done = true;
+        }, { discrete: true });
+        return done;
+      },
       find: (query, options = {}) => {
         const root = editor.getRootElement();
         if (!root || !query) return { found: false, index: 0, total: 0 };
@@ -1016,6 +1045,8 @@ export const App2LexicalReportEditor = forwardRef<
     insertImage: (src, alt, width) => nestedTableContent ? false : apiRef.current?.insertImage(src, alt, width) ?? false,
     updateImage: (image, patch) => nestedTableContent ? false : apiRef.current?.updateImage(image, patch) ?? false,
     removeImage: (image) => nestedTableContent ? false : apiRef.current?.removeImage(image) ?? false,
+    insertText: (text) => nestedTableContent ? false : apiRef.current?.insertText(text) ?? false,
+    insertHTML: (html) => nestedTableContent ? false : apiRef.current?.insertHTML(html) ?? false,
     find: (query, options) => nestedTableContent ? { found: false, index: 0, total: 0 } : apiRef.current?.find(query, options) ?? { found: false, index: 0, total: 0 },
     replace: (query, replacement, options) => nestedTableContent ? { found: false, index: 0, total: 0 } : apiRef.current?.replace(query, replacement, options) ?? { found: false, index: 0, total: 0 },
     replaceAll: (query, replacement, options) => nestedTableContent ? 0 : apiRef.current?.replaceAll(query, replacement, options) ?? 0,

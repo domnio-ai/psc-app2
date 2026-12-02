@@ -1742,6 +1742,7 @@ export type NoticeItem = {
 };
 export type ReportVersionArea = "assignment" | "research" | "task";
 export type ReportCommentArea = ReportVersionArea;
+export type LibraryReference = { id: string; source_type: string; title: string; author: string; publication_year: number | null; publisher: string; url: string; identifier: string; notes: string; cited_in?: number; duplicate?: boolean };
 export type WorkPlanTarget = { id: string; plan_year: number; directorate: string; code: string; title: string; description: string; measure: string; target_value: number; due_day: string | null; owner_name: string | null; status: "Active" | "Achieved" | "Dropped"; linked: number; completed: number };
 export type WorkPlanLink = { id: string; entity_type: "assignment" | "research"; entity_id: string; title: string; status: string; due_day: string | null };
 export type ResearchRequestInput = { requestingInstitution: string; requesterName: string; requesterContact: string; receivedVia: string; receivedOn: string; topic: string; researchQuestion: string; background: string; urgency: string; neededBy: string | null };
@@ -3465,6 +3466,14 @@ export const api = {
       throw new Error(payload.error || "The external report could not be imported.");
     return payload as ExternalAssignmentReportImport;
   },
+  referenceLibrary: (q: string) => request<LibraryReference[]>(`/references?q=${encodeURIComponent(q)}`, {}, storedSessionToken()),
+  addReference: (body: { sourceType: string; title: string; author: string; publicationYear: number | null; publisher: string; url: string; identifier: string; notes: string }) =>
+    request<LibraryReference>(`/references`, { method: "POST", body: JSON.stringify(body) }, storedSessionToken()),
+  reportCitations: (area: ReportCommentArea, id: string) => request<LibraryReference[]>(`/report-citations/${area}/${id}`, {}, storedSessionToken()),
+  citeReference: (area: ReportCommentArea, id: string, referenceId: string) =>
+    request<LibraryReference[]>(`/report-citations/${area}/${id}`, { method: "POST", body: JSON.stringify({ referenceId }) }, storedSessionToken()),
+  uncite: (area: ReportCommentArea, id: string, referenceId: string) =>
+    request<LibraryReference[]>(`/report-citations/${area}/${id}/${referenceId}`, { method: "DELETE" }, storedSessionToken()),
   workPlan: (year: number) => request<{ year: number; years: number[]; canEdit: boolean; canLink: boolean; targets: WorkPlanTarget[] }>(`/work-plan?year=${year}`, {}, storedSessionToken()),
   workPlanLinks: (id: string) => request<WorkPlanLink[]>(`/work-plan/${id}/links`, {}, storedSessionToken()),
   workPlanCandidates: (id: string) => request<{ entity_type: "assignment" | "research"; entity_id: string; title: string; status: string }[]>(`/work-plan/${id}/candidates`, {}, storedSessionToken()),

@@ -6,6 +6,7 @@ import "../styles/research-report-workspace.css";
 
 import ReportVersionCompare from "../../report-editor/ReportVersionCompare";
 import ReportCommentsPanel from "../../report-editor/ReportCommentsPanel";
+import ReferencesDialog from "../../report-editor/ReferencesDialog";
 const App2LexicalReportEditor = lazy(
   () => import("../../report-editor/App2LexicalReportEditor"),
 );
@@ -116,6 +117,7 @@ export default function ResearchReportWorkspace(props: Props) {
   const [findStatus, setFindStatus] = useState("");
   const [compareOpen, setCompareOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [referencesOpen, setReferencesOpen] = useState(false);
   const [openCommentCount, setOpenCommentCount] = useState<number | null>(null);
   const runFind = (backwards = false) => {
     if (!findQuery.trim()) return setFindStatus("");
@@ -339,6 +341,7 @@ export default function ResearchReportWorkspace(props: Props) {
 
           {activeTab === "Insert" && (
             <>
+              {props.versionCompareId && <div className="tool-group"><span className="tool-label">Sources</span><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => setReferencesOpen(true)}>Cite a source</button><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => setReferencesOpen(true)}>Insert bibliography</button></div>}
               <div className="tool-group"><span className="tool-label">Table</span><button type="button" disabled={!editable} onClick={() => run("insertTable")}>Insert table</button><button type="button" disabled={!editable} onClick={() => run("addRowAfter")}>Add row</button><button type="button" disabled={!editable} onClick={() => run("deleteRow")}>Delete row</button><button type="button" disabled={!editable} onClick={() => run("addColumnAfter")}>Add column</button><button type="button" disabled={!editable} onClick={() => run("deleteColumn")}>Delete column</button><button type="button" disabled={!editable} onClick={() => run("toggleHeaderRow")}>Header row</button><button type="button" disabled={!editable} onClick={() => run("mergeCells")}>Merge cells</button><button type="button" disabled={!editable} onClick={() => run("splitCell")}>Split cell</button><button type="button" disabled={!editable} onClick={() => run("deleteTable")}>Delete table</button></div>
               <div className="tool-group"><span className="tool-label">Image</span><button type="button" onClick={() => imageInputRef.current?.click()} disabled={!editable}>Insert image</button><input ref={imageInputRef} hidden type="file" accept="image/*" onChange={(event) => { const file = event.target.files?.[0]; if (file) void insertImage(file); event.currentTarget.value = ""; }} /></div>
               <div className="tool-group linked-work-tools"><span className="tool-label">Research evidence</span><select value={linkedWorkId} disabled={!editable} onChange={(event) => setLinkedWorkId(event.target.value)}><option value="">{props.linkedWorkPlaceholder || "Choose assignment report"}</option>{(props.linkedWorkItems || []).map((item) => <option key={item.id} value={item.id}>{item.title}{item.status ? ` — ${item.status}` : ""}</option>)}</select><button type="button" onClick={insertLinkedWork} disabled={!editable || !linkedWorkId || working}>{props.linkedWorkActionLabel || "Attach report"}</button></div>
@@ -445,6 +448,16 @@ export default function ResearchReportWorkspace(props: Props) {
 
       </section>
       {compareOpen && props.versionCompareId && <ReportVersionCompare area="research" id={props.versionCompareId} onClose={() => setCompareOpen(false)} />}
+      {referencesOpen && props.versionCompareId && (
+        <ReferencesDialog
+          area="research"
+          id={props.versionCompareId}
+          editable={editable}
+          onInsertCitation={(text) => editorRef.current?.insertText(text) ?? false}
+          onInsertBibliography={(html) => editorRef.current?.insertHTML(html) ?? false}
+          onClose={() => setReferencesOpen(false)}
+        />
+      )}
       {commentsOpen && props.versionCompareId && (
         <ReportCommentsPanel
           area="research"

@@ -1,3 +1,4 @@
+import BudgetPanel from "../../budgets/BudgetPanel";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import FelixAdvicePanel from "../../../components/felix/FelixAdvicePanel";
@@ -477,6 +478,7 @@ export default function AssignmentOverview({
           </section>
         </div>, document.body,
       )}
+      {selectedAssignmentRecord?.id && <BudgetPanel entityType="assignment" entityId={selectedAssignmentRecord.id} />}
     </section>
   );
 }

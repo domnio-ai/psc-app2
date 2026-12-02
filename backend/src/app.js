@@ -39,6 +39,7 @@ import {registerResearchRequestRoutes} from './research-requests-routes.js'
 import {registerWorkPlanRoutes} from './work-plan-routes.js'
 import {registerReferenceLibraryRoutes} from './reference-library-routes.js'
 import {registerResearchInstrumentRoutes} from './research-instruments-routes.js'
+import {registerBudgetRoutes} from './budget-routes.js'
 import {registerReportImportRoutes} from './report-import.js'
 import {registerReportVersionRoutes} from './report-versions.js'
 import {registerReportCommentRoutes,assertNoOpenReportComments} from './report-comments.js'
@@ -8900,6 +8901,7 @@ registerReportVersionRoutes(app,{authenticate,loadGeneratedDocumentAccess,canAcc
 registerReportCommentRoutes(app,{authenticate,validate,loadGeneratedDocumentAccess,canAccessResearch})
 registerReferenceLibraryRoutes(app,{validate,loadGeneratedDocumentAccess,canAccessResearch})
 registerResearchInstrumentRoutes(app,{validate,canAccessResearch,canEditResearch,canManageResearch})
+registerBudgetRoutes(app,{validate,canAccessAssignment,canAccessResearch})
 
 app.use((_req,res)=>res.status(404).json({error:'API endpoint not found.'}))
 app.use((error,_req,res,_next)=>{console.error(error);const status=Number(error.statusCode||error.status)||500;res.status(status).json({error:status>=500&&config.environment==='production'?'The service could not complete your request.':error.message})})

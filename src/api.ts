@@ -1742,6 +1742,9 @@ export type NoticeItem = {
 };
 export type ReportVersionArea = "assignment" | "research" | "task";
 export type ReportCommentArea = ReportVersionArea;
+export type BudgetLine = { id: string; category: string; description: string; planned: number; actual: number; currency: string; updated_at: string; updated_by_name: string | null };
+type BudgetSet = { canEdit: boolean; categories: string[]; lines: BudgetLine[] };
+type BudgetLineInput = { category: string; description: string; plannedAmount: number; actualAmount: number };
 export type ResearchInstrumentVersion = { id: string; version_number: number; original_name: string; size_bytes: number; change_note: string; created_at: string; uploaded_by_name: string };
 export type ResearchInstrument = { id: string; title: string; instrument_type: string; status: "Draft" | "Approved for use" | "In the field" | "Closed"; target_responses: number | null; collected_responses: number; notes: string; approved_by_name: string | null; created_by_name: string; versions: ResearchInstrumentVersion[] };
 export type LibraryReference = { id: string; source_type: string; title: string; author: string; publication_year: number | null; publisher: string; url: string; identifier: string; notes: string; cited_in?: number; duplicate?: boolean };
@@ -3468,6 +3471,13 @@ export const api = {
       throw new Error(payload.error || "The external report could not be imported.");
     return payload as ExternalAssignmentReportImport;
   },
+  budget: (entityType: "assignment" | "research", entityId: string) => request<BudgetSet>(`/budgets/${entityType}/${entityId}`, {}, storedSessionToken()),
+  addBudgetLine: (entityType: "assignment" | "research", entityId: string, body: BudgetLineInput) =>
+    request<BudgetSet>(`/budgets/${entityType}/${entityId}`, { method: "POST", body: JSON.stringify(body) }, storedSessionToken()),
+  updateBudgetLine: (entityType: "assignment" | "research", entityId: string, lineId: string, body: BudgetLineInput) =>
+    request<BudgetSet>(`/budgets/${entityType}/${entityId}/${lineId}`, { method: "PATCH", body: JSON.stringify(body) }, storedSessionToken()),
+  deleteBudgetLine: (entityType: "assignment" | "research", entityId: string, lineId: string) =>
+    request<BudgetSet>(`/budgets/${entityType}/${entityId}/${lineId}`, { method: "DELETE" }, storedSessionToken()),
   researchInstruments: (projectId: string) =>
     request<{ canEdit: boolean; canApprove: boolean; instruments: ResearchInstrument[] }>(`/research/${projectId}/instruments`, {}, storedSessionToken()),
   addResearchInstrument: (projectId: string, body: { title: string; instrumentType: string; targetResponses: number | null; notes: string }) =>

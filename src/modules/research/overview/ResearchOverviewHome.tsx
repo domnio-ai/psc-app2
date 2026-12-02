@@ -1,3 +1,4 @@
+import BudgetPanel from "../../budgets/BudgetPanel";
 import type { ReactNode } from "react";
 import type { ResearchProject, ResearchSource } from "../../../api";
 import FelixAdvicePanel from "../../../components/felix/FelixAdvicePanel";
@@ -156,6 +157,7 @@ export default function ResearchOverviewHome({
           </div>
         </details>
       </div>
+      {project.id && <BudgetPanel entityType="research" entityId={project.id} />}
     </section>
   );
 }

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import type { ExternalResearchImport, ResearchProject } from "../../api";
+import { api, type ExternalResearchImport, type ResearchProject } from "../../api";
 import ResearchPortfolioCard from "./components/ResearchPortfolioCard";
 import ResearchPortfolioListRow from "./components/ResearchPortfolioListRow";
 import ResearchPortfolioSummary from "./components/ResearchPortfolioSummary";
 import App2Tabs from "../../components/App2Tabs";
+import ResearchProposals from "./ResearchProposals";
 import {
   loadResearchScope,
   type ResearchScopeView,
@@ -12,7 +13,7 @@ import {
 import "./research-control-centre.css";
 import { currentResearchWorkflowStatuses, researchDeadlineState, researchStatusOf } from "./researchStatus";
 
-type Mode = "Workspace" | "Imported";
+type Mode = "Workspace" | "Imported" | "Proposals";
 type PortfolioView = "List" | "Cards";
 
 type Props = {
@@ -20,6 +21,7 @@ type Props = {
   active: boolean;
   researchRows: ResearchProject[];
   externalResearchRows: ExternalResearchImport[];
+  userId?: string | null;
   userRole: string;
   isManager: boolean;
   requestedMode: Mode;
@@ -53,6 +55,7 @@ export default function ResearchWorkspaceEntry({
   active,
   researchRows,
   externalResearchRows,
+  userId = null,
   userRole,
   isManager,
   requestedMode,
@@ -63,6 +66,11 @@ export default function ResearchWorkspaceEntry({
   onOpenExternal,
 }: Props) {
   const [mode, setMode] = useState<Mode>("Workspace");
+  const [proposalsAwaiting, setProposalsAwaiting] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    void api.researchProposals(token).then((rows) => setProposalsAwaiting(rows.filter((row) => row.can_decide).length)).catch(() => undefined);
+  }, [active, token]);
   const [scopeView, setScopeView] = useState<ResearchScopeView>(isManager ? "team" : "my");
   const [portfolioView, setPortfolioView] = useState<PortfolioView>("List");
   const [scopedResearch, setScopedResearch] =
@@ -368,6 +376,7 @@ export default function ResearchWorkspaceEntry({
           items={[
             { id: "Workspace", label: "Research Workspaces", panelId: "research-workspace-panel" },
             { id: "Imported", label: <>Imported Research <b>{externalResearchRows.length}</b></>, panelId: "research-imported-panel" },
+            { id: "Proposals", label: <>Proposals{proposalsAwaiting > 0 && <b title="Awaiting your decision">{proposalsAwaiting}</b>}</>, panelId: "research-proposals-panel" },
           ]}
         />
 
@@ -387,7 +396,7 @@ export default function ResearchWorkspaceEntry({
         )}
       </div>
 
-      <div className="research-control-toolbar research-control-toolbar-pro research-command-centre-toolbar">
+      {mode !== "Proposals" && <div className="research-control-toolbar research-control-toolbar-pro research-command-centre-toolbar">
         <label className="research-control-search">
           <span>{mode === "Workspace" ? "Search research" : "Search imported research"}</span>
           <input
@@ -440,9 +449,11 @@ export default function ResearchWorkspaceEntry({
             {mode === "Workspace" ? " records in this scope" : " imported records"}
           </span>
         </strong>
-      </div>
+      </div>}
 
-      {mode === "Workspace" ? (
+      {mode === "Proposals" ? (
+        <ResearchProposals token={token} userId={userId} userRole={userRole} onCount={setProposalsAwaiting} onOpenProject={(projectId) => onOpenWorkspace({ id: projectId } as ResearchProject)} />
+      ) : mode === "Workspace" ? (
         <div id="research-workspace-panel" role="tabpanel" aria-labelledby="research-record-tab-workspace" className="research-control-groups">
           {scopeLoading && (
             <div className="research-scope-state" role="status">

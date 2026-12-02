@@ -1731,6 +1731,11 @@ export type NoticeItem = {
   reviewed_by_name?: string;
   can_manage?: boolean;
 };
+export type ProposalStatus="Draft"|"Submitted"|"Returned"|"Approved"|"Rejected";
+export type ResearchProposal={id:string;title:string;concept_note:string;research_question:string;justification:string;objectives:string;methodology:string;resources:string;start_day:string|null;end_day:string|null;status:ProposalStatus;proposer_id:string;proposer_name:string;proposer_role:string;approver_id:string|null;approver_name:string|null;decision_note:string;decided_by_name:string|null;decided_at:string|null;submitted_at:string|null;project_id:string|null;created_at:string;updated_at:string;can_edit:boolean;can_decide:boolean;can_open_project:boolean};
+export type ResearchProposalInput={title:string;conceptNote:string;researchQuestion:string;justification:string;objectives:string;methodology:string;resources:string;expectedStart:string|null;expectedEnd:string|null};
+export type ResearchProposalEvent={id:string;user_name:string;action:string;note:string;created_at:string};
+export type ProposalApproverInfo={canPropose:boolean;approver:{id:string;name:string}|null;choices:{id:string;name:string;division:string}[]};
 export type RecommendationStatus="Not started"|"In progress"|"Implemented"|"Not accepted";
 export type ReportRecommendation={id:string;source_type:"research"|"assignment"|"other";source_id:string|null;source_title:string;recommendation:string;target_institution:string;owner_id:string;owner_name:string;owner_role:string;due_date:string|null;due_day:string|null;status:RecommendationStatus;progress_note:string;evidence:string;implemented_at:string|null;created_by:string;created_by_name:string;created_at:string;updated_at:string;overdue:boolean;can_update:boolean;can_edit:boolean};
 export type RecommendationUpdate={id:string;user_name:string;from_status:RecommendationStatus|null;to_status:RecommendationStatus;note:string;evidence:string;created_at:string};
@@ -4444,6 +4449,14 @@ export const api = {
     request<{acknowledged:boolean;acknowledged_at:string}>(`/alerts/${id}/acknowledge`,{method:"POST"},token),
   noticeAcknowledgements: (token:string,id:string) =>
     request<NoticeAcknowledgementSummary>(`/alerts/${id}/acknowledgements`,{},token),
+  researchProposals: (token:string) => request<ResearchProposal[]>(`/research-proposals`,{},token),
+  researchProposalApprover: (token:string) => request<ProposalApproverInfo>(`/research-proposals/approver`,{},token),
+  researchProposalEvents: (token:string,id:string) => request<ResearchProposalEvent[]>(`/research-proposals/${id}/events`,{},token),
+  createResearchProposal: (token:string,body:ResearchProposalInput) => request<ResearchProposal>(`/research-proposals`,{method:"POST",body:JSON.stringify(body)},token),
+  updateResearchProposal: (token:string,id:string,body:ResearchProposalInput) => request<ResearchProposal>(`/research-proposals/${id}`,{method:"PATCH",body:JSON.stringify(body)},token),
+  submitResearchProposal: (token:string,id:string,approverId?:string) => request<ResearchProposal>(`/research-proposals/${id}/submit`,{method:"POST",body:JSON.stringify(approverId?{approverId}:{})},token),
+  decideResearchProposal: (token:string,id:string,decision:"Approve"|"Return"|"Reject",note:string) => request<ResearchProposal>(`/research-proposals/${id}/decision`,{method:"POST",body:JSON.stringify({decision,note})},token),
+  deleteResearchProposal: (token:string,id:string) => request<void>(`/research-proposals/${id}`,{method:"DELETE"},token),
   recommendations: (token:string) => request<ReportRecommendation[]>(`/recommendations`,{},token),
   recommendationOwners: (token:string) => request<RecommendationOwner[]>(`/recommendations/owners`,{},token),
   recommendationSources: (token:string) => request<RecommendationSource[]>(`/recommendations/sources`,{},token),

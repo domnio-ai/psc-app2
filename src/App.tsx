@@ -12078,6 +12078,7 @@ export default function App() {
                 }
                 researchRows={researchRows}
                 externalResearchRows={externalResearchRows}
+                userId={user?.id || null}
                 userRole={user?.role || ""}
                 isManager={Boolean(isManager)}
                 requestedMode={researchEntryModeRequest}

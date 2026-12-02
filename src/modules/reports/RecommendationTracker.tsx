@@ -180,7 +180,7 @@ function RecommendationDetail({ token, row, onClose, onSaved }: { token: string;
             <label>Progress reported by the institution
               <textarea rows={3} value={note} placeholder="What did the institution report since the last update?" onChange={event => setNote(event.target.value)} />
             </label>
-            <label>Evidence of implementation {status === "Implemented" && <em>(required)</em>}
+            <label><span>Evidence of implementation {status === "Implemented" && <em>(required)</em>}</span>
               <textarea rows={2} value={evidence} placeholder="Circular, letter reference, gazette notice or other proof" onChange={event => setEvidence(event.target.value)} />
             </label>
             {error && <p className="report-error" role="alert">{error}</p>}

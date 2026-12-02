@@ -33,6 +33,7 @@ import {sanitizeTaskReportHtml,taskReportHtmlToDocxElements,taskReportHtmlToPlai
 import {buildPscTaskFinalPdf} from './task-report-pdf.js'
 import {buildReportReferencesSection,hasAuthoredReferencesSection} from './report-references.js'
 import {registerReportRoutes} from './reports/report-routes.js'
+import {registerRecommendationRoutes} from './reports/recommendation-routes.js'
 import {buildResearchDraftArtifact,saveResearchDraftRepositoryVersion} from './research-draft-repository.js'
 import {RESEARCH_PROJECT_STATUSES,researchCurrentSql,researchDueSoonSql,researchLifecycleStatusSql,researchOverdueSql,researchReadyToPublishSql} from './research-status.js'
 import {buildAssignmentDraftSnapshot,buildTaskDraftSnapshot,buildTaskReportDraftSnapshot,buildGeneratedReportDraftSnapshot,savePrivateDraftRepositoryVersion,promotePrivateDraftToPublished,archivePrivateOperationalDrafts} from './private-draft-repository.js'
@@ -1292,6 +1293,7 @@ app.get('/api/documents/:id/felix-record-context',authenticate,async(req,res,nex
 
 app.get('/api/health',async(_req,res,next)=>{try{await query('SELECT 1');res.setHeader('Cache-Control','no-store');res.json({status:'healthy',service:'psc-app2-api',database:'connected',capabilities:{pscTaskReportPdf:true,pdfErrorDiagnostics:'v4'}})}catch(error){next(error)}})
 registerReportRoutes(app,{validate,governedDate})
+registerRecommendationRoutes(app,{validate})
 registerLeaveManagementRoutes(app,{authenticate,validate})
 app.get('/api/auth/login-directory',async(_req,res,next)=>{try{if(!config.exposeLoginDirectory)return res.json([]);res.set('Cache-Control','no-store');res.json((await query('SELECT name,email,role FROM users WHERE active=TRUE ORDER BY name,email')).rows)}catch(error){next(error)}})
 app.post('/api/auth/login',validate(loginSchema),limitLogin,async(req,res,next)=>{try{const result=await query(`SELECT u.id,u.name,u.email,u.password_hash,u.role,u.division,u.status,u.active,u.token_version,u.must_change_password,u.supervisor_id,

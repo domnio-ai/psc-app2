@@ -91,7 +91,7 @@ html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"], .pr
   font-weight: 700 !important;
   text-shadow: 0 1px 0 rgba(255, 255, 255, .4);
 }
-html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"], .profile-modal) footer button:not(:is(.meetings-primary, .task-modal-primary, .modal-primary, .primary, .danger)):not(#eg) {
+html[data-theme="executive-gold"] :is([role="dialog"], [role="alertdialog"], .profile-modal) footer button:not(:is(.meetings-primary, .task-modal-primary, .modal-primary, .primary, .rec-primary, .danger)):not(#eg) {
   border: 1px solid #e3d6b6 !important;
   background: #ffffff !important;
   box-shadow: none !important;

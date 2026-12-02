@@ -1731,6 +1731,11 @@ export type NoticeItem = {
   reviewed_by_name?: string;
   can_manage?: boolean;
 };
+export type RecommendationStatus="Not started"|"In progress"|"Implemented"|"Not accepted";
+export type ReportRecommendation={id:string;source_type:"research"|"assignment"|"other";source_id:string|null;source_title:string;recommendation:string;target_institution:string;owner_id:string;owner_name:string;owner_role:string;due_date:string|null;due_day:string|null;status:RecommendationStatus;progress_note:string;evidence:string;implemented_at:string|null;created_by:string;created_by_name:string;created_at:string;updated_at:string;overdue:boolean;can_update:boolean;can_edit:boolean};
+export type RecommendationUpdate={id:string;user_name:string;from_status:RecommendationStatus|null;to_status:RecommendationStatus;note:string;evidence:string;created_at:string};
+export type RecommendationOwner={id:string;name:string;role:string;division:string};
+export type RecommendationSource={id:string;title:string;status:string;type:"research"|"assignment"};
 export type NoticeAcknowledgementSummary = {
   noticeId: string;
   acknowledgementRequired: boolean;
@@ -4439,6 +4444,14 @@ export const api = {
     request<{acknowledged:boolean;acknowledged_at:string}>(`/alerts/${id}/acknowledge`,{method:"POST"},token),
   noticeAcknowledgements: (token:string,id:string) =>
     request<NoticeAcknowledgementSummary>(`/alerts/${id}/acknowledgements`,{},token),
+  recommendations: (token:string) => request<ReportRecommendation[]>(`/recommendations`,{},token),
+  recommendationOwners: (token:string) => request<RecommendationOwner[]>(`/recommendations/owners`,{},token),
+  recommendationSources: (token:string) => request<RecommendationSource[]>(`/recommendations/sources`,{},token),
+  createRecommendation: (token:string,body:{sourceType:"research"|"assignment"|"other";sourceId:string|null;sourceTitle:string;recommendation:string;targetInstitution:string;ownerId:string;dueDate:string|null}) =>
+    request<ReportRecommendation>(`/recommendations`,{method:"POST",body:JSON.stringify(body)},token),
+  updateRecommendation: (token:string,id:string,body:{status?:RecommendationStatus;progressNote?:string;evidence?:string;ownerId?:string;dueDate?:string|null}) =>
+    request<ReportRecommendation>(`/recommendations/${id}`,{method:"PATCH",body:JSON.stringify(body)},token),
+  recommendationUpdates: (token:string,id:string) => request<RecommendationUpdate[]>(`/recommendations/${id}/updates`,{},token),
   remindNoticeAcknowledgements: (token:string,id:string) =>
     request<{outstanding:number;reminded:number}>(`/alerts/${id}/acknowledgements/remind`,{method:"POST"},token),
   deleteNotice: (token: string, id: string) =>

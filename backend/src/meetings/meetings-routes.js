@@ -1049,7 +1049,7 @@ export function registerMeetingsRoutes(app){
 
     for (const tag of tags) {
       const tagRow = (await client.query(
-        'INSERT INTO document_tags(name,normalized_name,created_by) VALUES($1,lower($1),$2) ON CONFLICT(normalized_name) DO UPDATE SET name=EXCLUDED.name RETURNING id',
+        'INSERT INTO document_tags(name,normalized_name,created_by) VALUES($1::text,lower($1::text),$2) ON CONFLICT(normalized_name) DO UPDATE SET name=EXCLUDED.name RETURNING id',
         [tag, approvedBy]
       )).rows[0];
       await client.query(

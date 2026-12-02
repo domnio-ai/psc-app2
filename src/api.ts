@@ -1731,6 +1731,14 @@ export type NoticeItem = {
   reviewed_by_name?: string;
   can_manage?: boolean;
 };
+export type NoticeAcknowledgementSummary = {
+  noticeId: string;
+  acknowledgementRequired: boolean;
+  total: number;
+  acknowledged: number;
+  recipients: Array<{ user_id: string; name: string; role: string; division: string | null; acknowledged_at: string | null }>;
+};
+
 export type NoticeComment = { id:string; alert_id:string; body:string; created_at:string; user_id:string; user_name:string; user_role:string };
 export type CalendarItem = {
   id: string;
@@ -4429,6 +4437,10 @@ export const api = {
     ),
   acknowledgeNotice: (token:string,id:string) =>
     request<{acknowledged:boolean;acknowledged_at:string}>(`/alerts/${id}/acknowledge`,{method:"POST"},token),
+  noticeAcknowledgements: (token:string,id:string) =>
+    request<NoticeAcknowledgementSummary>(`/alerts/${id}/acknowledgements`,{},token),
+  remindNoticeAcknowledgements: (token:string,id:string) =>
+    request<{outstanding:number;reminded:number}>(`/alerts/${id}/acknowledgements/remind`,{method:"POST"},token),
   deleteNotice: (token: string, id: string) =>
     request<void>(`/alerts/${id}`, { method: "DELETE" }, token),
   pinNotice: (token:string,id:string,pinned:boolean) => request<NoticeItem>(`/alerts/${id}/pin`,{method:"PATCH",body:JSON.stringify({pinned})},token),

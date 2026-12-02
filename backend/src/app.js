@@ -3676,6 +3676,45 @@ app.post('/api/alerts/:id/acknowledge',authenticate,async(req,res,next)=>{try{
   if(result.status!==200)return res.status(result.status).json({error:result.error})
   res.json({acknowledged:result.acknowledged,acknowledged_at:result.acknowledged_at})
 }catch(error){next(error)}})
+// Acknowledgement tracking: the notice author and managers see who has and has not
+// acknowledged a notice that requires formal acknowledgement, and can remind the rest.
+const canTrackNoticeAcknowledgements=(user,notice)=>notice.created_by===user.id||['System Admin','Director','Deputy Director'].includes(user.role)
+app.get('/api/alerts/:id/acknowledgements',authenticate,async(req,res,next)=>{try{
+  const notice=(await query('SELECT id,title,created_by,acknowledgement_required,status FROM alerts WHERE id=$1',[req.params.id])).rows[0]
+  if(!notice)return res.status(404).json({error:'Notice not found.'})
+  if(!canTrackNoticeAcknowledgements(req.user,notice))return res.status(403).json({error:'Only the notice author or a manager can view acknowledgements.'})
+  const recipients=(await query(
+    'SELECT ar.user_id,u.name,u.role,u.division,ar.acknowledged_at FROM alert_recipients ar JOIN users u ON u.id=ar.user_id '+
+    'WHERE ar.alert_id=$1 AND ar.user_id<>$2 ORDER BY (ar.acknowledged_at IS NOT NULL),u.name',
+    [notice.id,notice.created_by],
+  )).rows
+  res.json({noticeId:notice.id,acknowledgementRequired:notice.acknowledgement_required,total:recipients.length,acknowledged:recipients.filter(row=>row.acknowledged_at).length,recipients})
+}catch(error){next(error)}})
+app.post('/api/alerts/:id/acknowledgements/remind',authenticate,async(req,res,next)=>{try{
+  const result=await transaction(async client=>{
+    const notice=(await client.query("SELECT id,title,created_by,acknowledgement_required FROM alerts WHERE id=$1 AND status='Published' AND (expires_at IS NULL OR expires_at>NOW())",[req.params.id])).rows[0]
+    if(!notice)return {status:404,error:'Published notice not found.'}
+    if(!canTrackNoticeAcknowledgements(req.user,notice))return {status:403,error:'Only the notice author or a manager can send acknowledgement reminders.'}
+    if(!notice.acknowledgement_required)return {status:409,error:'This notice does not require formal acknowledgement.'}
+    const outstanding=(await client.query('SELECT user_id FROM alert_recipients WHERE alert_id=$1 AND acknowledged_at IS NULL AND user_id<>$2',[notice.id,notice.created_by])).rows
+    // One reminder per person per notice per day, so repeated clicks do not flood inboxes.
+    const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi'}).format(new Date())
+    let reminded=0
+    for(const row of outstanding){
+      const inserted=(await client.query(
+        'INSERT INTO notifications(user_id,title,body,entity_type,entity_id,event_key) '+
+        "VALUES($1,'Acknowledgement required',$2,'notice',$3,$4) "+
+        'ON CONFLICT(user_id,event_key) WHERE event_key IS NOT NULL DO NOTHING RETURNING id',
+        [row.user_id,'Please read and acknowledge the notice “'+notice.title+'”.',notice.id,'notice-ack-reminder:'+notice.id+':'+day],
+      )).rows[0]
+      if(inserted)reminded+=1
+    }
+    await audit(client,req.user.id,'NOTICE_ACKNOWLEDGEMENT_REMINDER_SENT','notice',notice.id,{title:notice.title,outstanding:outstanding.length,reminded})
+    return {status:200,outstanding:outstanding.length,reminded}
+  })
+  if(result.status!==200)return res.status(result.status).json({error:result.error})
+  res.json({outstanding:result.outstanding,reminded:result.reminded})
+}catch(error){next(error)}})
 app.patch('/api/alerts/:id/pin',authenticate,authorize('System Admin','Deputy Director'),validate(z.object({pinned:z.boolean()})),async(req,res,next)=>{try{
   const row=(await query("UPDATE alerts SET is_pinned=$1,pinned_at=CASE WHEN $1 THEN NOW() ELSE NULL END,pinned_by=CASE WHEN $1 THEN $2 ELSE NULL END WHERE id=$3 AND status='Published' AND expires_at>NOW() RETURNING *",[req.validated.pinned,req.user.id,req.params.id])).rows[0]
   if(!row)return res.status(404).json({error:'An active published notice is required.'})

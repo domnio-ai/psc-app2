@@ -3181,3 +3181,18 @@ html[data-theme="executive-gold"] .tasks-list > .standalone-task-row > .standalo
 html[data-theme="executive-gold"] .research-requests .rec-toolbar { justify-content: space-between; }
 html[data-theme="executive-gold"] .research-requests .rec-search { flex: 0 1 340px; }
 html[data-theme="executive-gold"] .rec-table .rec-sub { display: block; font-size: 11.5px; color: var(--ws-ink-3); }
+
+/* Work plan targets (feature 7) */
+html[data-theme="executive-gold"] .work-plan .rec-figures { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html[data-theme="executive-gold"] .work-plan-head-actions { display: flex; align-items: flex-end; gap: 10px; }
+html[data-theme="executive-gold"] .work-plan-year { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 650; }
+html[data-theme="executive-gold"] .work-plan-year select:not(#eg) { min-height: 34px; padding: 4px 10px !important; border: 1px solid var(--card-edge) !important; border-radius: 10px !important; background: #fff !important; }
+html[data-theme="executive-gold"] .work-plan-group h4 { margin: 6px 0 8px; font-size: 14px; color: var(--psc-black); }
+html[data-theme="executive-gold"] .work-plan-meter { width: 100%; max-width: 260px; height: 8px; overflow: hidden; border-radius: 0 4px 4px 0; background: #f1ead9; }
+html[data-theme="executive-gold"] .work-plan-meter > i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--psc-green); }
+html[data-theme="executive-gold"] .work-plan-table td:nth-child(2) { min-width: 220px; }
+html[data-theme="executive-gold"] .work-plan-links ul { margin: 0; padding: 0; list-style: none; }
+html[data-theme="executive-gold"] .work-plan-links li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--ws-hairline); font-size: 13px; }
+html[data-theme="executive-gold"] .work-plan-links li::before { display: none; }
+html[data-theme="executive-gold"] .work-plan-kind { font-size: 11px; font-weight: 700; color: var(--psc-gold-text); }
+html[data-theme="executive-gold"] .work-plan-links li button:not(#eg) { padding: 3px 10px !important; border: 1px solid var(--card-edge) !important; border-radius: 8px !important; background: #fff !important; font-size: 12px !important; }

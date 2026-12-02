@@ -1742,6 +1742,8 @@ export type NoticeItem = {
 };
 export type ReportVersionArea = "assignment" | "research" | "task";
 export type ReportCommentArea = ReportVersionArea;
+export type WorkPlanTarget = { id: string; plan_year: number; directorate: string; code: string; title: string; description: string; measure: string; target_value: number; due_day: string | null; owner_name: string | null; status: "Active" | "Achieved" | "Dropped"; linked: number; completed: number };
+export type WorkPlanLink = { id: string; entity_type: "assignment" | "research"; entity_id: string; title: string; status: string; due_day: string | null };
 export type ResearchRequestInput = { requestingInstitution: string; requesterName: string; requesterContact: string; receivedVia: string; receivedOn: string; topic: string; researchQuestion: string; background: string; urgency: string; neededBy: string | null };
 export type ResearchRequest = { id: string; reference: string; requesting_institution: string; requester_name: string; requester_contact: string; received_via: string; received_day: string; topic: string; research_question: string; background: string; urgency: "Routine" | "Priority" | "Urgent"; needed_day: string | null; status: "Logged" | "Accepted" | "Declined"; triage_note: string; assigned_to_name: string | null; logged_by_name: string; decided_by_name: string | null; proposal_id: string | null; proposal_status: string | null };
 export type ReportComment = { id: string; body: string; quote: string; section_title: string; author_id: string; author_name: string; created_at: string; resolved_at: string | null; resolved_by_name: string | null };
@@ -3463,6 +3465,16 @@ export const api = {
       throw new Error(payload.error || "The external report could not be imported.");
     return payload as ExternalAssignmentReportImport;
   },
+  workPlan: (year: number) => request<{ year: number; years: number[]; canEdit: boolean; canLink: boolean; targets: WorkPlanTarget[] }>(`/work-plan?year=${year}`, {}, storedSessionToken()),
+  workPlanLinks: (id: string) => request<WorkPlanLink[]>(`/work-plan/${id}/links`, {}, storedSessionToken()),
+  workPlanCandidates: (id: string) => request<{ entity_type: "assignment" | "research"; entity_id: string; title: string; status: string }[]>(`/work-plan/${id}/candidates`, {}, storedSessionToken()),
+  createWorkPlanTarget: (body: { planYear: number; directorate: string; title: string; description: string; measure: string; targetValue: number; dueDate: string | null; ownerId: string | null }) =>
+    request<WorkPlanTarget>(`/work-plan`, { method: "POST", body: JSON.stringify(body) }, storedSessionToken()),
+  updateWorkPlanTarget: (id: string, body: { status?: "Active" | "Achieved" | "Dropped" }) =>
+    request<WorkPlanTarget>(`/work-plan/${id}`, { method: "PATCH", body: JSON.stringify(body) }, storedSessionToken()),
+  linkWorkPlan: (id: string, entityType: "assignment" | "research", entityId: string) =>
+    request<WorkPlanTarget>(`/work-plan/${id}/links`, { method: "POST", body: JSON.stringify({ entityType, entityId }) }, storedSessionToken()),
+  unlinkWorkPlan: (id: string, linkId: string) => request<WorkPlanTarget>(`/work-plan/${id}/links/${linkId}`, { method: "DELETE" }, storedSessionToken()),
   researchRequests: () => request<{ canTriage: boolean; requests: ResearchRequest[] }>(`/research-requests`, {}, storedSessionToken()),
   researchRequestAssignees: () => request<{ id: string; name: string; role: string; division: string }[]>(`/research-requests/assignees`, {}, storedSessionToken()),
   logResearchRequest: (body: ResearchRequestInput) => request<ResearchRequest>(`/research-requests`, { method: "POST", body: JSON.stringify(body) }, storedSessionToken()),

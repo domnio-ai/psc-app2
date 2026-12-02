@@ -81,6 +81,18 @@ export async function saveResearchDraftRepositoryVersion({client,project,actor,a
     return {documentId:existing.id,version:Number(existing.current_version||1),versionCreated:false}
   }
 
+  // Reverting to the wording of an earlier version would duplicate its sha256_hash and fail
+  // the global knowledge_versions_hash_idx; restore that version as current instead.
+  if(existing){
+    const priorIdentical=(await client.query(`SELECT id,version_number FROM knowledge_versions
+      WHERE knowledge_id=$1 AND sha256_hash=$2 ORDER BY version_number DESC LIMIT 1`,[existing.id,artifact.sha256])).rows[0]||null
+    if(priorIdentical){
+      await client.query('UPDATE knowledge_versions SET is_current=(id=$2) WHERE knowledge_id=$1',[existing.id,priorIdentical.id])
+      await client.query('UPDATE knowledge_items SET current_version=$2,updated_at=NOW() WHERE id=$1',[existing.id,Number(priorIdentical.version_number)])
+      return {documentId:existing.id,version:Number(priorIdentical.version_number),versionCreated:false,restoredVersion:true}
+    }
+  }
+
   const category=(await client.query("SELECT id FROM document_categories WHERE name='Research Reports' LIMIT 1")).rows[0]||null
   const ownerId=project.lead_id||actor.id
   const item=existing||(await client.query(`INSERT INTO knowledge_items(

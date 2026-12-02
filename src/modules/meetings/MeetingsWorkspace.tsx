@@ -984,6 +984,30 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
     return window.confirm("The current minutes draft is not confirmed as saved. Leave this workspace without saving?");
   };
 
+  // Leaving the Meetings workspace by any route (sidebar, top bar, another module) unmounts this
+  // component without passing through confirmLeaveWithUnsavedMinutes, which silently discarded
+  // unsaved minutes. Keep the latest unsaved draft and save it on exit, and warn before the tab
+  // is closed or reloaded.
+  const pendingMinutesExitRef = useRef<{ token: string; meetingId: string; content: string; dirty: boolean; editable: boolean } | null>(null);
+  pendingMinutesExitRef.current = selected
+    ? { token, meetingId: selected.id, content: minutesText, dirty: ["unsaved", "error"].includes(minutesSaveState), editable: canEditMinutes }
+    : null;
+  useEffect(() => {
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!pendingMinutesExitRef.current?.dirty) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", warnBeforeUnload);
+      const pending = pendingMinutesExitRef.current;
+      if (pending?.dirty && pending.editable && pending.content.trim()) {
+        void meetingsApi.saveMinutes(pending.token, pending.meetingId, pending.content).catch(() => undefined);
+      }
+    };
+  }, []);
+
   if (loading && meetings.length === 0) return <div className="meetings-loading">Loading Meetings...</div>;
 
   return (

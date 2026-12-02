@@ -264,6 +264,49 @@ export const savePrivateDraftRepositoryVersion = async ({
         versionCreated: false,
       };
     }
+
+    // Reverting to content saved in an earlier version would insert a duplicate sha256_hash,
+    // which the global knowledge_versions_hash_idx rejects (HTTP 500 on save). Make the
+    // earlier identical version current again instead of creating a duplicate snapshot.
+    const priorIdentical = (
+      await client.query(
+        `SELECT id,version_number
+         FROM knowledge_versions
+         WHERE knowledge_id=$1
+           AND sha256_hash=$2
+         ORDER BY version_number DESC
+         LIMIT 1`,
+        [existing.id, sha256],
+      )
+    ).rows[0] || null;
+
+    if (priorIdentical) {
+      await client.query(
+        `UPDATE knowledge_versions
+         SET is_current=(id=$2)
+         WHERE knowledge_id=$1`,
+        [existing.id, priorIdentical.id],
+      );
+      await client.query(
+        `UPDATE knowledge_items
+         SET title=$1,
+             description=$2,
+             tags=$3,
+             author=$4,
+             subject=$5,
+             current_version=$6,
+             updated_at=NOW()
+         WHERE id=$7`,
+        [title, description, tags, actor.name || null, subject, Number(priorIdentical.version_number), existing.id],
+      );
+
+      return {
+        documentId: existing.id,
+        version: Number(priorIdentical.version_number),
+        versionCreated: false,
+        restoredVersion: true,
+      };
+    }
   }
 
   const normalizedExtension = fileExtension === ".html" ? ".html" : ".txt";

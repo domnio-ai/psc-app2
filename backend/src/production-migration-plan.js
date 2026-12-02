@@ -32,6 +32,7 @@ export const migrationSources = [
   ['20261121_01_auth_rate_limit_buckets.sql', 'E6541486E9A1B17103128D8AE456E36393D7ED43B17CC6E805E1A680C7D80DF7'],
   ['20261202_01_report_recommendations.sql', '0398D354E74F3FD8E25110E3EBC7A0175AF6A77056EDD9C39D661AC4AFA0CC16'],
   ['20261202_02_research_proposals.sql', 'F8F73C217D2C42FAA411FCF407399082400426576BC2C5DE5763CFE0B9D5C2AD'],
+  ['20261202_03_report_comments.sql', 'B766F2E64F9E4E8DC481734EEB47AED246FA650350432F2729C115121908746D'],
 ].map(([file, sha256]) => ({ id: `migration:${file}`, file: `migrations/${file}`, sha256 }))
 
 export const embeddedMeetingMigration = {

@@ -1,4 +1,5 @@
 import ReportVersionCompare from "../../report-editor/ReportVersionCompare";
+import ReportCommentsPanel from "../../report-editor/ReportCommentsPanel";
 import { FormEvent, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, type GeneratedDocument, type GeneratedDocumentControl } from "../../../api";
@@ -21,6 +22,7 @@ const normalize = (value: string) =>
 
 export default function AssignmentReportReader({ token, document, assignmentTitle, onClose, onReviewComplete }: Props) {
   const [compareOpen, setCompareOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const [pdfUrl, setPdfUrl] = useState("");
   const [docxHtml, setDocxHtml] = useState("");
   const [loading, setLoading] = useState(Boolean(document.external_import));
@@ -142,6 +144,36 @@ export default function AssignmentReportReader({ token, document, assignmentTitl
   return createPortal((
     <div className="assignment-report-reader-backdrop">
       {compareOpen && <ReportVersionCompare area="assignment" id={document.id} onClose={() => setCompareOpen(false)} />}
+      {commentsOpen && (
+        <ReportCommentsPanel
+          area="assignment"
+          id={document.id}
+          getSelectedText={() => {
+            const selection = window.getSelection();
+            const reader = window.document.querySelector(".assignment-report-internal-reader");
+            return selection && reader && reader.contains(selection.anchorNode) ? String(selection) : "";
+          }}
+          onShowPassage={(quote) => {
+            // Find the passage in the read-only copy and scroll to it.
+            const reader = window.document.querySelector(".assignment-report-internal-reader");
+            if (!reader) return;
+            const walker = window.document.createTreeWalker(reader, NodeFilter.SHOW_TEXT);
+            const needle = quote.slice(0, 60).toLocaleLowerCase();
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              const at = (node.textContent || "").toLocaleLowerCase().indexOf(needle);
+              if (at < 0) continue;
+              const range = window.document.createRange();
+              range.setStart(node, at);
+              range.setEnd(node, Math.min((node.textContent || "").length, at + needle.length));
+              window.getSelection()?.removeAllRanges();
+              window.getSelection()?.addRange(range);
+              node.parentElement?.scrollIntoView({ behavior: "smooth", block: "center" });
+              return;
+            }
+          }}
+          onClose={() => setCommentsOpen(false)}
+        />
+      )}
       <section className="assignment-report-reader" aria-label="Assignment Report reader">
         <header>
           <div>
@@ -187,6 +219,7 @@ export default function AssignmentReportReader({ token, document, assignmentTitl
               </button>
             )}
             {document.context === "Assignment" && <button type="button" onClick={() => setCompareOpen(true)}>Compare versions</button>}
+            {document.context === "Assignment" && <button type="button" aria-pressed={commentsOpen} onMouseDown={(event) => event.preventDefault()} onClick={() => setCommentsOpen((value) => !value)}>Comments</button>}
             <button type="button" onClick={onClose}>Close Reader</button>
           </div>
         </header>

@@ -170,3 +170,36 @@ html[data-theme="executive-gold"] .inline-link-editor input:not(#eg) {
 .version-compare-toggle { margin-top: 14px; padding: 6px 12px; border: 1px solid #e6dcc4; border-radius: 9px; background: #fff; font-size: 13px; cursor: pointer; }
 .version-compare-pickers label { flex: 1 1 0; min-width: 0; }
 .version-compare-pickers select { width: 100%; }
+
+/* ── Review comments panel (feature 5) ────────────────────────────────── */
+.report-comments-panel { position: fixed; top: 16px; right: 16px; bottom: 16px; z-index: 12950; display: flex; flex-direction: column; width: min(380px, calc(100vw - 32px)); border: 1px solid #e6dcc4; border-radius: 16px; background: #fff; box-shadow: 0 22px 50px rgba(28, 36, 33, 0.25); overflow: hidden; }
+.report-comments-panel > header { display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 16px 10px; border-bottom: 1px solid #eee4cc; background: linear-gradient(180deg, #fbf8f1, #fff); }
+.report-comments-panel > header small { font-size: 11.5px; font-weight: 650; color: #9a5f00; }
+.report-comments-panel > header h3 { margin: 2px 0 0; font-size: 15px; color: #1c2421; }
+.report-comments-close { width: 30px; height: 30px; border: 1px solid #e6dcc4; border-radius: 8px; background: #fff; font-size: 17px; cursor: pointer; }
+.report-comments-new { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-bottom: 1px solid #f1ead9; }
+.report-comments-new p { margin: 0; font-size: 12px; color: #5f6b66; line-height: 1.45; }
+.report-comments-new blockquote { position: relative; margin: 0; padding: 6px 26px 6px 10px; border-left: 3px solid #e68c00; border-radius: 0 8px 8px 0; background: #fff8ea; font-size: 12.5px; color: #3b4541; }
+.report-comments-new blockquote button { position: absolute; top: 4px; right: 4px; border: 0; background: none; font-size: 15px; cursor: pointer; color: #5f6b66; }
+.report-comments-panel textarea { width: 100%; padding: 7px 9px; border: 1px solid #e6dcc4; border-radius: 9px; font: inherit; font-size: 13px; resize: vertical; box-sizing: border-box; }
+.report-comments-panel button { font-size: 12.5px; }
+.report-comments-quote, .report-comments-actions button, .report-comments-reply-box button, .report-comments-toggle { padding: 5px 10px; border: 1px solid #e6dcc4; border-radius: 8px; background: #fff; color: #1c2421; cursor: pointer; }
+.report-comments-quote { align-self: flex-start; }
+.report-comments-primary { align-self: flex-end; padding: 6px 14px; border: 1px solid #e0a316; border-radius: 9px; background: linear-gradient(180deg, #ffc35a, #e68c00); color: #1c2421; font-weight: 700; cursor: pointer; }
+.report-comments-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+.report-comments-panel .report-error { margin: 8px 16px 0; }
+.report-comments-empty { margin: 16px; color: #5f6b66; font-size: 13px; text-align: center; }
+.report-comments-list { flex: 1; margin: 0; padding: 8px 12px 12px; overflow-y: auto; list-style: none; }
+.report-comments-list > li { margin-top: 8px; padding: 10px 12px; border: 1px solid #eee4cc; border-left: 3px solid #e68c00; border-radius: 10px; background: #fffdf8; }
+.report-comments-list > li.resolved { border-left-color: #176a43; background: #f7fbf8; opacity: 0.85; }
+.report-comments-passage { display: block; width: 100%; margin-bottom: 6px; padding: 4px 8px; border: 0; border-radius: 6px; background: #fff3d6; color: #3b4541; font-size: 12.5px; font-style: italic; text-align: left; cursor: pointer; }
+.report-comments-passage:disabled { cursor: default; }
+.report-comments-body { margin: 0 0 4px; font-size: 13px; line-height: 1.5; color: #1c2421; white-space: pre-wrap; }
+.report-comments-meta { display: block; font-size: 11.5px; color: #5f6b66; }
+.report-comments-reply { margin: 8px 0 0 10px; padding-left: 10px; border-left: 2px solid #eee4cc; }
+.report-comments-reply p { margin: 0 0 2px; font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; }
+.report-comments-resolved { display: block; margin-top: 6px; font-size: 11.5px; color: #176a43; }
+.report-comments-actions { display: flex; gap: 6px; margin-top: 8px; }
+.report-comments-reply-box { margin-top: 8px; }
+.report-comments-reply-box > div { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.report-comments-toggle { margin: 0 16px 14px; }

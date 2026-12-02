@@ -1,4 +1,13 @@
 const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api";
+/** The signed-in session token, for components that are not handed one. */
+const storedSessionToken = () => {
+  try {
+    const stored = localStorage.getItem("psc-app2-session") || sessionStorage.getItem("psc-app2-session");
+    return stored ? String(JSON.parse(stored).token || "") : "";
+  } catch {
+    return "";
+  }
+};
 const AI_API_URL = import.meta.env.VITE_AI_API_URL || `${API_URL}/felix`;
 const TASKS_READ_SOURCE = (
   import.meta.env.VITE_TASKS_READ_SOURCE || "node"
@@ -1732,6 +1741,10 @@ export type NoticeItem = {
   can_manage?: boolean;
 };
 export type ReportVersionArea = "assignment" | "research" | "task";
+export type ReportCommentArea = ReportVersionArea;
+export type ReportComment = { id: string; body: string; quote: string; section_title: string; author_id: string; author_name: string; created_at: string; resolved_at: string | null; resolved_by_name: string | null };
+export type ReportCommentThread = ReportComment & { replies: ReportComment[] };
+type ReportCommentSet = { open: number; threads: ReportCommentThread[] };
 export type ReportVersionSection = { title: string; html: string };
 export type ReportVersionSet = {
   title: string;
@@ -3448,6 +3461,11 @@ export const api = {
       throw new Error(payload.error || "The external report could not be imported.");
     return payload as ExternalAssignmentReportImport;
   },
+  reportComments: (area: ReportCommentArea, id: string) => request<ReportCommentSet>(`/report-comments/${area}/${id}`, {}, storedSessionToken()),
+  addReportComment: (area: ReportCommentArea, id: string, body: { sectionTitle: string; quote: string; body: string; parentId?: string }) =>
+    request<ReportCommentSet>(`/report-comments/${area}/${id}`, { method: "POST", body: JSON.stringify(body) }, storedSessionToken()),
+  resolveReportComment: (area: ReportCommentArea, id: string, commentId: string, resolved: boolean) =>
+    request<ReportCommentSet>(`/report-comments/${area}/${id}/${commentId}`, { method: "PATCH", body: JSON.stringify({ resolved }) }, storedSessionToken()),
   /** Submitted versions and the current draft of a report, for comparison. */
   reportVersions: async (area: ReportVersionArea, id: string) => {
     let token = "";

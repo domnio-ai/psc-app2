@@ -1,5 +1,6 @@
 import { api } from "../../../api";
 import ReportVersionCompare from "../../report-editor/ReportVersionCompare";
+import ReportCommentsPanel from "../../report-editor/ReportCommentsPanel";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 
@@ -185,6 +186,8 @@ export default function TaskSectionWorkspace(props: Props) {
   const [linkDraft, setLinkDraft] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [openCommentCount, setOpenCommentCount] = useState<number | null>(null);
   const findInputRef = useRef<HTMLInputElement | null>(null);
   const [cursorPosition, setCursorPosition] = useState(0);
   const [preview, setPreview] = useState(props.initialPreview ?? mode === "review");
@@ -2131,6 +2134,11 @@ export default function TaskSectionWorkspace(props: Props) {
                       Compare versions
                     </button>
                   )}
+                  {props.versionCompare && (
+                    <button type="button" aria-pressed={commentsOpen} title="Review comments on passages of this report" onMouseDown={(event) => event.preventDefault()} onClick={() => setCommentsOpen((value) => !value)}>
+                      Comments{openCommentCount ? ` (${openCommentCount})` : ""}
+                    </button>
+                  )}
                   <button
                     type="button"
                     title="Create link"
@@ -2804,6 +2812,20 @@ export default function TaskSectionWorkspace(props: Props) {
       </section>
       {compareOpen && props.versionCompare && (
         <ReportVersionCompare area={props.versionCompare.area} id={props.versionCompare.id} onClose={() => setCompareOpen(false)} />
+      )}
+      {commentsOpen && props.versionCompare && (
+        <ReportCommentsPanel
+          area={props.versionCompare.area}
+          id={props.versionCompare.id}
+          sectionTitle={title}
+          getSelectedText={() => String(window.getSelection() || "")}
+          onShowPassage={(quote) => {
+            const result = reportEditorRef.current?.find(quote);
+            if (!result?.found) { setWorkflowTone("info"); setWorkflowMessage("That passage is not in this section any more. It may have been edited or be in another section."); }
+          }}
+          onCountChange={setOpenCommentCount}
+          onClose={() => setCommentsOpen(false)}
+        />
       )}
     </div>,
     document.body,

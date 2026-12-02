@@ -37,6 +37,7 @@ import {registerRecommendationRoutes} from './reports/recommendation-routes.js'
 import {registerResearchProposalRoutes} from './research-proposals-routes.js'
 import {registerReportImportRoutes} from './report-import.js'
 import {registerReportVersionRoutes} from './report-versions.js'
+import {registerReportCommentRoutes,assertNoOpenReportComments} from './report-comments.js'
 import {buildResearchDraftArtifact,saveResearchDraftRepositoryVersion} from './research-draft-repository.js'
 import {RESEARCH_PROJECT_STATUSES,researchCurrentSql,researchDueSoonSql,researchLifecycleStatusSql,researchOverdueSql,researchReadyToPublishSql} from './research-status.js'
 import {buildAssignmentDraftSnapshot,buildTaskDraftSnapshot,buildTaskReportDraftSnapshot,buildGeneratedReportDraftSnapshot,savePrivateDraftRepositoryVersion,promotePrivateDraftToPublished,archivePrivateOperationalDrafts} from './private-draft-repository.js'
@@ -2658,6 +2659,7 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
       [req.params.id,req.user.id,v.contributionStatus==='Draft'?'TASK_CONTRIBUTION_DRAFT_SAVED':'TASK_CONTRIBUTION_UPDATED',JSON.stringify({taskId:updated.id,title:updated.title,contributionStatus:updated.contribution_status})])
     await audit(client,req.user.id,v.contributionStatus==='Draft'?'ASSIGNMENT_TASK_CONTRIBUTION_DRAFT_SAVED':'ASSIGNMENT_TASK_CONTRIBUTION_UPDATED','assignment_task',updated.id,{assignmentId:req.params.id,contributionStatus:updated.contribution_status})
     if(v.contributionStatus==='Ready for Integration'){
+      await assertNoOpenReportComments(client,'task',updated.id)
       const snapshotJson=JSON.stringify(reportTask)
       await client.query(`INSERT INTO task_report_versions(task_id,version_number,report_snapshot,html_snapshot,snapshot_sha256,status,submitted_by,reviewer_id)
         VALUES($1,$2,$3::jsonb,$4,encode(digest(convert_to($3::jsonb::text,'UTF8'),'sha256'),'hex'),'Submitted',$5,$6)
@@ -4854,6 +4856,7 @@ app.post('/api/assignment-reports/:id/submit',authenticate,validate(z.object({re
   const assignmentLead=await resolvedAssignmentLead(document.context_id)
   if(!assignmentLead||!await isEligibleAssignmentTaskReviewer(document.context_id,assignmentLead.id,reviewer.id))return res.status(409).json({error:"Choose an assignment member, the Assignment Lead's immediate supervisor, or another active member of that supervisor's team."})
   const result=await transaction(async client=>{
+    await assertNoOpenReportComments(client,'assignment',document.id)
     const sections=(await client.query('SELECT section_key,title,section_order,content,completion,section_status,owner_id FROM generated_document_sections WHERE document_id=$1::uuid ORDER BY section_order',[document.id])).rows
     const imported=(await client.query(`SELECT id,version_number,original_name,mime_type,size_bytes,sha256_hash,status
       FROM assignment_report_imports WHERE document_id=$1::uuid AND is_current=TRUE ORDER BY version_number DESC LIMIT 1`,[document.id])).rows[0]||null
@@ -5880,6 +5883,7 @@ app.post('/api/research/:id/report/submit',authenticate,validate(z.object({title
       OR EXISTS(SELECT 1 FROM research_knowledge_links rkl JOIN knowledge_items k ON k.id=rkl.knowledge_item_id
         WHERE rkl.project_id=$1 AND k.status='Published' AND COALESCE(k.is_archived,FALSE)=FALSE) has_evidence`,[project.id])).rows[0]?.has_evidence
     if(!controlledEvidence)throw Object.assign(new Error('Before reviewer submission, add a controlled research source or link a published Repository document in Resources. Your report remains an editable draft.'),{statusCode:409})
+    await assertNoOpenReportComments(client,'research',project.id)
     const latestVersion=(await client.query('SELECT id,status,version_number FROM research_report_versions WHERE project_id=$1 ORDER BY version_number DESC LIMIT 1 FOR UPDATE',[project.id])).rows[0]
     if(latestVersion?.status==='Submitted')throw Object.assign(new Error('A research report version is already awaiting reviewer decision.'),{statusCode:409})
     if(latestVersion?.status==='Approved')throw Object.assign(new Error('The latest research report version is approved and must proceed to final publication.'),{statusCode:409})
@@ -8887,6 +8891,7 @@ app.patch('/api/settings/preferences',authenticate,validate(preferenceSchema),as
 
 registerMeetingsRoutes(app)
 registerReportVersionRoutes(app,{authenticate,loadGeneratedDocumentAccess,canAccessResearch})
+registerReportCommentRoutes(app,{authenticate,validate,loadGeneratedDocumentAccess,canAccessResearch})
 
 app.use((_req,res)=>res.status(404).json({error:'API endpoint not found.'}))
 app.use((error,_req,res,_next)=>{console.error(error);const status=Number(error.statusCode||error.status)||500;res.status(status).json({error:status>=500&&config.environment==='production'?'The service could not complete your request.':error.message})})

@@ -5,6 +5,7 @@ import { prepareReportImage } from "../../report-editor/reportImageProcessing";
 import "../styles/research-report-workspace.css";
 
 import ReportVersionCompare from "../../report-editor/ReportVersionCompare";
+import ReportCommentsPanel from "../../report-editor/ReportCommentsPanel";
 const App2LexicalReportEditor = lazy(
   () => import("../../report-editor/App2LexicalReportEditor"),
 );
@@ -114,6 +115,8 @@ export default function ResearchReportWorkspace(props: Props) {
   const [replaceWith, setReplaceWith] = useState("");
   const [findStatus, setFindStatus] = useState("");
   const [compareOpen, setCompareOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [openCommentCount, setOpenCommentCount] = useState<number | null>(null);
   const runFind = (backwards = false) => {
     if (!findQuery.trim()) return setFindStatus("");
     const result = editorRef.current?.find(findQuery, { backwards });
@@ -371,6 +374,7 @@ export default function ResearchReportWorkspace(props: Props) {
                 <span className="find-status" role="status" aria-live="polite">{findStatus}</span>
               </div>
               {props.versionCompareId && <button type="button" onClick={() => setCompareOpen(true)}>Compare versions</button>}
+              {props.versionCompareId && <button type="button" aria-pressed={commentsOpen} onMouseDown={(event) => event.preventDefault()} onClick={() => setCommentsOpen((value) => !value)}>Comments{openCommentCount ? ` (${openCommentCount})` : ""}</button>}
               <div className="readiness-card"><span className="tool-label">Readiness</span><strong>{props.readySectionCount || 0} / {props.totalSectionCount || props.sectionCount} sections with content</strong><progress max={100} value={completion} /><small>{completion}% drafted</small></div>
               <div className="reviewer-card"><span className="tool-label">Formal reviewer</span><select value={reviewerId} disabled={!editable} onChange={(event) => setReviewerId(event.target.value)}><option value="">{props.reviewerOptions?.length ? "Select formal reviewer" : "No eligible reviewers available"}</option>{(props.reviewerOptions || []).map((reviewer) => <option key={reviewer.id} value={reviewer.id}>{reviewer.name} — {reviewer.role}</option>)}</select><small>The formal reviewer is confirmed in the governed Review stage.</small></div>
               <button type="button" className="primary-action" disabled={readOnlySection || !props.canSubmitForReview || working} onClick={() => guarded(async () => { if (!props.onProceedForReview) throw new Error("Review handoff is unavailable."); await props.onProceedForReview(currentValue()); })}>Proceed to Review</button>
@@ -441,6 +445,17 @@ export default function ResearchReportWorkspace(props: Props) {
 
       </section>
       {compareOpen && props.versionCompareId && <ReportVersionCompare area="research" id={props.versionCompareId} onClose={() => setCompareOpen(false)} />}
+      {commentsOpen && props.versionCompareId && (
+        <ReportCommentsPanel
+          area="research"
+          id={props.versionCompareId}
+          sectionTitle={props.title}
+          getSelectedText={() => String(window.getSelection() || "")}
+          onShowPassage={(quote) => { const result = editorRef.current?.find(quote); if (!result?.found) setMessage("That passage is not in this section any more. It may have been edited or be in another section."); }}
+          onCountChange={setOpenCommentCount}
+          onClose={() => setCommentsOpen(false)}
+        />
+      )}
     </div>
   );
 

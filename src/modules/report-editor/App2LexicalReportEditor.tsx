@@ -17,6 +17,12 @@ import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { ListPlugin } from "@lexical/react/LexicalListPlugin";
 import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin";
 import { TablePlugin } from "@lexical/react/LexicalTablePlugin";
+import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin";
+import { BOLD_ITALIC_STAR, BOLD_STAR, ITALIC_STAR, ORDERED_LIST, QUOTE, STRIKETHROUGH, UNORDERED_LIST } from "@lexical/markdown";
+
+// Typing shortcuts: "- " or "* " starts a bullet list, "1. " a numbered list, "> " a quote,
+// **bold**, *italic*, ~~strikethrough~~.
+const REPORT_MARKDOWN_SHORTCUTS = [UNORDERED_LIST, ORDERED_LIST, QUOTE, BOLD_ITALIC_STAR, BOLD_STAR, ITALIC_STAR, STRIKETHROUGH];
 import { HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
 import { $generateHtmlFromNodes, $generateNodesFromDOM } from "@lexical/html";
 import { CodeNode } from "@lexical/code";
@@ -1048,6 +1054,7 @@ export const App2LexicalReportEditor = forwardRef<
         <ListPlugin />
         <LinkPlugin />
         <TablePlugin hasCellMerge={true} hasCellBackgroundColor={true} hasHorizontalScroll={true} hasNestedTables={false} />
+        <MarkdownShortcutPlugin transformers={REPORT_MARKDOWN_SHORTCUTS} />
         <FormatStatePlugin />
         <EditorBridgePlugin
           apiRef={apiRef}

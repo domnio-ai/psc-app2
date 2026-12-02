@@ -570,6 +570,11 @@ function LegacyAssignmentReportBuilder({
       onSelectSection={(sectionId, latestValue) =>
         openSection(sectionId, latestValue)
       }
+      onDownloadFullReportWord={async (latestValue) => {
+        const saved = await save(false, latestValue);
+        if (!saved) throw new Error("The report draft could not be saved. The Word download was not started.");
+        await api.exportGeneratedDocument(token, report.id, report.reference, "docx");
+      }}
       onOpenFinalDocument={async (latestValue) => {
         const saved = await save(false, latestValue);
         if (!saved) {

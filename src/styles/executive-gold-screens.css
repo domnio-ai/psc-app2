@@ -3155,3 +3155,24 @@ html[data-theme="executive-gold"] .proposal-hint { margin: 0; font-size: 12.5px;
 html[data-theme="executive-gold"] .rec-dialog .rec-form footer button.proposal-decline:not(#eg) { margin-right: auto; border-color: #ecc6c6 !important; color: var(--psc-red) !important; }
 @media (max-width: 760px) { html[data-theme="executive-gold"] .proposal-sections { grid-template-columns: 1fr; } }
 @media (min-width: 761px) { html[data-theme="executive-gold"] .research-control-mode.research-segmented-group { overflow: visible; } }
+
+/* Tasks list: the row had fixed column widths wider than the list, which pushed the
+   action buttons outside the window. Columns now share the available width. */
+html[data-theme="executive-gold"] .tasks-list > .standalone-task-row:not(#eg) {
+  grid-template-columns: minmax(200px, 2.2fr) repeat(5, minmax(84px, 1fr)) minmax(150px, auto);
+  column-gap: 14px;
+}
+html[data-theme="executive-gold"] .tasks-list > .standalone-task-row > .standalone-task-actions {
+  min-width: 0;
+}
+@media (max-width: 1200px) {
+  html[data-theme="executive-gold"] .tasks-list > .standalone-task-row:not(#eg) {
+    grid-template-columns: minmax(0, 1fr) repeat(3, minmax(90px, auto));
+    row-gap: 10px;
+  }
+  html[data-theme="executive-gold"] .tasks-list > .standalone-task-row > .standalone-task-actions {
+    grid-column: 1 / -1;
+    justify-self: end;
+    grid-auto-flow: column;
+  }
+}

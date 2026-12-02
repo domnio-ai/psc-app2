@@ -121,6 +121,8 @@ type Props = {
   onChange: (value: string) => void;
   onImmediateChange?: (value: string) => void;
   onClose: () => void;
+  /** Save the current section, then download the WHOLE report as Word. */
+  onDownloadFullReportWord?: (latestValue: string) => void | Promise<void>;
   onSave: (
     latestValue?: string,
     reviewerId?: string,
@@ -2321,6 +2323,26 @@ export default function TaskSectionWorkspace(props: Props) {
               <button type="button" onClick={printSection} title="Print this section only">
                 Print section
               </button>
+              {props.onDownloadFullReportWord && (
+                <button
+                  type="button"
+                  title="Save, then download the whole report as a Word document"
+                  disabled={busy || workflowBusy}
+                  onClick={() => void (async () => {
+                    try {
+                      setWorkflowTone("info");
+                      setWorkflowMessage("Preparing the Word document…");
+                      await props.onDownloadFullReportWord?.(currentEditorValue());
+                      setWorkflowMessage("");
+                    } catch (error) {
+                      setWorkflowTone("error");
+                      setWorkflowMessage(error instanceof Error ? error.message : "The Word document could not be prepared.");
+                    }
+                  })()}
+                >
+                  Full report to Word
+                </button>
+              )}
               <small>Output</small>
             </div>
                   </>

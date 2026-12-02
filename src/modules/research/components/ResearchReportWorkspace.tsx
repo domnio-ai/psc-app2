@@ -69,6 +69,8 @@ type Props = {
   totalSectionCount?: number;
   onChange: (value: string) => void;
   onClose: () => void;
+  /** Background save of the current section only (no repository version). Resolves true when saved. */
+  onAutoSave?: (latestValue: string) => Promise<boolean>;
   onSave: (latestValue?: string) => void | boolean | { saved?: boolean; message?: string } | Promise<void | boolean | { saved?: boolean; message?: string }>;
   onPrevious?: (latestValue?: string) => void | Promise<void>;
   onNext?: (latestValue?: string) => void | Promise<void>;
@@ -109,7 +111,52 @@ export default function ResearchReportWorkspace(props: Props) {
 
   const readOnlySection = props.mode === "review" || props.canEditSection !== true;
   const editable = props.mode === "edit" && props.canEditSection === true && !props.busy;
-  const currentValue = () => editorRef.current?.getHTML() ?? props.value;
+  const latestHtmlRef = useRef(props.value);
+  const currentValue = () => editorRef.current?.getHTML() ?? latestHtmlRef.current;
+
+  // APP2_RESEARCH_EDITOR_AUTOSAVE_V1: save the section shortly after typing stops,
+  // and once more when the editor is removed (record closed, tab change, navigation),
+  // so text never depends on pressing Save Draft.
+  const lastSavedHtmlRef = useRef(props.value);
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoSaveRef = useRef(props.onAutoSave);
+  autoSaveRef.current = props.onAutoSave;
+  const editableRef = useRef(editable);
+  editableRef.current = editable;
+  const [autoSaveNote, setAutoSaveNote] = useState("");
+  const autoSaveNow = async (html: string, fromUnmount = false) => {
+    if (autoSaveTimerRef.current !== null) clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = null;
+    const save = autoSaveRef.current;
+    if (!save || !editableRef.current || html === lastSavedHtmlRef.current) return;
+    const previous = lastSavedHtmlRef.current;
+    lastSavedHtmlRef.current = html;
+    const ok = await save(html).catch(() => false);
+    if (fromUnmount) return;
+    if (!ok) {
+      lastSavedHtmlRef.current = previous;
+      setAutoSaveNote("Not saved yet. Use Save Draft before leaving.");
+      return;
+    }
+    setAutoSaveNote(`Saved automatically at ${new Date().toLocaleTimeString("en-KE", { hour: "2-digit", minute: "2-digit" })}`);
+  };
+  const scheduleAutoSave = () => {
+    if (!autoSaveRef.current || !editableRef.current) return;
+    if (autoSaveTimerRef.current !== null) clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = setTimeout(() => void autoSaveNow(latestHtmlRef.current), 1500);
+  };
+  useEffect(() => {
+    // A different section: its saved text is the new baseline.
+    if (autoSaveTimerRef.current !== null) clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = null;
+    latestHtmlRef.current = props.value;
+    lastSavedHtmlRef.current = props.value;
+    setAutoSaveNote("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.currentSectionId]);
+  const unmountSaveRef = useRef<() => void>(() => undefined);
+  unmountSaveRef.current = () => { void autoSaveNow(latestHtmlRef.current, true); };
+  useEffect(() => () => unmountSaveRef.current(), []);
   const wordCount = useMemo(() => {
     const text = props.value.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").trim();
     return text ? text.split(/\s+/).length : 0;
@@ -155,10 +202,12 @@ export default function ResearchReportWorkspace(props: Props) {
       return;
     }
     void guarded(async () => {
+      const closingHtml = currentValue();
       const result = await props.onSave(currentValue());
       if (result === false || (typeof result === "object" && result !== null && result.saved === false)) {
         throw new Error("The current report section could not be saved. The workspace remains open.");
       }
+      lastSavedHtmlRef.current = closingHtml;
       props.onClose();
     }, "Draft saved before returning to Research.");
   };
@@ -223,6 +272,11 @@ export default function ResearchReportWorkspace(props: Props) {
         {message && (
           <div className="session-message" role="status" aria-live="polite">
             {message}
+          </div>
+        )}
+        {!message && autoSaveNote && (
+          <div className="session-message research-autosave-note" role="status" aria-live="polite">
+            {autoSaveNote}
           </div>
         )}        {(props.canEditSection !== true || props.mode === "review") && (
           <div className="session-message research-section-access-notice" role="status" aria-live="polite">
@@ -298,7 +352,7 @@ export default function ResearchReportWorkspace(props: Props) {
 
         <section className="research-report-commandbar">
           <div className="section-context"><strong>Section {props.sectionNumber} of {props.sectionCount}</strong><span>{props.title}</span><span>{wordCount} words</span>{props.repositoryDraftVersion ? <span className="repository-draft-receipt">Repository draft v{props.repositoryDraftVersion}</span> : null}</div>
-          <div className="command-actions"><button type="button" className="primary-action" disabled={working || props.busy || !editable} onClick={() => guarded(async () => { const result = await props.onSave(currentValue()); if (result === false || (typeof result === "object" && result !== null && result.saved === false)) throw new Error("The draft was not saved."); if (typeof result === "object" && result !== null && result.message) setMessage(result.message); })}>Save Draft</button><button type="button" disabled={working || props.busy} onClick={openPreview}>Preview</button></div>
+          <div className="command-actions"><button type="button" className="primary-action" disabled={working || props.busy || !editable} onClick={() => guarded(async () => { const savingHtml = currentValue(); const result = await props.onSave(savingHtml); if (result === false || (typeof result === "object" && result !== null && result.saved === false)) throw new Error("The draft was not saved."); lastSavedHtmlRef.current = savingHtml; setAutoSaveNote(""); if (typeof result === "object" && result !== null && result.message) setMessage(result.message); })}>Save Draft</button><button type="button" disabled={working || props.busy} onClick={openPreview}>Preview</button></div>
         </section>
 
 
@@ -329,7 +383,12 @@ export default function ResearchReportWorkspace(props: Props) {
                 <App2LexicalReportEditor
                   ref={editorRef}
                   value={props.value}
-                  onChange={props.onChange}
+                  onChange={(html) => {
+                    latestHtmlRef.current = html;
+                    props.onChange(html);
+                    scheduleAutoSave();
+                  }}
+                  onImmediateChange={(html) => { latestHtmlRef.current = html; }}
                   editable={editable}
                   ariaLabel={`${props.title} report section`}
                   className="research-report-editor"

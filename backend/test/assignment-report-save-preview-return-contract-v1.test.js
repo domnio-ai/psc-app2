@@ -6,7 +6,7 @@ const assignment = readFileSync("src/modules/assignments/components/AssignmentRe
 const workspace = readFileSync("src/modules/assignments/components/TaskSectionWorkspace.tsx", "utf8");
 
 test("Assignment Report Save Draft propagates the actual save outcome", () => {
-  assert.match(assignment, /onSave=\{async \(latestValue\) => \{\s*return save\(false, latestValue\);\s*\}\}/);
+  assert.match(assignment, /onSave=\{async \(latestValue[^)]*\) => \{[\s\S]{0,160}?return save\(false, latestValue\);\s*\}\}/);
 });
 
 test("Assignment Report preview surfaces a failed save instead of silently returning", () => {

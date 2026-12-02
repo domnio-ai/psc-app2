@@ -291,6 +291,34 @@ function LegacyAssignmentReportBuilder({
     }
   };
 
+  // Background save (typing pause, or the editor closing without Save): store the
+  // section only. No refresh and no content reset, so newer keystrokes are kept.
+  const autoSaveSection = async (latestContent: string) => {
+    if (!section || !editable) return false;
+    const workingContent = normalizeReportMarkup(latestContent);
+    const plain = workingContent.replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").trim();
+    try {
+      await api.saveGeneratedDocumentSection(
+        token,
+        report.id,
+        section.id,
+        workingContent,
+        plain ? Math.max(section.completion || 0, 35) : 0,
+        plain ? "In Progress" : "Not Started",
+      );
+      const savedSectionId = section.id;
+      setReport((current) => ({
+        ...current,
+        sections: current.sections.map((item) =>
+          item.id === savedSectionId ? { ...item, content: workingContent } : item),
+      }));
+      setDirty(false);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const openSection = async (sectionId: string, latestContent?: string) => {
     const next = report.sections.find((item) => item.id === sectionId);
     if (!next || next.id === section?.id) return;
@@ -518,7 +546,8 @@ function LegacyAssignmentReportBuilder({
         setDirty(true);
       }}
       onClose={close}
-      onSave={async (latestValue) => {
+      onSave={async (latestValue, _reviewerId, options) => {
+        if (options?.autoSave) return autoSaveSection(latestValue ?? content);
         return save(false, latestValue);
       }}
       onPreviewReport={async (latestValue) => {

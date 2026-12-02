@@ -181,10 +181,15 @@ export default function TaskSectionWorkspace(props: Props) {
   );
   const [fontFamily, setFontFamily] = useState("Calibri");
   const [fontSize, setFontSize] = useState("12");
+  // The Blank-document choice lives only in the browser, so remember it for
+  // task and assignment reports alike; otherwise reopening falls back to the
+  // document's server template.
   const taskTemplateStorageKey =
     props.workspaceVariant === "task-report"
       ? taskReportTemplatePreferenceKey(contextTitle || reportTitle)
-      : "";
+      : props.workspaceVariant === "assignment-report"
+        ? taskReportTemplatePreferenceKey(`assignment-report:${contextTitle || reportTitle}`)
+        : "";
   const readPersistedTaskTemplateId = () => {
     if (!taskTemplateStorageKey) return "";
     try {
@@ -201,8 +206,11 @@ export default function TaskSectionWorkspace(props: Props) {
       // Template persistence is a convenience; editing must still work if storage is unavailable.
     }
   };
-  const [selectedTemplateId, setSelectedTemplateId] = useState(
-    () => props.currentTemplateId || readPersistedTaskTemplateId(),
+  const [selectedTemplateId, setSelectedTemplateId] = useState(() =>
+    // A remembered Blank-document choice wins over the document's server template.
+    readPersistedTaskTemplateId() === "__blank__"
+      ? "__blank__"
+      : props.currentTemplateId || readPersistedTaskTemplateId(),
   );
   const [templatePreviewOpen, setTemplatePreviewOpen] = useState(false);
   const [reportTemplateKey, setReportTemplateKey] = useState("");
@@ -240,15 +248,32 @@ export default function TaskSectionWorkspace(props: Props) {
   useEffect(() => {
     setPreview(props.initialPreview ?? mode === "review");
     setCursorPosition(0);
-    lastSavedValueRef.current = latestValueRef.current;
+    // A new section arrives with its saved text; treat that as the saved baseline.
+    latestValueRef.current = value;
+    lastSavedValueRef.current = value;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, title, props.initialPreview]);
 
   useEffect(() => {
     latestValueRef.current = value;
   }, [value]);
 
+  const unmountSaveRef = useRef<() => void>(() => undefined);
+  unmountSaveRef.current = () => {
+    if (!autoSaveVariant || !editMode || saveState === "conflict") return;
+    const latestValue = latestValueRef.current;
+    if (latestValue === lastSavedValueRef.current) return;
+    lastSavedValueRef.current = latestValue;
+    void Promise.resolve()
+      .then(() => props.onSave(latestValue, undefined, { autoSave: true }))
+      .catch(() => undefined);
+  };
   useEffect(() => () => {
     if (autoSaveTimerRef.current !== null) window.clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = null;
+    // APP2_EDITOR_UNMOUNT_SAVE_V1: leaving the workspace any other way than Save/Close
+    // (closing the record, switching tabs, navigating) must not drop typed text.
+    unmountSaveRef.current();
   }, []);
 
   useEffect(() => {
@@ -284,7 +309,8 @@ export default function TaskSectionWorkspace(props: Props) {
     const options = props.templateOptions || [];
     const persistedTemplateId = readPersistedTaskTemplateId();
     setSelectedTemplateId((current) => {
-      if (current === "__blank__" || options.some((item) => item.id === current))
+      if (current === "__blank__" || persistedTemplateId === "__blank__") return "__blank__";
+      if (options.some((item) => item.id === current))
         return current;
       if (
         props.currentTemplateId &&
@@ -318,8 +344,10 @@ export default function TaskSectionWorkspace(props: Props) {
     }
   };
 
+  const autoSaveVariant =
+    props.workspaceVariant === "task-report" || props.workspaceVariant === "assignment-report";
   const scheduleTaskReportAutoSave = (delay = 1500) => {
-    if (props.workspaceVariant !== "task-report" || !editMode) return;
+    if (!autoSaveVariant || !editMode) return;
     if (autoSaveTimerRef.current !== null) window.clearTimeout(autoSaveTimerRef.current);
     autoSaveTimerRef.current = window.setTimeout(() => {
       autoSaveTimerRef.current = null;
@@ -2416,7 +2444,10 @@ export default function TaskSectionWorkspace(props: Props) {
                         onChange(html);
                         scheduleTaskReportAutoSave();
                       }}
-                      onImmediateChange={props.onImmediateChange}
+                      onImmediateChange={(html) => {
+                        latestValueRef.current = html;
+                        props.onImmediateChange?.(html);
+                      }}
                       editable={!(props.workspaceVariant === "task-report" && workflowAction === "preview")}
                       ariaLabel={`${reportTitle} editor`}
                     />

@@ -14915,6 +14915,27 @@ export default function App() {
                   setResearchTab("Overview");
                   window.history.replaceState({}, "", `/research/${selectedResearch.id}/overview`);
                 }}
+                onAutoSave={async (latestValue) => {
+                  // Background save of this section only: no repository version and no
+                  // reload of the editor, so text typed while it runs is never replaced.
+                  if (researchReportIsLocked || researchSectionWorkspaceMode !== "edit") return false;
+                  const researchId = selectedResearch.id;
+                  const section = selectedReportSection;
+                  try {
+                    await api.updateResearchReportSection(token, researchId, section.id, {
+                      content: latestValue,
+                      status: latestValue.trim() ? "In Progress" : "Draft",
+                      ownerId: section.owner_id,
+                      reviewerId: section.reviewer_id,
+                      persistDraft: false,
+                    });
+                    setResearchReport((current) => current.map((item) =>
+                      item.id === section.id ? { ...item, content: latestValue } : item));
+                    return true;
+                  } catch {
+                    return false;
+                  }
+                }}
                 onSave={async (latestValue) => {
                   if (researchReportIsLocked) {
                     throw new Error(`This submitted report is locked while ${researchReportLockReviewerName} reviews it.`);

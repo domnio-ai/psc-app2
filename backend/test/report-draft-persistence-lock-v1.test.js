@@ -39,7 +39,7 @@ test("Task and Assignment workspaces save their latest editor values before clos
   assert.match(close, /saveClosingDraftAndRemember\(\)/);
   assert.match(close, /saveDraftAndRemember\(\)/);
   assert.match(close, /workspace remains open/);
-  assert.match(assignment, /onSave=\{async \(latestValue\) => \{\s*return save\(false, latestValue\);/);
+  assert.match(assignment, /onSave=\{async \(latestValue[^)]*\) => \{[\s\S]{0,160}?return save\(false, latestValue\);/);
   assert.match(assignment, /const saved = await save\(false, latestValue\);\s*if \(!saved\)/);
 });
 

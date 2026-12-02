@@ -16,7 +16,7 @@ test("Research section HTML persistence and approval lock are preserved", () => 
   const research = read("src/modules/research/components/ResearchReportWorkspace.tsx");
   assert.match(research, /editorRef\.current\?\.getHTML\(\)/);
   assert.match(research, /editable=\{editable\}/);
-  assert.match(research, /onChange=\{props\.onChange\}/);
+  assert.match(research, /props\.onChange\(html\);/);
   assert.match(research, /props\.onSave\(currentValue\(\)\)/);
 });
 

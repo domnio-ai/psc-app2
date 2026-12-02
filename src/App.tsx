@@ -4155,6 +4155,15 @@ export default function App() {
           // ASSIGNMENT V1.10.1: no "Tasks" branch exists here.
           // TASK execution and refresh belong to the standalone Tasks module.
 
+          case "Overview": {
+            // The Overview's Final Report card reads the assignment's documents. Opening an
+            // assignment clears them, so without this the card said "Not created yet" until
+            // the Reports tab had been visited.
+            const documents = await api.generatedDocuments(token, "Assignment", selectedAssignmentId);
+            if (!cancelled) setWorkspaceDocuments(documents);
+            break;
+          }
+
           case "Activity": {
             const [historyResult, discussionResult] = await Promise.allSettled([
               api.history(token, selectedAssignmentId),

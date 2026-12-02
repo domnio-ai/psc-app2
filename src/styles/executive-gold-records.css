@@ -1,0 +1,343 @@
+/* =============================================================================
+   Executive Gold · record workspaces
+   The full-screen workspaces a record opens in (assignment, research project,
+   task) and the report editors. One identity for every record: a PSC Black →
+   forest-green header like the sidebar with a gold label and metallic rule,
+   the ivory canvas, white cards on hairline edges, the segmented tab control.
+   Loads after executive-gold-dialogs.css.
+   ============================================================================= */
+html[data-theme="executive-gold"] {
+  --rec-head: linear-gradient(100deg, #1c2421 0%, #1c2a24 45%, #1b3a2b 80%, #1b4733 100%);
+  --rec-rule: linear-gradient(90deg, #e68c00, #ffc35a 50%, #e68c00);
+  --rec-canvas:
+    radial-gradient(60% 30% at 100% 0%, rgba(230, 140, 0, .07), transparent 70%),
+    #fcfaf5;
+}
+
+/* ---------- Canvas ---------- */
+html[data-theme="executive-gold"] :is(.governed-workspace, .task-workspace-modal, .task-workspace-screen):not(#eg) {
+  background: var(--rec-canvas) !important;
+  color: var(--psc-black);
+}
+html[data-theme="executive-gold"] :is(.assignment-phase4, .research-overview-home, .task-workspace-body):not(#eg) { background: transparent !important; }
+
+/* ---------- Header: the record's identity bar ---------- */
+html[data-theme="executive-gold"] :is(.workspace-command-header, .task-workspace-modal-header):not(#eg) {
+  position: relative;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--rec-head) !important;
+  box-shadow: 0 10px 24px -16px rgba(10, 48, 30, .6) !important;
+  color: #ffffff !important;
+}
+html[data-theme="executive-gold"] :is(.workspace-command-header, .task-workspace-modal-header):not(#eg)::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--rec-rule) !important;
+  opacity: .9;
+}
+html[data-theme="executive-gold"] :is(.workspace-command-header, .task-workspace-modal-header) :is(h1, h2, h3, strong):not(#eg) { color: #ffffff !important; letter-spacing: -.01em; }
+html[data-theme="executive-gold"] :is(.workspace-command-header, .task-workspace-modal-header) :is(p, small, .task-modal-eyebrow):not(#eg) { color: #f5b544 !important; letter-spacing: .08em; }
+html[data-theme="executive-gold"] :is(.workspace-command-header, .task-workspace-modal-header) :is(span, dd, time):not(#eg):not([class*="chip"]):not([class*="badge"]):not([class*="pill"]) { color: #d5e3da; }
+/* Back, close and option buttons on the dark bar */
+html[data-theme="executive-gold"] :is(.workspace-command-header, .task-workspace-modal-header) :is(button, summary):not(#eg) {
+  border: 1px solid rgba(255, 255, 255, .26) !important;
+  border-radius: 10px !important;
+  background: rgba(255, 255, 255, .08) !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+  text-shadow: none !important;
+}
+html[data-theme="executive-gold"] :is(.workspace-command-header, .task-workspace-modal-header) :is(button, summary):not(#eg):hover { border-color: rgba(245, 181, 68, .7) !important; background: rgba(245, 181, 68, .18) !important; }
+html[data-theme="executive-gold"] :is(.workspace-command-header, .task-workspace-modal-header) :is(button, summary) * { color: inherit !important; }
+/* Status chips on the dark bar */
+html[data-theme="executive-gold"] :is(.assignment-title-meta, .research-command-meta, .task-workspace-meta) > *:not(#eg) {
+  border: 1px solid rgba(255, 255, 255, .22) !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, .08) !important;
+  box-shadow: none !important;
+  color: #f2f5f3 !important;
+  font-weight: 600;
+}
+html[data-theme="executive-gold"] :is(.assignment-title-meta, .research-command-meta, .task-workspace-meta) > :is([class*="overdue"], [class*="danger"], [class*="critical"]):not(#eg) { border-color: rgba(255, 150, 150, .55) !important; background: rgba(187, 66, 66, .35) !important; color: #ffe3e3 !important; }
+html[data-theme="executive-gold"] :is(.assignment-title-meta, .research-command-meta, .task-workspace-meta) > :is([class*="remaining"], [class*="on-track"], [class*="success"]):not(#eg) { border-color: rgba(140, 220, 180, .5) !important; background: rgba(23, 106, 67, .4) !important; color: #e3f5ea !important; }
+
+/* ---------- Tabs: the segmented control ---------- */
+html[data-theme="executive-gold"] .workspace-primary-tabs:not(#eg) {
+  display: flex !important;
+  align-items: center;
+  gap: 4px;
+  margin: 12px 16px !important;
+  padding: 4px !important;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 14px !important;
+  background: rgba(246, 239, 224, .94) !important;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 2px rgba(74, 58, 22, .06), 0 6px 16px -12px rgba(74, 58, 22, .4) !important;
+}
+html[data-theme="executive-gold"] .workspace-primary-tabs > button:not(#eg) {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  max-width: none !important;
+  min-height: 34px;
+  padding: 6px 16px !important;
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: var(--ws-ink-3) !important;
+}
+html[data-theme="executive-gold"] .workspace-primary-tabs > button:not(#eg):hover { background: rgba(255, 255, 255, .6) !important; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] .workspace-primary-tabs > button:is(.active, [aria-selected="true"], [aria-current]):not(#eg) {
+  border-color: var(--card-edge) !important;
+  background: #ffffff !important;
+  color: var(--psc-black) !important;
+  box-shadow: 0 1px 2px rgba(74, 58, 22, .08), 0 4px 10px -6px rgba(74, 58, 22, .25) !important;
+}
+html[data-theme="executive-gold"] .workspace-primary-tabs > button b:not(#eg) { margin-left: 6px; padding: 0 7px; border-radius: 999px; background: rgba(28, 36, 33, .08) !important; color: inherit !important; font-size: 11px; }
+html[data-theme="executive-gold"] .workspace-primary-tabs .assignment-quick-add { margin-left: auto; }
+
+/* ---------- Cards and panels inside a record ---------- */
+html[data-theme="executive-gold"] :is(
+  .assignment-overview-clean-card, .assignment-overview-clean-metrics, .assignment-overview-clean-details,
+  .research-overview-command, .research-overview-essentials > article, .research-overview-disclosure,
+  .assignment-workspace-tabpanel > section > article, .research-workspace section.research-panel
+):not(#eg) {
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), 0 1px 2px rgba(74, 58, 22, .04), 0 10px 22px -16px rgba(74, 58, 22, .35) !important;
+}
+/* Small section labels */
+html[data-theme="executive-gold"] :is(.assignment-overview-clean-card, .research-overview-essentials > article, .research-overview-command, .assignment-workspace-tabpanel) > :is(small, header > small, header small:first-child, header > div > small):not(#eg),
+html[data-theme="executive-gold"] .assignment-overview-clean-card > header :is(small, p):first-child {
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: .08em !important;
+  color: var(--psc-green) !important;
+}
+html[data-theme="executive-gold"] .assignment-overview-clean-card :is(h3, h4) { font-size: 15px !important; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] :is(.assignment-overview-clean-details, .research-overview-disclosure) > summary:not(#eg) { padding: 12px 16px !important; border: 0 !important; border-radius: 15px !important; background: #ffffff !important; box-shadow: none !important; font-weight: 650; color: var(--psc-black) !important; cursor: pointer; }
+html[data-theme="executive-gold"] :is(.assignment-overview-clean-details, .research-overview-disclosure)[open] > summary:not(#eg) { border-bottom: 1px solid var(--ws-hairline) !important; border-radius: 15px 15px 0 0 !important; }
+html[data-theme="executive-gold"] :is(.assignment-overview-clean-details, .research-overview-disclosure) > summary :is(b, span, small):last-child:not(#eg) { padding: 1px 9px; border: 0 !important; border-radius: 999px; background: #f4f1ea !important; box-shadow: none !important; font-size: 11.5px; color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] .research-overview-disclosures:not(#eg) { display: flex; flex-direction: column; gap: 8px !important; }
+
+/* Figure strips: rails instead of coloured tiles */
+html[data-theme="executive-gold"] :is(.assignment-overview-clean-metrics, .research-overview-kpis):not(#eg) {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)) !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  overflow: hidden;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  box-shadow: var(--card-inner), 0 10px 22px -16px rgba(74, 58, 22, .35) !important;
+}
+html[data-theme="executive-gold"] :is(.assignment-overview-clean-metrics, .research-overview-kpis) > * { --tone: var(--psc-black); }
+html[data-theme="executive-gold"] :is(.assignment-overview-clean-metrics, .research-overview-kpis) > :nth-child(2) { --tone: var(--psc-green); }
+html[data-theme="executive-gold"] :is(.assignment-overview-clean-metrics, .research-overview-kpis) > :nth-child(3) { --tone: var(--psc-gold); }
+html[data-theme="executive-gold"] :is(.assignment-overview-clean-metrics, .research-overview-kpis) > :nth-child(4) { --tone: #8a7f6a; }
+html[data-theme="executive-gold"] :is(.assignment-overview-clean-metrics, .research-overview-kpis) > *:not(#eg) {
+  position: relative;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 12px 16px 12px 20px !important;
+  border: 0 !important;
+  border-left: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: left;
+}
+html[data-theme="executive-gold"] :is(.assignment-overview-clean-metrics, .research-overview-kpis) > :first-child:not(#eg) { border-left: 0 !important; }
+html[data-theme="executive-gold"] :is(.assignment-overview-clean-metrics, .research-overview-kpis) > *:not(#eg)::before {
+  content: "" !important;
+  position: absolute;
+  inset: 12px auto 12px 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--tone) !important;
+}
+html[data-theme="executive-gold"] :is(.assignment-overview-clean-metrics, .research-overview-kpis) small { display: block; font-size: 11.5px !important; font-weight: 650 !important; letter-spacing: .02em !important; text-transform: none !important; color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] :is(.assignment-overview-clean-metrics, .research-overview-kpis) strong { display: block; margin-top: 2px; font-size: 20px !important; font-weight: 750; font-variant-numeric: tabular-nums; color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] :is(.assignment-overview-clean-metrics, .research-overview-kpis) span { font-size: 12px; color: var(--ws-ink-3) !important; }
+html[data-theme="executive-gold"] .assignment-overview-clean-metric-button:not(#eg):hover { background: var(--ws-row-hover) !important; }
+
+/* Quiet secondary buttons inside records; gold stays for the primary */
+html[data-theme="executive-gold"] :is(.governed-workspace, .task-workspace-modal) :is(.assignment-workspace-tabpanel, .research-workspace-content-boundary, .research-overview-home, .task-workspace-body) button:not(.primary):not(.danger):not([class*="primary"]):not([role="tab"]):not(#eg) {
+  border: 1px solid #e3d6b6 !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  color: var(--psc-black) !important;
+}
+html[data-theme="executive-gold"] :is(.governed-workspace, .task-workspace-modal) :is(.assignment-workspace-tabpanel, .research-workspace-content-boundary, .research-overview-home, .task-workspace-body) button:not(.primary):not(.danger):not([class*="primary"]):not([role="tab"]):not(#eg):hover { border-color: var(--psc-gold) !important; background: var(--psc-gold-soft) !important; }
+html[data-theme="executive-gold"] :is(.governed-workspace, .task-workspace-modal) button:is(.primary, .meetings-primary, [class*="-primary"]):not(:disabled):not(.danger):not(#eg) {
+  border: 1px solid #e0a316 !important;
+  background: var(--gloss-gold) !important;
+  box-shadow: var(--gloss-gold-edge), 0 8px 18px -10px rgba(214, 150, 0, .9) !important;
+  color: var(--psc-black) !important;
+}
+
+/* ---------- Task workspace screen ---------- */
+html[data-theme="executive-gold"] .task-workspace-modal:not(#eg) { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+html[data-theme="executive-gold"] .task-workspace-footer:not(#eg) {
+  border: 0 !important;
+  border-top: 1px solid var(--ws-hairline) !important;
+  background: rgba(255, 255, 255, .94) !important;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 -8px 20px -16px rgba(74, 58, 22, .4) !important;
+}
+
+/* ---------- Report editors: dark title bar, white ribbon ---------- */
+html[data-theme="executive-gold"] :is(.section-workspace-backdrop, .research-report-workspace-backdrop) :is(.section-workspace-titlebar, .section-title-bar, .research-report-titlebar, .report-editor-titlebar, [class*="titlebar"], [class*="title-bar"]):not(#eg) {
+  border: 0 !important;
+  background: var(--rec-head) !important;
+  box-shadow: inset 0 -2px 0 rgba(230, 140, 0, .8) !important;
+  color: #ffffff !important;
+}
+html[data-theme="executive-gold"] :is(.section-workspace-backdrop, .research-report-workspace-backdrop) :is([class*="ribbon"], [class*="toolbar"]):not([class*="titlebar"]):not(#eg) {
+  border-color: var(--ws-hairline) !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] :is(.section-workspace-backdrop, .research-report-workspace-backdrop) :is([class*="ribbon"], [class*="toolbar"]) :is(fieldset, [class*="group"]):not(#eg) {
+  border: 1px solid var(--ws-hairline) !important;
+  border-radius: 10px !important;
+  background: #fbf8f1 !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] :is(.section-workspace-backdrop, .research-report-workspace-backdrop) :is([class*="ribbon"], [class*="toolbar"]) button:not(#eg):not(:disabled) {
+  border: 1px solid #e3d6b6 !important;
+  border-radius: 8px !important;
+  background: #ffffff !important;
+  box-shadow: none !important;
+  color: var(--psc-black) !important;
+  text-shadow: none !important;
+}
+html[data-theme="executive-gold"] :is(.section-workspace-backdrop, .research-report-workspace-backdrop) :is([class*="ribbon"], [class*="toolbar"]) button:not(#eg):not(:disabled):hover { border-color: var(--psc-gold) !important; background: var(--psc-gold-soft) !important; }
+html[data-theme="executive-gold"] :is(.section-workspace-backdrop, .research-report-workspace-backdrop) :is([class*="ribbon"], [class*="toolbar"]) button:is(.active, [aria-pressed="true"], [aria-selected="true"]):not(#eg) { border-color: var(--psc-black) !important; background: var(--psc-black) !important; color: #ffc35a !important; }
+html[data-theme="executive-gold"] :is(.section-workspace-backdrop, .research-report-workspace-backdrop) :is([class*="ribbon"], [class*="toolbar"]) :is(select, input):not(#eg) { border: 1px solid #e3d6b6 !important; border-radius: 8px !important; background: #ffffff !important; box-shadow: none !important; }
+/* Outline rail */
+html[data-theme="executive-gold"] :is(.section-workspace-backdrop, .research-report-workspace-backdrop) :is([class*="outline"], [class*="section-nav"], [class*="sidebar"]):not(#eg):not(button) {
+  border-color: var(--ws-hairline) !important;
+  background: #fbf8f1 !important;
+}
+html[data-theme="executive-gold"] :is(.section-workspace-backdrop, .research-report-workspace-backdrop) :is([class*="outline"], [class*="section-nav"]) button:is(.active, [aria-current]):not(#eg) { border-color: var(--psc-gold) !important; background: #ffffff !important; box-shadow: inset 3px 0 0 var(--psc-gold) !important; }
+
+@media (max-width: 760px) {
+  html[data-theme="executive-gold"] .workspace-primary-tabs:not(#eg) { margin: 8px !important; overflow-x: auto; flex-wrap: nowrap !important; }
+}
+
+/* Tabs size to their content; the research stepper's progress line is not needed */
+html[data-theme="executive-gold"] .workspace-primary-tabs:not(#eg) { width: fit-content !important; max-width: calc(100% - 32px); }
+html[data-theme="executive-gold"] .workspace-primary-tabs:not(#eg)::before,
+html[data-theme="executive-gold"] .workspace-primary-tabs:not(#eg)::after,
+html[data-theme="executive-gold"] .workspace-primary-tabs > button:not(#eg)::before,
+html[data-theme="executive-gold"] .workspace-primary-tabs > button:not(#eg)::after { content: none !important; display: none !important; }
+
+/* ---------- Record bodies: neutralise the old khaki/orange panels ----------
+   The tab panels use many one-off classes. Structural elements become white
+   with hairline edges; headings inside them sit on the light head fill.
+   Progress bars, fills, chips and status marks keep their own colours. */
+html[data-theme="executive-gold"] :is(.research-workspace-content-boundary, .assignment-workspace-tabpanel, .task-workspace-body)
+  :is(section, article, aside, details, fieldset):not([class*="progress"]):not([class*="chip"]):not([class*="pill"]):not([class*="badge"]):not([class*="status"]):not([class*="felix"]):not(#eg) {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border-color: var(--card-edge) !important;
+}
+html[data-theme="executive-gold"] :is(.research-workspace-content-boundary, .assignment-workspace-tabpanel, .task-workspace-body)
+  :is(section, article, aside, details, fieldset) > :is(header, summary):not([class*="felix"]):not(#eg) {
+  background-color: var(--ws-head-fill) !important;
+  background-image: none !important;
+  border-color: var(--ws-hairline) !important;
+  color: var(--psc-black);
+}
+html[data-theme="executive-gold"] :is(.research-workspace-content-boundary, .assignment-workspace-tabpanel, .task-workspace-body)
+  div[class]:not([class*="progress"]):not([class*="bar"]):not([class*="fill"]):not([class*="track"]):not([class*="meter"]):not([class*="chip"]):not([class*="pill"]):not([class*="badge"]):not([class*="status"]):not([class*="avatar"]):not([class*="dot"]):not([class*="felix"]):not([class*="editor"]):not([class*="lexical"]):not(#eg) {
+  background-image: none !important;
+}
+/* Callouts and info tiles: warm white with a hairline */
+html[data-theme="executive-gold"] :is(.research-workspace-content-boundary, .assignment-workspace-tabpanel, .task-workspace-body)
+  :is([class*="guide"], [class*="hint"], [class*="callout"], [class*="info"], [class*="next"], [class*="option"], [class*="explainer"], [class*="tips"]):not(button):not(select):not(input):not([class*="felix"]):not(#eg) {
+  background-color: #fbf8f1 !important;
+  background-image: none !important;
+  border-color: var(--ws-hairline) !important;
+  box-shadow: none !important;
+}
+/* Small caps labels in record bodies speak in the green label colour */
+html[data-theme="executive-gold"] :is(.research-workspace-content-boundary, .assignment-workspace-tabpanel, .task-workspace-body) :is(header, summary) > :is(small, p:first-child):not(#eg) { color: var(--psc-green) !important; }
+
+/* ---------- Record palette: repoint the research/assignment variables ----------
+   Research styles route accents through --rw-primary/--rwe-accent (a navy blue)
+   and tinted surfaces through --surface-secondary (khaki). Inside records they
+   now resolve to the PSC palette. */
+html[data-theme="executive-gold"] :is(.governed-workspace, .task-workspace-modal, .research-report-workspace-backdrop, .section-workspace-backdrop):not(#eg) {
+  --rw-primary: var(--psc-green);
+  --rwe-accent: var(--psc-green);
+  --rr-accent: var(--psc-gold-text);
+  --accent-primary: var(--psc-gold-text);
+  --surface-secondary: #fbf8f1;
+  --surface-elevated: #ffffff;
+  --rr-secondary: #fbf8f1;
+  --rr-elevated: #ffffff;
+  --rwe-secondary: #fbf8f1;
+  --rwe-hover: #fffaf0;
+  --interaction-hover-bg: #fffaf0;
+  --rb-blue-a: var(--psc-green);
+  --rb-blue-b: var(--psc-green-light);
+  --rb-navy-a: var(--psc-black);
+  --rb-navy-b: var(--psc-green);
+  --rb-focus: var(--psc-gold);
+  --rb-bg: #fcfaf5;
+  --rb-surface-muted: #fbf8f1;
+  --rb-surface-soft: #fbf8f1;
+  --rb-border: var(--ws-hairline);
+  --rb-line: var(--ws-hairline);
+  --rb-layout-accent: var(--psc-gold-text);
+}
+/* Workflow step numbers and readiness/blocker notes */
+html[data-theme="executive-gold"] :is(.governed-workspace, .task-workspace-modal) .governed-workflow-number:not(#eg) { background: var(--psc-black) !important; color: #ffc35a !important; border-color: var(--psc-black) !important; }
+html[data-theme="executive-gold"] :is(.governed-workspace, .task-workspace-modal) :is(.research-submission-readiness-blocker, .research-finalisation-blockers):not(#eg) {
+  border: 1px solid #f0cf96 !important;
+  border-left: 3px solid var(--psc-gold) !important;
+  border-radius: 0 12px 12px 0 !important;
+  background: var(--psc-gold-soft) !important;
+}
+html[data-theme="executive-gold"] :is(.governed-workspace, .task-workspace-modal) .research-finalisation-state.blocked:not(#eg) { background: var(--psc-gold-soft) !important; color: var(--psc-gold-text) !important; }
+html[data-theme="executive-gold"] :is(.governed-workspace, .task-workspace-modal) :is(.research-work-empty, .research-source-toolbar, .research-activity-mode):not(#eg) { background: #fbf8f1 !important; border-color: var(--ws-hairline) !important; }
+html[data-theme="executive-gold"] .governed-workspace .research-report-review-actions:not(#eg) { color: var(--psc-black) !important; }
+
+/* Report editor title bars: light text on the dark bar */
+html[data-theme="executive-gold"] :is(.research-report-titlebar, .section-workspace-backdrop [class*="titlebar"], .section-workspace-backdrop [class*="title-bar"]) :is(strong, h1, h2, h3):not(#eg) { color: #ffffff !important; }
+html[data-theme="executive-gold"] :is(.research-report-titlebar, .section-workspace-backdrop [class*="titlebar"], .section-workspace-backdrop [class*="title-bar"]) span:not([class*="label"]):not(#eg) { color: #d5e3da !important; }
+html[data-theme="executive-gold"] :is(.research-report-titlebar, .section-workspace-backdrop [class*="titlebar"], .section-workspace-backdrop [class*="title-bar"]) button:not(#eg) {
+  border: 1px solid rgba(255, 255, 255, .26) !important;
+  background: rgba(255, 255, 255, .08) !important;
+  box-shadow: none !important;
+  color: #ffffff !important;
+}
+html[data-theme="executive-gold"] :is(.research-report-titlebar, .section-workspace-backdrop [class*="titlebar"], .section-workspace-backdrop [class*="title-bar"]) button:not(#eg):hover { border-color: rgba(245, 181, 68, .7) !important; background: rgba(245, 181, 68, .18) !important; }
+html[data-theme="executive-gold"] :is(.research-report-titlebar, .section-workspace-backdrop [class*="titlebar"]) .report-label:not(#eg) { border: 1px solid rgba(255, 255, 255, .22) !important; background: rgba(255, 255, 255, .1) !important; color: #f2f5f3 !important; }
+html[data-theme="executive-gold"] :is(.research-report-titlebar, .section-workspace-backdrop [class*="titlebar"]) .report-label.editable-label:not(#eg) { border-color: rgba(140, 220, 180, .5) !important; background: rgba(23, 106, 67, .45) !important; color: #e3f5ea !important; }
+
+/* Read-only report readers (assignment, research, task): record title bar */
+html[data-theme="executive-gold"] :is(.assignment-report-reader, [class*="report-reader"]:not([class*="backdrop"])) > header:not(#eg) {
+  border: 0 !important;
+  background: var(--rec-head) !important;
+  box-shadow: inset 0 -2px 0 rgba(230, 140, 0, .85) !important;
+}
+html[data-theme="executive-gold"] :is(.assignment-report-reader, [class*="report-reader"]:not([class*="backdrop"])) > header :is(h1, h2, h3, strong):not(#eg) { color: #ffffff !important; }
+html[data-theme="executive-gold"] :is(.assignment-report-reader, [class*="report-reader"]:not([class*="backdrop"])) > header :is(small, p, span):not(#eg) { color: #d5e3da !important; }
+html[data-theme="executive-gold"] :is(.assignment-report-reader, [class*="report-reader"]:not([class*="backdrop"])) > header :is(small, p):first-child:not(#eg) { color: #f5b544 !important; }
+html[data-theme="executive-gold"] :is(.assignment-report-reader, [class*="report-reader"]:not([class*="backdrop"])) > header button:not(#eg) { border: 1px solid rgba(255, 255, 255, .3) !important; background: rgba(255, 255, 255, .08) !important; box-shadow: none !important; color: #ffffff !important; }
+html[data-theme="executive-gold"] [class*="report-reader-backdrop"]:not(#eg) { background: rgba(20, 28, 25, .6) !important; -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }

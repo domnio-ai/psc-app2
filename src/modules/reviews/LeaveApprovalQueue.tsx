@@ -157,7 +157,7 @@ export default function LeaveApprovalQueue({
           <div className="universal-leave-queue__history-list">
             {history.map((row) => (
               <article key={`leave-history-${row.id}`}>
-                <div><strong>{row.user_name || "Team member"}</strong><small>{row.leave_type_name || "Leave request"} · {row.start_date} → {row.end_date}</small></div>
+                <div><strong>{row.user_name || "Team member"}</strong><small>{row.leave_type_name || "Leave request"} · {leaveDay(row.start_date)} → {leaveDay(row.end_date)}</small></div>
                 <div><b>{row.status}</b><small>{row.decision_note || "No decision note recorded."}</small></div>
               </article>
             ))}

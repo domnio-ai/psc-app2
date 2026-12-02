@@ -10890,7 +10890,12 @@ export default function App() {
                     currentUser={{ id: user.id }}
                     users={userRows.filter((member) => member.id === user.id)}
                     isManager={false}
-                    onUsersRefresh={async () => setUserRows(await api.users(token))}
+                    onUsersRefresh={async () => {
+                      // Self-service leave: most roles may not list the staff directory
+                      // (GET /api/users is 403 for Researchers). A failed directory refresh
+                      // must not replace "Leave request submitted." with a permission error.
+                      try { setUserRows(await api.users(token)); } catch { /* directory refresh is optional here */ }
+                    }}
                     canManagePublicHolidays={user.role === "System Admin"}
                   />
                 ) : (

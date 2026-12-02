@@ -7,14 +7,18 @@ import {managerRoles} from './leave-policy.js'
 import {config} from '../config.js'
 import {deleteStoredDocument,resolveDocumentPath,storeDocument,validateDocumentUpload} from '../document-storage.js'
 
+// Postgres DATE values arrive as local-midnight Date objects; toISOString() shifted them a day
+// earlier in Nairobi (UTC+3), so notifications said 13-15 Dec for leave on 14-16 Dec.
+const leaveDay=(value)=>{if(!(value instanceof Date))return String(value||'').slice(0,10);const pad=(n)=>String(n).padStart(2,'0');return `${value.getFullYear()}-${pad(value.getMonth()+1)}-${pad(value.getDate())}`}
 
-const dateOnly=value=>value instanceof Date?value.toISOString().slice(0,10):String(value).slice(0,10)
+
+const dateOnly=value=>value instanceof Date?leaveDay(value):String(value).slice(0,10)
 const workingDays=(start,end,holidays=[])=>{
  const from=new Date(`${dateOnly(start)}T00:00:00Z`),to=new Date(`${dateOnly(end)}T00:00:00Z`)
  const holidaySet=new Set(holidays.map(date=>dateOnly(date)))
  let count=0
  for(let d=new Date(from);d<=to;d.setUTCDate(d.getUTCDate()+1)){
-  const day=d.getUTCDay(),date=d.toISOString().slice(0,10)
+  const day=d.getUTCDay(),date=leaveDay(d)
   if(day!==0&&day!==6&&!holidaySet.has(date))count++
  }
  return count
@@ -295,7 +299,7 @@ export function registerLeaveManagementRoutes(app,{authenticate,validate}){
    if(req.validated.decision==='Approved'&&approvedWorkingDays<1)return {kind:'days'}
    const updated=(await client.query(`UPDATE leave_requests SET status=$1,working_days=CASE WHEN $1='Approved' THEN $5 ELSE working_days END,approver_id=$2,decision_note=$3,decided_at=NOW(),updated_at=NOW() WHERE id=$4 RETURNING *`,
     [req.validated.decision,req.user.id,req.validated.note,row.id,approvedWorkingDays])).rows[0]
-   await notify(client,row.user_id,`Leave ${req.validated.decision.toLowerCase()}`,`${row.leave_type_name} from ${row.start_date.toISOString().slice(0,10)} to ${row.end_date.toISOString().slice(0,10)} was ${req.validated.decision.toLowerCase()}.`,row.id,'High','Information')
+   await notify(client,row.user_id,`Leave ${req.validated.decision.toLowerCase()}`,`${row.leave_type_name} from ${leaveDay(row.start_date)} to ${leaveDay(row.end_date)} was ${req.validated.decision.toLowerCase()}.`,row.id,'High','Information')
    await audit(client,req.user.id,'LEAVE_REQUEST_DECIDED','leave_request',row.id,{decision:req.validated.decision,note:req.validated.note,userId:row.user_id,leaveTypeName:row.leave_type_name})
    return {kind:'updated',row:updated}
   })
@@ -315,9 +319,9 @@ export function registerLeaveManagementRoutes(app,{authenticate,validate}){
    const updated=(await client.query(`UPDATE leave_requests SET status='Cancelled',cancelled_at=NOW(),updated_at=NOW() WHERE id=$1 RETURNING *`,[row.id])).rows[0]
    const employee=(await client.query('SELECT id,name,supervisor_id FROM users WHERE id=$1',[row.user_id])).rows[0]
    if(req.user.id===row.user_id&&employee?.supervisor_id){
-    await notify(client,employee.supervisor_id,'Leave request cancelled',`${employee.name} cancelled a leave request scheduled from ${row.start_date.toISOString().slice(0,10)} to ${row.end_date.toISOString().slice(0,10)}.`,row.id,'Normal','Information')
+    await notify(client,employee.supervisor_id,'Leave request cancelled',`${employee.name} cancelled a leave request scheduled from ${leaveDay(row.start_date)} to ${leaveDay(row.end_date)}.`,row.id,'Normal','Information')
    }else if(req.user.id!==row.user_id){
-    await notify(client,row.user_id,'Leave request cancelled by manager',`Your leave request scheduled from ${row.start_date.toISOString().slice(0,10)} to ${row.end_date.toISOString().slice(0,10)} was cancelled by ${req.user.name}.`,row.id,'High','Information')
+    await notify(client,row.user_id,'Leave request cancelled by manager',`Your leave request scheduled from ${leaveDay(row.start_date)} to ${leaveDay(row.end_date)} was cancelled by ${req.user.name}.`,row.id,'High','Information')
    }
    await audit(client,req.user.id,'LEAVE_REQUEST_CANCELLED','leave_request',row.id,{userId:row.user_id});return {kind:'updated',row:updated}
   })

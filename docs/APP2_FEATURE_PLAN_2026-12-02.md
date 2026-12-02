@@ -21,7 +21,13 @@ change, notifications through `notify()`, and a screen in the Executive Gold sty
 
 Sizes: S ≈ half a day, M ≈ 1–2 days, L ≈ 3+ days of build and test, each verified live.
 
-## Decisions needed before building
+## Decisions (confirmed 2 December 2026)
+- Recommendation tracking: each recommendation is owned by a **named PSC officer**, who records progress reported by the receiving institution; ministries need no APP2 account.
+- Research proposals: approved, returned or rejected by the proposer's **Deputy Director**.
+- Research request intake: **PSC staff log requests** received by letter or email on the requester's behalf.
+- Build all features, starting with 1–3, then 4–5, 6–7 and 8–11.
+
+## Decisions originally needed before building
 - **Recommendation tracking (2):** who owns follow-up — the report author, the directorate,
   or a named officer in the receiving ministry (external people have no APP2 account)?
 - **Proposal approval (3):** who approves — the requester's Deputy Director, the Director,

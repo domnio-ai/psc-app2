@@ -57,7 +57,7 @@ Sizes: S ≈ half a day, M ≈ 1–2 days, L ≈ 3+ days of build and test, each
 | 10 | Project budgets | Assignment and research Overview | 00c7190 |
 | 11 | Training and qualifications register | Team & Users › Training | 15ea6e3 |
 
-Assumptions to confirm (budgets, decision 10 above): amounts are Kenya shillings only;
+Budgets (decision 10 above), confirmed 3 December 2026: amounts are Kenya shillings only;
 categories are suggestions that can be overridden; the record's lead and managers record
 actual spending.
 

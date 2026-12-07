@@ -13,6 +13,15 @@ export default defineConfig({
     },
   },
   server: {
+    proxy: {
+      // Live report documents (Hocuspocus over WebSocket). The collab process
+      // listens on 8010; e2e runs point COLLAB_PROXY_TARGET at another port.
+      '/collab': {
+        target: process.env.COLLAB_PROXY_TARGET || 'ws://127.0.0.1:8010',
+        ws: true,
+        rewrite: (path) => path.replace(/^\/collab\/?/, '/'),
+      },
+    },
     watch: {
       ignored: [
         "**/.app2-guard/**",

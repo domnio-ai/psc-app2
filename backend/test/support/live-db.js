@@ -38,6 +38,32 @@ function withDatabase(adminUrl, name) {
   return url.toString()
 }
 
+const PERMISSION_DENIED = '42501'
+const DROP_ATTEMPTS = 6
+
+/**
+ * Drops a test database. Backends we cannot terminate (another role's, e.g. autovacuum on a fresh
+ * database) are not fatal: DROP DATABASE itself stops autovacuum workers, and other sessions end
+ * soon after, so the DROP is retried with a short backoff.
+ */
+async function dropWithRetry(client, name) {
+  for (let attempt = 1; ; attempt += 1) {
+    const others = await client.query('SELECT pid FROM pg_stat_activity WHERE datname=$1 AND pid<>pg_backend_pid()', [name])
+    for (const { pid } of others.rows) {
+      await client.query('SELECT pg_terminate_backend($1)', [pid]).catch((error) => {
+        if (error.code !== PERMISSION_DENIED) throw error
+      })
+    }
+    try {
+      await client.query(`DROP DATABASE IF EXISTS ${name}`)
+      return
+    } catch (error) {
+      if (attempt >= DROP_ATTEMPTS) throw error
+      await new Promise((resolve) => setTimeout(resolve, 200 * attempt))
+    }
+  }
+}
+
 export async function createLiveTestDatabase() {
   const adminUrl = process.env.TEST_DATABASE_ADMIN_URL
   if (!adminUrl) throw new Error('TEST_DATABASE_ADMIN_URL not set')
@@ -60,7 +86,7 @@ export async function createLiveTestDatabase() {
     const cleanup = new pg.Client({ connectionString: adminUrl })
     await cleanup.connect()
     try {
-      await cleanup.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)
+      await dropWithRetry(cleanup, name)
     } finally {
       await cleanup.end()
     }

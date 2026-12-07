@@ -1,41 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as Y from 'yjs'
-import { YDOC_FIELD, jsonToYdocState } from '../src/live-documents/render.js'
 import { createLiveTestDatabase, requireLiveDb, seedTask, seedUsers } from './support/live-db.js'
-
-/**
- * A collaborator's next state: `previous` with its content replaced by `json`, sharing its
- * history as an editor connected to the collab server would (states are merged on store).
- */
-const editedState = (previous, json) => {
-  const ydoc = new Y.Doc()
-  const source = new Y.Doc()
-  try {
-    Y.applyUpdate(ydoc, previous)
-    Y.applyUpdate(source, jsonToYdocState(json))
-    const fragment = ydoc.getXmlFragment(YDOC_FIELD)
-    ydoc.transact(() => {
-      fragment.delete(0, fragment.length)
-      fragment.insert(0, source.getXmlFragment(YDOC_FIELD).toArray().map((node) => node.clone()))
-    })
-    return Y.encodeStateAsUpdate(ydoc)
-  } finally {
-    ydoc.destroy()
-    source.destroy()
-  }
-}
-
-const text = (value) => ({ type: 'text', text: value })
-const section = (sectionId, title, ...paragraphs) => ({
-  type: 'reportSection',
-  attrs: { sectionId, templateKey: null },
-  content: [
-    { type: 'sectionTitle', content: [text(title)] },
-    ...paragraphs.map((value) => ({ type: 'paragraph', content: [text(value)] })),
-  ],
-})
-const doc = (...content) => ({ type: 'doc', content })
+import { doc, editedState, section, storedState as readStoredState } from './support/live-doc-states.js'
 
 // One database per file: db.js creates its pool when first imported.
 test('live document service', async (t) => {
@@ -53,8 +19,7 @@ test('live document service', async (t) => {
       const document = await service.getOrCreateTaskReportDocument(users.owner, assignmentId, taskId)
       return { users, assignmentId, taskId, document }
     }
-    const storedState = async (documentId) =>
-      new Uint8Array((await db.pool.query('SELECT ydoc FROM document_state WHERE document_id=$1', [documentId])).rows[0].ydoc)
+    const storedState = (documentId) => readStoredState(db.pool, documentId)
     const nextState = async (documentId, json) => editedState(await storedState(documentId), json)
     const storedText = async (documentId) =>
       (await db.pool.query('SELECT content_text FROM document_state WHERE document_id=$1', [documentId])).rows[0].content_text
@@ -327,47 +292,6 @@ test('live document service', async (t) => {
       await db.pool.query("UPDATE document_state SET updated_at=NOW()-interval '45 minutes' WHERE document_id=$1", [document.id])
       assert.equal(await service.maybePeriodicSnapshot(document.id), false)
       assert.equal(await periodicCount(), 1)
-    })
-
-    await t.test('storeDocumentState of a 2 MB, 40-section document takes under 1000 ms', async (st) => {
-      const { users, document } = await setup()
-      const sentence = 'The evidence reviewed supports the finding in this paragraph of the report. '
-      const paragraphText = sentence.repeat(14) // about 1 KB
-      // Fresh section ids each time, so every store inserts 40 sections and retires 40.
-      const bigDocument = (attempt) =>
-        doc(
-          ...Array.from({ length: 40 }, (_, index) =>
-            section(
-              globalThis.crypto.randomUUID(),
-              `Section ${index + 1}`,
-              `Attempt ${attempt}`,
-              ...Array.from({ length: 52 }, () => paragraphText),
-            ),
-          ),
-        )
-      assert.ok(JSON.stringify(bigDocument(0)).length > 2_000_000, 'fixture is at least 2 MB')
-      // Warm up module-level work (schema, DOM) on a small document first.
-      await service.storeDocumentState(document.id, await nextState(document.id, doc(section(null, 'Warm', 'up'))), [users.owner.id])
-      // Best of three: the budget is the cost of the work, not of other test processes sharing the machine.
-      const timings = []
-      let state
-      for (let attempt = 1; attempt <= 3; attempt += 1) {
-        state = await nextState(document.id, bigDocument(attempt))
-        const started = performance.now()
-        await service.storeDocumentState(document.id, state, [users.owner.id])
-        timings.push(Math.round(performance.now() - started))
-      }
-      st.diagnostic(`storeDocumentState: ${timings.join(', ')} ms`)
-      assert.ok(Math.min(...timings) < 1000, `took ${timings.join(', ')} ms`)
-      const stored = await db.pool.query('SELECT content_text FROM document_state WHERE document_id=$1', [document.id])
-      assert.match(stored.rows[0].content_text, /Attempt 3/)
-      // Merging keeps deleted content collected: the stored state does not grow with each store.
-      assert.ok((await storedState(document.id)).length < state.length * 1.1, 'stored state stays compact')
-      const count = await db.pool.query(
-        'SELECT count(*)::int n FROM document_sections WHERE document_id=$1 AND removed_at IS NULL',
-        [document.id],
-      )
-      assert.equal(count.rows[0].n, 40)
     })
   } finally {
     await appPool?.end().catch(() => {})

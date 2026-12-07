@@ -159,6 +159,25 @@ test('jsonToHtml drops javascript: links and handler attributes even when they a
   assert.ok(!/javascript:/i.test(html), html)
 })
 
+test('links keep only http, https, mailto, relative and anchor targets', () => {
+  const hrefs = ['https://a.example/x', 'http://b.example/', 'mailto:c@example.org', '/tasks/1', '#part', 'ftp://d.example/', 'tel:123', 'data:text/html,x', '//evil.example/', ' java\tscript:alert(1)']
+  const json = htmlToJson(`<p>${hrefs.map((href, i) => `<a href="${href}">l${i}</a> `).join('')}</p>`)
+  const kept = (JSON.stringify(json).match(/"href":"[^"]*"/g) ?? []).map((match) => JSON.parse(`{${match}}`).href)
+  assert.deepEqual(kept, ['https://a.example/x', 'http://b.example/', 'mailto:c@example.org', '/tasks/1', '#part'])
+  const hostile = structuredClone(fixture)
+  hostile.content[0].content[1].content[1].marks[0].attrs.href = 'ftp://d.example/'
+  assert.ok(!jsonToHtml(hostile).includes('ftp:'))
+})
+
+test('UniqueID assigns ids for local changes only, never for remote Yjs updates', () => {
+  const uniqueId = reportExtensions({ collaboration: true }).find((extension) => extension.name === 'uniqueID')
+  const filter = uniqueId.options.filterTransaction
+  assert.equal(typeof filter, 'function')
+  const transaction = (meta) => ({ getMeta: (key) => meta[typeof key === 'string' ? key : key.key] })
+  assert.equal(filter(transaction({})), true)
+  assert.equal(filter(transaction({ 'y-sync$': { isChangeOrigin: true } })), false)
+})
+
 test('a base64 data: image is dropped by htmlToJson', () => {
   const json = htmlToJson('<p>Before</p><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="><p>After</p>')
   const serialised = JSON.stringify(json)

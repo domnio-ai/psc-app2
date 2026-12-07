@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { WEB_ORIGIN } from "./e2e/support/ports";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -10,7 +11,10 @@ export default defineConfig({
   expect: { timeout: 30_000 },
   reporter: "list",
   use: {
-    baseURL: "http://127.0.0.1:5273",
-    trace: "retain-on-failure",
+    baseURL: WEB_ORIGIN,
+    // No traces: they record request headers and localStorage, i.e. session tokens. A failure
+    // screenshot and the stack logs under test-results/stack-logs (redacted) are kept instead.
+    trace: "off",
+    screenshot: "only-on-failure",
   },
 });

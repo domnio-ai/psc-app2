@@ -22,6 +22,23 @@ export const isAllowedImageSrc = (src) => {
   }
 }
 
+/**
+ * Links may be http, https or mailto, or relative paths and in-page anchors (the same rule as the
+ * Lexical editor's safeLinkHref). Any other scheme (javascript:, data:, ftp:, …) and
+ * protocol-relative URLs are refused, so they are dropped when parsed and never rendered.
+ */
+export const isAllowedLinkUri = (uri) => {
+  // Browsers ignore whitespace and control characters inside a scheme, so remove them before checking.
+  const url = String(uri ?? '').replace(/[\s\p{Cc}\p{Cf}]/gu, '')
+  if (!url || url.startsWith('//') || url.startsWith('\\\\')) return false
+  if (/^(?:https?:\/\/|mailto:)/i.test(url)) return true
+  return !/^[a-z][a-z0-9+.-]*:/i.test(url)
+}
+
+// The y-sync plugin key (y-tiptap's ySyncPluginKey) as stored in transaction meta; written out so
+// this folder needs no collaboration package on the server. Equals isChangeOrigin(tr).
+const isRemoteYjsChange = (transaction) => Boolean(transaction.getMeta('y-sync$'))
+
 export const ReportImage = Image.extend({
   addAttributes() {
     const attributes = this.parent?.() ?? {}
@@ -54,6 +71,7 @@ export const reportExtensions = ({ collaboration = false } = {}) => [
     ...(collaboration ? { undoRedo: false } : {}),
     link: {
       protocols: ['http', 'https', 'mailto'],
+      isAllowedUri: (url) => isAllowedLinkUri(url),
       openOnClick: false,
       // Matches the rel the HTML sanitiser writes, so rendered links parse back unchanged.
       HTMLAttributes: { rel: 'noopener noreferrer' },
@@ -62,7 +80,9 @@ export const reportExtensions = ({ collaboration = false } = {}) => [
   TableKit,
   ReportImage,
   TextAlign.configure({ types: ['heading', 'paragraph'] }),
-  UniqueID.configure({ types: ['reportSection'], attributeName: 'sectionId' }),
+  // Ids are assigned for local changes only: a remote Yjs update already carries the sender's ids,
+  // and re-assigning them here would make every client fight over them.
+  UniqueID.configure({ types: ['reportSection'], attributeName: 'sectionId', filterTransaction: (tr) => !isRemoteYjsChange(tr) }),
   ReportSection,
   SectionTitle,
   CommentAnchor,

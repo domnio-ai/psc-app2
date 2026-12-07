@@ -8,8 +8,9 @@
 
 ## 1. Why
 
-App2 works, but two files hold most of it: `src/App.tsx` (16,586 lines, 93 imports, ~30
-top-level components) and `backend/src/app.js` (9,142 lines, 270 route handlers). The look is
+App2 works, but two files hold most of it: `src/App.tsx` (16,586 lines, 93 imports; almost
+all of it is one `App()` function, lines 794–16,586, with 297 `useState` hooks and about 200
+inner handlers) and `backend/src/app.js` (9,142 lines, 270 route handlers). The look is
 spread over 97 loose CSS files in `src/` plus about 40 in `src/styles` and `src/modules`, with
 1,902 `data-theme` override selectors in 27 files. Every change risks breaking another screen,
 reviews are hard, and contrast bugs leak between themes. Examples are the black-on-black active
@@ -208,8 +209,21 @@ src/
 ```
 
 - Loose top-level components (`ReportsModule.tsx`, `CalendarView.tsx`, `FelixAdmin.tsx`, …) move
-  into their modules. Components inside `App.tsx` move out one area per commit, verbatim, with
-  an import added back to the shell.
+  into their modules.
+- **`App.tsx` is one component, not many** *(correction after approval, 7 Dec)*. Its state and
+  handlers share one closure and the page switch is `active === "<page>"` over 20 page names.
+  For each area:
+  - the area's `useState` hooks, effects and handlers move verbatim into a hook
+    `src/modules/<area>/use<Area>Area.ts`, which takes the shared core (session, user,
+    `active`/`setActive`, notify helpers) and returns everything the rest of `App` uses;
+  - `App` destructures that return value under the same names, so the remaining code and the
+    text-matching tests see the same identifiers;
+  - the area's JSX branch moves verbatim into `src/modules/<area>/<Area>Page.tsx`, whose first
+    line destructures the same names from its props.
+
+  Cross-area dependencies are passed explicitly as hook parameters. An area whose state is read
+  by many others (for example notifications or the session) moves into `src/app/` as core state
+  first.
 - This restructure does **not** introduce React Router. The page switch keeps working exactly as
   today; it just lives in `src/app/`.
 - Done when `src/App.tsx` is gone (replaced by `src/app/App.tsx` under 600 lines) and nothing
@@ -256,6 +270,12 @@ during the migration, so nothing breaks while areas move. The aliases are remove
 `gold-grey`, `sage-ivory`, `light`, `dark`, `navy-blue`, `low-contrast-navy` and `psc-slate`.
 The ninth mode, "System", resolves to Light or Dark at runtime. Each file contains only token assignments under
 `html[data-theme="<slug>"]`. Values come from the colours each theme's overrides use today.
+
+**One layout for all themes** *(user's decision, 7 Dec)*. Executive Gold's stylesheets carry
+layout rules as well as colours (for example the notifications status strip becomes a
+four-column grid), scoped to `html[data-theme="executive-gold"]`. Unscoping them gives every
+theme today's Executive Gold layout, and themes then differ only in colour. Users of the other
+seven themes will see layout changes on some screens. This is intended.
 
 **Migration, one area at a time.** For each area, replace raw colours with tokens and delete the
 area's `data-theme` overrides. When an override expresses a theme-specific need that tokens
@@ -364,7 +384,7 @@ Playwright smoke green.
 | 4 | Back-end split: helpers, then one area per PR | 2 | none |
 | 5 | Front-end split: `src/app`, `src/shared`, then one module per PR | 2, 3 | none |
 | 6 | CSS colocation and `styles/index.css` (identical build CSS) | 2, 5 | none |
-| 7 | Tokens and themes: ratchet and contrast guards, report editor ribbon first, then each area as its own PR | 6 | contrast fixes and accepted small shade drift |
+| 7 | Tokens and themes: ratchet and contrast guards, report editor ribbon first, then each area as its own PR | 6 | contrast fixes, accepted small shade drift, Executive Gold layout in every theme |
 | 8 | Workspaces and `@psc-app2/shared` | 4 | none |
 | 9 | Optional: DTCG 2025.10 JSON and Style Dictionary | 7 | none |
 

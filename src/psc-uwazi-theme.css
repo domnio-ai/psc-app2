@@ -1,0 +1,524 @@
+/* APP2 PSC Uwazi — canonical theme owner.
+   Gives app2 the look of the UWAZI system (src/PSC.Uwazi/wwwroot/css/theme.css,
+   uwazi.css, uw-desk.css): sand sidebar, warm page, navy table heads, dark green
+   header bands with the PSC stripe, Georgia titles, 8px-corner buttons and
+   meaningful status tones.
+
+   Tokens first. Component rules below only reach what the tokens cannot, and
+   they use the tokens rather than raw colours. Every rule is scoped to
+   html[data-theme="psc-uwazi"], so no other theme changes.
+
+   Contrast (WCAG AA, 4.5:1 for body text), measured:
+     text #13201a on page #fbfaf6 ........ 15.9   on sand #f1ebdf ...... 13.9
+     secondary #3e4f47 on page ............ 8.3   on sand .............. 7.3
+     muted #5a6a62 on page ................ 5.5   on sand .............. 4.8
+     link #173b66 on white ............... 11.0
+     black #1c2421 on gold #e68c00 ........ 6.1   (primary button, active nav)
+     white on navy #0a2342 ............... 15.6   (table heads)
+     white on band #1c2421..#1b4733 ...... >=10.2; gold overline on band 6.1
+     alert #8c1d18 on #fbe9e7 .............. 8.0
+     warn  #7a4a00 on #fdf1db .............. 6.6
+     ok    #0f4d30 on #e6f2ec .............. 9.0
+     info  #173b66 on #e8eef6 ............. 9.6
+     gold text #8a5600 on white ............ 6.2   (accent used as text) */
+
+html[data-theme="psc-uwazi"]{
+  color-scheme:light;
+  font-size:15px;
+
+  /* PSC brand (PSC Branding Guidelines, as UWAZI uses them) */
+  --psc-gold:#e68c00;
+  --psc-gold-hover:#c77800;
+  --psc-gold-pressed:#a86200;
+  --psc-gold-text:#8a5600;
+  --psc-gold-soft:#fdf1db;
+  --psc-black:#1c2421;
+  --psc-green:#176a43;
+  --psc-green-dark:#125437;
+  --psc-red:#bb4242;
+  --psc-forest:#1b4733;
+  --psc-sand:#f1ebdf;
+  --psc-page:#fbfaf6;
+  --psc-sunken:#f4f3ee;
+  --psc-readonly:#eeece5;
+  --psc-brand-soft:#fbf7e8;
+  --psc-navy-head:#0a2342;
+
+  /* UWAZI status tones: solid / soft background / ink on the soft background */
+  --uw-alert:#b3261e;  --uw-alert-soft:#fbe9e7; --uw-alert-ink:#8c1d18;
+  --uw-warn:#e68c00;   --uw-warn-soft:#fdf1db;  --uw-warn-ink:#7a4a00;
+  --uw-ok:#176a43;     --uw-ok-soft:#e6f2ec;    --uw-ok-ink:#0f4d30;
+  --uw-info:#173b66;   --uw-info-soft:#e8eef6;  --uw-info-ink:#173b66;
+
+  /* Shape and type */
+  --uw-font-body:Arial,"Helvetica Neue",Helvetica,sans-serif;
+  --uw-font-heading:Georgia,"Times New Roman",serif;
+  --uw-btn-radius:8px;
+  --uw-btn-w:104px;
+  --uw-band:
+    radial-gradient(90% 160% at 100% 0%,rgba(230,140,0,.28) 0,rgba(230,140,0,0) 55%),
+    linear-gradient(135deg,#1c2421 0%,#1d3b2d 55%,#1b4733 100%);
+  --uw-band-text:#ffffff;
+  --uw-band-muted:rgba(255,255,255,.82);
+  --uw-stripe:linear-gradient(90deg,var(--psc-green) 0 33.34%,var(--psc-red) 33.34% 66.67%,#000 66.67%);
+
+  /* App2 semantic tokens */
+  --app-background:var(--psc-page);
+  --surface-page:var(--psc-page);
+  --surface-primary:#ffffff;
+  --surface-secondary:var(--psc-sunken);
+  --surface-elevated:var(--psc-readonly);
+  --text-primary:#13201a;
+  --text-secondary:#3e4f47;
+  --text-muted:#5a6a62;
+  --border-default:#e7e4da;
+  --border-strong:#b5afa0;
+  --sidebar-background:var(--psc-sand);
+  --header-background:#ffffff;
+  --input-background:#ffffff;
+  --input-border:#b5afa0;
+  --accent-primary:var(--psc-gold-text);
+  --button-primary-bg:var(--psc-gold);
+  --button-primary-text:var(--psc-black);
+  --focus-ring:var(--psc-gold);
+  --success:var(--uw-ok);
+  --warning:#8a5600;
+  --danger:var(--uw-alert);
+  --info:var(--uw-info);
+  --link:var(--uw-info);
+  --yellow:#8a5600;
+  --orange:#8a5600;
+  --green:var(--psc-green);
+  --blue:var(--uw-info);
+  --red:var(--uw-alert);
+  --primary:var(--psc-gold);
+  --primary-hover:var(--psc-gold-hover);
+  --secondary:#3e4f47;
+  --bg:var(--psc-page);
+  --bg-2:#ffffff;
+  --panel:#ffffff;
+  --panel-2:var(--psc-sunken);
+  --line:#e7e4da;
+  --muted:#5a6a62;
+  --text:#13201a;
+  --input-bg:#ffffff;
+  --app2-font-family:var(--uw-font-body);
+  --app2-heading-blue:var(--uw-info);
+  --app2-heading-gold:var(--psc-gold-text);
+  --app2-heading-green:var(--psc-green);
+  --app2-copy:#3e4f47;
+  --app2-copy-muted:#5a6a62;
+  --app2-gold:var(--psc-gold-text);
+  --app2-blue:var(--uw-info);
+  --app2-green:var(--psc-green);
+  --app2-amber:#8a5600;
+  --app2-red:var(--uw-alert);
+  --app2-radius-button:var(--uw-btn-radius);
+  --app2-radius-control:var(--uw-btn-radius);
+  --app2-radius-card:16px;
+  --app2-radius-panel:16px;
+  --app2-focus-ring:3px solid var(--psc-gold);
+  --app2-shadow-card:0 1px 2px rgba(19,32,26,.06);
+  --repository-surface:#ffffff;
+  --repository-row:#ffffff;
+  --repository-row-hover:var(--psc-brand-soft);
+  --repository-head:var(--psc-navy-head);
+  --repository-text:#13201a;
+  --repository-muted:#3e4f47;
+  --repository-border:#e7e4da;
+  --repository-track:#eeece5;
+  --border:var(--border-default);
+  --surface-raised:var(--surface-elevated);
+  --accent:var(--accent-primary);
+  --surface:var(--surface-primary);
+  --surface-strong:var(--surface-secondary);
+  --surface-muted:var(--surface-secondary);
+  --surface-2:var(--surface-secondary);
+  --border-subtle:var(--border-default);
+  --muted-text:var(--text-secondary);
+  --sidebar-control-bg:transparent;
+  --sidebar-control-border:transparent;
+  --sidebar-text:var(--psc-black);
+  --sidebar-muted:#3e4f47;
+  --sidebar-hover-bg:#f7e3c2;
+  --sidebar-active-bg:var(--psc-gold);
+  --sidebar-active-text:var(--psc-black);
+  --table-head-background:var(--psc-navy-head);
+  --table-head-text:#ffffff;
+  --table-stripe:#faf8f2;
+  --interaction-hover-bg:var(--psc-brand-soft);
+  --interaction-hover-border:var(--psc-gold);
+  --interaction-hover-text:var(--psc-black);
+  --interaction-active-bg:var(--psc-gold-soft);
+  --interaction-focus:var(--psc-gold);
+  /* Report editor (report-editor-standard.css reads these) */
+  --app2-report-navy:var(--psc-black);
+  --app2-report-navy-soft:var(--psc-forest);
+  --app2-report-gold:var(--psc-gold);
+  --app2-report-gold-soft:var(--psc-gold-soft);
+}
+
+/* ---------- Page and type ---------- */
+html[data-theme="psc-uwazi"],
+html[data-theme="psc-uwazi"] body,
+html[data-theme="psc-uwazi"] #root,
+html[data-theme="psc-uwazi"] .dashboard-shell,
+html[data-theme="psc-uwazi"] .app-shell,
+html[data-theme="psc-uwazi"] .dashboard-shell>main,
+html[data-theme="psc-uwazi"] .dashboard-content{
+  background:var(--app-background)!important;
+  background-image:none!important;
+  color:var(--text-primary)!important;
+}
+html[data-theme="psc-uwazi"] body{font-family:var(--uw-font-body)}
+html[data-theme="psc-uwazi"] :is(h1,h2,h3,h4,h5,h6,legend){color:var(--text-primary)}
+html[data-theme="psc-uwazi"] :is(.muted,.meta,.secondary,small){color:var(--text-secondary)}
+html[data-theme="psc-uwazi"] a:not([class]){color:var(--link)}
+html[data-theme="psc-uwazi"] a:not([class]):hover{color:var(--psc-green)}
+html[data-theme="psc-uwazi"] :focus-visible{outline:3px solid var(--focus-ring)!important;outline-offset:2px}
+
+/* ---------- Sidebar: sand, black text, gold active item ---------- */
+html[data-theme="psc-uwazi"] .sidebar:not(#uw){
+  background:var(--sidebar-background)!important;
+  background-image:none!important;
+  border-color:var(--border-default)!important;
+  color:var(--sidebar-text)!important;
+  box-shadow:none!important;
+}
+html[data-theme="psc-uwazi"] .sidebar:not(#uw),
+html[data-theme="psc-uwazi"] .sidebar:not(#uw) *{scrollbar-color:var(--border-strong) var(--sidebar-background)}
+html[data-theme="psc-uwazi"] .sidebar:not(#uw) :is(.brand strong,.brand span){color:var(--sidebar-text)!important}
+html[data-theme="psc-uwazi"] .sidebar:not(#uw) .brand strong{font-family:var(--uw-font-heading)!important;letter-spacing:.04em}
+html[data-theme="psc-uwazi"] .sidebar:not(#uw) :is(.brand small,.nav-section-title,.sidebar-footer small){color:var(--sidebar-muted)!important}
+html[data-theme="psc-uwazi"] .sidebar:not(#uw) .nav-section-title{font-weight:700!important;letter-spacing:.1em!important;text-transform:uppercase}
+html[data-theme="psc-uwazi"] .sidebar:not(#uw) :is(nav button,.quick-access button){
+  background:var(--sidebar-control-bg)!important;
+  background-image:none!important;
+  border-color:var(--sidebar-control-border)!important;
+  border-radius:10px!important;
+  color:var(--sidebar-text)!important;
+  box-shadow:none!important;
+  opacity:1!important;
+}
+html[data-theme="psc-uwazi"] .sidebar:not(#uw) :is(nav button,.quick-access button) :is(span,small,strong,svg){color:inherit!important}
+html[data-theme="psc-uwazi"] .sidebar:not(#uw) :is(nav button,.quick-access button):hover{
+  background:var(--sidebar-hover-bg)!important;
+  color:var(--sidebar-text)!important;
+}
+html[data-theme="psc-uwazi"] .sidebar:not(#uw) :is(nav button,.quick-access button):is(.active,[aria-current="page"],[aria-current="true"]){
+  background:var(--sidebar-active-bg)!important;
+  color:var(--sidebar-active-text)!important;
+  font-weight:600!important;
+  box-shadow:0 6px 14px -8px rgba(230,140,0,.9)!important;
+}
+/* Count badges: black on gold (6.1:1); on the gold active item, gold on black (6.1:1) */
+html[data-theme="psc-uwazi"] .sidebar:not(#uw) :is(nav button,.quick-access button) b{
+  background:var(--psc-gold)!important;
+  color:var(--psc-black)!important;
+}
+html[data-theme="psc-uwazi"] .sidebar:not(#uw) :is(nav button,.quick-access button):is(.active,[aria-current="page"],[aria-current="true"]) b{
+  background:var(--psc-black)!important;
+  color:var(--psc-gold)!important;
+}
+/* Avatar initials: UWAZI .uw-avatar, gold on PSC black (6.1:1) */
+html[data-theme="psc-uwazi"] .managed-user>b{
+  background:var(--psc-black)!important;
+  color:var(--psc-gold)!important;
+}
+
+/* ---------- Top bar: white, Georgia title ---------- */
+html[data-theme="psc-uwazi"] .topbar:not(#uw){
+  background:var(--header-background)!important;
+  background-image:none!important;
+  border-color:var(--border-default)!important;
+  color:var(--text-primary)!important;
+  box-shadow:none!important;
+}
+html[data-theme="psc-uwazi"] .topbar:not(#uw) .title h1{
+  font-family:var(--uw-font-heading)!important;
+  font-weight:600!important;
+  color:var(--psc-black)!important;
+}
+html[data-theme="psc-uwazi"] .topbar:not(#uw) .user strong{color:var(--text-primary)!important}
+html[data-theme="psc-uwazi"] .topbar:not(#uw) :is(.title p,.user small,.live-time,.live-time span,.live-time small){color:var(--text-secondary)!important}
+html[data-theme="psc-uwazi"] :is(.header-search,.topbar .user):not(#uw){
+  background:var(--app-background)!important;
+  border-color:var(--border-default)!important;
+  color:var(--text-primary)!important;
+}
+
+/* ---------- Surfaces ---------- */
+html[data-theme="psc-uwazi"] :is(
+  .panel,.card,.stat-card,.command-card,.settings-panel,.settings-card,.management-area,
+  .assignment-card,.research-card,.document-card,.repository-card,.report-card,
+  .workspace-card,.calendar-panel,.notification-card,.notice-card,
+  .document-management-view .repository-table,.review-queue,.deletion-approval-queue,
+  .modal-card,.dialog-card,.drawer,.account-menu,.app-context-menu,.login-card
+){
+  background:var(--surface-primary)!important;
+  background-image:none!important;
+  border-color:var(--border-default)!important;
+  color:var(--text-primary)!important;
+}
+
+/* ---------- Forms: white fields, gold focus, sunken read-only ---------- */
+html[data-theme="psc-uwazi"] :is(input,textarea,select){
+  background:var(--input-background)!important;
+  border-color:var(--input-border)!important;
+  color:var(--text-primary)!important;
+  font-family:var(--uw-font-body);
+}
+html[data-theme="psc-uwazi"] :is(input,textarea,select):focus{
+  border-color:var(--psc-gold)!important;
+  box-shadow:0 0 0 .25rem rgba(230,140,0,.45)!important;
+}
+html[data-theme="psc-uwazi"] :is(input,textarea):is([readonly],:disabled),
+html[data-theme="psc-uwazi"] select:disabled{
+  background:var(--psc-readonly)!important;
+  border-color:#c8c2b4!important;
+  color:var(--text-secondary)!important;
+  opacity:1;
+}
+html[data-theme="psc-uwazi"] :is(input,textarea)::placeholder{color:var(--text-muted)!important;opacity:1}
+html[data-theme="psc-uwazi"] :is(input[type="checkbox"],input[type="radio"]){accent-color:var(--psc-green)}
+
+/* ---------- Tables: navy heads, white text ---------- */
+html[data-theme="psc-uwazi"] :is(table,.data-table,.report-table){background:var(--surface-primary);color:var(--text-primary)}
+html[data-theme="psc-uwazi"] :is(thead th,.table-head):not(#uw),
+html[data-theme="psc-uwazi"] :is(.document-table-head,.user-table-head,.audit-list-head):not(#uw){
+  background:var(--table-head-background)!important;
+  color:var(--table-head-text)!important;
+  border-color:var(--table-head-background)!important;
+  letter-spacing:.02em;
+}
+html[data-theme="psc-uwazi"] :is(thead th,.table-head,.document-table-head,.user-table-head,.audit-list-head):not(#uw) :is(span,small,strong,b,button,a){
+  background:transparent!important;
+  background-image:none!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+  color:var(--table-head-text)!important;
+  -webkit-text-fill-color:var(--table-head-text)!important;
+}
+html[data-theme="psc-uwazi"] td{border-color:var(--border-default)}
+html[data-theme="psc-uwazi"] tbody tr:nth-child(even)>td{background-color:var(--table-stripe)}
+html[data-theme="psc-uwazi"] .repository-table>article{
+  background:var(--repository-row)!important;
+  background-image:none!important;
+  filter:none!important;
+  color:var(--repository-text)!important;
+}
+
+/* ---------- Buttons: Arial 600, 8px corners, standard minimum width ---------- */
+html[data-theme="psc-uwazi"] :is(button,[role="button"],a.app-action,a.button):not(#uw):not(#app2-button-legacy-override){
+  font-family:var(--uw-font-body)!important;
+  font-weight:600!important;
+}
+html[data-theme="psc-uwazi"] :is(button,[role="button"],a.app-action,a.button):not(#uw):not(#app2-button-legacy-override) :is(strong,b){
+  font-weight:600!important;
+}
+html[data-theme="psc-uwazi"] :is(
+  .primary,.secondary,.ghost,.danger,.app-action,.app-action-primary,.app-action-secondary,
+  .save-button,.create-button,.sign-in,.modal-actions button,.dialog-actions button
+):is(button,a):not(#uw):not(#app2-button-legacy-override){
+  border-radius:var(--uw-btn-radius)!important;
+  min-width:var(--uw-btn-w);
+}
+html[data-theme="psc-uwazi"] button:not(#uw):not(#app2-button-legacy-override):is(
+  .primary,.app-action-primary,.sign-in,.create-button,.save-button,[class*="create-"],[class*="save-"]
+):not(:disabled){
+  background:var(--button-primary-bg)!important;
+  border-color:var(--button-primary-bg)!important;
+  color:var(--button-primary-text)!important;
+}
+html[data-theme="psc-uwazi"] button:not(#uw):not(#app2-button-legacy-override):is(
+  .primary,.app-action-primary,.sign-in,.create-button,.save-button,[class*="create-"],[class*="save-"]
+):hover:not(:disabled){
+  background:var(--psc-gold-hover)!important;
+  border-color:var(--psc-gold-hover)!important;
+  color:var(--button-primary-text)!important;
+}
+html[data-theme="psc-uwazi"] button:not(#uw):not(#app2-button-legacy-override):is(
+  .primary,.app-action-primary,.sign-in,.create-button,.save-button,[class*="create-"],[class*="save-"]
+):active:not(:disabled){
+  background:var(--psc-gold-pressed)!important;
+  border-color:var(--psc-gold-pressed)!important;
+}
+
+/* Controls whose shared rules paint var(--yellow) behind dark text. --yellow stays dark
+   (#8a5600) because far more rules use it as a text colour; these get PSC gold behind
+   PSC black instead (6.1:1). */
+html[data-theme="psc-uwazi"] :is(
+  .messages-new,.messages-composer button,.messages-modal footer button,.messages-conversation-meta b,
+  .messages-send-button,.messages-group-manage button,.messages-group-add-button,.floating-chat-composer button,
+  .user-open-calendar,.user-administration-heading-actions button,.user-governance-card button,
+  .user-security-actions button,.user-reporting-gap-list button,.live-notification-list>button>b,
+  .notification-compose-button,.internal-email-composer>footer button.primary,.message-popup-footer button,
+  .felix-review-link.ready:hover,.notice-composer button,.settings-save,
+  .audit-export,.report-export,.ai-chat-input button,.felix-finding button,.proposal-actions button
+):not(#uw):not(:disabled){
+  border-color:var(--psc-gold)!important;
+  background:var(--psc-gold)!important;
+  color:var(--psc-black)!important;
+  -webkit-text-fill-color:var(--psc-black)!important;
+}
+
+/* Account state pills: UWAZI ok / alert tones */
+html[data-theme="psc-uwazi"] .account-active{background:var(--uw-ok-soft)!important;color:var(--uw-ok-ink)!important}
+html[data-theme="psc-uwazi"] .account-disabled{background:var(--uw-alert-soft)!important;color:var(--uw-alert-ink)!important}
+
+/* ---------- Header bands: UWAZI .uw-work-head ---------- */
+html[data-theme="psc-uwazi"] :is(
+  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+):not(#uw){
+  position:relative;
+  overflow:hidden;
+  isolation:isolate;
+  border:0!important;
+  border-radius:18px!important;
+  background:var(--uw-band)!important;
+  color:var(--uw-band-text)!important;
+  box-shadow:0 18px 40px -26px rgba(19,32,26,.8)!important;
+  padding-bottom:calc(1rem + 4px)!important;
+}
+html[data-theme="psc-uwazi"] :is(
+  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+):not(#uw)::after{
+  content:"";
+  position:absolute;
+  left:0;right:0;bottom:0;
+  height:4px;
+  background:var(--uw-stripe);
+  pointer-events:none;
+}
+html[data-theme="psc-uwazi"] :is(
+  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+):not(#uw) :is(h1,h2,h3,strong){
+  color:var(--uw-band-text)!important;
+  -webkit-text-fill-color:var(--uw-band-text)!important;
+}
+html[data-theme="psc-uwazi"] :is(
+  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+):not(#uw) :is(h1,h2){font-family:var(--uw-font-heading)!important;font-weight:600!important}
+html[data-theme="psc-uwazi"] :is(
+  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+):not(#uw) :is(p,small,span:not([class*="badge"]):not([class*="pill"]):not([class*="chip"]),dt,dd,time){
+  color:var(--uw-band-muted)!important;
+  -webkit-text-fill-color:var(--uw-band-muted)!important;
+}
+html[data-theme="psc-uwazi"] :is(
+  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+):not(#uw) :is(.eyebrow,[class*="eyebrow"],[class*="kicker"],[class*="overline"]){
+  color:var(--psc-gold)!important;
+  -webkit-text-fill-color:var(--psc-gold)!important;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+/* Chips and stat boxes inside the band: translucent white, like .uw-stat */
+html[data-theme="psc-uwazi"] :is(
+  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+):not(#uw) :is([class*="scope"],[class*="stat"],[class*="badge"],[class*="pill"],[class*="chip"],[class*="meta"]>span){
+  background:rgba(255,255,255,.08)!important;
+  background-image:none!important;
+  border-color:rgba(255,255,255,.24)!important;
+  color:var(--uw-band-text)!important;
+  -webkit-text-fill-color:var(--uw-band-text)!important;
+  box-shadow:none!important;
+}
+html[data-theme="psc-uwazi"] :is(
+  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+):not(#uw) :is([class*="scope"],[class*="stat"],[class*="badge"],[class*="pill"],[class*="chip"],[class*="meta"]>span) *{
+  color:inherit!important;
+  -webkit-text-fill-color:inherit!important;
+}
+
+/* Alert and warning chips in the band: .uw-stat--alert / --warn colours (>=9:1 on the band) */
+html[data-theme="psc-uwazi"] :is(
+  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+):not(#uw) :is([class*="danger"],[class*="overdue"]):is([class*="badge"],[class*="pill"],[class*="chip"]){
+  border-color:#ff8a80!important;
+  color:#ffb4ab!important;
+  -webkit-text-fill-color:#ffb4ab!important;
+}
+html[data-theme="psc-uwazi"] :is(
+  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+):not(#uw) :is([class*="warning"],[class*="due-soon"]):is([class*="badge"],[class*="pill"],[class*="chip"]){
+  border-color:var(--psc-gold)!important;
+  color:#ffc766!important;
+  -webkit-text-fill-color:#ffc766!important;
+}
+
+/* Buttons inside the band: gold primary, outlined white secondary (uw-work-head__actions) */
+html[data-theme="psc-uwazi"] :is(
+  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+):not(#uw) button:not(#app2-button-legacy-override):not(:disabled){
+  background:rgba(255,255,255,.06)!important;
+  border:1px solid rgba(255,255,255,.45)!important;
+  color:var(--uw-band-text)!important;
+  -webkit-text-fill-color:var(--uw-band-text)!important;
+}
+html[data-theme="psc-uwazi"] :is(
+  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+):not(#uw) button:not(#app2-button-legacy-override):not(:disabled) *{color:inherit!important;-webkit-text-fill-color:inherit!important}
+html[data-theme="psc-uwazi"] :is(
+  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+):not(#uw) button:not(#app2-button-legacy-override):not(:disabled):hover{
+  background:#ffffff!important;
+  border-color:#ffffff!important;
+  color:var(--psc-black)!important;
+  -webkit-text-fill-color:var(--psc-black)!important;
+}
+html[data-theme="psc-uwazi"] :is(
+  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+):not(#uw) button:not(#app2-button-legacy-override):is(.primary,.app-action-primary,[class*="create-"],[class*="save-"]):not(:disabled){
+  background:var(--psc-gold)!important;
+  border-color:var(--psc-gold)!important;
+  color:var(--psc-black)!important;
+  -webkit-text-fill-color:var(--psc-black)!important;
+}
+
+/* ---------- Report editor: PSC black/forest command row, gold active tab ---------- */
+html[data-theme="psc-uwazi"] .app2-report-builder{
+  --app2-report-navy:var(--psc-black);
+  --app2-report-navy-soft:var(--psc-forest);
+  --app2-report-gold:var(--psc-gold);
+  --app2-report-gold-strong:var(--psc-gold);
+  --app2-report-gold-soft:var(--psc-gold-soft);
+  --app2-report-ink:var(--text-primary);
+  --app2-report-border:var(--border-default);
+  --app2-report-surface-soft:var(--psc-page);
+}
+/* Black on gold, 6.1:1 (white on PSC gold would be only 2.6:1) */
+html[data-theme="psc-uwazi"] .app2-report-builder .report-command-row .ribbon-tabs button:is(.active,[aria-selected="true"]):not(#uw){
+  color:var(--psc-black)!important;
+  -webkit-text-fill-color:var(--psc-black)!important;
+}
+
+/* ---------- Status tones ---------- */
+html[data-theme="psc-uwazi"] :is(.status-pill,.badge,.pill,.chip):is(.danger,.overdue,.alert,.rejected,.returned,.critical){
+  background:var(--uw-alert-soft)!important;border-color:var(--uw-alert)!important;color:var(--uw-alert-ink)!important;
+}
+html[data-theme="psc-uwazi"] :is(.status-pill,.badge,.pill,.chip):is(.warning,.pending,.due-soon,.waiting,.important){
+  background:var(--uw-warn-soft)!important;border-color:var(--uw-warn)!important;color:var(--uw-warn-ink)!important;
+}
+html[data-theme="psc-uwazi"] :is(.status-pill,.badge,.pill,.chip):is(.success,.approved,.completed,.done,.final){
+  background:var(--uw-ok-soft)!important;border-color:var(--uw-ok)!important;color:var(--uw-ok-ink)!important;
+}
+html[data-theme="psc-uwazi"] :is(.status-pill,.badge,.pill,.chip):is(.info,.in-progress,.submitted,.review){
+  background:var(--uw-info-soft)!important;border-color:var(--uw-info)!important;color:var(--uw-info-ink)!important;
+}
+html[data-theme="psc-uwazi"] :is(.app-attention-notice,.assignment-review-returned-note,.task-report-access-notice.review,.task-report-access-notice.waiting){
+  background:var(--uw-warn-soft)!important;
+  border-color:var(--uw-warn)!important;
+  color:var(--uw-warn-ink)!important;
+  opacity:1!important;
+}
+html[data-theme="psc-uwazi"] :is(.app-attention-notice,.assignment-review-returned-note,.task-report-access-notice.review,.task-report-access-notice.waiting) :is(strong,b,h3,h4){
+  color:var(--uw-warn-ink)!important;
+}
+
+/* ---------- Notifications: readable rows ---------- */
+html[data-theme="psc-uwazi"] .actionable-notification-list>article{color:var(--text-primary)!important;opacity:1!important;filter:none!important}
+html[data-theme="psc-uwazi"] .actionable-notification-list .notification-summary strong{color:var(--text-primary)!important;opacity:1!important}
+html[data-theme="psc-uwazi"] .actionable-notification-list .notification-summary :is(small,time){color:var(--text-secondary)!important;opacity:1!important}
+html[data-theme="psc-uwazi"] .actionable-notification-list>article:hover{background-color:var(--interaction-hover-bg)!important;color:var(--text-primary)!important}
+

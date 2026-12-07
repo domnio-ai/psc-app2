@@ -10033,7 +10033,7 @@ export default function App() {
                       <h4>Colour theme</h4>
                       <div className="theme-options">
                         {(
-                          ["Dark", "Light", "System", "Gold Grey", "Navy Blue", "PSC Slate", "Low-Contrast Navy", "Executive Gold", "Sage Ivory"] as const
+                          ["Dark", "Light", "System", "Gold Grey", "Navy Blue", "PSC Slate", "Low-Contrast Navy", "Executive Gold", "Sage Ivory", "PSC Uwazi"] as const
                         ).map((theme) => (
                           <button
                             type="button"
@@ -10060,6 +10060,8 @@ export default function App() {
                                   ? "Warm light workspace with refined gold accents"
                                 : theme === "Sage Ivory"
                                   ? "Calm ivory workspace with comfortable sage accents"
+                                : theme === "PSC Uwazi"
+                                  ? "UWAZI look: sand sidebar, navy tables, PSC gold"
                                 : theme === "System"
                                   ? "Follow this device"
                                   : `${theme} dashboard`}

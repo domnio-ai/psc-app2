@@ -378,12 +378,29 @@ test('settings self-heal a missing system row and the client safely normalizes r
 test('PSC Slate is an additive persisted theme scoped away from existing themes',()=>{
   assert.match(app,/"PSC Slate"/)
   assert.match(themePreferences,/\| "PSC Slate"/)
-  assert.match(backend,/z\.enum\(\['Dark','Light','System','Gold Grey','Navy Blue','PSC Slate','Low-Contrast Navy','Executive Gold','Sage Ivory'\]\)/)
+  assert.match(backend,/z\.enum\(\['Dark','Light','System','Gold Grey','Navy Blue','PSC Slate','Low-Contrast Navy','Executive Gold','Sage Ivory','PSC Uwazi'\]\)/)
   assert.match(schema,/theme_mode IN\('Dark','Light','System','Gold Grey','Navy Blue','PSC Slate','Low-Contrast Navy','Executive Gold','Sage Ivory'\)/)
   assert.match(pscSlateTheme,/html\[data-theme="psc-slate"\]/)
   assert.doesNotMatch(pscSlateTheme,/html\[data-theme="(?:light|dark|navy-blue|gold-grey)"\]/)
   assert.match(pscSlateTheme,/--app-background:#F1F4F7/)
   assert.match(pscSlateTheme,/--sidebar-background:#B1C0CC/)
+})
+
+test('PSC Uwazi is an additive persisted theme scoped away from existing themes',()=>{
+  const uwaziTheme=fs.readFileSync(new URL('../../src/psc-uwazi-theme.css',import.meta.url),'utf8')
+  const uwaziMigration=fs.readFileSync(new URL('../migrations/20261207_01_psc_uwazi_theme.sql',import.meta.url),'utf8')
+  const migrationPlan=fs.readFileSync(new URL('../src/production-migration-plan.js',import.meta.url),'utf8')
+  assert.match(app,/"PSC Uwazi"/)
+  assert.match(app,/@import "\.\/psc-uwazi-theme\.css";/)
+  assert.match(themePreferences,/\| "PSC Uwazi"/)
+  assert.match(uwaziMigration,/DROP CONSTRAINT IF EXISTS user_preferences_theme_mode_check/)
+  assert.match(uwaziMigration,/theme_mode IN\('Dark','Light','System','Gold Grey','Navy Blue','PSC Slate','Low-Contrast Navy','Executive Gold','Sage Ivory','PSC Uwazi'\)/)
+  assert.match(migrationPlan,/'20261207_01_psc_uwazi_theme\.sql'/)
+  assert.match(uwaziTheme,/html\[data-theme="psc-uwazi"\]\{/)
+  assert.doesNotMatch(uwaziTheme,/html\[data-theme="(?!psc-uwazi")[^"]+"\]/)
+  assert.match(uwaziTheme,/--sidebar-background:var\(--psc-sand\)/)
+  assert.match(uwaziTheme,/--psc-sand:#f1ebdf/)
+  assert.match(uwaziTheme,/--table-head-background:var\(--psc-navy-head\)/)
 })
 
 test('Low-Contrast Navy is selectable, non-default, gradient-free and isolated',()=>{

@@ -120,3 +120,6 @@
 @import "./styles/executive-gold-dialogs.css";
 @import "./styles/executive-gold-records.css";
 @import "./styles/executive-gold-readers.css";
+
+/* PSC Uwazi loads last so its scoped rules win; it changes nothing outside html[data-theme="psc-uwazi"]. */
+@import "./psc-uwazi-theme.css";

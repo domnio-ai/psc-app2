@@ -7,7 +7,8 @@ export type ThemeMode =
   | "PSC Slate"
   | "Low-Contrast Navy"
   | "Executive Gold"
-  | "Sage Ivory";
+  | "Sage Ivory"
+  | "PSC Uwazi";
 
 export type AccentColor = "Gold" | "Blue" | "Green";
 
@@ -26,7 +27,7 @@ export const DEFAULT_DEVICE_THEME: DeviceThemePreferences = {
 
 const themes = new Set<ThemeMode>([
   "Dark", "Light", "System", "Gold Grey", "Navy Blue", "PSC Slate",
-  "Low-Contrast Navy", "Executive Gold", "Sage Ivory",
+  "Low-Contrast Navy", "Executive Gold", "Sage Ivory", "PSC Uwazi",
 ]);
 const accents = new Set<AccentColor>(["Gold", "Blue", "Green"]);
 

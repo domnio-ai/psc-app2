@@ -52,6 +52,7 @@ import {registerRichMessagingRoutes} from './messages/rich-messaging.js'
 import {registerLeaveManagementRoutes} from './users/leave-management.js'
 
 import {registerMeetingsRoutes} from './meetings/meetings-routes.js'
+import {ASSET_MAX_BYTES,ASSET_TYPES,registerLiveDocumentAssetAccess,registerLiveDocumentRoutes} from './live-documents/routes.js'
 
 const escapeHtml=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 
@@ -148,6 +149,8 @@ const limitResetPassword=createAuthRateLimitMiddlewareFor(authRateLimiter,'reset
 const limitChangePassword=createAuthRateLimitMiddlewareFor(authRateLimiter,'changePassword',req=>req.user.id)
 app.use(helmet())
 app.use(cors({origin(origin,callback){if(!origin||config.frontendOrigins.includes(origin))return callback(null,true);callback(new Error('This browser origin is not permitted to access APP2.'))},exposedHeaders:['Content-Disposition']}))
+// Live document images read with an asset token (<img> cannot send the bearer token); before the bearer gate below.
+registerLiveDocumentAssetAccess(app)
 // Authenticate every raw-upload route before any parser buffers the request body.
 installProtectedRawUploadHandling(app,{
   authenticate,
@@ -156,6 +159,8 @@ installProtectedRawUploadHandling(app,{
     '/api/meetings/:id/attachments':express.raw({type:'application/octet-stream',limit:`${Math.min(config.maxUploadMb,18)}mb`}),
   },
 })
+// Live document image uploads (png/jpeg/gif/webp, 25 MB), parsed only after authentication.
+app.use('/api/documents/:id/assets',authenticate,express.raw({type:ASSET_TYPES,limit:ASSET_MAX_BYTES}))
 const standardJsonBodyParser=express.json({limit:'1mb'})
 // Rich report HTML can include embedded images; keep the request budget aligned
 // with the bounded per-section schema instead of rejecting valid larger drafts.
@@ -1301,6 +1306,7 @@ registerResearchRequestRoutes(app,{validate})
 registerWorkPlanRoutes(app,{validate})
 registerReportImportRoutes(app)
 registerLeaveManagementRoutes(app,{authenticate,validate})
+registerLiveDocumentRoutes(app)
 app.get('/api/auth/login-directory',async(_req,res,next)=>{try{if(!config.exposeLoginDirectory)return res.json([]);res.set('Cache-Control','no-store');res.json((await query('SELECT name,email,role FROM users WHERE active=TRUE ORDER BY name,email')).rows)}catch(error){next(error)}})
 app.post('/api/auth/login',validate(loginSchema),limitLogin,async(req,res,next)=>{try{const result=await query(`SELECT u.id,u.name,u.email,u.password_hash,u.role,u.division,u.status,u.active,u.token_version,u.must_change_password,u.supervisor_id,
   supervisor.name supervisor_name,supervisor.role supervisor_role

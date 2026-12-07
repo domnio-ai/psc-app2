@@ -1,0 +1,360 @@
+// HTTP API for live report documents: open or create a task report, section owner and status,
+// template change, snapshots, image assets and the submit snapshot. Content itself is edited
+// through the collab server; template change and restore only record a snapshot here and return
+// what the editor applies as one Yjs transaction.
+import crypto from 'node:crypto'
+import { createReadStream } from 'node:fs'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import { pipeline } from 'node:stream/promises'
+import jwt from 'jsonwebtoken'
+import { z } from 'zod'
+import { authenticate } from '../auth.js'
+import { config } from '../config.js'
+import { query, transaction } from '../db.js'
+import { createSnapshot, documentAccess, getOrCreateTaskReportDocument, isReportOwnerOrManager } from './document-service.js'
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const SHA256_PATTERN = /^[0-9a-f]{64}$/
+const SECTION_STATUSES = ['Not Started', 'In Progress', 'Ready', 'Needs Changes', 'Complete']
+const ASSET_TOKEN = { issuer: 'psc-app2', audience: 'psc-app2-asset', expiresIn: '1h' }
+const ASSET_CACHE_CONTROL = 'private, max-age=3600'
+export const ASSET_MAX_BYTES = 25 * 1024 * 1024
+
+/** The allowed image types and the leading bytes each must start with. */
+const IMAGE_SIGNATURES = {
+  'image/png': (bytes) => bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  'image/jpeg': (bytes) => bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])),
+  'image/gif': (bytes) => ['GIF87a', 'GIF89a'].includes(bytes.subarray(0, 6).toString('latin1')),
+  'image/webp': (bytes) => bytes.subarray(0, 4).toString('latin1') === 'RIFF' && bytes.subarray(8, 12).toString('latin1') === 'WEBP',
+}
+export const ASSET_TYPES = Object.keys(IMAGE_SIGNATURES)
+
+const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode })
+const uuid = z.string().regex(UUID_PATTERN)
+const validate = (schema) => (req, res, next) => {
+  const result = schema.safeParse(req.body ?? {})
+  if (!result.success) return res.status(400).json({ error: 'Please correct the submitted information.', details: result.error.flatten() })
+  req.validated = result.data
+  next()
+}
+
+/** Every route parameter must be a UUID; anything else is a route that does not exist. */
+const uuidParams = (req, res, next) =>
+  Object.values(req.params).every((value) => UUID_PATTERN.test(value)) ? next() : res.status(404).json({ error: 'Not found.' })
+
+/** Wraps a handler: errors with a statusCode become that response, others go to the app error handler. */
+const route = (handler) => async (req, res, next) => {
+  try {
+    await handler(req, res, next)
+  } catch (error) {
+    // A failure while streaming a file: the response has started, so it can only be cut off.
+    if (res.headersSent) return res.destroy()
+    if (error.statusCode) return res.status(error.statusCode).json({ error: error.message })
+    next(error)
+  }
+}
+
+const loadDocument = async (id) => (await query('SELECT * FROM documents WHERE id=$1', [id])).rows[0]
+
+/**
+ * The document and the user's access to it, or throws: 404 when there is no such document,
+ * 403 without access. `need`: 'read', 'edit' (editor of the report) or 'owner' (report owner or
+ * authorised manager). A locked document refuses 'edit' and 'owner' with 409 to the people who
+ * could otherwise change it; documentAccess already reports 'read' to editors of a locked document.
+ */
+const requireDocument = async (user, id, need = 'read') => {
+  const document = await loadDocument(id)
+  if (!document) throw httpError(404, 'Document not found.')
+  const access = await documentAccess(user, document.id)
+  if (access === 'none') throw httpError(403, 'You cannot open this document.')
+  if (need === 'read') return { document, access }
+  const ownerOrManager = await isReportOwnerOrManager(user, document)
+  const allowed = need === 'owner' ? ownerOrManager : access === 'edit' || (document.locked && ownerOrManager)
+  if (!allowed) throw httpError(403, need === 'owner' ? 'Only the report owner or their manager can do this.' : 'You can only read this document.')
+  if (document.locked) throw httpError(409, 'This report is locked: it has been submitted for review.')
+  return { document, access, ownerOrManager }
+}
+
+const assetToken = (userId, documentId) => jwt.sign({ doc: documentId }, config.jwtSecret, { ...ASSET_TOKEN, subject: userId })
+
+const documentView = async (user, document, access) => {
+  const sections = await query(
+    `SELECT id, title, position, owner_id, status FROM document_sections
+      WHERE document_id=$1 AND removed_at IS NULL ORDER BY position`,
+    [document.id],
+  )
+  return {
+    id: document.id,
+    kind: document.kind,
+    title: document.title,
+    ownerId: document.owner_id,
+    templateId: document.template_id,
+    locked: document.locked,
+    access,
+    sections: sections.rows.map(sectionView),
+    collabUrl: '/collab',
+    documentName: `document:${document.id}`,
+    assetToken: assetToken(user.id, document.id),
+  }
+}
+
+const sectionView = (row) => ({ id: row.id, title: row.title, position: row.position, ownerId: row.owner_id, status: row.status })
+
+const assetUrl = (documentId, assetId) => `/api/documents/${documentId}/assets/${assetId}`
+
+/** Path of a stored asset. Built only from a database UUID and a hex sha256, never from request input. */
+const assetPath = (documentId, sha256) => {
+  if (!UUID_PATTERN.test(documentId) || !SHA256_PATTERN.test(sha256)) throw new Error('Invalid asset location.')
+  return path.resolve(config.uploadDir, 'documents', documentId.toLowerCase(), sha256)
+}
+
+/** Streams an asset of the document after the caller has checked read access. */
+const sendAsset = async (res, documentId, assetId) => {
+  const asset = (
+    await query('SELECT document_id, mime_type, bytes, sha256 FROM document_assets WHERE id=$1 AND document_id=$2', [assetId, documentId])
+  ).rows[0]
+  if (!asset) throw httpError(404, 'Image not found.')
+  const file = assetPath(asset.document_id, asset.sha256)
+  const stat = await fs.stat(file).catch(() => null)
+  if (!stat?.isFile()) throw httpError(404, 'Image not found.')
+  res.set({
+    'Content-Type': asset.mime_type,
+    'Content-Length': String(stat.size),
+    'Cache-Control': ASSET_CACHE_CONTROL,
+    'X-Content-Type-Options': 'nosniff',
+  })
+  await pipeline(createReadStream(file), res)
+}
+
+/** The active user an asset token was issued to for this document; throws 401/403. */
+const userForAssetToken = async (token, documentId) => {
+  let payload
+  try {
+    payload = jwt.verify(String(token), config.jwtSecret, { issuer: ASSET_TOKEN.issuer, audience: ASSET_TOKEN.audience })
+  } catch {
+    throw httpError(401, 'This image link has expired. Reload the document.')
+  }
+  if (typeof payload.doc !== 'string' || payload.doc.toLowerCase() !== documentId.toLowerCase()) {
+    throw httpError(403, 'This image link is for another document.')
+  }
+  if (typeof payload.sub !== 'string' || !UUID_PATTERN.test(payload.sub)) throw httpError(401, 'This image link is not valid.')
+  const user = (await query('SELECT id, role, division, supervisor_id FROM users WHERE id=$1 AND active=TRUE', [payload.sub])).rows[0]
+  if (!user) throw httpError(401, 'This image link is not valid.')
+  return user
+}
+
+/**
+ * Image reads with `?access=<assetToken>` (an <img> cannot send the Authorization header).
+ * Must be registered before the app's protected-upload middleware, which authenticates every
+ * /api/documents path with the bearer token. Without `access` the request carries on to the
+ * bearer-authenticated route registered by registerLiveDocumentRoutes.
+ */
+export function registerLiveDocumentAssetAccess(app) {
+  app.get(
+    '/api/documents/:id/assets/:assetId',
+    (req, res, next) => (req.query.access === undefined ? next('route') : next()),
+    uuidParams,
+    route(async (req, res) => {
+      const user = await userForAssetToken(req.query.access, req.params.id)
+      if ((await documentAccess(user, req.params.id)) === 'none') throw httpError(403, 'You cannot open this document.')
+      await sendAsset(res, req.params.id, req.params.assetId)
+    }),
+  )
+}
+
+const createSchema = z.object({ templateId: uuid.optional() })
+const sectionSchema = z
+  .object({ ownerId: uuid.nullable().optional(), status: z.enum(SECTION_STATUSES).optional() })
+  .refine((body) => body.ownerId !== undefined || body.status !== undefined, { message: 'Nothing to change.' })
+const templateChangeSchema = z.object({ templateId: uuid })
+const manualSnapshotSchema = z.object({ reason: z.literal('manual') })
+
+export function registerLiveDocumentRoutes(app) {
+  app.post(
+    '/api/assignments/:assignmentId/tasks/:taskId/report-document',
+    authenticate,
+    uuidParams,
+    validate(createSchema),
+    route(async (req, res) => {
+      const { taskId } = req.params
+      const existed = (await query("SELECT 1 FROM documents WHERE kind='task_report' AND entity_type='assignment_task' AND entity_id=$1", [taskId]))
+        .rowCount
+      const document = await getOrCreateTaskReportDocument(req.user, req.params.assignmentId, taskId, req.validated)
+      const access = await documentAccess(req.user, document.id)
+      res.status(existed ? 200 : 201).json(await documentView(req.user, document, access))
+    }),
+  )
+
+  // Ids that are not live documents fall through to the knowledge-document route of the same path.
+  app.get(
+    '/api/documents/:id',
+    authenticate,
+    route(async (req, res, next) => {
+      const document = UUID_PATTERN.test(req.params.id) ? await loadDocument(req.params.id) : null
+      if (!document) return next()
+      const access = await documentAccess(req.user, document.id)
+      if (access === 'none') throw httpError(403, 'You cannot open this document.')
+      res.json(await documentView(req.user, document, access))
+    }),
+  )
+
+  app.patch(
+    '/api/documents/:id/sections/:sectionId',
+    authenticate,
+    uuidParams,
+    validate(sectionSchema),
+    route(async (req, res) => {
+      const { ownerId, status } = req.validated
+      const { document, ownerOrManager } = await requireDocument(req.user, req.params.id, 'edit')
+      if (ownerId !== undefined && !ownerOrManager) throw httpError(403, 'Only the report owner or their manager can assign sections.')
+      if (ownerId) {
+        const owner = await query('SELECT 1 FROM users WHERE id=$1 AND active=TRUE', [ownerId])
+        if (!owner.rowCount) throw httpError(400, 'Choose an active user as the section owner.')
+      }
+      const updated = await query(
+        `UPDATE document_sections
+            SET owner_id=CASE WHEN $3 THEN $4::uuid ELSE owner_id END, status=COALESCE($5, status)
+          WHERE id=$1 AND document_id=$2 AND removed_at IS NULL
+          RETURNING id, title, position, owner_id, status`,
+        [req.params.sectionId, document.id, ownerId !== undefined, ownerId ?? null, status ?? null],
+      )
+      if (!updated.rowCount) throw httpError(404, 'Section not found.')
+      res.json(sectionView(updated.rows[0]))
+    }),
+  )
+
+  app.post(
+    '/api/documents/:id/template-change',
+    authenticate,
+    uuidParams,
+    validate(templateChangeSchema),
+    route(async (req, res) => {
+      const { document } = await requireDocument(req.user, req.params.id, 'owner')
+      const template = (await query('SELECT id, sections FROM document_templates WHERE id=$1 AND active=TRUE', [req.validated.templateId]))
+        .rows[0]
+      if (!template) throw httpError(400, 'Template not found.')
+      const snapshot = await createSnapshot(document.id, 'template_change', req.user.id)
+      await query('UPDATE documents SET template_id=$2, updated_at=NOW() WHERE id=$1', [document.id, template.id])
+      const sections = Array.isArray(template.sections) ? template.sections : []
+      res.json({
+        snapshotId: snapshot.id,
+        templateSections: sections.map(({ key, title }) => ({ key: key ?? null, title: title ?? '' })),
+      })
+    }),
+  )
+
+  app.get(
+    '/api/documents/:id/snapshots',
+    authenticate,
+    uuidParams,
+    route(async (req, res) => {
+      const { document } = await requireDocument(req.user, req.params.id)
+      const { rows } = await query(
+        'SELECT id, number, reason, created_by, created_at FROM document_snapshots WHERE document_id=$1 ORDER BY number DESC',
+        [document.id],
+      )
+      res.json(rows.map((row) => ({ id: row.id, number: row.number, reason: row.reason, createdBy: row.created_by, createdAt: row.created_at })))
+    }),
+  )
+
+  app.get(
+    '/api/documents/:id/snapshots/:snapshotId',
+    authenticate,
+    uuidParams,
+    route(async (req, res) => {
+      const { document } = await requireDocument(req.user, req.params.id)
+      const snapshot = (
+        await query('SELECT content_json, html FROM document_snapshots WHERE id=$1 AND document_id=$2', [req.params.snapshotId, document.id])
+      ).rows[0]
+      if (!snapshot) throw httpError(404, 'Snapshot not found.')
+      res.json({ contentJson: snapshot.content_json, html: snapshot.html })
+    }),
+  )
+
+  app.post(
+    '/api/documents/:id/snapshots',
+    authenticate,
+    uuidParams,
+    validate(manualSnapshotSchema),
+    route(async (req, res) => {
+      const { document } = await requireDocument(req.user, req.params.id, 'edit')
+      const snapshot = await createSnapshot(document.id, 'manual', req.user.id)
+      res.status(201).json({ id: snapshot.id, number: snapshot.number })
+    }),
+  )
+
+  app.post(
+    '/api/documents/:id/snapshots/:snapshotId/restore',
+    authenticate,
+    uuidParams,
+    route(async (req, res) => {
+      const { document } = await requireDocument(req.user, req.params.id, 'owner')
+      const source = (
+        await query('SELECT content_json FROM document_snapshots WHERE id=$1 AND document_id=$2', [req.params.snapshotId, document.id])
+      ).rows[0]
+      if (!source) throw httpError(404, 'Snapshot not found.')
+      await createSnapshot(document.id, 'restore', req.user.id)
+      res.json({ contentJson: source.content_json })
+    }),
+  )
+
+  app.post(
+    '/api/documents/:id/assets',
+    authenticate,
+    uuidParams,
+    route(async (req, res) => {
+      const { document } = await requireDocument(req.user, req.params.id, 'edit')
+      const mimeType = String(req.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
+      const bytes = req.body
+      if (!IMAGE_SIGNATURES[mimeType] || !Buffer.isBuffer(bytes)) throw httpError(415, 'Upload a PNG, JPEG, GIF or WebP image.')
+      if (!bytes.length) throw httpError(400, 'The image is empty.')
+      if (bytes.length > ASSET_MAX_BYTES) throw httpError(413, 'Images must be 25 MB or smaller.')
+      if (!IMAGE_SIGNATURES[mimeType](bytes)) throw httpError(415, 'The file is not the image type it claims to be.')
+      const sha256 = crypto.createHash('sha256').update(bytes).digest('hex')
+      const file = assetPath(document.id, sha256)
+      if (!(await fs.stat(file).catch(() => null))?.isFile()) {
+        await fs.mkdir(path.dirname(file), { recursive: true })
+        const temporary = `${file}.${crypto.randomUUID()}.tmp`
+        await fs.writeFile(temporary, bytes, { flag: 'wx' })
+        await fs.rename(temporary, file)
+      }
+      const asset = await transaction(async (client) => {
+        // Same bytes, same asset row: serialise uploads of one image to one document.
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`document-asset:${document.id}:${sha256}`])
+        const existing = (await client.query('SELECT id FROM document_assets WHERE document_id=$1 AND sha256=$2 ORDER BY created_at LIMIT 1', [document.id, sha256]))
+          .rows[0]
+        if (existing) return { ...existing, created: false }
+        const inserted = await client.query(
+          `INSERT INTO document_assets(document_id, storage_key, mime_type, bytes, sha256, created_by)
+           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+          [document.id, `documents/${document.id}/${sha256}`, mimeType, bytes.length, sha256, req.user.id],
+        )
+        return { ...inserted.rows[0], created: true }
+      })
+      res.status(asset.created ? 201 : 200).json({ id: asset.id, url: assetUrl(document.id, asset.id) })
+    }),
+  )
+
+  app.get(
+    '/api/documents/:id/assets/:assetId',
+    authenticate,
+    uuidParams,
+    route(async (req, res) => {
+      const { document } = await requireDocument(req.user, req.params.id)
+      await sendAsset(res, document.id, req.params.assetId)
+    }),
+  )
+
+  app.post(
+    '/api/documents/:id/submit-snapshot',
+    authenticate,
+    uuidParams,
+    route(async (req, res) => {
+      const { document } = await requireDocument(req.user, req.params.id, 'read')
+      if (!(await isReportOwnerOrManager(req.user, document))) throw httpError(403, 'Only the report owner or their manager can submit this report.')
+      const snapshot = await createSnapshot(document.id, 'submit', req.user.id)
+      res.status(201).json({ snapshotId: snapshot.id, html: snapshot.html })
+    }),
+  )
+}

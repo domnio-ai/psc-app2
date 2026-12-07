@@ -55,3 +55,6 @@ backend-dotnet/auth-migration-audits/
 /review-history-block.txt
 /CODEX_HANDOFF.md
 /DEPLOYMENT_CANDIDATE_ENGINEERING_REPORT.md
+
+# Agent worktrees
+.claude/worktrees/

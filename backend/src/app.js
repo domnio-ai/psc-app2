@@ -15,7 +15,7 @@ import {AlignmentType,Document as WordDocument,HeadingLevel,ImageRun,Packer,Para
 import {z} from 'zod'
 import {config} from './config.js'
 import {authenticate,authorize,createToken,isManagementRole,roles} from './auth.js'
-import {assignmentTaskScope,canManageAssignment,canManageKnowledge as canManageKnowledgeScope,canManageResearch,canManageUser,canOverseeUser,immediateOversightReviewers,immediateSupervisorForUser,isImmediateSupervisorOf,isOperationalOversightRole,isOrganisationScopeRole,isTeamScopeRole,managedUserIds,reportingOversightManagerIds,userApprovedLeaveConflict} from './scope.js'
+import {assignmentTaskScope,canAccessAssignment,canManageAssignment,canManageKnowledge as canManageKnowledgeScope,canManageResearch,canManageUser,canOverseeUser,immediateOversightReviewers,immediateSupervisorForUser,isImmediateSupervisorOf,isOperationalOversightRole,isOrganisationScopeRole,isTeamScopeRole,managedUserIds,reportingOversightManagerIds,userApprovedLeaveConflict} from './scope.js'
 import {audit} from './audit.js'
 import {query,transaction} from './db.js'
 import {mailStatus,sendMail} from './mailer.js'
@@ -490,16 +490,6 @@ const title = hasExplicitTitle
   </article></body></html>`
   return {title,html}
 }
-const canAccessAssignment=async(user,id)=>isOrganisationScopeRole(user.role)||isTeamScopeRole(user.role)&&await canManageAssignment(user,id)||(await query(`SELECT 1
-  FROM assignments a
-  WHERE a.id=$1
-    AND EXISTS(
-      SELECT 1
-      FROM assignment_members am
-      WHERE am.assignment_id=a.id
-        AND am.user_id=$2
-    )
-  LIMIT 1`,[id,user.id])).rowCount>0
 const isEligibleAssignmentTaskReviewer=async(assignmentId,ownerId,reviewerId)=>{
   if(!ownerId||!reviewerId||ownerId===reviewerId)return false
   const reviewer=(await query("SELECT id FROM users WHERE id=$1 AND active=TRUE AND role<>'System Admin'",[reviewerId])).rows[0]

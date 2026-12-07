@@ -7,10 +7,11 @@ import { Window } from 'happy-dom'
 import * as Y from 'yjs'
 import { reportExtensions } from './schema/extensions.js'
 import { ensureSectionIds } from './schema/report-section.js'
+import { NOT_PLACED_TITLE } from './schema/template-mapping.js'
 import { sanitizeLiveDocumentHtml } from '../task-report-formatting.js'
 
 export const YDOC_FIELD = 'default'
-export const NOT_PLACED_TITLE = 'Not placed'
+export { NOT_PLACED_TITLE }
 
 const extensions = reportExtensions()
 const schema = getSchema(extensions)

@@ -1,0 +1,235 @@
+// Live report documents on the server: who may edit or read them, creating them, storing
+// the state the collab server sends, section sync, edit log and snapshots.
+import { isManagementRole } from '../auth.js'
+import { query, transaction } from '../db.js'
+import { canAccessAssignment, canManageUser } from '../scope.js'
+import { jsonToHtml, jsonToText, jsonToYdocState, listSections, ydocStateToJson } from './render.js'
+import { documentFromTemplate } from './schema/template-mapping.js'
+
+const TASK_REPORT = { kind: 'task_report', entityType: 'assignment_task' }
+const SNAPSHOT_INTERVAL = "interval '30 minutes'"
+// A user's edits belong to one edit-log session until they pause for this long.
+const EDIT_SESSION_GAP = "interval '30 minutes'"
+const SECTION_TITLE_MAX = 300
+
+const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode })
+
+const loadTask = async (taskId) =>
+  (await query('SELECT id, assignment_id, owner_id, reviewer_id, status, contribution_status FROM assignment_tasks WHERE id=$1', [taskId]))
+    .rows[0]
+
+/** The manager half of the task-report edit rule (`PATCH …/contribution`). */
+const isAuthorisedManager = async (user, assignmentId, ownerId) =>
+  Boolean(ownerId) &&
+  isManagementRole(user.role) &&
+  (await canAccessAssignment(user, assignmentId)) &&
+  (await canManageUser(user, ownerId))
+
+/** Access to a task's report, ignoring the document lock. */
+const taskReportAccess = async (user, task) => {
+  if (!user?.id || !task) return 'none'
+  if (task.owner_id === user.id) return 'edit'
+  if (await isAuthorisedManager(user, task.assignment_id, task.owner_id)) return 'edit'
+  if (task.reviewer_id === user.id) return 'read'
+  return (await canAccessAssignment(user, task.assignment_id)) ? 'read' : 'none'
+}
+
+const isTaskLocked = (task) => task.contribution_status !== 'Draft' || ['Completed', 'Blocked'].includes(task.status)
+
+const findDocument = async (kind, entityType, entityId) =>
+  (await query('SELECT * FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [kind, entityType, entityId])).rows[0]
+
+/** Everything stored for a Yjs state, derived before any transaction opens. */
+const renderState = (state) => {
+  const json = ydocStateToJson(state)
+  return {
+    ydoc: Buffer.from(state),
+    contentJson: JSON.stringify(json),
+    text: jsonToText(json),
+    html: jsonToHtml(json),
+    sections: listSections(json),
+  }
+}
+
+/** Writes document_state and syncs the section rows. */
+const writeState = async (client, documentId, rendered, userId) => {
+  await client.query(
+    `INSERT INTO document_state(document_id, ydoc, content_json, content_text, html, updated_at, updated_by)
+     VALUES ($1, $2, $3, $4, $5, NOW(), $6)
+     ON CONFLICT (document_id) DO UPDATE SET
+       ydoc=EXCLUDED.ydoc, content_json=EXCLUDED.content_json, content_text=EXCLUDED.content_text,
+       html=EXCLUDED.html, updated_at=NOW(), updated_by=EXCLUDED.updated_by`,
+    [documentId, rendered.ydoc, rendered.contentJson, rendered.text, rendered.html, userId ?? null],
+  )
+  await syncSections(client, documentId, rendered.sections)
+}
+
+/**
+ * Inserts new sections, updates title and position (and un-removes sections that come back),
+ * and marks sections no longer in the document as removed. Rows are never deleted: they carry
+ * owner, status and approval.
+ */
+const syncSections = async (client, documentId, outline) => {
+  // A repeated id (a client bug) is tracked once, at its first position.
+  const seen = new Set()
+  const sections = outline.filter(({ sectionId }) => sectionId && !seen.has(sectionId) && seen.add(sectionId))
+  const ids = sections.map((section) => section.sectionId)
+  await client.query(
+    `INSERT INTO document_sections(id, document_id, title, position)
+     SELECT id, $1, title, position FROM unnest($2::uuid[], $3::text[], $4::int[]) AS incoming(id, title, position)
+     ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title, position=EXCLUDED.position, removed_at=NULL
+       WHERE document_sections.document_id=EXCLUDED.document_id
+         AND (document_sections.title, document_sections.position, document_sections.removed_at)
+             IS DISTINCT FROM (EXCLUDED.title, EXCLUDED.position, NULL::timestamptz)`,
+    [
+      documentId,
+      ids,
+      sections.map((section) => section.title.slice(0, SECTION_TITLE_MAX)),
+      sections.map((_section, index) => index),
+    ],
+  )
+  await client.query(
+    'UPDATE document_sections SET removed_at=NOW() WHERE document_id=$1 AND removed_at IS NULL AND NOT (id = ANY($2::uuid[]))',
+    [documentId, ids],
+  )
+}
+
+/**
+ * Returns the task's report document, creating it (and its first state, from the template)
+ * when the user may edit the report. An existing document is returned to anyone who may read it.
+ */
+export async function getOrCreateTaskReportDocument(user, assignmentId, taskId, { templateId } = {}) {
+  const task = await loadTask(taskId)
+  if (!task || task.assignment_id !== String(assignmentId).toLowerCase()) throw httpError(404, 'Task not found.')
+  const access = await taskReportAccess(user, task)
+  const existing = await findDocument(TASK_REPORT.kind, TASK_REPORT.entityType, taskId)
+  if (existing) {
+    if (access === 'none') throw httpError(403, 'You cannot open this task report.')
+    return existing
+  }
+  if (access !== 'edit') throw httpError(403, 'Only the task owner or their manager can start this task report.')
+  if (!task.owner_id) throw httpError(409, 'Assign the task before starting its report.')
+
+  let templateSections = []
+  if (templateId) {
+    const template = (await query('SELECT id, sections FROM document_templates WHERE id=$1 AND active=TRUE', [templateId])).rows[0]
+    if (!template) throw httpError(400, 'Template not found.')
+    templateSections = Array.isArray(template.sections) ? template.sections : []
+  }
+  const rendered = renderState(jsonToYdocState(documentFromTemplate(templateSections)))
+
+  return transaction(async (client) => {
+    const inserted = (
+      await client.query(
+        `INSERT INTO documents(kind, entity_type, entity_id, template_id, locked, owner_id, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (kind, entity_type, entity_id) DO NOTHING
+         RETURNING *`,
+        [TASK_REPORT.kind, TASK_REPORT.entityType, taskId, templateId ?? null, isTaskLocked(task), task.owner_id, user.id],
+      )
+    ).rows[0]
+    // Someone else created it at the same moment: theirs stands.
+    if (!inserted) {
+      return (
+        await client.query('SELECT * FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [
+          TASK_REPORT.kind,
+          TASK_REPORT.entityType,
+          taskId,
+        ])
+      ).rows[0]
+    }
+    await writeState(client, inserted.id, rendered, user.id)
+    return inserted
+  })
+}
+
+/** 'edit', 'read' or 'none'. A locked document is never editable. */
+export async function documentAccess(user, documentId) {
+  const document = (await query('SELECT id, kind, entity_type, entity_id, locked FROM documents WHERE id=$1', [documentId])).rows[0]
+  if (!document || document.kind !== TASK_REPORT.kind || document.entity_type !== TASK_REPORT.entityType) return 'none'
+  const access = await taskReportAccess(user, await loadTask(document.entity_id))
+  return access === 'edit' && document.locked ? 'read' : access
+}
+
+/** The report owner, or a manager authorised over that owner. Only they change template, restore or submit. */
+export async function isReportOwnerOrManager(user, documentRow) {
+  if (!user?.id || !documentRow) return false
+  if (documentRow.owner_id === user.id) return true
+  if (documentRow.kind !== TASK_REPORT.kind || documentRow.entity_type !== TASK_REPORT.entityType) return false
+  const task = await loadTask(documentRow.entity_id)
+  return Boolean(task) && isAuthorisedManager(user, task.assignment_id, documentRow.owner_id)
+}
+
+/**
+ * Stores the state the collab server holds: document_state, sections and the edit log in one
+ * transaction, then a periodic snapshot when one is due.
+ */
+export async function storeDocumentState(documentId, state, editorUserIds = []) {
+  const rendered = renderState(state)
+  const editors = [...new Set((editorUserIds ?? []).filter(Boolean))]
+  const lastEditor = editorUserIds?.filter(Boolean).at(-1) ?? null
+  await transaction(async (client) => {
+    await writeState(client, documentId, rendered, lastEditor)
+    if (editors.length) {
+      await client.query(
+        `INSERT INTO document_edit_log(document_id, user_id, session_started_at, first_edit_at, last_edit_at, edit_count)
+         SELECT $1, editor, COALESCE((
+           SELECT max(log.session_started_at) FROM document_edit_log log
+            WHERE log.document_id=$1 AND log.user_id=editor AND log.last_edit_at > NOW() - ${EDIT_SESSION_GAP}
+         ), NOW()), NOW(), NOW(), 1
+         FROM unnest($2::uuid[]) AS editor
+         ON CONFLICT (document_id, user_id, session_started_at)
+         DO UPDATE SET last_edit_at=NOW(), edit_count=document_edit_log.edit_count + 1`,
+        [documentId, editors],
+      )
+    }
+  })
+  await maybePeriodicSnapshot(documentId)
+}
+
+const insertSnapshot = async (client, documentId, reason, userId) => {
+  // The document row lock serialises snapshot numbering.
+  await client.query('SELECT 1 FROM documents WHERE id=$1 FOR UPDATE', [documentId])
+  const { rows } = await client.query(
+    `INSERT INTO document_snapshots(document_id, number, reason, ydoc, content_json, html, created_by)
+     SELECT s.document_id,
+            COALESCE((SELECT max(number) FROM document_snapshots WHERE document_id=s.document_id), 0) + 1,
+            $2, s.ydoc, s.content_json, s.html, $3
+       FROM document_state s
+      WHERE s.document_id=$1
+     RETURNING id, number, html`,
+    [documentId, reason, userId ?? null],
+  )
+  return rows[0] ?? null
+}
+
+/** Records a numbered copy of the current state. */
+export async function createSnapshot(documentId, reason, userId) {
+  const snapshot = await transaction((client) => insertSnapshot(client, documentId, reason, userId))
+  if (!snapshot) throw httpError(404, 'Document not found.')
+  return snapshot
+}
+
+/**
+ * Takes a periodic snapshot when the last snapshot (or, with none, the document's creation)
+ * is more than 30 minutes old and the state has changed since. Returns whether it took one.
+ */
+export async function maybePeriodicSnapshot(documentId) {
+  const dueSql = `SELECT s.updated_by
+       FROM document_state s
+       JOIN documents d ON d.id=s.document_id
+       CROSS JOIN LATERAL (
+         SELECT COALESCE((SELECT max(created_at) FROM document_snapshots WHERE document_id=d.id), d.created_at) AS since
+       ) last
+      WHERE s.document_id=$1
+        AND last.since < NOW() - ${SNAPSHOT_INTERVAL}
+        AND s.updated_at > last.since`
+  // Runs after every store, so check without locking first; re-check under the lock.
+  if (!(await query(dueSql, [documentId])).rowCount) return false
+  return transaction(async (client) => {
+    await client.query('SELECT 1 FROM documents WHERE id=$1 FOR UPDATE', [documentId])
+    const due = await client.query(dueSql, [documentId])
+    if (!due.rowCount) return false
+    return Boolean(await insertSnapshot(client, documentId, 'periodic', due.rows[0].updated_by))
+  })
+}

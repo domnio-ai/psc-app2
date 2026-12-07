@@ -16,8 +16,8 @@
     "db:bootstrap:admin": "node src/bootstrap-production-admin.js"
   },
   "dependencies": {
-    "@hocuspocus/extension-database": "^4.9.0",
-    "@hocuspocus/server": "^4.9.0",
+    "@hocuspocus/extension-database": "4.9.0",
+    "@hocuspocus/server": "4.9.0",
     "@hocuspocus/transformer": "^4.9.0",
     "@tiptap/core": "^3.35.1",
     "@tiptap/extension-image": "^3.35.1",
@@ -51,7 +51,7 @@
     }
   },
   "devDependencies": {
-    "@hocuspocus/provider": "^4.9.0",
+    "@hocuspocus/provider": "4.9.0",
     "ws": "^8.23.1"
   }
 }

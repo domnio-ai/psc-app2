@@ -133,18 +133,32 @@ const createDocumentListener = ({ onStatus, onReset, onResync }) => {
 /**
  * Closes every connection to the document, runs its pending store now (skipped by the store
  * hook for a discarded document), and waits until the document is out of memory.
+ *
+ * A load waiting in `fetch` for this reload (`gatedLoads`) is left alone: it reads the state
+ * only after the reload, so it cannot hold the old content. Any other load is waited for and
+ * then closed.
+ *
+ * Unless discarding, a document whose last store failed is never unloaded: Hocuspocus keeps
+ * such a document in memory so its edits are not lost, and the reload fails instead.
  */
-const unloadDocument = async (hocuspocus, name) => {
+const unloadDocument = async (hocuspocus, name, { discard, failedStores, gatedLoads }) => {
   const deadline = Date.now() + UNLOAD_TIMEOUT_MS
-  while (hocuspocus.documents.has(name) || hocuspocus.loadingDocuments.has(name)) {
-    if (Date.now() > deadline) throw new Error(`Collab document ${name} did not unload in time.`)
-    await hocuspocus.loadingDocuments.get(name)?.catch(() => {})
+  const storeId = `onStoreDocument-${name}`
+  for (;;) {
     const document = hocuspocus.documents.get(name)
+    const loading = hocuspocus.loadingDocuments.has(name) && !gatedLoads.has(name)
+    if (!document && !loading) return
+    if (Date.now() > deadline) throw new Error(`Collab document ${name} did not unload in time.`)
     if (document) {
       for (const connection of document.getConnections()) closeConnection(connection, RESET)
-      const storeId = `onStoreDocument-${name}`
-      if (hocuspocus.debouncer.isDebounced(storeId)) hocuspocus.debouncer.executeNow(storeId)
-      else hocuspocus.unloadDocument(document)
+      if (hocuspocus.debouncer.isDebounced(storeId)) {
+        await hocuspocus.debouncer.executeNow(storeId)
+      } else if (!hocuspocus.debouncer.isCurrentlyExecuting(storeId)) {
+        if (!discard && failedStores.has(name)) {
+          throw new Error(`The last store of collab document ${name} failed; it stays in memory.`)
+        }
+        hocuspocus.unloadDocument(document)
+      }
     }
     await sleep(UNLOAD_POLL_MS)
   }
@@ -165,6 +179,10 @@ export function createCollabServer({ port, debounce = 2000, maxDebounce = 10000 
   const reloads = new Map()
   // Documents whose in-memory state is being dropped: their stores are skipped.
   const discarding = new Set()
+  // Documents whose last store failed (Hocuspocus keeps them in memory).
+  const failedStores = new Set()
+  // Documents whose load is waiting in fetch for a reload to finish.
+  const gatedLoads = new Set()
   // Bumped on every status notification, so a connection that authenticated while one
   // arrived is checked again once it is set up.
   let statusEpoch = 0
@@ -181,7 +199,7 @@ export function createCollabServer({ port, debounce = 2000, maxDebounce = 10000 
     reloads.set(name, new Promise((resolve) => (release = resolve)))
     if (discard) discarding.add(name)
     try {
-      await unloadDocument(hocuspocus, name)
+      await unloadDocument(hocuspocus, name, { discard, failedStores, gatedLoads })
       await work()
     } finally {
       discarding.delete(name)
@@ -240,6 +258,16 @@ export function createCollabServer({ port, debounce = 2000, maxDebounce = 10000 
 
   const database = new Database({
     async fetch({ documentName }) {
+      // A connection that authenticated before a reload began may get here while it runs:
+      // read the state only once the reload (and any replacement it writes) is done.
+      if (reloads.has(documentName)) {
+        gatedLoads.add(documentName)
+        try {
+          while (reloads.has(documentName)) await reloads.get(documentName)
+        } finally {
+          gatedLoads.delete(documentName)
+        }
+      }
       const row = (await query('SELECT ydoc FROM document_state WHERE document_id=$1', [documentIdOf(documentName)])).rows[0]
       return row ? new Uint8Array(row.ydoc) : null
     },
@@ -250,7 +278,9 @@ export function createCollabServer({ port, debounce = 2000, maxDebounce = 10000 
       editors.delete(documentName)
       try {
         await storeDocumentState(documentIdOf(documentName), state, userIds)
+        failedStores.delete(documentName)
       } catch (error) {
+        failedStores.add(documentName)
         const pending = editors.get(documentName) ?? new Set()
         for (const id of userIds) pending.add(id)
         editors.set(documentName, pending)
@@ -300,6 +330,7 @@ export function createCollabServer({ port, debounce = 2000, maxDebounce = 10000 
 
     async afterUnloadDocument({ documentName }) {
       editors.delete(documentName)
+      failedStores.delete(documentName)
     },
 
     async onListen() {

@@ -287,6 +287,98 @@ test('live collab service', async (t) => {
       assert.equal(await closed, 1009)
     })
 
+    await t.test('a connection that authenticates while replaceDocumentState runs loads the replacement', async () => {
+      const { users, document } = await setup()
+      const token = await tokenFor(users.owner)
+      const usersLock = await db.pool.connect()
+      const rowLock = await db.pool.connect()
+      let replacing = null
+      try {
+        // Hold the owner's token check (it reads users) until replaceDocumentState is under way.
+        await usersLock.query('BEGIN')
+        await usersLock.query('LOCK TABLE users IN ACCESS EXCLUSIVE MODE')
+        const connecting = connect(server, token, document.id)
+        const waitingOnUsers = async () =>
+          (await db.pool.query("SELECT count(*)::int n FROM pg_locks WHERE NOT granted AND relation='users'::regclass")).rows[0].n > 0
+        assert.ok(await waitFor(waitingOnUsers, 5000), 'the token check is waiting')
+
+        // Hold the overwrite (it locks the document_state row) so the replacement is not yet committed.
+        await rowLock.query('BEGIN')
+        await rowLock.query('SELECT 1 FROM document_state WHERE document_id=$1 FOR UPDATE', [document.id])
+        const replacement = jsonToYdocState(doc(section(globalThis.crypto.randomUUID(), 'Replaced', 'replacement words')))
+        replacing = replaceDocumentState(server, document.id, replacement)
+        await sleep(300)
+
+        // The token check finishes while the old state is still the committed one.
+        await usersLock.query('COMMIT')
+        await sleep(700)
+        await rowLock.query('COMMIT')
+        await replacing
+        const provider = await connecting
+        assert.ok(await waitFor(() => /replacement words/.test(documentText(provider.document)), 5000), 'the client has the replacement')
+        const live = server.hocuspocus.documents.get(`document:${document.id}`)
+        assert.ok(live, 'the document is loaded')
+        assert.match(documentText(live), /replacement words/)
+        disconnect(provider)
+      } finally {
+        await usersLock.query('ROLLBACK').catch(() => {})
+        await rowLock.query('ROLLBACK').catch(() => {})
+        usersLock.release()
+        rowLock.release()
+        await replacing?.catch(() => {})
+      }
+    })
+
+    await t.test('a reload never drops a document whose last store failed', async (st) => {
+      const { users, document } = await setup()
+      const name = `document:${document.id}`
+      const own = await startServer({ debounce: 60000, maxDebounce: 120000 })
+      const logged = st.mock.method(console, 'error', () => {})
+      await db.pool.query(`CREATE OR REPLACE FUNCTION live_test_refuse_state() RETURNS trigger AS $$
+        BEGIN RAISE EXCEPTION 'document_state refused for test'; END; $$ LANGUAGE plpgsql`)
+      await db.pool.query(`CREATE TRIGGER live_test_refuse_state BEFORE INSERT OR UPDATE ON document_state
+        FOR EACH ROW WHEN (NEW.document_id = '${document.id}') EXECUTE FUNCTION live_test_refuse_state()`)
+      try {
+        const owner = await connect(own, await tokenFor(users.owner), document.id)
+        typeText(owner.document, 'kept in memory')
+        assert.ok(await acknowledged(owner))
+        // The last connection closes: the store runs and fails, so Hocuspocus keeps the document.
+        disconnect(owner)
+        assert.ok(await waitFor(() => logged.mock.calls.length > 0, 5000), 'the failed store was logged')
+        await sleep(200)
+        assert.ok(own.hocuspocus.documents.has(name), 'the document stays in memory')
+
+        const replacement = jsonToYdocState(doc(section(globalThis.crypto.randomUUID(), 'Replaced', 'replacement words')))
+        await assert.rejects(replaceDocumentState(own, document.id, replacement), /store/)
+        assert.match(documentText(own.hocuspocus.documents.get(name)), /kept in memory/)
+        assert.doesNotMatch(await storedText(document.id), /replacement words/)
+
+        // A listener reconnect reloads open documents; this one must stay.
+        const listenerPids = async () =>
+          (await db.pool.query("SELECT pid FROM pg_stat_activity WHERE datname=current_database() AND application_name='app2-collab-listen'"))
+            .rows.map((row) => row.pid)
+        const before = await listenerPids()
+        for (const pid of before) await db.pool.query('SELECT pg_terminate_backend($1)', [pid])
+        assert.ok(await waitFor(async () => {
+          const now = await listenerPids()
+          return now.length >= before.length && now.every((pid) => !before.includes(pid))
+        }, 10000), 'the listeners reconnected')
+        await sleep(500)
+        assert.ok(own.hocuspocus.documents.has(name), 'the document is still in memory after the resync')
+        assert.match(documentText(own.hocuspocus.documents.get(name)), /kept in memory/)
+      } finally {
+        await db.pool.query('DROP TRIGGER IF EXISTS live_test_refuse_state ON document_state')
+      }
+      // Stores work again: the next store keeps the edit.
+      const owner = await connect(own, await tokenFor(users.owner), document.id)
+      typeText(owner.document, ' and stored')
+      assert.ok(await acknowledged(owner))
+      disconnect(owner)
+      assert.ok(await waitFor(async () => /kept in memory and stored/.test(await storedText(document.id)), 5000))
+      logged.mock.restore()
+      await stopServer(own)
+    })
+
     await t.test('server.destroy() stores pending edits', async () => {
       const { users, document } = await setup()
       const own = await startServer({ debounce: 60000, maxDebounce: 120000 })

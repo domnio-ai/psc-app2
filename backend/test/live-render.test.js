@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { getSchema } from '@tiptap/core'
 import { Node } from '@tiptap/pm/model'
+import * as Y from 'yjs'
 import { reportExtensions } from '../src/live-documents/schema/extensions.js'
+import { ensureSectionIds } from '../src/live-documents/schema/report-section.js'
 import {
   htmlToJson,
   jsonToHtml,
@@ -190,4 +192,68 @@ test('reportExtensions has no duplicate extensions and disables undoRedo for col
   }
   assert.ok(!names.includes('trailingNode'), 'trailingNode would insert a paragraph outside a section')
   assert.ok(!flatten(reportExtensions({ collaboration: true })).includes('undoRedo'))
+})
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+test('schema-invalid documents are rejected with a clear error', () => {
+  const loose = { type: 'doc', content: [paragraph(text('loose'))] }
+  for (const convert of [jsonToHtml, jsonToText, jsonToYdocState, listSections]) {
+    assert.throws(() => convert(loose), /Invalid report document/, convert.name)
+  }
+  assert.throws(() => jsonToYdocState({ type: 'doc', content: [{ type: 'notANode' }] }), /Invalid report document/)
+  assert.throws(() => jsonToYdocState(null), /Invalid report document/)
+})
+
+test('ydocStateToJson rejects a schema-invalid Y.Doc state', () => {
+  const ydoc = new Y.Doc()
+  const element = new Y.XmlElement('paragraph')
+  element.insert(0, [new Y.XmlText('loose')])
+  ydoc.getXmlFragment('default').insert(0, [element])
+  assert.throws(() => ydocStateToJson(Y.encodeStateAsUpdate(ydoc)), /Invalid report document/)
+})
+
+test('an empty Y.Doc reads as the blank document with one identified section', () => {
+  const json = plain(ydocStateToJson(Y.encodeStateAsUpdate(new Y.Doc())))
+  assert.equal(json.content.length, 1)
+  const [section] = json.content
+  assert.equal(section.type, 'reportSection')
+  assert.match(section.attrs.sectionId, UUID_PATTERN)
+  assert.deepEqual(section.content.map((node) => node.type), ['sectionTitle', 'paragraph'])
+})
+
+test('every section from htmlToJson has a UUID; existing ids are kept', () => {
+  const blank = htmlToJson('')
+  const notPlaced = htmlToJson('<p>Body</p>')
+  const imported = htmlToJson(`<section data-report-section><h2 data-section-title>A</h2><p>a</p></section><section data-report-section data-section-id="${SECTION_IDS[0]}"><h2 data-section-title>B</h2><p>b</p></section>`)
+  for (const json of [blank, notPlaced, imported]) {
+    for (const { sectionId } of listSections(json)) assert.match(sectionId, UUID_PATTERN)
+  }
+  assert.equal(listSections(imported)[1].sectionId, SECTION_IDS[0])
+  assert.notEqual(listSections(imported)[0].sectionId, SECTION_IDS[0])
+})
+
+test('ensureSectionIds fills missing and duplicate ids without mutating its input', () => {
+  const input = {
+    type: 'doc',
+    content: [
+      { type: 'reportSection', attrs: { sectionId: SECTION_IDS[0], templateKey: null }, content: [title('A'), paragraph(text('a'))] },
+      { type: 'reportSection', attrs: { sectionId: SECTION_IDS[0], templateKey: null }, content: [title('B'), paragraph(text('b'))] },
+      { type: 'reportSection', content: [title('C'), paragraph(text('c'))] },
+    ],
+  }
+  const before = structuredClone(input)
+  const output = ensureSectionIds(input)
+  assert.deepEqual(input, before)
+  const ids = output.content.map((section) => section.attrs.sectionId)
+  assert.equal(ids[0], SECTION_IDS[0])
+  for (const id of ids) assert.match(id, UUID_PATTERN)
+  assert.equal(new Set(ids).size, 3)
+})
+
+test('jsonToYdocState stores ids for sections that had none', () => {
+  const withoutIds = structuredClone(plain(fixture))
+  withoutIds.content[0].attrs.sectionId = null
+  const [first] = listSections(ydocStateToJson(jsonToYdocState(withoutIds)))
+  assert.match(first.sectionId, UUID_PATTERN)
 })

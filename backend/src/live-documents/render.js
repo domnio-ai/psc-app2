@@ -6,6 +6,7 @@ import { TiptapTransformer } from '@hocuspocus/transformer'
 import { Window } from 'happy-dom'
 import * as Y from 'yjs'
 import { reportExtensions } from './schema/extensions.js'
+import { ensureSectionIds } from './schema/report-section.js'
 import { sanitizeLiveDocumentHtml } from '../task-report-formatting.js'
 
 export const YDOC_FIELD = 'default'
@@ -15,7 +16,22 @@ const extensions = reportExtensions()
 const schema = getSchema(extensions)
 const textSerializers = getTextSerializersFromSchema(schema)
 
-const toNode = (json) => Node.fromJSON(schema, json)
+/**
+ * Builds and validates a document. Invalid content must never reach Yjs: y-prosemirror deletes
+ * elements the schema cannot build, so an invalid saved state becomes lost content in the editor.
+ */
+const toNode = (json) => {
+  try {
+    const node = Node.fromJSON(schema, json)
+    node.check()
+    return node
+  } catch (error) {
+    throw new Error(`Invalid report document: ${error.message}`, { cause: error })
+  }
+}
+
+/** The blank document: one section with an empty title and one empty paragraph. */
+const blankDocument = () => ensureSectionIds(schema.topNodeType.createAndFill().toJSON())
 
 const HAPPY_DOM_SETTINGS = {
   disableJavaScriptEvaluation: true,
@@ -73,11 +89,12 @@ export const jsonToText = (json) => {
 }
 
 /** Document JSON from HTML. Content outside sections goes into a section titled "Not placed". */
-export const htmlToJson = (html) => generateJSON(wrapLooseContent(html), extensions)
+export const htmlToJson = (html) => ensureSectionIds(generateJSON(wrapLooseContent(html), extensions))
 
-/** Yjs update holding the document in the `default` fragment. */
+/** Yjs update holding the validated document, every section identified, in the `default` fragment. */
 export const jsonToYdocState = (json) => {
-  const ydoc = TiptapTransformer.toYdoc(json, YDOC_FIELD, extensions)
+  const valid = toNode(ensureSectionIds(json)).toJSON()
+  const ydoc = TiptapTransformer.toYdoc(valid, YDOC_FIELD, extensions)
   try {
     return Y.encodeStateAsUpdate(ydoc)
   } finally {
@@ -85,12 +102,17 @@ export const jsonToYdocState = (json) => {
   }
 }
 
-/** Document JSON from a Yjs update, with every schema attribute present. */
+/**
+ * Validated document JSON from a Yjs update, with every schema attribute present.
+ * An empty or missing fragment reads as the blank document.
+ */
 export const ydocStateToJson = (state) => {
   const ydoc = new Y.Doc()
   try {
     Y.applyUpdate(ydoc, state)
-    return toNode(TiptapTransformer.fromYdoc(ydoc, YDOC_FIELD)).toJSON()
+    const json = TiptapTransformer.fromYdoc(ydoc, YDOC_FIELD)
+    if (!json?.content?.length) return blankDocument()
+    return toNode(json).toJSON()
   } finally {
     ydoc.destroy()
   }

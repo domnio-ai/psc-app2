@@ -2,6 +2,27 @@
 // Browser-safe: no Node-only imports in this folder.
 import { Node, mergeAttributes } from '@tiptap/core'
 
+/**
+ * Returns a copy of document JSON in which every top-level reportSection has a unique
+ * sectionId: missing ids and repeats of an earlier id get a new UUID; the first use of an
+ * id is kept. Run wherever sections are created without an editor (UniqueID only runs in
+ * one), so collaborating clients never race to assign different ids to the same section.
+ */
+export const ensureSectionIds = (json) => {
+  if (!Array.isArray(json?.content)) return json
+  const seen = new Set()
+  return {
+    ...json,
+    content: json.content.map((node) => {
+      if (node?.type !== 'reportSection') return node
+      const current = node.attrs?.sectionId
+      const sectionId = current && !seen.has(current) ? current : globalThis.crypto.randomUUID()
+      seen.add(sectionId)
+      return sectionId === current ? node : { ...node, attrs: { ...node.attrs, sectionId } }
+    }),
+  }
+}
+
 /** Top node: every block of a report lives inside a section. */
 export const ReportDocument = Node.create({
   name: 'doc',

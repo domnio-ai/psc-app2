@@ -78,12 +78,17 @@ function dataUriToBlob(uri: string): Blob | null {
 }
 
 /** ReportImage whose <img> loads assets with the current asset token, never stored in the document. */
-const createDisplayImage = (assetToken: RefObject<string>) =>
+const createDisplayImage = (assetToken: RefObject<string>, assetTokenEvents: RefObject<EventTarget>) =>
   ReportImage.extend({
     addNodeView() {
       return ({ node }) => {
         const image = document.createElement("img");
         let shown: string | null = null;
+        let shownWithToken = false;
+        const show = (src: string) => {
+          shownWithToken = Boolean(assetToken.current);
+          image.src = displayImageSource(src, assetToken.current);
+        };
         const render = (current: typeof node) => {
           const { src, alt, title, width, height } = current.attrs as Record<string, string | null>;
           for (const [name, value] of Object.entries({ alt, title, width, height })) {
@@ -93,13 +98,19 @@ const createDisplayImage = (assetToken: RefObject<string>) =>
           // Only when the stored source changes: a new token alone must not reload the image.
           if (src !== shown) {
             shown = src ?? null;
-            if (typeof src === "string" && isAllowedImageSrc(src)) image.src = displayImageSource(src, assetToken.current);
+            if (typeof src === "string" && isAllowedImageSrc(src)) show(src);
             else image.removeAttribute("src");
           }
         };
+        // Shown before the first asset token arrived (or for another document): load it now.
+        const onToken = () => {
+          if (!shownWithToken && shown && isAllowedImageSrc(shown)) show(shown);
+        };
+        assetTokenEvents.current.addEventListener("change", onToken);
         render(node);
         return {
           dom: image,
+          destroy: () => assetTokenEvents.current.removeEventListener("change", onToken),
           update: (updated) => {
             if (updated.type !== node.type) return false;
             render(updated);
@@ -117,6 +128,7 @@ function LiveDocumentSurface({
   editable,
   ariaLabel,
   assetToken,
+  assetTokenEvents,
   onEditor,
   onPasteImages,
   onPasteHtmlWithImages,
@@ -126,6 +138,7 @@ function LiveDocumentSurface({
   editable: boolean;
   ariaLabel: string;
   assetToken: RefObject<string>;
+  assetTokenEvents: RefObject<EventTarget>;
   onEditor: (editor: Editor | null) => void;
   onPasteImages: (files: File[]) => void;
   onPasteHtmlWithImages: (html: string) => void;
@@ -134,7 +147,7 @@ function LiveDocumentSurface({
   handlers.current = { onPasteImages, onPasteHtmlWithImages };
 
   const extensions = useMemo(() => {
-    const DisplayImage = createDisplayImage(assetToken);
+    const DisplayImage = createDisplayImage(assetToken, assetTokenEvents);
     return [
       ...reportExtensions({ collaboration: true }).map((extension) => (extension.name === "image" ? DisplayImage : extension)),
       Collaboration.configure({ document: session.ydoc, field: "default" }),
@@ -142,7 +155,7 @@ function LiveDocumentSurface({
     ];
     // The caret's user is set once per session; a renamed user shows on the next open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, assetToken]);
+  }, [session, assetToken, assetTokenEvents]);
 
   const takeImages = (view: EditorView, transfer: DataTransfer | null) => {
     if (!view.editable || !transfer) return false;
@@ -210,14 +223,16 @@ export default function LiveDocumentEditor({
   className,
   ref,
 }: LiveDocumentEditorProps) {
-  const live = useLiveDocument({ documentId, token });
-  const { view, connection, session, assetTokenRef, tokenRef } = live;
+  const live = useLiveDocument({ documentId, token, userId: user.id });
+  const { view, connection, session, assetTokenRef, assetTokenEvents, tokenRef } = live;
   const editorRef = useRef<Editor | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const locked = Boolean(view?.locked);
-  const canEdit = view?.access === "edit" && !locked;
+  // Without a DocumentView yet (the API is unreachable, retrying), the scope the collab server
+  // granted decides, so the report stays editable while the REST API is briefly down.
+  const canEdit = view ? view.access === "edit" && !locked : connection.scope === "read-write";
   const editable = canEdit && connection.scope !== "readonly" && connection.problem !== "access";
   const status = liveDocumentStatus({ connection, canEdit, locked });
 
@@ -370,6 +385,7 @@ export default function LiveDocumentEditor({
           editable={editable}
           ariaLabel={ariaLabel}
           assetToken={assetTokenRef}
+          assetTokenEvents={assetTokenEvents}
           onEditor={handleEditor}
           onPasteImages={(files) => void pasteImages(files)}
           onPasteHtmlWithImages={(html) => void pasteHtmlWithImages(html)}

@@ -52,8 +52,8 @@ async function storedDocument(documentId: string) {
   return { xml: ydoc.getXmlFragment("default").toString(), bytes: Number(row.bytes) };
 }
 
-/** The document as the browser's IndexedDB copy (y-indexeddb) holds it. */
-async function offlineCopy(page: Page, documentId: string) {
+/** The document as the browser's IndexedDB copy (y-indexeddb) holds it; one copy per user. */
+async function offlineCopy(page: Page, documentId: string, userId = seed.users.owner.id) {
   const updates: number[][] = await page.evaluate(
     (name) =>
       new Promise<number[][]>((resolve, reject) => {
@@ -69,7 +69,7 @@ async function offlineCopy(page: Page, documentId: string) {
           };
         };
       }),
-    `app2-doc:${documentId}`,
+    `app2-doc:${userId}:${documentId}`,
   );
   const ydoc = new Y.Doc();
   for (const update of updates) Y.applyUpdate(ydoc, new Uint8Array(update));
@@ -289,6 +289,33 @@ test.describe.serial("live document editor", () => {
     expect(after[0]!.sectionId).toMatch(/^[0-9a-f-]{36}$/);
     await expect(status).toHaveText(STATUS.saved);
     await expect.poll(async () => (await storedDocument(documentId)).xml, { timeout: 20_000 }).toContain("Restored body");
+  });
+
+  test("an API outage while opening: the editor stays editable through the collab service and recovers", async ({ page }) => {
+    let refused = 0;
+    // Only the DocumentView request; the collab socket and asset requests go through.
+    await page.route(`${seed.apiUrl}/documents/${documentId}`, (route) => {
+      if (route.request().method() === "GET" && refused < 2) {
+        refused += 1;
+        return route.abort("connectionrefused");
+      }
+      return route.continue();
+    });
+    await loginAs(page, seed, "owner");
+    await page.goto(`/dev/live-document/${documentId}`);
+    const editor = page.getByRole("textbox", { name: "Report document" });
+    const status = page.getByTestId("live-document-status");
+    await expect(editor).toHaveAttribute("contenteditable", "true");
+    await typeAtEnd(page, editor, " Typed while the API was down");
+    // Retries at 2 s then 4 s: the view (and its asset token) arrives without a reload.
+    await expect.poll(() => refused, { timeout: 15_000 }).toBe(2);
+    await expect(page.getByRole("alert")).toHaveCount(0, { timeout: 15_000 });
+    await expect(status).toHaveText(STATUS.saved);
+    await expect.poll(async () => (await storedDocument(documentId)).xml, { timeout: 20_000 }).toContain("Typed while the API was down");
+    // The offline copy belongs to the signed-in user only.
+    const names = await page.evaluate(async () => (await indexedDB.databases()).map((database) => database.name));
+    expect(names).toContain(`app2-doc:${seed.users.owner.id}:${documentId}`);
+    expect(names).not.toContain(`app2-doc:${documentId}`);
   });
 
   // Last: it locks the document.

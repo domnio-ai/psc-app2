@@ -10,6 +10,9 @@ import { fetchDocumentView, LiveDocumentApiError, type DocumentView } from "./li
 const ACCESS_CHANGED = 4403;
 /** Asset tokens last 1 h; fetch a new DocumentView (and token) well before that. */
 const VIEW_REFRESH_MS = 45 * 60 * 1000;
+/** Retries after the API could not be reached or failed (5xx): 2 s, doubling, at most 60 s. */
+const VIEW_RETRY_FIRST_MS = 2_000;
+const VIEW_RETRY_MAX_MS = 60_000;
 
 export type LiveSession = { ydoc: Y.Doc; provider: HocuspocusProvider };
 
@@ -52,10 +55,14 @@ function reconnect(provider: HocuspocusProvider) {
   socket.disconnect();
 }
 
-export function useLiveDocument({ documentId, token }: { documentId: string; token: string }) {
+export function useLiveDocument({ documentId, token, userId }: { documentId: string; token: string; userId: string }) {
   const tokenRef = useRef(token);
   const assetTokenRef = useRef("");
+  /** Fires "change" when the asset token changes, so images shown without one can load. */
+  const assetTokenEvents = useRef(new EventTarget());
   const viewRequest = useRef(0);
+  const viewRetry = useRef<{ timer: number | undefined; delay: number }>({ timer: undefined, delay: 0 });
+  const refreshViewRef = useRef<() => Promise<void>>(async () => undefined);
   const [view, setView] = useState<DocumentView | null>(null);
   const [viewError, setViewError] = useState<string | null>(null);
   const [session, setSession] = useState<LiveSession | null>(null);
@@ -65,10 +72,15 @@ export function useLiveDocument({ documentId, token }: { documentId: string; tok
   /** Fetches the DocumentView (access, lock, asset token). Keeps the last good view on failure. */
   const refreshView = useCallback(async () => {
     const request = ++viewRequest.current;
+    window.clearTimeout(viewRetry.current.timer);
     try {
       const next = await fetchDocumentView(documentId, tokenRef.current);
       if (request !== viewRequest.current) return;
-      assetTokenRef.current = next.assetToken;
+      viewRetry.current.delay = 0;
+      if (assetTokenRef.current !== next.assetToken) {
+        assetTokenRef.current = next.assetToken;
+        assetTokenEvents.current.dispatchEvent(new Event("change"));
+      }
       setView(next);
       setViewError(null);
       setConnection((current) => (current.problem === "access" ? { ...current, problem: null } : current));
@@ -79,23 +91,44 @@ export function useLiveDocument({ documentId, token }: { documentId: string; tok
       else if (status === 403 || status === 404) {
         setConnection((current) => ({ ...current, problem: "access" }));
         setViewError(error instanceof Error ? error.message : "You cannot open this document.");
-      } else setViewError(error instanceof Error ? error.message : "The document could not be loaded.");
+      } else {
+        setViewError(error instanceof Error ? error.message : "The document could not be loaded.");
+        // Unreachable or failing API: try again, so a short outage on open does not leave the
+        // document without its view (lock state, asset token) until the next 45-minute refresh.
+        if (status === 0 || status >= 500) {
+          const retry = viewRetry.current;
+          retry.delay = Math.min(VIEW_RETRY_MAX_MS, retry.delay ? retry.delay * 2 : VIEW_RETRY_FIRST_MS);
+          retry.timer = window.setTimeout(() => void refreshViewRef.current(), retry.delay);
+        }
+      }
     }
   }, [documentId]);
+  refreshViewRef.current = refreshView;
 
   useEffect(() => {
     setView(null);
     setViewError(null);
+    // Asset tokens name one document: never show this document's images with another's token.
+    assetTokenRef.current = "";
     void refreshView();
     const timer = window.setInterval(() => void refreshView(), VIEW_REFRESH_MS);
-    return () => window.clearInterval(timer);
+    const retry = viewRetry.current;
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(retry.timer);
+      retry.delay = 0;
+      // Ignore a request still in flight (and do not let its failure schedule a retry).
+      viewRequest.current += 1;
+    };
   }, [refreshView]);
 
   // Y.Doc + offline copy first, then the provider: local text is loaded before any server state
   // arrives, and both merge (Yjs never overwrites the offline copy with an empty server state).
   useEffect(() => {
     const ydoc = new Y.Doc();
-    const persistence = new IndexeddbPersistence(`app2-doc:${documentId}`, ydoc);
+    // One offline copy per user: on a shared computer, edits one person left unsent must never
+    // be synced later under the next person's sign-in.
+    const persistence = new IndexeddbPersistence(`app2-doc:${userId}:${documentId}`, ydoc);
     let provider: HocuspocusProvider | null = null;
     let cancelled = false;
     setSession(null);
@@ -159,7 +192,7 @@ export function useLiveDocument({ documentId, token }: { documentId: string; tok
       void persistence.destroy();
       ydoc.destroy();
     };
-  }, [documentId, refreshView]);
+  }, [documentId, userId, refreshView]);
 
   // A new session token (signed in again, or replaced): authenticate again on a new socket,
   // keeping the Y.Doc and its unsent edits, and refresh the view and asset token.
@@ -171,5 +204,5 @@ export function useLiveDocument({ documentId, token }: { documentId: string; tok
     void refreshView();
   }, [token, session, refreshView]);
 
-  return { view, viewError, session, connection, peers, refreshView, assetTokenRef, tokenRef };
+  return { view, viewError, session, connection, peers, refreshView, assetTokenRef, assetTokenEvents, tokenRef };
 }

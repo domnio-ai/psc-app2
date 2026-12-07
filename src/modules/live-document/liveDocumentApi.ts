@@ -87,3 +87,59 @@ const ASSET_PATH = /^\/api\/documents\/[0-9a-f-]{36}\/assets\/[0-9a-f-]{36}$/i;
  */
 export const displayImageSource = (src: string, assetToken: string) =>
   ASSET_PATH.test(src) && assetToken ? `${src}?access=${encodeURIComponent(assetToken)}` : src;
+
+const jsonBody = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export type TemplateSection = { key: string | null; title: string };
+export type ReportTemplate = { id: string; name: string; sections: TemplateSection[] };
+
+/** Active assignment templates (the ones a task report may use). */
+export const fetchAssignmentTemplates = async (token: string): Promise<ReportTemplate[]> =>
+  (await request<Array<{ id: string; name: string; sections?: TemplateSection[] }>>("/document-templates?context=Assignment", token)).map(
+    ({ id, name, sections }) => ({ id, name, sections: Array.isArray(sections) ? sections : [] }),
+  );
+
+/** Records the undo snapshot and the new template; the editor then applies the mapping. */
+export const changeDocumentTemplate = (documentId: string, token: string, templateId: string) =>
+  request<{ snapshotId: string; templateSections: TemplateSection[] }>(
+    `/documents/${encodeURIComponent(documentId)}/template-change`,
+    token,
+    jsonBody({ templateId }),
+  );
+
+export type SnapshotReason = "manual" | "submit" | "approve" | "periodic" | "template_change" | "restore" | string;
+export type SnapshotSummary = {
+  id: string;
+  number: number;
+  reason: SnapshotReason;
+  createdBy: string | null;
+  createdByName: string | null;
+  createdAt: string;
+};
+
+export const fetchSnapshots = (documentId: string, token: string) =>
+  request<SnapshotSummary[]>(`/documents/${encodeURIComponent(documentId)}/snapshots`, token);
+
+export const fetchSnapshot = (documentId: string, token: string, snapshotId: string) =>
+  request<{ contentJson: unknown; html: string }>(
+    `/documents/${encodeURIComponent(documentId)}/snapshots/${encodeURIComponent(snapshotId)}`,
+    token,
+  );
+
+export const saveVersion = (documentId: string, token: string) =>
+  request<{ id: string; number: number }>(`/documents/${encodeURIComponent(documentId)}/snapshots`, token, jsonBody({ reason: "manual" }));
+
+/**
+ * Records the current state as a "restore" version and returns the snapshot's content for the
+ * editor to apply. `templateId` (undoing a template change) also sets the document's template.
+ */
+export const restoreSnapshot = (documentId: string, token: string, snapshotId: string, templateId?: string | null) =>
+  request<{ contentJson: unknown }>(
+    `/documents/${encodeURIComponent(documentId)}/snapshots/${encodeURIComponent(snapshotId)}/restore`,
+    token,
+    jsonBody(templateId === undefined ? {} : { templateId }),
+  );

@@ -219,3 +219,114 @@
   white-space: nowrap;
   user-select: none;
 }
+
+/* ---------- Template change dialog (the app theme restyles role=dialog panels) ---------- */
+.live-document__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(20, 28, 25, 0.45);
+}
+.live-document__dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 100%);
+  max-height: calc(100vh - 48px);
+  border: 1px solid var(--border-default, #d6dde6);
+  border-radius: 16px;
+  background: var(--surface-primary, #fff);
+  color: var(--text-primary, #172433);
+  box-shadow: 0 24px 48px -16px rgba(28, 36, 33, 0.35);
+}
+.live-document__dialog > header {
+  padding: 18px 22px 12px;
+  border-bottom: 1px solid var(--border-default, #e3e8ee);
+}
+.live-document__dialog > header small {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--success, #15803d);
+}
+.live-document__dialog > header h2 { margin: 2px 0 6px; font-size: 20px; }
+.live-document__dialog > header p { margin: 0; font-size: 13px; color: var(--text-secondary, #475569); }
+.live-document__dialog-body { padding: 16px 22px; overflow: auto; }
+.live-document__dialog > footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 22px 18px;
+  border-top: 1px solid var(--border-default, #e3e8ee);
+}
+.live-document__field { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; }
+.live-document__dialog-body > select { width: 100%; max-width: 420px; }
+.live-document__mapping { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 14px; }
+.live-document__mapping :is(th, td) { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--border-default, #e3e8ee); }
+.live-document__mapping thead th { font-size: 12px; color: var(--text-secondary, #475569); }
+.live-document__mapping td:nth-child(2) { white-space: nowrap; color: var(--text-secondary, #475569); }
+.live-document__mapping select { width: 100%; }
+.live-document__hint { margin: 10px 0 0; font-size: 13px; color: var(--text-secondary, #475569); }
+
+/* ---------- "Template changed. Undo" ---------- */
+.live-document__toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 1001;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #1c2421;
+  color: #fff;
+  transform: translateX(-50%);
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.5);
+}
+.live-document__toast button { color: inherit; }
+.live-document__toast-error { flex-basis: 100%; color: #fecaca; font-size: 13px; }
+
+/* ---------- Version history ---------- */
+.live-document__history {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-default, #d6dde6);
+  border-radius: 12px;
+  background: var(--surface-primary, #fff);
+}
+.live-document__history-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.live-document__history-head h3 { margin: 0; font-size: 16px; }
+.live-document__history-head > div { display: flex; gap: 8px; }
+.live-document__versions { margin: 10px 0 0; padding: 0; list-style: none; }
+.live-document__versions button {
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.live-document__versions button:hover,
+.live-document__versions button[aria-pressed="true"] { background: var(--surface-muted, #f1f5f9); }
+.live-document__version-preview {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-default, #e3e8ee);
+}
+.live-document__version-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; }
+.live-document__version-html {
+  max-height: 360px;
+  overflow: auto;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--surface-muted, #f8fafc);
+}

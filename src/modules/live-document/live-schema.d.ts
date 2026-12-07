@@ -15,3 +15,15 @@ declare module "@live-schema/report-section.js" {
 
   export const ensureSectionIds: (json: JSONContent) => JSONContent;
 }
+
+declare module "@live-schema/template-mapping.js" {
+  import type { JSONContent } from "@tiptap/core";
+
+  export type TemplateSection = { key: string | null; title: string };
+  export type CurrentSection = { sectionId: string; title: string; templateKey: string | null };
+  export type MappingRow = { sectionId: string; title: string; targetKey: string | null };
+
+  export const NOT_PLACED_TITLE: string;
+  export const proposeTemplateMapping: (current: CurrentSection[], templateSections: TemplateSection[]) => MappingRow[];
+  export const applyTemplateMapping: (doc: JSONContent, mapping: MappingRow[], target: TemplateSection[]) => JSONContent;
+}

@@ -250,7 +250,7 @@ test('live document REST routes', async (t) => {
       }
       const list = (await call('GET', url, { token: tokens.reviewer })).data
       assert.equal(list.length, 2)
-      assert.deepEqual(Object.keys(list[0]).sort(), ['createdAt', 'createdBy', 'id', 'number', 'reason'])
+      assert.deepEqual(Object.keys(list[0]).sort(), ['createdAt', 'createdBy', 'createdByName', 'id', 'number', 'reason'])
       const first = list.find((s) => s.number === 1)
       assert.equal(first.reason, 'manual')
       assert.equal(first.createdBy, users.owner.id)
@@ -280,6 +280,21 @@ test('live document REST routes', async (t) => {
       // The route does not change the stored state: the client applies the restore.
       const state = (await db.pool.query('SELECT html FROM document_state WHERE document_id=$1', [document.id])).rows[0]
       assert.match(state.html, /version two/)
+      const ownerName = (await db.pool.query('SELECT name FROM users WHERE id=$1', [users.owner.id])).rows[0].name
+      assert.equal(first.createdByName, ownerName)
+
+      // Undoing a template change: templateId sets the document's template (null clears it).
+      const standard = await template('task-standard-report')
+      const withTemplate = await call('POST', restoreUrl, { token: tokens.owner, body: { templateId: standard.id } })
+      assert.equal(withTemplate.status, 200)
+      const templateOf = async () => (await db.pool.query('SELECT template_id FROM documents WHERE id=$1', [document.id])).rows[0].template_id
+      assert.equal(await templateOf(), standard.id)
+      assert.equal((await call('POST', restoreUrl, { token: tokens.owner, body: {} })).status, 200)
+      assert.equal(await templateOf(), standard.id, 'without templateId the template stays')
+      assert.equal((await call('POST', restoreUrl, { token: tokens.owner, body: { templateId: null } })).status, 200)
+      assert.equal(await templateOf(), null)
+      assert.equal((await call('POST', restoreUrl, { token: tokens.owner, body: { templateId: await researchTemplate() } })).status, 422)
+      assert.equal((await call('POST', restoreUrl, { token: tokens.owner, body: { templateId: 'nope' } })).status, 400)
 
       await lock(document.entity_id)
       assert.equal((await call('POST', restoreUrl, { token: tokens.owner })).status, 409)

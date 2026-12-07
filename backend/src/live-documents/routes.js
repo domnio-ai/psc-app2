@@ -13,6 +13,7 @@ import { authenticate } from '../auth.js'
 import { config } from '../config.js'
 import { query, transaction } from '../db.js'
 import { canAccessAssignment } from '../scope.js'
+import { flushLiveDocument } from './store-flush.js'
 import {
   createSnapshot,
   documentAccess,
@@ -176,6 +177,9 @@ const sectionSchema = z
   .refine((body) => body.ownerId !== undefined || body.status !== undefined, { message: 'Nothing to change.' })
 const templateChangeSchema = z.object({ templateId: uuid })
 const manualSnapshotSchema = z.object({ reason: z.literal('manual') })
+// Undoing a template change restores its snapshot and gives the document its previous template
+// back (null: no template). Without templateId the document keeps its current template.
+const restoreSchema = z.object({ templateId: uuid.nullable().optional() })
 
 export function registerLiveDocumentRoutes(app) {
   app.post(
@@ -243,6 +247,8 @@ export function registerLiveDocumentRoutes(app) {
     route(async (req, res) => {
       const { document } = await requireDocument(req.user, req.params.id, 'owner')
       const template = await findTaskReportTemplate(req.validated.templateId)
+      // The snapshot is the undo point: it must hold everything the editors see as saved.
+      await flushLiveDocument(document.id)
       // Under the document row lock: a submit that locks the document cannot land in between.
       const snapshot = await transaction(async (client) => {
         const current = (await client.query('SELECT locked FROM documents WHERE id=$1 FOR UPDATE', [document.id])).rows[0]
@@ -267,10 +273,21 @@ export function registerLiveDocumentRoutes(app) {
     route(async (req, res) => {
       const { document } = await requireDocument(req.user, req.params.id)
       const { rows } = await query(
-        'SELECT id, number, reason, created_by, created_at FROM document_snapshots WHERE document_id=$1 ORDER BY number DESC',
+        `SELECT s.id, s.number, s.reason, s.created_by, u.name AS created_by_name, s.created_at
+           FROM document_snapshots s LEFT JOIN users u ON u.id=s.created_by
+          WHERE s.document_id=$1 ORDER BY s.number DESC`,
         [document.id],
       )
-      res.json(rows.map((row) => ({ id: row.id, number: row.number, reason: row.reason, createdBy: row.created_by, createdAt: row.created_at })))
+      res.json(
+        rows.map((row) => ({
+          id: row.id,
+          number: row.number,
+          reason: row.reason,
+          createdBy: row.created_by,
+          createdByName: row.created_by_name ?? null,
+          createdAt: row.created_at,
+        })),
+      )
     }),
   )
 
@@ -295,6 +312,7 @@ export function registerLiveDocumentRoutes(app) {
     validate(manualSnapshotSchema),
     route(async (req, res) => {
       const { document } = await requireDocument(req.user, req.params.id, 'edit')
+      await flushLiveDocument(document.id)
       const snapshot = await createSnapshot(document.id, 'manual', req.user.id)
       res.status(201).json({ id: snapshot.id, number: snapshot.number })
     }),
@@ -304,13 +322,23 @@ export function registerLiveDocumentRoutes(app) {
     '/api/documents/:id/snapshots/:snapshotId/restore',
     authenticate,
     uuidParams,
+    validate(restoreSchema),
     route(async (req, res) => {
       const { document } = await requireDocument(req.user, req.params.id, 'owner')
       const source = (
         await query('SELECT content_json FROM document_snapshots WHERE id=$1 AND document_id=$2', [req.params.snapshotId, document.id])
       ).rows[0]
       if (!source) throw httpError(404, 'Snapshot not found.')
-      await createSnapshot(document.id, 'restore', req.user.id)
+      // The copy taken before restoring is what "undo the restore" goes back to.
+      await flushLiveDocument(document.id)
+      const { templateId } = req.validated
+      if (templateId) await findTaskReportTemplate(templateId)
+      await transaction(async (client) => {
+        await createSnapshot(document.id, 'restore', req.user.id, { client })
+        if (templateId !== undefined) {
+          await client.query('UPDATE documents SET template_id=$2, updated_at=NOW() WHERE id=$1', [document.id, templateId])
+        }
+      })
       res.json({ contentJson: source.content_json })
     }),
   )
@@ -368,6 +396,8 @@ export function registerLiveDocumentRoutes(app) {
     uuidParams,
     route(async (req, res) => {
       const { document } = await requireDocument(req.user, req.params.id, 'owner')
+      // The reviewer must see exactly what was submitted, including edits not yet stored.
+      await flushLiveDocument(document.id)
       const snapshot = await createSnapshot(document.id, 'submit', req.user.id)
       res.status(201).json({ snapshotId: snapshot.id, html: snapshot.html })
     }),

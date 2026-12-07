@@ -45,6 +45,10 @@ export type LiveDocumentEditorHandle = {
   getSections: () => LiveDocumentSection[];
   /** Replaces the whole content in one transaction (a template change or a snapshot restore). */
   applyDocument: (json: JSONContent, origin: "template" | "restore") => boolean;
+  /** The document as the editor holds it now (empty doc before the editor is ready). */
+  getDocument: () => JSONContent;
+  /** The status line's current text ("Saved" once every change reached the server). */
+  getStatus: () => LiveDocumentStatus;
 };
 
 export type LiveDocumentUser = { id: string; name: string; colour: string };
@@ -238,6 +242,8 @@ export default function LiveDocumentEditor({
 
   const onStatusRef = useRef(onStatus);
   onStatusRef.current = onStatus;
+  const statusRef = useRef(status);
+  statusRef.current = status;
   useEffect(() => onStatusRef.current?.(status), [status]);
 
   const handleEditor = useCallback((next: Editor | null) => {
@@ -360,6 +366,8 @@ export default function LiveDocumentEditor({
         // setContent is one transaction, so collaborators see one change (and undo reverts it).
         return current.chain().setMeta("liveDocumentOrigin", origin).setContent(ensureSectionIds(json), { emitUpdate: true }).run();
       },
+      getDocument: () => editorRef.current?.getJSON() ?? { type: "doc", content: [] },
+      getStatus: () => statusRef.current,
     }),
     [insertImageFile],
   );

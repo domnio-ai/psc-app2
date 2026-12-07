@@ -379,6 +379,26 @@ test('live collab service', async (t) => {
       await stopServer(own)
     })
 
+    await t.test('flushLiveDocument stores pending edits now, with another collab server listening too', async () => {
+      const { flushLiveDocument } = await import('../src/live-documents/store-flush.js')
+      const { users, document } = await setup()
+      // `server` (holding nothing for this document) also listens and answers first.
+      const own = await startServer({ debounce: 60000, maxDebounce: 120000 })
+      const owner = await connect(own, await tokenFor(users.owner), document.id)
+      typeText(owner.document, 'flushed before the snapshot')
+      assert.ok(await acknowledged(owner))
+      assert.doesNotMatch(await storedText(document.id), /flushed before the snapshot/)
+      await flushLiveDocument(document.id)
+      assert.match(await storedText(document.id), /flushed before the snapshot/)
+      // Not in memory anywhere: answered at once.
+      const { document: other } = await setup()
+      const started = Date.now()
+      await flushLiveDocument(other.id)
+      assert.ok(Date.now() - started < 2000, 'a document no server holds is flushed at once')
+      disconnect(owner)
+      await stopServer(own)
+    })
+
     await t.test('server.destroy() stores pending edits', async () => {
       const { users, document } = await setup()
       const own = await startServer({ debounce: 60000, maxDebounce: 120000 })

@@ -9,12 +9,16 @@ import { userForToken } from '../auth.js'
 import { config } from '../config.js'
 import { query } from '../db.js'
 import { documentAccess, overwriteDocumentState, storeDocumentState } from './document-service.js'
+import { COLLAB_LISTEN_APPLICATION_NAME, FLUSHED_CHANNEL, FLUSH_CHANNEL } from './store-flush.js'
 
 // A task's lock or owner changed (Task 2 trigger): re-check access.
 const STATUS_CHANNEL = 'document_status'
 // Another process replaced a document's content (resetLiveDocument): drop it from memory.
 const RESET_CHANNEL = 'document_reset'
-const LISTEN_APPLICATION_NAME = 'app2-collab-listen'
+// The API process found this connection by its name: a flush is only requested while it exists.
+const LISTEN_APPLICATION_NAME = COLLAB_LISTEN_APPLICATION_NAME
+// Below the API's 5 s wait, so a slow store is answered as failed rather than not at all.
+const FLUSH_DEADLINE_MS = 4000
 const LISTEN_RETRY_MIN_MS = 250
 const LISTEN_RETRY_MAX_MS = 10000
 const UNLOAD_TIMEOUT_MS = 15000
@@ -54,11 +58,11 @@ const closeConnection = (connection, event) => {
 }
 
 /**
- * LISTENs on `document_status` and `document_reset` on its own connection, reconnecting with
- * backoff when the connection drops. After a reconnect `onResync` runs, as notifications may
- * have been missed.
+ * LISTENs on `document_status`, `document_reset` and `document_flush` on its own connection,
+ * reconnecting with backoff when the connection drops. After a reconnect `onResync` runs, as
+ * notifications may have been missed.
  */
-const createDocumentListener = ({ onStatus, onReset, onResync }) => {
+const createDocumentListener = ({ onStatus, onReset, onFlush, onResync }) => {
   let client = null
   let stopped = false
   let retryTimer = null
@@ -98,10 +102,11 @@ const createDocumentListener = ({ onStatus, onReset, onResync }) => {
       if (!message.payload) return
       if (message.channel === STATUS_CHANNEL) onStatus(message.payload)
       else if (message.channel === RESET_CHANNEL) onReset(message.payload)
+      else if (message.channel === FLUSH_CHANNEL) onFlush(message.payload)
     })
     try {
       await next.connect()
-      await next.query(`LISTEN ${STATUS_CHANNEL}; LISTEN ${RESET_CHANNEL}`)
+      await next.query(`LISTEN ${STATUS_CHANNEL}; LISTEN ${RESET_CHANNEL}; LISTEN ${FLUSH_CHANNEL}`)
     } catch (error) {
       if (!stopped) console.error(`Collab document listener could not connect: ${error.message}`)
       onLost()
@@ -233,6 +238,32 @@ export function createCollabServer({ port, debounce = 2000, maxDebounce = 10000 
     )
   }
 
+  /**
+   * Runs the document's pending store now and waits for any store in progress. True when every
+   * edit held in memory is stored (or the document is not in memory), false otherwise.
+   */
+  const flushDocument = async (name) => {
+    const storeId = `onStoreDocument-${name}`
+    const deadline = Date.now() + FLUSH_DEADLINE_MS
+    while (reloads.has(name)) await reloads.get(name)
+    for (;;) {
+      const document = hocuspocus.documents.get(name)
+      if (!document) return true
+      if (hocuspocus.debouncer.isDebounced(storeId)) {
+        try {
+          await hocuspocus.debouncer.executeNow(storeId)
+        } catch {
+          return false
+        }
+      } else if (hocuspocus.debouncer.isCurrentlyExecuting(storeId) || document.saveMutex?.isLocked?.()) {
+        await sleep(UNLOAD_POLL_MS)
+      } else {
+        return !failedStores.has(name)
+      }
+      if (Date.now() > deadline) return false
+    }
+  }
+
   const listener = createDocumentListener({
     onStatus: (payload) => {
       statusEpoch += 1
@@ -244,6 +275,18 @@ export function createCollabServer({ port, debounce = 2000, maxDebounce = 10000 
       if (!documentId) return
       reloadDocument(collabDocumentName(documentId), { discard: true }).catch((error) =>
         console.error(`Could not drop reset document ${documentId}:`, error))
+    },
+    onFlush: (payload) => {
+      const [documentPart, requestId] = String(payload).split(':')
+      const documentId = documentIdOf(`document:${documentPart}`)
+      if (!documentId || !requestId) return
+      flushDocument(collabDocumentName(documentId))
+        .catch((error) => {
+          console.error(`Could not store document ${documentId} on request:`, error)
+          return false
+        })
+        .then((stored) => query('SELECT pg_notify($1, $2)', [FLUSHED_CHANNEL, `${documentId}:${requestId}:${stored ? 'ok' : 'failed'}`]))
+        .catch((error) => console.error(`Could not answer a store request for document ${documentId}:`, error))
     },
     // A missed status change or reset: every open document reconnects, which re-checks access
     // and loads the stored state. Storing first is safe even after a missed reset, because

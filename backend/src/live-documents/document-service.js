@@ -272,20 +272,38 @@ const replacedState = (stored, replacement) => {
   }
 }
 
+/** Overwrites document_state with the replacement, inside the caller's transaction. */
+const writeReplacement = async (client, documentId, state, editorUserId) => {
+  const stored = (await client.query('SELECT ydoc FROM document_state WHERE document_id=$1 FOR UPDATE', [documentId])).rows[0]
+  if (!stored) throw httpError(404, 'Document not found.')
+  const userId = typeof editorUserId === 'string' && UUID_PATTERN.test(editorUserId) ? editorUserId.toLowerCase() : null
+  const known = userId && (await client.query('SELECT 1 FROM users WHERE id=$1', [userId])).rowCount
+  await writeState(client, documentId, replacedState(stored.ydoc, state), known ? userId : null)
+}
+
 /**
- * Replaces the document's content wholesale (snapshot restore, template change): unlike
- * storeDocumentState, the stored content is not merged with the incoming one. Runs in the
- * same per-document queue and row lock as stores. The collab server must not hold the
- * document in memory while this runs, or its next store merges the old content back:
- * use replaceDocumentState in collab.js, which unloads it first.
+ * Replaces the document's content wholesale: unlike storeDocumentState, the stored content is
+ * not merged with the incoming one. Runs in the same per-document queue and row lock as stores.
+ * It does not tell the collab server, which may still hold the old document in memory: other
+ * processes use resetLiveDocument; the collab process uses replaceDocumentState in collab.js.
  */
 export async function overwriteDocumentState(documentId, state, editorUserId) {
+  await inDocumentQueue(documentId, () =>
+    transaction((client) => writeReplacement(client, documentId, state, editorUserId)))
+}
+
+/**
+ * Replaces the document's content (snapshot restore, template change) from any process, and
+ * tells the collab server in the same transaction (`document_reset`, delivered on commit). The
+ * collab server then closes every connection to the document and drops it from memory without
+ * storing it, so reconnecting editors load the replacement. Edits it had not stored yet are
+ * lost on the server; an editor still holding them as new content merges them back when it
+ * reconnects (accepted).
+ */
+export async function resetLiveDocument(documentId, state, editorUserId) {
   await inDocumentQueue(documentId, () => transaction(async (client) => {
-    const stored = (await client.query('SELECT ydoc FROM document_state WHERE document_id=$1 FOR UPDATE', [documentId])).rows[0]
-    if (!stored) throw httpError(404, 'Document not found.')
-    const userId = typeof editorUserId === 'string' && UUID_PATTERN.test(editorUserId) ? editorUserId.toLowerCase() : null
-    const known = userId && (await client.query('SELECT 1 FROM users WHERE id=$1', [userId])).rowCount
-    await writeState(client, documentId, replacedState(stored.ydoc, state), known ? userId : null)
+    await writeReplacement(client, documentId, state, editorUserId)
+    await client.query("SELECT pg_notify('document_reset', $1)", [String(documentId).toLowerCase()])
   }))
 }
 

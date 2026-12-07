@@ -10,12 +10,17 @@ import { config } from '../config.js'
 import { query } from '../db.js'
 import { documentAccess, overwriteDocumentState, storeDocumentState } from './document-service.js'
 
+// A task's lock or owner changed (Task 2 trigger): re-check access.
 const STATUS_CHANNEL = 'document_status'
+// Another process replaced a document's content (resetLiveDocument): drop it from memory.
+const RESET_CHANNEL = 'document_reset'
 const LISTEN_APPLICATION_NAME = 'app2-collab-listen'
 const LISTEN_RETRY_MIN_MS = 250
 const LISTEN_RETRY_MAX_MS = 10000
 const UNLOAD_TIMEOUT_MS = 15000
 const UNLOAD_POLL_MS = 20
+// Images travel through REST uploads, not Yjs, so no document message comes near this.
+const MAX_MESSAGE_BYTES = 32 * 1024 * 1024
 const DOCUMENT_NAME = /^document:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
 
 // Close codes. The provider reconnects after its socket closes, which runs onAuthenticate
@@ -49,10 +54,11 @@ const closeConnection = (connection, event) => {
 }
 
 /**
- * LISTENs on `document_status` on its own connection, reconnecting with backoff when the
- * connection drops. After a reconnect `onResync` runs, as notifications may have been missed.
+ * LISTENs on `document_status` and `document_reset` on its own connection, reconnecting with
+ * backoff when the connection drops. After a reconnect `onResync` runs, as notifications may
+ * have been missed.
  */
-const createStatusListener = ({ onStatus, onResync }) => {
+const createDocumentListener = ({ onStatus, onReset, onResync }) => {
   let client = null
   let stopped = false
   let retryTimer = null
@@ -84,18 +90,20 @@ const createStatusListener = ({ onStatus, onResync }) => {
       scheduleRetry()
     }
     next.on('error', (error) => {
-      if (!stopped) console.error(`Collab ${STATUS_CHANNEL} listener connection failed: ${error.message}`)
+      if (!stopped) console.error(`Collab document listener connection failed: ${error.message}`)
       onLost()
     })
     next.on('end', onLost)
     next.on('notification', (message) => {
-      if (message.channel === STATUS_CHANNEL && message.payload) onStatus(message.payload)
+      if (!message.payload) return
+      if (message.channel === STATUS_CHANNEL) onStatus(message.payload)
+      else if (message.channel === RESET_CHANNEL) onReset(message.payload)
     })
     try {
       await next.connect()
-      await next.query(`LISTEN ${STATUS_CHANNEL}`)
+      await next.query(`LISTEN ${STATUS_CHANNEL}; LISTEN ${RESET_CHANNEL}`)
     } catch (error) {
-      if (!stopped) console.error(`Collab ${STATUS_CHANNEL} listener could not connect: ${error.message}`)
+      if (!stopped) console.error(`Collab document listener could not connect: ${error.message}`)
       onLost()
       return
     }
@@ -122,23 +130,65 @@ const createStatusListener = ({ onStatus, onResync }) => {
   }
 }
 
+/**
+ * Closes every connection to the document, runs its pending store now (skipped by the store
+ * hook for a discarded document), and waits until the document is out of memory.
+ */
+const unloadDocument = async (hocuspocus, name) => {
+  const deadline = Date.now() + UNLOAD_TIMEOUT_MS
+  while (hocuspocus.documents.has(name) || hocuspocus.loadingDocuments.has(name)) {
+    if (Date.now() > deadline) throw new Error(`Collab document ${name} did not unload in time.`)
+    await hocuspocus.loadingDocuments.get(name)?.catch(() => {})
+    const document = hocuspocus.documents.get(name)
+    if (document) {
+      for (const connection of document.getConnections()) closeConnection(connection, RESET)
+      const storeId = `onStoreDocument-${name}`
+      if (hocuspocus.debouncer.isDebounced(storeId)) hocuspocus.debouncer.executeNow(storeId)
+      else hocuspocus.unloadDocument(document)
+    }
+    await sleep(UNLOAD_POLL_MS)
+  }
+}
+
 // Per-server state that replaceDocumentState needs.
 const serverState = new WeakMap()
 
 /**
  * Creates the collab server (not yet listening: call `listen()`). `server.hocuspocus` is the
  * Hocuspocus instance; `server.destroy()` closes connections, stores pending edits and stops
- * the status listener.
+ * the document listener.
  */
 export function createCollabServer({ port, debounce = 2000, maxDebounce = 10000 } = {}) {
   // Users whose changes reached each document since its last store, for the edit log.
   const editors = new Map()
-  // Documents being replaced (name → promise): new connections to them wait.
-  const replacements = new Map()
+  // Documents being unloaded for a reload (name → promise): new connections to them wait.
+  const reloads = new Map()
+  // Documents whose in-memory state is being dropped: their stores are skipped.
+  const discarding = new Set()
   // Bumped on every status notification, so a connection that authenticated while one
   // arrived is checked again once it is set up.
   let statusEpoch = 0
   let hocuspocus
+
+  /**
+   * Closes every connection to the document and unloads it, storing pending edits unless
+   * `discard`, then runs `work` before new connections may load it again.
+   */
+  const reloadDocument = async (name, { discard = false } = {}, work = async () => {}) => {
+    // One reload of a document at a time.
+    while (reloads.has(name)) await reloads.get(name)
+    let release
+    reloads.set(name, new Promise((resolve) => (release = resolve)))
+    if (discard) discarding.add(name)
+    try {
+      await unloadDocument(hocuspocus, name)
+      await work()
+    } finally {
+      discarding.delete(name)
+      reloads.delete(name)
+      release()
+    }
+  }
 
   const reevaluateConnection = async (connection, documentId) => {
     const userId = connection.context?.user?.id
@@ -165,17 +215,25 @@ export function createCollabServer({ port, debounce = 2000, maxDebounce = 10000 
     )
   }
 
-  const listener = createStatusListener({
+  const listener = createDocumentListener({
     onStatus: (payload) => {
       statusEpoch += 1
       const documentId = documentIdOf(`document:${payload}`)
       if (documentId) reevaluateDocument(documentId)
     },
+    onReset: (payload) => {
+      const documentId = documentIdOf(`document:${payload}`)
+      if (!documentId) return
+      reloadDocument(collabDocumentName(documentId), { discard: true }).catch((error) =>
+        console.error(`Could not drop reset document ${documentId}:`, error))
+    },
+    // A missed status change or reset: every open document reconnects, which re-checks access
+    // and loads the stored state. Storing first is safe even after a missed reset, because
+    // the reset state deletes everything that was stored before it.
     onResync: () => {
       statusEpoch += 1
-      for (const name of hocuspocus.documents.keys()) {
-        const documentId = documentIdOf(name)
-        if (documentId) reevaluateDocument(documentId)
+      for (const name of [...hocuspocus.documents.keys()]) {
+        reloadDocument(name).catch((error) => console.error(`Could not reload document ${name}:`, error))
       }
     },
   })
@@ -186,6 +244,8 @@ export function createCollabServer({ port, debounce = 2000, maxDebounce = 10000 
       return row ? new Uint8Array(row.ydoc) : null
     },
     async store({ documentName, state }) {
+      // Replaced by another process: storing the old in-memory state again is pointless.
+      if (discarding.has(documentName)) return
       const userIds = [...(editors.get(documentName) ?? [])]
       editors.delete(documentName)
       try {
@@ -205,10 +265,11 @@ export function createCollabServer({ port, debounce = 2000, maxDebounce = 10000 
     maxDebounce,
     quiet: true,
     stopOnSignals: false,
+    websocketOptions: { maxPayload: MAX_MESSAGE_BYTES },
     extensions: [database],
 
     async onAuthenticate({ token, documentName, connectionConfig }) {
-      await replacements.get(documentName)
+      await reloads.get(documentName)
       const epoch = statusEpoch
       const documentId = documentIdOf(documentName)
       if (!documentId || typeof token !== 'string' || !token) throw refusal()
@@ -250,37 +311,16 @@ export function createCollabServer({ port, debounce = 2000, maxDebounce = 10000 
     },
   })
   hocuspocus = server.hocuspocus
-  serverState.set(server, { replacements })
+  serverState.set(server, { reloadDocument })
   return server
 }
 
 /**
- * Closes every connection to the document, stores what it holds, and waits until it is out of
- * memory.
- */
-const unloadDocument = async (hocuspocus, name) => {
-  const deadline = Date.now() + UNLOAD_TIMEOUT_MS
-  while (hocuspocus.documents.has(name) || hocuspocus.loadingDocuments.has(name)) {
-    if (Date.now() > deadline) throw new Error(`Collab document ${name} did not unload in time.`)
-    await hocuspocus.loadingDocuments.get(name)?.catch(() => {})
-    const document = hocuspocus.documents.get(name)
-    if (document) {
-      for (const connection of document.getConnections()) closeConnection(connection, RESET)
-      const storeId = `onStoreDocument-${name}`
-      // Store pending edits now: once stored, the replacement deletes them too (see below).
-      if (hocuspocus.debouncer.isDebounced(storeId)) hocuspocus.debouncer.executeNow(storeId)
-      else hocuspocus.unloadDocument(document)
-    }
-    await sleep(UNLOAD_POLL_MS)
-  }
-}
-
-/**
- * Replaces a document's content wholesale (snapshot restore, template change). Stores are a
- * CRDT union, so the in-memory document would merge old text back into the replacement: this
+ * Replaces a document's content wholesale from inside the collab process. Stores are a CRDT
+ * union, so the in-memory document would merge old text back into the replacement: this
  * closes every connection to `document:<id>`, stores and unloads the in-memory document, then
  * overwrites document_state (overwriteDocumentState: no merge). New connections wait meanwhile;
- * reconnecting providers load the replacement.
+ * reconnecting providers load the replacement. Other processes use resetLiveDocument instead.
  *
  * The replacement is written as a successor of the stored state (it deletes everything stored),
  * so a client's copy of the old state cannot bring old text back when it reconnects. Pending
@@ -291,16 +331,6 @@ const unloadDocument = async (hocuspocus, name) => {
 export async function replaceDocumentState(server, documentId, ydocState, editorUserId = null) {
   const state = serverState.get(server)
   if (!state) throw new Error('Not a collab server.')
-  const name = collabDocumentName(documentId)
-  // One replacement of a document at a time.
-  while (state.replacements.has(name)) await state.replacements.get(name)
-  let release
-  state.replacements.set(name, new Promise((resolve) => (release = resolve)))
-  try {
-    await unloadDocument(server.hocuspocus, name)
-    await overwriteDocumentState(documentId, ydocState, editorUserId)
-  } finally {
-    state.replacements.delete(name)
-    release()
-  }
+  await state.reloadDocument(collabDocumentName(documentId), {}, () =>
+    overwriteDocumentState(documentId, ydocState, editorUserId))
 }

@@ -1,11 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import { HocuspocusProvider } from '@hocuspocus/provider'
 import WebSocket from 'ws'
 import * as Y from 'yjs'
 import { createLiveTestDatabase, requireLiveDb, seedTask, seedUsers } from './support/live-db.js'
 import { doc, section } from './support/live-doc-states.js'
 
+const execFileAsync = promisify(execFile)
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Polls `check` until it returns a truthy value or `ms` passes; returns the last value. */
@@ -223,6 +227,64 @@ test('live collab service', async (t) => {
       assert.doesNotMatch(text, /old|unstored/)
       assert.doesNotMatch(documentText(owner.document), /old|unstored/)
       disconnect(owner)
+    })
+
+    await t.test('resetLiveDocument from another process: the collab server drops the document without storing it', async () => {
+      const { users, document } = await setup()
+      // A long debounce, so the edit below is still waiting to be stored when the reset arrives.
+      const own = await startServer({ debounce: 60000, maxDebounce: 120000 })
+      const owner = await connect(own, await tokenFor(users.owner), document.id)
+      typeText(owner.document, 'old')
+      assert.ok(await acknowledged(owner))
+      // Store "old" by itself: the owner's last connection closes, which stores at once.
+      disconnect(owner)
+      assert.ok(await waitFor(async () => /old/.test(await storedText(document.id)), 5000))
+      const editor = await connect(own, await tokenFor(users.owner), document.id)
+      // Held by the server and waiting to be stored: a store of it would record the owner.
+      typeText(editor.document, ' more')
+      assert.ok(await acknowledged(editor))
+      let reconnected = false
+      editor.on('synced', () => (reconnected = true))
+
+      const replacement = jsonToYdocState(doc(section(globalThis.crypto.randomUUID(), 'Reset', 'new')))
+      await execFileAsync(
+        process.execPath,
+        [fileURLToPath(new URL('./support/live-reset-child.js', import.meta.url)), document.id,
+          Buffer.from(replacement).toString('base64'), users.manager.id],
+        { env: process.env, timeout: 30000 },
+      )
+      const afterReset = await db.pool.query('SELECT updated_at, updated_by, content_text FROM document_state WHERE document_id=$1', [document.id])
+      assert.equal(afterReset.rows[0].updated_by, users.manager.id)
+      assert.match(afterReset.rows[0].content_text, /new/)
+      assert.doesNotMatch(afterReset.rows[0].content_text, /old/)
+
+      assert.ok(await waitFor(() => reconnected, 10000), 'the owner reconnected')
+      assert.ok(await waitFor(() => /new/.test(documentText(editor.document)), 5000), 'the owner sees the new text')
+      assert.doesNotMatch(documentText(editor.document), /old|more/)
+      // The dropped in-memory document was never stored again (that store would record the owner).
+      await sleep(1000)
+      const later = await db.pool.query('SELECT updated_at, updated_by, content_text FROM document_state WHERE document_id=$1', [document.id])
+      assert.equal(later.rows[0].updated_by, users.manager.id, 'no store after the reset')
+      assert.equal(later.rows[0].updated_at.getTime(), afterReset.rows[0].updated_at.getTime())
+      assert.match(later.rows[0].content_text, /new/)
+      assert.doesNotMatch(later.rows[0].content_text, /old|more/)
+      disconnect(editor)
+      await stopServer(own)
+      assert.doesNotMatch(await storedText(document.id), /old|more/)
+    })
+
+    await t.test('a WebSocket message over 32 MB closes the socket', async (st) => {
+      // Hocuspocus logs the refused frame.
+      st.mock.method(console, 'error', () => {})
+      const socket = new WebSocket(`ws://127.0.0.1:${server.address.port}`)
+      await new Promise((resolve, reject) => {
+        socket.once('open', resolve)
+        socket.once('error', reject)
+      })
+      const closed = new Promise((resolve) => socket.once('close', (code) => resolve(code)))
+      socket.on('error', () => {})
+      socket.send(Buffer.alloc(32 * 1024 * 1024 + 1))
+      assert.equal(await closed, 1009)
     })
 
     await t.test('server.destroy() stores pending edits', async () => {

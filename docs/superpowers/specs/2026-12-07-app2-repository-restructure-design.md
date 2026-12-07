@@ -2,7 +2,7 @@
 
 **Date:** 7 December 2026
 **Repository:** `domnio-ai/psc-app2`, planning base `design/app2-psc-uwazi-style-2026-12-01` (`6072a84`)
-**Status:** draft for approval (builder check done; answers folded in)
+**Status:** approved 7 Dec 2026
 **Related:** [APP2 Modernisation Plan, 1 Dec 2026](../../APP2_MODERNISATION_PLAN_2026-12-01.md),
 [Live report documents design](2026-12-07-live-report-documents-design.md)
 

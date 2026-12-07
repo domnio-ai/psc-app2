@@ -17,6 +17,8 @@
 
 **Spec:** [docs/superpowers/specs/2026-12-07-app2-repository-restructure-design.md](../specs/2026-12-07-app2-repository-restructure-design.md)
 
+**Status:** approved by the user on 7 Dec 2026; execution method: subagent-driven (superpowers:subagent-driven-development). Not started: blocked until `feature/live-documents-plan-1` merges (Task 0.1).
+
 ## Global Constraints
 
 - **No stage starts until `feature/live-documents-plan-1` has merged into `design/app2-psc-uwazi-style-2026-12-01`.** Task 0.1 enforces it.

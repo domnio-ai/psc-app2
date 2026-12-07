@@ -13,6 +13,7 @@ test('live document service', async (t) => {
   try {
     ;({ db: appPool } = await import('../src/db.js'))
     const service = await import('../src/live-documents/document-service.js')
+    const { jsonToYdocState } = await import('../src/live-documents/render.js')
     const setup = async () => {
       const users = await seedUsers(db.pool)
       const { assignmentId, taskId } = await seedTask(db.pool, users)
@@ -292,6 +293,33 @@ test('live document service', async (t) => {
       await db.pool.query("UPDATE document_state SET updated_at=NOW()-interval '45 minutes' WHERE document_id=$1", [document.id])
       assert.equal(await service.maybePeriodicSnapshot(document.id), false)
       assert.equal(await periodicCount(), 1)
+    })
+
+    await t.test('overwriteDocumentState replaces the content, and an editor holding the old state cannot bring it back', async () => {
+      const { users, document } = await setup()
+      const id = globalThis.crypto.randomUUID()
+      const old = await nextState(document.id, doc(section(id, 'Notes', 'old words')))
+      await service.storeDocumentState(document.id, old, [users.owner.id])
+      const replacementId = globalThis.crypto.randomUUID()
+      await service.overwriteDocumentState(
+        document.id,
+        jsonToYdocState(doc(section(replacementId, 'Restored', 'new words'))),
+        users.manager.id,
+      )
+      assert.match(await storedText(document.id), /new words/)
+      assert.doesNotMatch(await storedText(document.id), /old words/)
+      const sections = await db.pool.query(
+        'SELECT id FROM document_sections WHERE document_id=$1 AND removed_at IS NULL',
+        [document.id],
+      )
+      assert.deepEqual(sections.rows.map((row) => row.id), [replacementId])
+      const updatedBy = await db.pool.query('SELECT updated_by FROM document_state WHERE document_id=$1', [document.id])
+      assert.equal(updatedBy.rows[0].updated_by, users.manager.id)
+
+      // A collab store of the old state afterwards is merged, not taken as is.
+      await service.storeDocumentState(document.id, old, [users.owner.id])
+      assert.doesNotMatch(await storedText(document.id), /old words/)
+      assert.match(await storedText(document.id), /new words/)
     })
   } finally {
     await appPool?.end().catch(() => {})

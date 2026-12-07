@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "collab": "node src/collab-server.js",
     "db:setup": "node src/setup-database.js",
-    "check": "node --check src/server.js && node --check src/app.js",
+    "check": "node --check src/server.js && node --check src/app.js && node --check src/collab-server.js",
     "test": "cd .. && node --test backend/test/*.test.js",
     "test:perf": "cd .. && node --test --test-concurrency=1 backend/test/perf/live-document-store.perf.test.js",
     "db:migrate:meeting-documents": "node src/migrate-meetings-supporting-documents.js",
@@ -15,6 +16,8 @@
     "db:bootstrap:admin": "node src/bootstrap-production-admin.js"
   },
   "dependencies": {
+    "@hocuspocus/extension-database": "^4.9.0",
+    "@hocuspocus/server": "^4.9.0",
     "@hocuspocus/transformer": "^4.9.0",
     "@tiptap/core": "^3.35.1",
     "@tiptap/extension-image": "^3.35.1",
@@ -46,5 +49,9 @@
     "exceljs": {
       "uuid": "11.1.1"
     }
+  },
+  "devDependencies": {
+    "@hocuspocus/provider": "^4.9.0",
+    "ws": "^8.23.1"
   }
 }

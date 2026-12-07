@@ -4,7 +4,7 @@ import * as Y from 'yjs'
 import { isManagementRole } from '../auth.js'
 import { query, transaction } from '../db.js'
 import { canAccessAssignment, canManageUser } from '../scope.js'
-import { jsonToHtml, jsonToText, jsonToYdocState, listSections, ydocStateToJson, ydocToJson } from './render.js'
+import { YDOC_FIELD, jsonToHtml, jsonToText, jsonToYdocState, listSections, ydocStateToJson, ydocToJson } from './render.js'
 import { documentFromTemplate } from './schema/template-mapping.js'
 
 const TASK_REPORT = { kind: 'task_report', entityType: 'assignment_task' }
@@ -246,6 +246,47 @@ export async function storeDocumentState(documentId, state, editorUserIds = []) 
   } catch (error) {
     console.error(`Periodic snapshot failed for document ${documentId}:`, error)
   }
+}
+
+/**
+ * The stored state with its whole content replaced by the content of `replacement`. The result
+ * is a successor of `stored` (it deletes what `stored` holds), not an unrelated state, so an
+ * editor that still holds the old state cannot bring old text back when it syncs; only edits
+ * the old state never had (for example a client's unsynced offline edits) can come back.
+ */
+const replacedState = (stored, replacement) => {
+  const ydoc = new Y.Doc()
+  const source = new Y.Doc()
+  try {
+    if (stored?.length) Y.applyUpdate(ydoc, stored)
+    Y.applyUpdate(source, replacement)
+    const fragment = ydoc.getXmlFragment(YDOC_FIELD)
+    ydoc.transact(() => {
+      fragment.delete(0, fragment.length)
+      fragment.insert(0, source.getXmlFragment(YDOC_FIELD).toArray().map((node) => node.clone()))
+    })
+    return render(Y.encodeStateAsUpdate(ydoc), ydocToJson(ydoc))
+  } finally {
+    ydoc.destroy()
+    source.destroy()
+  }
+}
+
+/**
+ * Replaces the document's content wholesale (snapshot restore, template change): unlike
+ * storeDocumentState, the stored content is not merged with the incoming one. Runs in the
+ * same per-document queue and row lock as stores. The collab server must not hold the
+ * document in memory while this runs, or its next store merges the old content back:
+ * use replaceDocumentState in collab.js, which unloads it first.
+ */
+export async function overwriteDocumentState(documentId, state, editorUserId) {
+  await inDocumentQueue(documentId, () => transaction(async (client) => {
+    const stored = (await client.query('SELECT ydoc FROM document_state WHERE document_id=$1 FOR UPDATE', [documentId])).rows[0]
+    if (!stored) throw httpError(404, 'Document not found.')
+    const userId = typeof editorUserId === 'string' && UUID_PATTERN.test(editorUserId) ? editorUserId.toLowerCase() : null
+    const known = userId && (await client.query('SELECT 1 FROM users WHERE id=$1', [userId])).rowCount
+    await writeState(client, documentId, replacedState(stored.ydoc, state), known ? userId : null)
+  }))
 }
 
 const insertSnapshot = async (client, documentId, reason, userId) => {

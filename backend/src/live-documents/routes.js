@@ -12,7 +12,14 @@ import { z } from 'zod'
 import { authenticate } from '../auth.js'
 import { config } from '../config.js'
 import { query, transaction } from '../db.js'
-import { createSnapshot, documentAccess, getOrCreateTaskReportDocument, isReportOwnerOrManager } from './document-service.js'
+import { canAccessAssignment } from '../scope.js'
+import {
+  createSnapshot,
+  documentAccess,
+  findTaskReportTemplate,
+  getOrCreateTaskReportDocument,
+  isReportOwnerOrManager,
+} from './document-service.js'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const SHA256_PATTERN = /^[0-9a-f]{64}$/
@@ -209,8 +216,12 @@ export function registerLiveDocumentRoutes(app) {
       const { document, ownerOrManager } = await requireDocument(req.user, req.params.id, 'edit')
       if (ownerId !== undefined && !ownerOrManager) throw httpError(403, 'Only the report owner or their manager can assign sections.')
       if (ownerId) {
-        const owner = await query('SELECT 1 FROM users WHERE id=$1 AND active=TRUE', [ownerId])
-        if (!owner.rowCount) throw httpError(400, 'Choose an active user as the section owner.')
+        const owner = (await query('SELECT id, role, division, supervisor_id FROM users WHERE id=$1 AND active=TRUE', [ownerId])).rows[0]
+        if (!owner) throw httpError(400, 'Choose an active user as the section owner.')
+        const task = (await query('SELECT assignment_id FROM assignment_tasks WHERE id=$1', [document.entity_id])).rows[0]
+        if (!task || !(await canAccessAssignment(owner, task.assignment_id))) {
+          throw httpError(422, 'The section owner must be able to open this assignment.')
+        }
       }
       const updated = await query(
         `UPDATE document_sections
@@ -231,11 +242,16 @@ export function registerLiveDocumentRoutes(app) {
     validate(templateChangeSchema),
     route(async (req, res) => {
       const { document } = await requireDocument(req.user, req.params.id, 'owner')
-      const template = (await query('SELECT id, sections FROM document_templates WHERE id=$1 AND active=TRUE', [req.validated.templateId]))
-        .rows[0]
-      if (!template) throw httpError(400, 'Template not found.')
-      const snapshot = await createSnapshot(document.id, 'template_change', req.user.id)
-      await query('UPDATE documents SET template_id=$2, updated_at=NOW() WHERE id=$1', [document.id, template.id])
+      const template = await findTaskReportTemplate(req.validated.templateId)
+      // Under the document row lock: a submit that locks the document cannot land in between.
+      const snapshot = await transaction(async (client) => {
+        const current = (await client.query('SELECT locked FROM documents WHERE id=$1 FOR UPDATE', [document.id])).rows[0]
+        if (!current) throw httpError(404, 'Document not found.')
+        if (current.locked) throw httpError(409, 'This report is locked: it has been submitted for review.')
+        const taken = await createSnapshot(document.id, 'template_change', req.user.id, { client })
+        await client.query('UPDATE documents SET template_id=$2, updated_at=NOW() WHERE id=$1', [document.id, template.id])
+        return taken
+      })
       const sections = Array.isArray(template.sections) ? template.sections : []
       res.json({
         snapshotId: snapshot.id,
@@ -351,8 +367,7 @@ export function registerLiveDocumentRoutes(app) {
     authenticate,
     uuidParams,
     route(async (req, res) => {
-      const { document } = await requireDocument(req.user, req.params.id, 'read')
-      if (!(await isReportOwnerOrManager(req.user, document))) throw httpError(403, 'Only the report owner or their manager can submit this report.')
+      const { document } = await requireDocument(req.user, req.params.id, 'owner')
       const snapshot = await createSnapshot(document.id, 'submit', req.user.id)
       res.status(201).json({ snapshotId: snapshot.id, html: snapshot.html })
     }),

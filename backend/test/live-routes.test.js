@@ -70,6 +70,14 @@ test('live document REST routes', async (t) => {
       db.pool.query("UPDATE assignment_tasks SET contribution_status='Ready for Integration' WHERE id=$1", [taskId])
     const template = async (key) =>
       (await db.pool.query('SELECT id, sections FROM document_templates WHERE template_key=$1', [key])).rows[0]
+    const researchTemplate = async () =>
+      (
+        await db.pool.query(
+          `INSERT INTO document_templates(template_key, name, context, sections)
+           VALUES ($1, 'Research template', 'Research', '[{"key":"method","title":"Method"}]') RETURNING id`,
+          [`research-${globalThis.crypto.randomUUID()}`],
+        )
+      ).rows[0].id
     const snapshotReasons = async (documentId) =>
       (await db.pool.query('SELECT reason FROM document_snapshots WHERE document_id=$1 ORDER BY number', [documentId])).rows.map(
         (row) => row.reason,
@@ -116,6 +124,15 @@ test('live document REST routes', async (t) => {
       assert.equal((await call('POST', tasksUrl, { token: tokens.owner, body: { templateId: 'x' } })).status, 400)
     })
 
+    await t.test('a task report cannot be created from a research template', async () => {
+      const { tokens, assignmentId, taskId } = await setup({ create: false })
+      const tasksUrl = `/api/assignments/${assignmentId}/tasks/${taskId}/report-document`
+      const refused = await call('POST', tasksUrl, { token: tokens.owner, body: { templateId: await researchTemplate() } })
+      assert.equal(refused.status, 422)
+      const count = await db.pool.query('SELECT count(*)::int n FROM documents WHERE entity_id=$1', [taskId])
+      assert.equal(count.rows[0].n, 0)
+    })
+
     await t.test('GET a document: access per role, assetToken, and knowledge ids fall through', async () => {
       const { users, tokens, document } = await setup()
       const expected = { owner: 'edit', manager: 'edit', reviewer: 'read', member: 'read' }
@@ -157,6 +174,13 @@ test('live document REST routes', async (t) => {
       assert.equal((await call('PATCH', url, { token: tokens.owner, body: { status: 'Done' } })).status, 400)
       assert.equal((await call('PATCH', url, { token: tokens.owner, body: {} })).status, 400)
       assert.equal((await call('PATCH', url, { token: tokens.owner, body: { ownerId: globalThis.crypto.randomUUID() } })).status, 400)
+      // The section owner must be able to open the assignment.
+      assert.equal((await call('PATCH', url, { token: tokens.owner, body: { ownerId: users.outsider.id } })).status, 422)
+      const kept = (await db.pool.query('SELECT owner_id FROM document_sections WHERE id=$1', [sectionId])).rows[0]
+      assert.equal(kept.owner_id, null)
+      const assigned = await call('PATCH', url, { token: tokens.manager, body: { ownerId: users.reviewer.id } })
+      assert.equal(assigned.data.ownerId, users.reviewer.id)
+      assert.equal((await call('PATCH', url, { token: tokens.owner, body: { ownerId: null } })).data.ownerId, null)
       assert.equal((await call('PATCH', `/api/documents/${document.id}/sections/not-a-uuid`, { token: tokens.owner, body: { status: 'Ready' } })).status, 404)
       assert.equal((await call('PATCH', `/api/documents/${document.id}/sections/${globalThis.crypto.randomUUID()}`, { token: tokens.owner, body: { status: 'Ready' } })).status, 404)
       await lock(document.entity_id)
@@ -181,9 +205,35 @@ test('live document REST routes', async (t) => {
       assert.equal(row.template_id, note.id)
       assert.equal((await call('POST', url, { token: tokens.owner, body: { templateId: globalThis.crypto.randomUUID() } })).status, 400)
       assert.equal((await call('POST', url, { token: tokens.owner, body: {} })).status, 400)
+      const before = await snapshotReasons(document.id)
+      assert.equal((await call('POST', url, { token: tokens.owner, body: { templateId: await researchTemplate() } })).status, 422)
+      assert.deepEqual(await snapshotReasons(document.id), before, 'a refused change takes no snapshot')
+      assert.equal((await db.pool.query('SELECT template_id FROM documents WHERE id=$1', [document.id])).rows[0].template_id, note.id)
       await lock(document.entity_id)
       assert.equal((await call('POST', url, { token: tokens.owner, body: { templateId: note.id } })).status, 409)
+      assert.deepEqual(await snapshotReasons(document.id), before, 'a locked document gets no template_change snapshot')
       assert.equal((await call('POST', url, { token: tokens.reviewer, body: { templateId: note.id } })).status, 403)
+    })
+
+    await t.test('a submit that locks the document mid-change refuses the template change', async () => {
+      const { tokens, document } = await setup()
+      const note = await template('task-technical-note')
+      const submit = await db.pool.connect()
+      try {
+        await submit.query('BEGIN')
+        // The task trigger locks the documents row until this transaction ends.
+        await submit.query("UPDATE assignment_tasks SET contribution_status='Ready for Integration' WHERE id=$1", [document.entity_id])
+        const change = call('POST', `/api/documents/${document.id}/template-change`, { token: tokens.owner, body: { templateId: note.id } })
+        const waiting = async () =>
+          (await db.pool.query("SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'")).rowCount
+        for (let tries = 0; !(await waiting()) && tries < 100; tries += 1) await new Promise((resolve) => setTimeout(resolve, 20))
+        await submit.query('COMMIT')
+        assert.equal((await change).status, 409)
+      } finally {
+        submit.release()
+      }
+      assert.deepEqual(await snapshotReasons(document.id), [])
+      assert.equal((await db.pool.query('SELECT template_id FROM documents WHERE id=$1', [document.id])).rows[0].template_id, null)
     })
 
     await t.test('snapshots: list, read, manual and restore', async () => {
@@ -253,6 +303,11 @@ test('live document REST routes', async (t) => {
       const snapshot = (await db.pool.query('SELECT reason, html FROM document_snapshots WHERE id=$1', [submitted.data.snapshotId])).rows[0]
       assert.deepEqual(snapshot, { reason: 'submit', html: submitted.data.html })
       assert.equal((await call('POST', url, { token: tokens.manager })).status, 201)
+      await lock(document.entity_id)
+      assert.equal((await call('POST', url, { token: tokens.owner })).status, 409)
+      assert.equal((await call('POST', url, { token: tokens.manager })).status, 409)
+      assert.equal((await call('POST', url, { token: tokens.reviewer })).status, 403)
+      assert.deepEqual(await snapshotReasons(document.id), ['submit', 'submit'])
     })
 
     await t.test('assets: upload rules, dedupe, and reading by bearer or asset token', async () => {

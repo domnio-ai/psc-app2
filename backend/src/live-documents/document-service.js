@@ -38,6 +38,14 @@ const taskReportAccess = async (user, task) => {
 
 const isTaskLocked = (task) => task.contribution_status !== 'Draft' || ['Completed', 'Blocked'].includes(task.status)
 
+/** An active template a task report may use (an Assignment template); throws 400 or 422. */
+export async function findTaskReportTemplate(templateId) {
+  const template = (await query('SELECT id, context, sections FROM document_templates WHERE id=$1 AND active=TRUE', [templateId])).rows[0]
+  if (!template) throw httpError(400, 'Template not found.')
+  if (template.context !== 'Assignment') throw httpError(422, 'Task reports can only use assignment templates.')
+  return template
+}
+
 const findDocument = async (kind, entityType, entityId) =>
   (await query('SELECT * FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [kind, entityType, entityId])).rows[0]
 
@@ -138,8 +146,7 @@ export async function getOrCreateTaskReportDocument(user, assignmentId, taskId, 
 
   let templateSections = []
   if (templateId) {
-    const template = (await query('SELECT id, sections FROM document_templates WHERE id=$1 AND active=TRUE', [templateId])).rows[0]
-    if (!template) throw httpError(400, 'Template not found.')
+    const template = await findTaskReportTemplate(templateId)
     templateSections = Array.isArray(template.sections) ? template.sections : []
   }
   const rendered = renderState(jsonToYdocState(documentFromTemplate(templateSections)))
@@ -323,9 +330,14 @@ const insertSnapshot = async (client, documentId, reason, userId) => {
   return rows[0] ?? null
 }
 
-/** Records a numbered copy of the current state. */
-export async function createSnapshot(documentId, reason, userId) {
-  const snapshot = await transaction((client) => insertSnapshot(client, documentId, reason, userId))
+/**
+ * Records a numbered copy of the current state. With `client`, it runs inside the caller's
+ * transaction (which then holds the document row lock until it commits).
+ */
+export async function createSnapshot(documentId, reason, userId, { client } = {}) {
+  const snapshot = client
+    ? await insertSnapshot(client, documentId, reason, userId)
+    : await transaction((own) => insertSnapshot(own, documentId, reason, userId))
   if (!snapshot) throw httpError(404, 'Document not found.')
   return snapshot
 }

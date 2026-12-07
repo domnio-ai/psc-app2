@@ -118,7 +118,9 @@ test("production code contains no legacy Tiptap editor references after the cuto
     if (entry.isDirectory()) return walk(full);
     return /\.(?:ts|tsx|js|jsx|css|mjs|cjs)$/.test(entry.name) ? [full] : [];
   });
-  const files = productionRoots.flatMap((root) => walk(path.resolve(root)));
+  // live-documents is the new Tiptap 3 + Yjs live report document (plan 2026-12-07), not the legacy editor.
+  const isLiveDocumentFile = (file) => file.split(path.sep).includes("live-documents");
+  const files = productionRoots.flatMap((root) => walk(path.resolve(root))).filter((file) => !isLiveDocumentFile(file));
   const pattern = /@tiptap\/|App2ReportEditor|ProseMirror|\.tiptap|Tiptap|tiptap|reportTiptap|app2-tiptap|modules\/report-builder\/core/;
   const matches = files.flatMap((file) => pattern.test(read(file)) ? [path.relative(process.cwd(), file)] : []);
   assert.deepEqual(matches, [], `legacy editor references remain: ${matches.join(", ")}`);

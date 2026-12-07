@@ -318,11 +318,12 @@ const insertSnapshot = async (client, documentId, reason, userId) => {
   // The document row lock serialises snapshot numbering.
   await client.query('SELECT 1 FROM documents WHERE id=$1 FOR UPDATE', [documentId])
   const { rows } = await client.query(
-    `INSERT INTO document_snapshots(document_id, number, reason, ydoc, content_json, html, created_by)
+    `INSERT INTO document_snapshots(document_id, number, reason, ydoc, content_json, html, created_by, template_id)
      SELECT s.document_id,
             COALESCE((SELECT max(number) FROM document_snapshots WHERE document_id=s.document_id), 0) + 1,
-            $2, s.ydoc, s.content_json, s.html, $3
+            $2, s.ydoc, s.content_json, s.html, $3, d.template_id
        FROM document_state s
+       JOIN documents d ON d.id=s.document_id
       WHERE s.document_id=$1
      RETURNING id, number, html`,
     [documentId, reason, userId ?? null],

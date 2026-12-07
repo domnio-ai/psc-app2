@@ -37,9 +37,11 @@ type Props = {
   canRestore: boolean;
   /** Anyone who may edit the report (defaults to canRestore). */
   canSave?: boolean;
+  /** A version was restored: the document may have its earlier template back. */
+  onRestored?: () => void;
 };
 
-export default function VersionHistoryPanel({ documentId, token, editorRef, canRestore, canSave = canRestore }: Props) {
+export default function VersionHistoryPanel({ documentId, token, editorRef, canRestore, canSave = canRestore, onRestored }: Props) {
   const headingId = useId();
   const [snapshots, setSnapshots] = useState<SnapshotSummary[] | null>(null);
   const [selected, setSelected] = useState<SnapshotSummary | null>(null);
@@ -96,6 +98,7 @@ export default function VersionHistoryPanel({ documentId, token, editorRef, canR
       const { contentJson } = await restoreSnapshot(documentId, token, snapshot.id);
       if (!editor.applyDocument(contentJson as JSONContent, "restore")) throw new Error("The report is no longer editable.");
       setConfirming(false);
+      onRestored?.();
       await load();
     } catch (caught) {
       setError(errorText(caught, "The version could not be restored."));

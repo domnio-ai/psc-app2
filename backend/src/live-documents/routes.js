@@ -177,9 +177,6 @@ const sectionSchema = z
   .refine((body) => body.ownerId !== undefined || body.status !== undefined, { message: 'Nothing to change.' })
 const templateChangeSchema = z.object({ templateId: uuid })
 const manualSnapshotSchema = z.object({ reason: z.literal('manual') })
-// Undoing a template change restores its snapshot and gives the document its previous template
-// back (null: no template). Without templateId the document keeps its current template.
-const restoreSchema = z.object({ templateId: uuid.nullable().optional() })
 
 export function registerLiveDocumentRoutes(app) {
   app.post(
@@ -322,24 +319,24 @@ export function registerLiveDocumentRoutes(app) {
     '/api/documents/:id/snapshots/:snapshotId/restore',
     authenticate,
     uuidParams,
-    validate(restoreSchema),
     route(async (req, res) => {
       const { document } = await requireDocument(req.user, req.params.id, 'owner')
       const source = (
-        await query('SELECT content_json FROM document_snapshots WHERE id=$1 AND document_id=$2', [req.params.snapshotId, document.id])
+        await query('SELECT content_json, template_id FROM document_snapshots WHERE id=$1 AND document_id=$2', [req.params.snapshotId, document.id])
       ).rows[0]
       if (!source) throw httpError(404, 'Snapshot not found.')
       // The copy taken before restoring is what "undo the restore" goes back to.
       await flushLiveDocument(document.id)
-      const { templateId } = req.validated
-      if (templateId) await findTaskReportTemplate(templateId)
+      // Under the document row lock, as for a template change: a submit cannot land in between.
+      // The version's template comes back with its content (undoing a template change included).
       await transaction(async (client) => {
+        const current = (await client.query('SELECT locked FROM documents WHERE id=$1 FOR UPDATE', [document.id])).rows[0]
+        if (!current) throw httpError(404, 'Document not found.')
+        if (current.locked) throw httpError(409, 'This report is locked: it has been submitted for review.')
         await createSnapshot(document.id, 'restore', req.user.id, { client })
-        if (templateId !== undefined) {
-          await client.query('UPDATE documents SET template_id=$2, updated_at=NOW() WHERE id=$1', [document.id, templateId])
-        }
+        await client.query('UPDATE documents SET template_id=$2, updated_at=NOW() WHERE id=$1', [document.id, source.template_id])
       })
-      res.json({ contentJson: source.content_json })
+      res.json({ contentJson: source.content_json, templateId: source.template_id })
     }),
   )
 

@@ -93,7 +93,7 @@ export default function DevLiveDocumentPage({ documentId }: { documentId: string
           (window as unknown as { liveDocumentEditor?: LiveDocumentEditorHandle | null }).liveDocumentEditor = handle;
         }}
       />
-      {view && <VersionHistoryPanel documentId={documentId} token={session.token} editorRef={editorRef} canRestore={canChange} />}
+      {view && <VersionHistoryPanel documentId={documentId} token={session.token} editorRef={editorRef} canRestore={canChange} onRestored={() => void loadView()} />}
     </main>
   );
 }

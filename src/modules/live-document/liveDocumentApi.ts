@@ -137,9 +137,10 @@ export const saveVersion = (documentId: string, token: string) =>
  * Records the current state as a "restore" version and returns the snapshot's content for the
  * editor to apply. `templateId` (undoing a template change) also sets the document's template.
  */
-export const restoreSnapshot = (documentId: string, token: string, snapshotId: string, templateId?: string | null) =>
-  request<{ contentJson: unknown }>(
+/** Keeps the current text as a version, then returns the version's content; its template is back. */
+export const restoreSnapshot = (documentId: string, token: string, snapshotId: string) =>
+  request<{ contentJson: unknown; templateId: string | null }>(
     `/documents/${encodeURIComponent(documentId)}/snapshots/${encodeURIComponent(snapshotId)}/restore`,
     token,
-    jsonBody(templateId === undefined ? {} : { templateId }),
+    jsonBody({}),
   );

@@ -236,6 +236,26 @@ test('live document REST routes', async (t) => {
       assert.equal((await db.pool.query('SELECT template_id FROM documents WHERE id=$1', [document.id])).rows[0].template_id, null)
     })
 
+    await t.test('a submit that locks the document mid-restore refuses the restore', async () => {
+      const { users, tokens, document } = await setup()
+      await writeContent(document.id, doc(section(null, 'Findings', 'version one')), users.owner.id)
+      const first = await call('POST', `/api/documents/${document.id}/snapshots`, { token: tokens.owner, body: { reason: 'manual' } })
+      const submit = await db.pool.connect()
+      try {
+        await submit.query('BEGIN')
+        await submit.query("UPDATE assignment_tasks SET contribution_status='Ready for Integration' WHERE id=$1", [document.entity_id])
+        const restore = call('POST', `/api/documents/${document.id}/snapshots/${first.data.id}/restore`, { token: tokens.owner })
+        const waiting = async () =>
+          (await db.pool.query("SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'")).rowCount
+        for (let tries = 0; !(await waiting()) && tries < 100; tries += 1) await new Promise((resolve) => setTimeout(resolve, 20))
+        await submit.query('COMMIT')
+        assert.equal((await restore).status, 409)
+      } finally {
+        submit.release()
+      }
+      assert.deepEqual(await snapshotReasons(document.id), ['manual'])
+    })
+
     await t.test('snapshots: list, read, manual and restore', async () => {
       const { users, tokens, document } = await setup()
       await writeContent(document.id, doc(section(null, 'Findings', 'version one')), users.owner.id)
@@ -283,18 +303,21 @@ test('live document REST routes', async (t) => {
       const ownerName = (await db.pool.query('SELECT name FROM users WHERE id=$1', [users.owner.id])).rows[0].name
       assert.equal(first.createdByName, ownerName)
 
-      // Undoing a template change: templateId sets the document's template (null clears it).
-      const standard = await template('task-standard-report')
-      const withTemplate = await call('POST', restoreUrl, { token: tokens.owner, body: { templateId: standard.id } })
-      assert.equal(withTemplate.status, 200)
+      // A version remembers its template, and restoring it puts that template back.
       const templateOf = async () => (await db.pool.query('SELECT template_id FROM documents WHERE id=$1', [document.id])).rows[0].template_id
-      assert.equal(await templateOf(), standard.id)
-      assert.equal((await call('POST', restoreUrl, { token: tokens.owner, body: {} })).status, 200)
-      assert.equal(await templateOf(), standard.id, 'without templateId the template stays')
-      assert.equal((await call('POST', restoreUrl, { token: tokens.owner, body: { templateId: null } })).status, 200)
-      assert.equal(await templateOf(), null)
-      assert.equal((await call('POST', restoreUrl, { token: tokens.owner, body: { templateId: await researchTemplate() } })).status, 422)
-      assert.equal((await call('POST', restoreUrl, { token: tokens.owner, body: { templateId: 'nope' } })).status, 400)
+      const standard = await template('task-standard-report')
+      const note = await template('task-technical-note')
+      await db.pool.query('UPDATE documents SET template_id=$2 WHERE id=$1', [document.id, standard.id])
+      const changed = await call('POST', `/api/documents/${document.id}/template-change`, { token: tokens.owner, body: { templateId: note.id } })
+      assert.equal(await templateOf(), note.id)
+      const undone = await call('POST', `${url}/${changed.data.snapshotId}/restore`, { token: tokens.owner })
+      assert.equal(undone.status, 200)
+      assert.equal(undone.data.templateId, standard.id)
+      assert.equal(await templateOf(), standard.id, 'undoing a template change puts the previous template back')
+      const latest = (await db.pool.query('SELECT reason, template_id FROM document_snapshots WHERE document_id=$1 ORDER BY number DESC LIMIT 1', [document.id])).rows[0]
+      assert.deepEqual(latest, { reason: 'restore', template_id: note.id }, 'the restore copy keeps the template it replaces')
+      assert.equal((await call('POST', restoreUrl, { token: tokens.owner })).status, 200)
+      assert.equal(await templateOf(), null, 'version 1 was taken without a template')
 
       await lock(document.entity_id)
       assert.equal((await call('POST', restoreUrl, { token: tokens.owner })).status, 409)

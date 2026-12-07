@@ -1,7 +1,7 @@
 // Changing a live report's template: a preview of where each current section goes (preset by
 // proposeTemplateMapping, editable per row), then one change applied in the editor. Text that
 // goes nowhere lands in a final "Not placed" section, so nothing is ever dropped. The server
-// keeps a snapshot first; "Undo" restores it and the previous template.
+// keeps a snapshot first; "Undo" restores it, which puts the previous template back too.
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import type { JSONContent } from "@tiptap/core";
 import {
@@ -41,7 +41,7 @@ type Props = {
   documentId: string;
   token: string;
   templates: ReportTemplate[];
-  /** The document's template now (DocumentView.templateId); Undo puts it back. */
+  /** The document's template now (DocumentView.templateId), left out of the choices. */
   currentTemplateId: string | null;
   editorRef: RefObject<LiveDocumentEditorHandle | null>;
   /** The flow is over: cancelled, or the change made and its Undo notice closed or used. */
@@ -110,7 +110,7 @@ export default function TemplateChangeDialog({ documentId, token, templates, cur
     setBusy(true);
     setError(null);
     try {
-      const { contentJson } = await restoreSnapshot(documentId, token, changed.snapshotId, currentTemplateId);
+      const { contentJson } = await restoreSnapshot(documentId, token, changed.snapshotId);
       if (!editor.applyDocument(contentJson as JSONContent, "restore")) throw new Error("The report is no longer editable.");
       onDone({ changed: true, undone: true });
     } catch (caught) {

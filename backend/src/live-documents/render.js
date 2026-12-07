@@ -103,6 +103,13 @@ export const jsonToYdocState = (json) => {
   }
 }
 
+/** Validated document JSON from a Y.Doc; an empty or missing fragment reads as the blank document. */
+export const ydocToJson = (ydoc) => {
+  const json = TiptapTransformer.fromYdoc(ydoc, YDOC_FIELD)
+  if (!json?.content?.length) return blankDocument()
+  return toNode(json).toJSON()
+}
+
 /**
  * Validated document JSON from a Yjs update, with every schema attribute present.
  * An empty or missing fragment reads as the blank document.
@@ -111,9 +118,7 @@ export const ydocStateToJson = (state) => {
   const ydoc = new Y.Doc()
   try {
     Y.applyUpdate(ydoc, state)
-    const json = TiptapTransformer.fromYdoc(ydoc, YDOC_FIELD)
-    if (!json?.content?.length) return blankDocument()
-    return toNode(json).toJSON()
+    return ydocToJson(ydoc)
   } finally {
     ydoc.destroy()
   }

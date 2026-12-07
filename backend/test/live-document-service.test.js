@@ -1,7 +1,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { jsonToYdocState } from '../src/live-documents/render.js'
+import * as Y from 'yjs'
+import { YDOC_FIELD, jsonToYdocState } from '../src/live-documents/render.js'
 import { createLiveTestDatabase, requireLiveDb, seedTask, seedUsers } from './support/live-db.js'
+
+/**
+ * A collaborator's next state: `previous` with its content replaced by `json`, sharing its
+ * history as an editor connected to the collab server would (states are merged on store).
+ */
+const editedState = (previous, json) => {
+  const ydoc = new Y.Doc()
+  const source = new Y.Doc()
+  try {
+    Y.applyUpdate(ydoc, previous)
+    Y.applyUpdate(source, jsonToYdocState(json))
+    const fragment = ydoc.getXmlFragment(YDOC_FIELD)
+    ydoc.transact(() => {
+      fragment.delete(0, fragment.length)
+      fragment.insert(0, source.getXmlFragment(YDOC_FIELD).toArray().map((node) => node.clone()))
+    })
+    return Y.encodeStateAsUpdate(ydoc)
+  } finally {
+    ydoc.destroy()
+    source.destroy()
+  }
+}
 
 const text = (value) => ({ type: 'text', text: value })
 const section = (sectionId, title, ...paragraphs) => ({
@@ -30,6 +53,92 @@ test('live document service', async (t) => {
       const document = await service.getOrCreateTaskReportDocument(users.owner, assignmentId, taskId)
       return { users, assignmentId, taskId, document }
     }
+    const storedState = async (documentId) =>
+      new Uint8Array((await db.pool.query('SELECT ydoc FROM document_state WHERE document_id=$1', [documentId])).rows[0].ydoc)
+    const nextState = async (documentId, json) => editedState(await storedState(documentId), json)
+    const storedText = async (documentId) =>
+      (await db.pool.query('SELECT content_text FROM document_state WHERE document_id=$1', [documentId])).rows[0].content_text
+
+    await t.test('an older state stored after a newer one does not undo the newer', async () => {
+      const { users, document } = await setup()
+      const id = globalThis.crypto.randomUUID()
+      const older = await nextState(document.id, doc(section(id, 'Notes', 'first draft')))
+      const newer = editedState(older, doc(section(id, 'Notes', 'first draft'), section(null, 'More', 'newer words')))
+      await service.storeDocumentState(document.id, newer, [users.owner.id])
+      await service.storeDocumentState(document.id, older, [users.owner.id])
+      const text = await storedText(document.id)
+      assert.match(text, /newer words/)
+      assert.match(text, /first draft/)
+      const sections = await db.pool.query(
+        'SELECT count(*)::int n FROM document_sections WHERE document_id=$1 AND removed_at IS NULL',
+        [document.id],
+      )
+      assert.equal(sections.rows[0].n, 2)
+
+      // Overlapping stores of one document (debounced store and disconnect store) keep both edits.
+      const base = await storedState(document.id)
+      const left = editedState(base, doc(section(id, 'Notes', 'first draft'), section(null, 'More', 'newer words'), section(null, 'Left', 'left edit')))
+      const right = editedState(base, doc(section(id, 'Notes', 'first draft right edit'), section(null, 'More', 'newer words')))
+      await Promise.all([
+        service.storeDocumentState(document.id, left, [users.owner.id]),
+        service.storeDocumentState(document.id, right, [users.manager.id]),
+      ])
+      const both = await storedText(document.id)
+      assert.match(both, /left edit/)
+      assert.match(both, /right edit/)
+    })
+
+    await t.test('invalid or unknown editor ids never block the store', async () => {
+      const { users, document } = await setup()
+      const state = await nextState(document.id, doc(section(null, 'Notes', 'kept despite bad ids')))
+      await service.storeDocumentState(document.id, state, ['not-a-uuid', globalThis.crypto.randomUUID(), users.owner.id, null])
+      assert.match(await storedText(document.id), /kept despite bad ids/)
+      const log = await db.pool.query('SELECT user_id FROM document_edit_log WHERE document_id=$1', [document.id])
+      assert.deepEqual(log.rows.map((row) => row.user_id), [users.owner.id])
+      const updatedBy = await db.pool.query('SELECT updated_by FROM document_state WHERE document_id=$1', [document.id])
+      assert.equal(updatedBy.rows[0].updated_by, users.owner.id)
+    })
+
+    await t.test('a failed periodic snapshot is logged and the store still resolves', async (st) => {
+      const { users, document } = await setup()
+      await db.pool.query("UPDATE documents SET created_at=NOW()-interval '31 minutes' WHERE id=$1", [document.id])
+      await db.pool.query(`CREATE OR REPLACE FUNCTION live_test_refuse_snapshot() RETURNS trigger AS $$
+        BEGIN RAISE EXCEPTION 'snapshot refused for test'; END; $$ LANGUAGE plpgsql`)
+      await db.pool.query(`CREATE TRIGGER live_test_refuse_snapshot BEFORE INSERT ON document_snapshots
+        FOR EACH ROW WHEN (NEW.document_id = '${document.id}') EXECUTE FUNCTION live_test_refuse_snapshot()`)
+      const logged = st.mock.method(console, 'error', () => {})
+      try {
+        const state = await nextState(document.id, doc(section(null, 'Notes', 'committed anyway')))
+        await service.storeDocumentState(document.id, state, [users.owner.id])
+      } finally {
+        await db.pool.query('DROP TRIGGER live_test_refuse_snapshot ON document_snapshots')
+      }
+      assert.match(await storedText(document.id), /committed anyway/)
+      assert.equal(logged.mock.callCount(), 1)
+      assert.match(String(logged.mock.calls[0].arguments[0]), new RegExp(document.id))
+      assert.match(String(logged.mock.calls[0].arguments[1]?.message), /snapshot refused for test/)
+    })
+
+    await t.test('a task submitted while its document is being created yields a locked document', async () => {
+      const users = await seedUsers(db.pool)
+      const { assignmentId, taskId } = await seedTask(db.pool, users)
+      const submitter = await db.pool.connect()
+      try {
+        await submitter.query('BEGIN')
+        await submitter.query("UPDATE assignment_tasks SET contribution_status='Ready for Integration' WHERE id=$1", [taskId])
+        // The service reads the task as Draft (uncommitted submit) and starts creating the document.
+        const creating = service.getOrCreateTaskReportDocument(users.owner, assignmentId, taskId)
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        await submitter.query('COMMIT')
+        const created = await creating
+        const { rows } = await db.pool.query('SELECT locked FROM documents WHERE id=$1', [created.id])
+        assert.equal(rows[0].locked, true)
+        assert.equal(await service.documentAccess(users.owner, created.id), 'read')
+      } finally {
+        await submitter.query('ROLLBACK').catch(() => {})
+        submitter.release()
+      }
+    })
 
     await t.test('access matrix for a task report', async () => {
       const { users, document } = await setup()
@@ -122,12 +231,12 @@ test('live document service', async (t) => {
       const [a, b, c] = [1, 2, 3].map(() => globalThis.crypto.randomUUID())
       await service.storeDocumentState(
         document.id,
-        jsonToYdocState(doc(section(a, 'One', 'apple words'), section(b, 'Two', 'banana words'), section(c, 'Three', 'cherry'))),
+        await nextState(document.id, doc(section(a, 'One', 'apple words'), section(b, 'Two', 'banana words'), section(c, 'Three', 'cherry'))),
         [users.owner.id],
       )
       await service.storeDocumentState(
         document.id,
-        jsonToYdocState(doc(section(c, 'Third renamed', 'cherry typed'), section(a, 'One', 'apple words'))),
+        await nextState(document.id, doc(section(c, 'Third renamed', 'cherry typed'), section(a, 'One', 'apple words'))),
         [users.owner.id, users.manager.id],
       )
       const state = await db.pool.query(
@@ -161,7 +270,7 @@ test('live document service', async (t) => {
       // A section that comes back is no longer removed.
       await service.storeDocumentState(
         document.id,
-        jsonToYdocState(doc(section(a, 'One', 'apple'), section(b, 'Two again', 'banana back'))),
+        await nextState(document.id, doc(section(a, 'One', 'apple'), section(b, 'Two again', 'banana back'))),
         [users.owner.id],
       )
       const back = await db.pool.query('SELECT title, removed_at FROM document_sections WHERE id=$1', [b])
@@ -197,8 +306,8 @@ test('live document service', async (t) => {
 
     await t.test('a periodic snapshot is taken only after 30 minutes since the last one', async () => {
       const { users, document } = await setup()
-      const store = (word) =>
-        service.storeDocumentState(document.id, jsonToYdocState(doc(section(null, 'Notes', word))), [users.owner.id])
+      const store = async (word) =>
+        service.storeDocumentState(document.id, await nextState(document.id, doc(section(null, 'Notes', word))), [users.owner.id])
       const periodicCount = async () =>
         (await db.pool.query("SELECT count(*)::int n FROM document_snapshots WHERE document_id=$1 AND reason='periodic'", [document.id]))
           .rows[0].n
@@ -238,11 +347,12 @@ test('live document service', async (t) => {
         )
       assert.ok(JSON.stringify(bigDocument(0)).length > 2_000_000, 'fixture is at least 2 MB')
       // Warm up module-level work (schema, DOM) on a small document first.
-      await service.storeDocumentState(document.id, jsonToYdocState(doc(section(null, 'Warm', 'up'))), [users.owner.id])
+      await service.storeDocumentState(document.id, await nextState(document.id, doc(section(null, 'Warm', 'up'))), [users.owner.id])
       // Best of three: the budget is the cost of the work, not of other test processes sharing the machine.
       const timings = []
+      let state
       for (let attempt = 1; attempt <= 3; attempt += 1) {
-        const state = jsonToYdocState(bigDocument(attempt))
+        state = await nextState(document.id, bigDocument(attempt))
         const started = performance.now()
         await service.storeDocumentState(document.id, state, [users.owner.id])
         timings.push(Math.round(performance.now() - started))
@@ -251,6 +361,8 @@ test('live document service', async (t) => {
       assert.ok(Math.min(...timings) < 1000, `took ${timings.join(', ')} ms`)
       const stored = await db.pool.query('SELECT content_text FROM document_state WHERE document_id=$1', [document.id])
       assert.match(stored.rows[0].content_text, /Attempt 3/)
+      // Merging keeps deleted content collected: the stored state does not grow with each store.
+      assert.ok((await storedState(document.id)).length < state.length * 1.1, 'stored state stays compact')
       const count = await db.pool.query(
         'SELECT count(*)::int n FROM document_sections WHERE document_id=$1 AND removed_at IS NULL',
         [document.id],

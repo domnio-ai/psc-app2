@@ -36,11 +36,18 @@ const normaliseTitle = (title) =>
     .replace(/\s+/g, ' ')
     .trim()
 
+/** Template sections with each key's first occurrence only (templates are admin-edited and unvalidated). */
+const firstOfEachKey = (target) => {
+  const seen = new Set()
+  return (target ?? []).filter((section) => !seen.has(section.key) && seen.add(section.key))
+}
+
 /**
  * Proposes where each current section goes: same template key first, then same normalised
  * title. Each target takes at most one section; the rest get targetKey null ("Not placed").
  */
-export const proposeTemplateMapping = (current, target) => {
+export const proposeTemplateMapping = (current, templateSections) => {
+  const target = firstOfEachKey(templateSections)
   const unused = new Set(target.map((section) => section.key))
   const chosen = new Map()
   current.forEach((section, index) => {
@@ -120,7 +127,13 @@ export const applyTemplateMapping = (doc, mapping, target) => {
     }
   }
 
-  const content = target.map((section) => merge(groups.get(section.key), section.key, section.title))
+  // A repeated key gets a titled empty section: its content already went to the first one.
+  const placed = new Set()
+  const content = target.map((section) => {
+    if (placed.has(section.key)) return newSection(section.key, section.title, [emptyParagraph()])
+    placed.add(section.key)
+    return merge(groups.get(section.key), section.key, section.title)
+  })
   if (notPlaced.length) content.push(merge(notPlaced, null, NOT_PLACED_TITLE))
   return ensureSectionIds({ ...doc, type: 'doc', content })
 }

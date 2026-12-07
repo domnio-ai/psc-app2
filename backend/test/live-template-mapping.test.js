@@ -220,16 +220,53 @@ const randomDocument = (random) => {
   )
 }
 
-test('applyTemplateMapping never drops a word (50 seeded random documents)', () => {
+const countWords = (value) => {
+  const counts = new Map()
+  for (const word of words(value)) counts.set(word, (counts.get(word) ?? 0) + 1)
+  return counts
+}
+
+test('a repeated template key does not duplicate content', () => {
+  const original = doc(
+    section(ids.a, 'findings', 'Findings', paragraph(text('only once'))),
+    section(ids.b, null, 'Other', paragraph(text('elsewhere'))),
+  )
+  const target = [
+    { key: 'findings', title: 'Findings' },
+    { key: 'findings', title: 'Findings again' },
+  ]
+  const mapping = proposeTemplateMapping(listSections(original), target)
+  assert.deepEqual(
+    mapping.map((row) => row.targetKey),
+    ['findings', null],
+  )
+  const applied = applyTemplateMapping(original, mapping, target)
+  const sections = listSections(applied)
+  assert.deepEqual(
+    sections.map((s) => s.title),
+    ['Findings', 'Findings again', NOT_PLACED_TITLE],
+  )
+  assert.equal(sections[0].sectionId, ids.a)
+  assert.equal(new Set(sections.map((s) => s.sectionId)).size, 3)
+  assert.deepEqual(applied.content[1].content.slice(1), [{ type: 'paragraph' }])
+  // No content word appears more often (or less often) after mapping; only the added title "Findings again" is new.
+  const after = countWords(jsonToText(applied))
+  for (const word of ['only', 'once', 'Other', 'elsewhere']) assert.equal(after.get(word), 1, word)
+})
+
+test('applyTemplateMapping never drops or repeats a word (50 seeded random documents)', () => {
   const random = generator(20261207)
   for (let index = 0; index < 50; index += 1) {
     const original = randomDocument(random)
     const target = KEYS.filter((key) => key && random() < 0.6).map((key, i) => ({ key, title: TITLES[i] }))
+    // Templates are admin-edited and unvalidated: sometimes repeat a key.
+    if (target.length && random() < 0.4) target.push({ ...target[0], title: 'Repeated' })
     const mapping = proposeTemplateMapping(listSections(original), target)
     const applied = applyTemplateMapping(original, mapping, target)
-    const appliedWords = new Set(words(jsonToText(applied)))
-    for (const word of words(jsonToText(original))) {
-      assert.ok(appliedWords.has(word), `document ${index}: "${word}" was dropped`)
+    // Every generated word carries a unique serial number, so each must appear exactly once.
+    const appliedWords = countWords(jsonToText(applied))
+    for (const word of words(jsonToText(original)).filter((value) => /\d/.test(value))) {
+      assert.equal(appliedWords.get(word), 1, `document ${index}: "${word}" was dropped or repeated`)
     }
     const titles = listSections(applied).map((s) => s.title)
     assert.deepEqual(titles.slice(0, target.length), target.map((t) => t.title), `document ${index}: template order`)

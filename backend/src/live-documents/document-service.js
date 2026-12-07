@@ -1,9 +1,10 @@
 // Live report documents on the server: who may edit or read them, creating them, storing
 // the state the collab server sends, section sync, edit log and snapshots.
+import * as Y from 'yjs'
 import { isManagementRole } from '../auth.js'
 import { query, transaction } from '../db.js'
 import { canAccessAssignment, canManageUser } from '../scope.js'
-import { jsonToHtml, jsonToText, jsonToYdocState, listSections, ydocStateToJson } from './render.js'
+import { jsonToHtml, jsonToText, jsonToYdocState, listSections, ydocStateToJson, ydocToJson } from './render.js'
 import { documentFromTemplate } from './schema/template-mapping.js'
 
 const TASK_REPORT = { kind: 'task_report', entityType: 'assignment_task' }
@@ -11,6 +12,7 @@ const SNAPSHOT_INTERVAL = "interval '30 minutes'"
 // A user's edits belong to one edit-log session until they pause for this long.
 const EDIT_SESSION_GAP = "interval '30 minutes'"
 const SECTION_TITLE_MAX = 300
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode })
 
@@ -39,17 +41,41 @@ const isTaskLocked = (task) => task.contribution_status !== 'Draft' || ['Complet
 const findDocument = async (kind, entityType, entityId) =>
   (await query('SELECT * FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [kind, entityType, entityId])).rows[0]
 
-/** Everything stored for a Yjs state, derived before any transaction opens. */
-const renderState = (state) => {
-  const json = ydocStateToJson(state)
-  return {
-    ydoc: Buffer.from(state),
-    contentJson: JSON.stringify(json),
-    text: jsonToText(json),
-    html: jsonToHtml(json),
-    sections: listSections(json),
+/** The stored columns for a Yjs state and its validated JSON. */
+const render = (state, json) => ({
+  ydoc: Buffer.from(state),
+  contentJson: JSON.stringify(json),
+  text: jsonToText(json),
+  html: jsonToHtml(json),
+  sections: listSections(json),
+})
+
+/**
+ * Everything stored for the union of `incoming` and the `stored` state. Yjs states are CRDTs, so
+ * the union does not depend on which arrived first. Only what `stored` has beyond `incoming`
+ * (usually nothing but its delete set) is applied on top of `incoming`, in a garbage-collecting
+ * Y.Doc; Y.mergeUpdates is not used because it keeps content one side has already collected,
+ * which would make the stored state grow with every store.
+ */
+const renderMerged = (stored, incoming) => {
+  const ydoc = new Y.Doc()
+  try {
+    Y.applyUpdate(ydoc, incoming)
+    let changed = false
+    if (stored?.length) {
+      ydoc.on('update', () => {
+        changed = true
+      })
+      Y.applyUpdate(ydoc, Y.diffUpdate(stored, Y.encodeStateVector(ydoc)))
+    }
+    return render(changed ? Y.encodeStateAsUpdate(ydoc) : incoming, ydocToJson(ydoc))
+  } finally {
+    ydoc.destroy()
   }
 }
+
+/** Everything stored for a Yjs state. */
+const renderState = (state) => render(state, ydocStateToJson(state))
 
 /** Writes document_state and syncs the section rows. */
 const writeState = async (client, documentId, rendered, userId) => {
@@ -119,13 +145,20 @@ export async function getOrCreateTaskReportDocument(user, assignmentId, taskId, 
   const rendered = renderState(jsonToYdocState(documentFromTemplate(templateSections)))
 
   return transaction(async (client) => {
+    // Lock and re-read the task: a submit or reassignment committed before this point is seen here,
+    // and one after it waits for this commit, so the Task 2 trigger then finds the new document.
+    const current = (
+      await client.query('SELECT owner_id, status, contribution_status FROM assignment_tasks WHERE id=$1 FOR SHARE', [taskId])
+    ).rows[0]
+    if (!current) throw httpError(404, 'Task not found.')
+    if (!current.owner_id) throw httpError(409, 'Assign the task before starting its report.')
     const inserted = (
       await client.query(
         `INSERT INTO documents(kind, entity_type, entity_id, template_id, locked, owner_id, created_by)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (kind, entity_type, entity_id) DO NOTHING
          RETURNING *`,
-        [TASK_REPORT.kind, TASK_REPORT.entityType, taskId, templateId ?? null, isTaskLocked(task), task.owner_id, user.id],
+        [TASK_REPORT.kind, TASK_REPORT.entityType, taskId, templateId ?? null, isTaskLocked(current), current.owner_id, user.id],
       )
     ).rows[0]
     // Someone else created it at the same moment: theirs stands.
@@ -160,31 +193,59 @@ export async function isReportOwnerOrManager(user, documentRow) {
   return Boolean(task) && isAuthorisedManager(user, task.assignment_id, documentRow.owner_id)
 }
 
+// Stores of one document run one at a time in this process; the row lock covers other processes.
+const storeQueues = new Map()
+const inDocumentQueue = (documentId, work) => {
+  const run = (storeQueues.get(documentId) ?? Promise.resolve()).then(work)
+  const tail = run.catch(() => {})
+  storeQueues.set(documentId, tail)
+  tail.then(() => {
+    if (storeQueues.get(documentId) === tail) storeQueues.delete(documentId)
+  })
+  return run
+}
+
 /**
  * Stores the state the collab server holds: document_state, sections and the edit log in one
  * transaction, then a periodic snapshot when one is due.
+ *
+ * The incoming state is merged with the stored one under a row lock. Yjs states are CRDTs, so
+ * the merge is their union: an older state stored after a newer one can never undo the newer.
+ * Editor ids that are not existing users are ignored, so the edit log never blocks the store.
+ * Resolves once the state is committed; a failed periodic snapshot is only logged.
  */
 export async function storeDocumentState(documentId, state, editorUserIds = []) {
-  const rendered = renderState(state)
-  const editors = [...new Set((editorUserIds ?? []).filter(Boolean))]
-  const lastEditor = editorUserIds?.filter(Boolean).at(-1) ?? null
-  await transaction(async (client) => {
-    await writeState(client, documentId, rendered, lastEditor)
+  const candidates = (editorUserIds ?? [])
+    .filter((id) => typeof id === 'string' && UUID_PATTERN.test(id))
+    .map((id) => id.toLowerCase())
+  await inDocumentQueue(documentId, () => transaction(async (client) => {
+    const stored = (await client.query('SELECT ydoc FROM document_state WHERE document_id=$1 FOR UPDATE', [documentId])).rows[0]
+    const rendered = renderMerged(stored?.ydoc, state)
+    const known = new Set(
+      (await client.query('SELECT id FROM users WHERE id = ANY($1::uuid[])', [candidates])).rows.map((row) => row.id),
+    )
+    const editors = candidates.filter((id) => known.has(id))
+    await writeState(client, documentId, rendered, editors.at(-1) ?? null)
     if (editors.length) {
       await client.query(
         `INSERT INTO document_edit_log(document_id, user_id, session_started_at, first_edit_at, last_edit_at, edit_count)
-         SELECT $1, editor, COALESCE((
+         SELECT $1, u.id, COALESCE((
            SELECT max(log.session_started_at) FROM document_edit_log log
-            WHERE log.document_id=$1 AND log.user_id=editor AND log.last_edit_at > NOW() - ${EDIT_SESSION_GAP}
+            WHERE log.document_id=$1 AND log.user_id=u.id AND log.last_edit_at > NOW() - ${EDIT_SESSION_GAP}
          ), NOW()), NOW(), NOW(), 1
-         FROM unnest($2::uuid[]) AS editor
+         FROM users u
+         WHERE u.id = ANY($2::uuid[])
          ON CONFLICT (document_id, user_id, session_started_at)
          DO UPDATE SET last_edit_at=NOW(), edit_count=document_edit_log.edit_count + 1`,
-        [documentId, editors],
+        [documentId, [...new Set(editors)]],
       )
     }
-  })
-  await maybePeriodicSnapshot(documentId)
+  }))
+  try {
+    await maybePeriodicSnapshot(documentId)
+  } catch (error) {
+    console.error(`Periodic snapshot failed for document ${documentId}:`, error)
+  }
 }
 
 const insertSnapshot = async (client, documentId, reason, userId) => {

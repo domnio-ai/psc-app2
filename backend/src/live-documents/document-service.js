@@ -144,43 +144,52 @@ export async function getOrCreateTaskReportDocument(user, assignmentId, taskId, 
   if (access !== 'edit') throw httpError(403, 'Only the task owner or their manager can start this task report.')
   if (!task.owner_id) throw httpError(409, 'Assign the task before starting its report.')
 
+  // A report written before live documents starts from its own content, converted as the
+  // migration does (whichever runs first); a template can be chosen afterwards.
+  // Imported here: the migration module imports this one.
+  const { migrateTaskReport } = await import('./task-report-migration.js')
+  const migrated = await migrateTaskReport(taskId, { createdBy: user.id })
+  if (migrated.document) return migrated.document
+
   let templateSections = []
   if (templateId) {
     const template = await findTaskReportTemplate(templateId)
     templateSections = Array.isArray(template.sections) ? template.sections : []
   }
-  const rendered = renderState(jsonToYdocState(documentFromTemplate(templateSections)))
+  const state = jsonToYdocState(documentFromTemplate(templateSections))
+  return transaction(async (client) => (await insertTaskReportDocument(client, taskId, { templateId, createdBy: user.id, state })).document)
+}
 
-  return transaction(async (client) => {
-    // Lock and re-read the task: a submit or reassignment committed before this point is seen here,
-    // and one after it waits for this commit, so the Task 2 trigger then finds the new document.
-    const current = (
-      await client.query('SELECT owner_id, status, contribution_status FROM assignment_tasks WHERE id=$1 FOR SHARE', [taskId])
+/**
+ * Inserts a task's report document and its first state, in the caller's transaction. Returns
+ * `{ document, created }`: when the task already has one (made at the same moment by someone
+ * else), that one stands and `created` is false.
+ */
+export async function insertTaskReportDocument(client, taskId, { id = null, templateId = null, createdBy, state }) {
+  // Lock and re-read the task: a submit or reassignment committed before this point is seen here,
+  // and one after it waits for this commit, so the Task 2 trigger then finds the new document.
+  const current = (
+    await client.query('SELECT owner_id, status, contribution_status FROM assignment_tasks WHERE id=$1 FOR SHARE', [taskId])
+  ).rows[0]
+  if (!current) throw httpError(404, 'Task not found.')
+  if (!current.owner_id) throw httpError(409, 'Assign the task before starting its report.')
+  const inserted = (
+    await client.query(
+      `INSERT INTO documents(id, kind, entity_type, entity_id, template_id, locked, owner_id, created_by)
+       VALUES (COALESCE($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8)
+       ON CONFLICT (kind, entity_type, entity_id) DO NOTHING
+       RETURNING *`,
+      [id, TASK_REPORT.kind, TASK_REPORT.entityType, taskId, templateId ?? null, isTaskLocked(current), current.owner_id, createdBy ?? current.owner_id],
+    )
+  ).rows[0]
+  if (!inserted) {
+    const document = (
+      await client.query('SELECT * FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [TASK_REPORT.kind, TASK_REPORT.entityType, taskId])
     ).rows[0]
-    if (!current) throw httpError(404, 'Task not found.')
-    if (!current.owner_id) throw httpError(409, 'Assign the task before starting its report.')
-    const inserted = (
-      await client.query(
-        `INSERT INTO documents(kind, entity_type, entity_id, template_id, locked, owner_id, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         ON CONFLICT (kind, entity_type, entity_id) DO NOTHING
-         RETURNING *`,
-        [TASK_REPORT.kind, TASK_REPORT.entityType, taskId, templateId ?? null, isTaskLocked(current), current.owner_id, user.id],
-      )
-    ).rows[0]
-    // Someone else created it at the same moment: theirs stands.
-    if (!inserted) {
-      return (
-        await client.query('SELECT * FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [
-          TASK_REPORT.kind,
-          TASK_REPORT.entityType,
-          taskId,
-        ])
-      ).rows[0]
-    }
-    await writeState(client, inserted.id, rendered, user.id)
-    return inserted
-  })
+    return { document, created: false }
+  }
+  await writeState(client, inserted.id, renderState(state), createdBy ?? current.owner_id)
+  return { document: inserted, created: true }
 }
 
 /** The id of a task's live report document, or null when the task has none yet. */

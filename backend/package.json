@@ -13,7 +13,8 @@
     "test:perf": "cd .. && node --test --test-concurrency=1 backend/test/perf/live-document-store.perf.test.js",
     "db:migrate:meeting-documents": "node src/migrate-meetings-supporting-documents.js",
     "db:migrate:production": "node src/migrate-production.js",
-    "db:bootstrap:admin": "node src/bootstrap-production-admin.js"
+    "db:bootstrap:admin": "node src/bootstrap-production-admin.js",
+    "migrate:task-reports": "node scripts/migrate-task-reports-to-live-documents.js"
   },
   "dependencies": {
     "@hocuspocus/extension-database": "4.9.0",

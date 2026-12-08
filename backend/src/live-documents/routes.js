@@ -2,10 +2,8 @@
 // template change, snapshots, image assets and the submit snapshot. Content itself is edited
 // through the collab server; template change and restore only record a snapshot here and return
 // what the editor applies as one Yjs transaction.
-import crypto from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import fs from 'node:fs/promises'
-import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import jwt from 'jsonwebtoken'
 import { z } from 'zod'
@@ -14,6 +12,8 @@ import { config } from '../config.js'
 import { query, transaction } from '../db.js'
 import { canAccessAssignment } from '../scope.js'
 import { flushLiveDocument } from './store-flush.js'
+import { sanitizeStoredReportHtml } from '../task-report-formatting.js'
+import { ASSET_MAX_BYTES, ASSET_TYPES, IMAGE_SIGNATURES, assetPath, assetUrl, writeAssetFile } from './assets.js'
 import {
   createSnapshot,
   documentAccess,
@@ -23,20 +23,10 @@ import {
 } from './document-service.js'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const SHA256_PATTERN = /^[0-9a-f]{64}$/
 const SECTION_STATUSES = ['Not Started', 'In Progress', 'Ready', 'Needs Changes', 'Complete']
 const ASSET_TOKEN = { issuer: 'psc-app2', audience: 'psc-app2-asset', expiresIn: '1h' }
 const ASSET_CACHE_CONTROL = 'private, max-age=3600'
-export const ASSET_MAX_BYTES = 25 * 1024 * 1024
-
-/** The allowed image types and the leading bytes each must start with. */
-const IMAGE_SIGNATURES = {
-  'image/png': (bytes) => bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
-  'image/jpeg': (bytes) => bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])),
-  'image/gif': (bytes) => ['GIF87a', 'GIF89a'].includes(bytes.subarray(0, 6).toString('latin1')),
-  'image/webp': (bytes) => bytes.subarray(0, 4).toString('latin1') === 'RIFF' && bytes.subarray(8, 12).toString('latin1') === 'WEBP',
-}
-export const ASSET_TYPES = Object.keys(IMAGE_SIGNATURES)
+export { ASSET_MAX_BYTES, ASSET_TYPES }
 
 const httpError = (statusCode, message) => Object.assign(new Error(message), { statusCode })
 const uuid = z.string().regex(UUID_PATTERN)
@@ -108,14 +98,6 @@ const documentView = async (user, document, access) => {
 }
 
 const sectionView = (row) => ({ id: row.id, title: row.title, position: row.position, ownerId: row.owner_id, status: row.status })
-
-const assetUrl = (documentId, assetId) => `/api/documents/${documentId}/assets/${assetId}`
-
-/** Path of a stored asset. Built only from a database UUID and a hex sha256, never from request input. */
-const assetPath = (documentId, sha256) => {
-  if (!UUID_PATTERN.test(documentId) || !SHA256_PATTERN.test(sha256)) throw new Error('Invalid asset location.')
-  return path.resolve(config.uploadDir, 'documents', documentId.toLowerCase(), sha256)
-}
 
 /** Largest image copied into a submitted report (the PDF renderer takes images up to 8 MB). */
 const INLINE_IMAGE_MAX_BYTES = 8 * 1024 * 1024
@@ -325,7 +307,8 @@ export function registerLiveDocumentRoutes(app) {
         await query('SELECT content_json, html FROM document_snapshots WHERE id=$1 AND document_id=$2', [req.params.snapshotId, document.id])
       ).rows[0]
       if (!snapshot) throw httpError(404, 'Snapshot not found.')
-      res.json({ contentJson: snapshot.content_json, html: snapshot.html })
+      // Sanitised on the way out: a migrated report's first version holds its original stored HTML.
+      res.json({ contentJson: snapshot.content_json, html: sanitizeStoredReportHtml(snapshot.html) })
     }),
   )
 
@@ -379,14 +362,7 @@ export function registerLiveDocumentRoutes(app) {
       if (!bytes.length) throw httpError(400, 'The image is empty.')
       if (bytes.length > ASSET_MAX_BYTES) throw httpError(413, 'Images must be 25 MB or smaller.')
       if (!IMAGE_SIGNATURES[mimeType](bytes)) throw httpError(415, 'The file is not the image type it claims to be.')
-      const sha256 = crypto.createHash('sha256').update(bytes).digest('hex')
-      const file = assetPath(document.id, sha256)
-      if (!(await fs.stat(file).catch(() => null))?.isFile()) {
-        await fs.mkdir(path.dirname(file), { recursive: true })
-        const temporary = `${file}.${crypto.randomUUID()}.tmp`
-        await fs.writeFile(temporary, bytes, { flag: 'wx' })
-        await fs.rename(temporary, file)
-      }
+      const sha256 = await writeAssetFile(document.id, bytes)
       const asset = await transaction(async (client) => {
         // Same bytes, same asset row: serialise uploads of one image to one document.
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`document-asset:${document.id}:${sha256}`])

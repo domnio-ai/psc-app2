@@ -108,6 +108,11 @@ export const sanitizeTaskReportHtml = (value) => sanitizeHtml(
   TASK_REPORT_SANITIZE_OPTIONS,
 ).trim();
 
+// HTML kept on a live document's versions, for display: the task report allow-list without the
+// escaped-markup recovery. A migrated report's first version is its original stored HTML, which
+// may hold data: images.
+export const sanitizeStoredReportHtml = (value) => sanitizeHtml(String(value ?? ""), TASK_REPORT_SANITIZE_OPTIONS).trim();
+
 // Same allow-list for HTML rendered from a live report document. It skips the escaped-markup
 // recovery (serialised text such as "&lt;p&gt;" must stay text) and allows no data: images.
 export const sanitizeLiveDocumentHtml = (value) => sanitizeHtml(String(value ?? ""), {

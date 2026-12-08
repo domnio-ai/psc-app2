@@ -19,6 +19,7 @@ import "../../tasks/task-report-workspace.css";
 import "./assignment-report-workspace.css";
 import type { LiveDocumentEditorHandle, LiveDocumentSection, LiveDocumentUser } from "../../live-document/LiveDocumentEditor";
 import { reportEditorAdapter } from "../../live-document/reportEditorAdapter";
+import { exportDocument } from "../../live-document/liveDocumentApi";
 
 const App2LexicalReportEditor = lazy(
   () => import("../../report-editor/App2LexicalReportEditor"),
@@ -2469,12 +2470,39 @@ export default function TaskSectionWorkspace(props: Props) {
 {(props.workspaceVariant !== "task-report" || activeRibbonTab === "View") && (
                   <>
             <div className="ribbon-group output-tools">
-              <button type="button" onClick={downloadWord} title="Download this section as a Word file">
-                Section to Word
-              </button>
-              <button type="button" onClick={printSection} title="Print this section only">
-                Print section
-              </button>
+              {live ? (
+                // The whole report as stored on the server, with every section (spec 7.7).
+                (["docx", "pdf"] as const).map((format) => (
+                  <button
+                    key={format}
+                    type="button"
+                    disabled={workflowBusy}
+                    title={`Download the whole report as ${format === "pdf" ? "a PDF" : "a Word document"}`}
+                    onClick={() => void (async () => {
+                      try {
+                        setWorkflowTone("info");
+                        setWorkflowMessage(`Preparing the ${format === "pdf" ? "PDF" : "Word document"}…`);
+                        await exportDocument(live.documentId, live.token, format);
+                        setWorkflowMessage("");
+                      } catch (error) {
+                        setWorkflowTone("error");
+                        setWorkflowMessage(error instanceof Error ? error.message : "The file could not be prepared.");
+                      }
+                    })()}
+                  >
+                    {format === "pdf" ? "Export to PDF" : "Export to Word"}
+                  </button>
+                ))
+              ) : (
+                <>
+                  <button type="button" onClick={downloadWord} title="Download this section as a Word file">
+                    Section to Word
+                  </button>
+                  <button type="button" onClick={printSection} title="Print this section only">
+                    Print section
+                  </button>
+                </>
+              )}
               {props.onDownloadFullReportWord && (
                 <button
                   type="button"

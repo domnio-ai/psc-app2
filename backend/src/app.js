@@ -1308,7 +1308,8 @@ registerResearchRequestRoutes(app,{validate})
 registerWorkPlanRoutes(app,{validate})
 registerReportImportRoutes(app)
 registerLeaveManagementRoutes(app,{authenticate,validate})
-registerLiveDocumentRoutes(app)
+// Live report exports reuse the app's Word and PDF builders (defined further down).
+registerLiveDocumentRoutes(app,{exportReport:(format,{title,metadata,sections})=>format==='pdf'?buildPscTaskFinalPdf(title,metadata,sections):buildDocx(title,metadata,sections,{preserveRichContent:true})})
 app.get('/api/auth/login-directory',async(_req,res,next)=>{try{if(!config.exposeLoginDirectory)return res.json([]);res.set('Cache-Control','no-store');res.json((await query('SELECT name,email,role FROM users WHERE active=TRUE ORDER BY name,email')).rows)}catch(error){next(error)}})
 app.post('/api/auth/login',validate(loginSchema),limitLogin,async(req,res,next)=>{try{const result=await query(`SELECT u.id,u.name,u.email,u.password_hash,u.role,u.division,u.status,u.active,u.token_version,u.must_change_password,u.supervisor_id,
   supervisor.name supervisor_name,supervisor.role supervisor_role

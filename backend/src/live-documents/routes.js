@@ -12,7 +12,8 @@ import { config } from '../config.js'
 import { query, transaction } from '../db.js'
 import { canAccessAssignment } from '../scope.js'
 import { flushLiveDocument } from './store-flush.js'
-import { sanitizeStoredReportHtml } from '../task-report-formatting.js'
+import { sanitizeStoredReportHtml, sanitizeTaskReportHtml } from '../task-report-formatting.js'
+import { exportFileName, reportSectionsOfHtml } from './export.js'
 import { ASSET_MAX_BYTES, ASSET_TYPES, IMAGE_SIGNATURES, assetPath, assetUrl, writeAssetFile } from './assets.js'
 import {
   createSnapshot,
@@ -187,7 +188,43 @@ const sectionSchema = z
 const templateChangeSchema = z.object({ templateId: uuid })
 const manualSnapshotSchema = z.object({ reason: z.literal('manual') })
 
-export function registerLiveDocumentRoutes(app) {
+const EXPORT_TYPES = {
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pdf: 'application/pdf',
+}
+
+/** Title and document-control lines of an export. */
+const exportHeading = async (document) => {
+  if (document.kind === 'task_report') {
+    const task = (
+      await query(
+        `SELECT t.title, t.contribution_title, a.title AS assignment_title, u.name AS owner_name
+           FROM assignment_tasks t JOIN assignments a ON a.id=t.assignment_id LEFT JOIN users u ON u.id=t.owner_id
+          WHERE t.id=$1`,
+        [document.entity_id],
+      )
+    ).rows[0]
+    if (task) {
+      return {
+        title: String(task.contribution_title || `${task.title} - Task Report`).slice(0, 300),
+        metadata: {
+          Assignment: task.assignment_title,
+          Task: task.title,
+          'Prepared by': task.owner_name || 'Task owner',
+          Status: document.locked ? 'Submitted for review' : 'Draft',
+          Date: new Date().toISOString().slice(0, 10),
+        },
+      }
+    }
+  }
+  return { title: document.title || 'Report', metadata: { Date: new Date().toISOString().slice(0, 10) } }
+}
+
+/**
+ * `exportReport(format, { title, metadata, sections })` builds a 'docx' or 'pdf' file with the
+ * app's existing builders and returns its bytes.
+ */
+export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
   app.post(
     '/api/assignments/:assignmentId/tasks/:taskId/report-document',
     authenticate,
@@ -269,6 +306,30 @@ export function registerLiveDocumentRoutes(app) {
         snapshotId: snapshot.id,
         templateSections: sections.map(({ key, title }) => ({ key: key ?? null, title: title ?? '' })),
       })
+    }),
+  )
+
+  // Word or PDF of the document as stored, after the edits the collab service holds are stored
+  // (a locked document is already stored as submitted). Anyone who may read it may export it.
+  app.get(
+    '/api/documents/:id/export',
+    authenticate,
+    uuidParams,
+    route(async (req, res) => {
+      const format = String(req.query.format ?? '')
+      if (!EXPORT_TYPES[format] || !exportReport) throw httpError(400, 'Export as docx or pdf.')
+      const { document } = await requireDocument(req.user, req.params.id)
+      if (!document.locked) await flushLiveDocument(document.id)
+      const state = (await query('SELECT html FROM document_state WHERE document_id=$1', [document.id])).rows[0]
+      const html = await inlineLiveDocumentImages(document.id, sanitizeTaskReportHtml(state?.html ?? ''))
+      const { title, metadata } = await exportHeading(document)
+      const buffer = await exportReport(format, { title, metadata, sections: reportSectionsOfHtml(html) })
+      res.set({
+        'Content-Type': EXPORT_TYPES[format],
+        'Content-Disposition': `attachment; filename="${exportFileName(title, format)}"`,
+        'Cache-Control': 'no-store',
+      })
+      res.send(buffer)
     }),
   )
 

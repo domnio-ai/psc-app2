@@ -18,10 +18,25 @@ export async function createStartedTask(pool: Pool, seed: Seed, title: string) {
 }
 
 /** On a signed-in page: opens the task's report from the Tasks workspace and returns the editor
- *  (once its status reads `expectedStatus`; null: without waiting). */
-export async function openTaskReport(page: Page, taskTitle: string, expectedStatus: string | null = "Saved") {
+ *  (once its status reads `expectedStatus`; null: without waiting). The owner opens it from their
+ *  task list (Continue Work); a manager from the command centre's permitted team tasks. */
+export async function openTaskReport(
+  page: Page,
+  taskTitle: string,
+  expectedStatus: string | null = "Saved",
+  { asManager = false }: { asManager?: boolean } = {},
+) {
   await page.goto("/tasks/workspace");
-  await page.locator("article.standalone-task-row", { hasText: `TASK: ${taskTitle}` }).getByRole("button", { name: "Continue Work" }).click();
+  if (asManager) {
+    await page.getByRole("button", { name: "Open permitted team tasks" }).click();
+    await page
+      .getByRole("dialog", { name: "Permitted tasks" })
+      .locator("article", { hasText: taskTitle })
+      .getByRole("button", { name: "Open exact record" })
+      .click();
+  } else {
+    await page.locator("article.standalone-task-row", { hasText: `TASK: ${taskTitle}` }).getByRole("button", { name: "Continue Work" }).click();
+  }
   await page.getByRole("button", { name: /^(Start|Continue) Task Report$/ }).first().click();
   const status = page.getByTestId("live-document-status");
   if (expectedStatus !== null) await expect(status).toHaveText(expectedStatus);

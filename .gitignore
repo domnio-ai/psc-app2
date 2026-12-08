@@ -63,3 +63,4 @@ backend-dotnet/auth-migration-audits/
 test-results/
 playwright-report/
 e2e/.seed.json
+e2e/.collab.pid

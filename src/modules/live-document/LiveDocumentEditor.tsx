@@ -132,6 +132,23 @@ const createDisplayImage = (assetToken: RefObject<string>, assetTokenEvents: Ref
   });
 
 /** Mounted once the Y.Doc and provider exist; owns the Tiptap editor. */
+/**
+ * A collaborator's caret: an empty, non-editable mark whose name label CSS draws from
+ * `data-name`. The default caret holds the name as text inside the paragraph, and typing at the
+ * spot of such a caret could store a keystroke as the wrong character or in the wrong place
+ * (acceptance test A3). With no text of its own, the caret gives the browser nothing to type into.
+ */
+const renderCaret = (user: Record<string, unknown>) => {
+  const caret = document.createElement("span");
+  caret.classList.add("collaboration-carets__caret");
+  caret.contentEditable = "false";
+  const colour = typeof user.color === "string" && /^#[0-9a-f]{3,8}$/i.test(user.color) ? user.color : "#6b7280";
+  caret.style.borderColor = colour;
+  caret.style.setProperty("--caret-colour", colour);
+  caret.dataset.name = typeof user.name === "string" ? user.name : "";
+  return caret;
+};
+
 function LiveDocumentSurface({
   session,
   user,
@@ -161,7 +178,11 @@ function LiveDocumentSurface({
     return [
       ...reportExtensions({ collaboration: true }).map((extension) => (extension.name === "image" ? DisplayImage : extension)),
       Collaboration.configure({ document: session.ydoc, field: "default" }),
-      CollaborationCaret.configure({ provider: session.provider, user: { id: user.id, name: user.name, color: user.colour } }),
+      CollaborationCaret.configure({
+        provider: session.provider,
+        user: { id: user.id, name: user.name, color: user.colour },
+        render: renderCaret,
+      }),
     ];
     // The caret's user is set once per session; a renamed user shows on the next open.
     // eslint-disable-next-line react-hooks/exhaustive-deps

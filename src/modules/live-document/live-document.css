@@ -206,12 +206,15 @@
   pointer-events: none;
 }
 
-.live-document__content .collaboration-carets__label {
+/* The name label is drawn from data-name: the caret holds no text of its own (see renderCaret). */
+.live-document__content .collaboration-carets__caret::after {
+  content: attr(data-name);
   position: absolute;
   top: -1.4em;
   left: -1px;
   padding: 0 4px;
   border-radius: 3px 3px 3px 0;
+  background-color: var(--caret-colour, #6b7280);
   color: #fff;
   font-size: 11px;
   font-weight: 600;

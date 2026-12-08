@@ -152,3 +152,30 @@ export const restoreSnapshot = (documentId: string, token: string, snapshotId: s
     token,
     jsonBody({}),
   );
+
+/** GET /api/documents/:id/export?format=docx|pdf: downloads the document as stored (Word or PDF). */
+export async function exportDocument(documentId: string, token: string, format: "docx" | "pdf") {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/documents/${encodeURIComponent(documentId)}/export?format=${format}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+  } catch {
+    throw new LiveDocumentApiError("APP2 could not reach its API.", 0);
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new LiveDocumentApiError(
+      body && typeof body.error === "string" ? body.error : `The ${format === "pdf" ? "PDF" : "Word"} file could not be prepared (${response.status}).`,
+      response.status,
+    );
+  }
+  const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? `report.${format}`;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}

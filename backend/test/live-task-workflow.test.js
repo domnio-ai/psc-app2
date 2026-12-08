@@ -175,6 +175,27 @@ test('task report workflow on a live document', async (t) => {
       assert.doesNotMatch((await task()).blank_content, /typed after/)
     })
 
+    await t.test('export: Word and PDF hold the sections and text as stored; readers may export, others may not', async () => {
+      const { users, tokens, document } = await setup()
+      await write(document.id, doc(section(null, 'Findings', 'Exported finding text'), section(null, 'Next actions', 'Exported next step')), users.owner.id)
+      const download = async (format, token = tokens.owner) => {
+        const response = await fetch(`${base}/api/documents/${document.id}/export?format=${format}`, { headers: { Authorization: `Bearer ${token}` } })
+        return { status: response.status, type: response.headers.get('content-type'), bytes: Buffer.from(await response.arrayBuffer()) }
+      }
+      const word = await download('docx')
+      assert.equal(word.status, 200, word.bytes.toString())
+      assert.match(word.type, /wordprocessingml/)
+      const { default: mammoth } = await import('mammoth')
+      const text = (await mammoth.extractRawText({ buffer: word.bytes })).value.replace(/\s+/g, ' ')
+      assert.match(text, /Findings Exported finding text Next actions Exported next step/)
+      const pdf = await download('pdf', tokens.reviewer)
+      assert.equal(pdf.status, 200, pdf.bytes.toString())
+      assert.equal(pdf.type, 'application/pdf')
+      assert.equal(pdf.bytes.subarray(0, 5).toString('latin1'), '%PDF-')
+      assert.equal((await download('html')).status, 400)
+      assert.equal((await download('pdf', await tokenFor(users.outsider))).status, 403)
+    })
+
     await t.test('a task without a live document submits the browser copy as before', async () => {
       const { task, submit } = await setup({ live: false })
       assert.equal((await submit('<p>classic editor text</p>')).status, 200)

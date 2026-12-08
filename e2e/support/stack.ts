@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { createWriteStream, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Transform } from "node:stream";
@@ -14,6 +14,10 @@ const root = path.resolve(import.meta.dirname, "..", "..");
 const backendDir = path.join(root, "backend");
 const logDir = path.join(root, "test-results", "stack-logs");
 export const seedFile = path.join(root, "e2e", ".seed.json");
+/** Process id of the running collab server (the stack restarts it when it dies). */
+export const collabPidFile = path.join(root, "e2e", ".collab.pid");
+/** How long the stack waits before restarting a collab server that died. */
+const COLLAB_RESTART_DELAY_MS = 2_000;
 
 /** Test-only signing secret of the e2e API and collab processes (tests sign expired tokens with it). */
 export const E2E_JWT_SECRET = "e2e-jwt-secret-for-playwright-0123456789";
@@ -91,6 +95,7 @@ export async function startStack(): Promise<{ seed: Seed; stop: () => Promise<vo
     await Promise.all(children.map(stopChild));
     await db.drop();
     rmSync(seedFile, { force: true });
+    rmSync(collabPidFile, { force: true });
     delete process.env[E2E_DATABASE_URL_ENV];
   };
   try {
@@ -113,10 +118,10 @@ export async function startStack(): Promise<{ seed: Seed; stop: () => Promise<vo
       SMTP_ENABLED: "false",
     };
     mkdirSync(logDir, { recursive: true });
-    const launch = (label: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) => {
+    const launch = (label: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, append = false) => {
       const child = spawn(process.execPath, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
       children.push(child);
-      const log = createWriteStream(path.join(logDir, `${label}.log`));
+      const log = createWriteStream(path.join(logDir, `${label}.log`), { flags: append ? "a" : "w" });
       const redact = redactor(secrets);
       child.stdout?.pipe(redact, { end: false });
       child.stderr?.pipe(redact, { end: false });
@@ -129,8 +134,16 @@ export async function startStack(): Promise<{ seed: Seed; stop: () => Promise<vo
     await waitFor(`http://127.0.0.1:${API_PORT}/api/auth/login-directory`, api, "API");
 
     if (existsSync(path.join(backendDir, "src", "collab-server.js"))) {
-      const collab = launch("collab", ["src/collab-server.js"], backendDir, { ...backendEnv, COLLAB_PORT: String(COLLAB_PORT) });
-      await waitFor(`http://127.0.0.1:${COLLAB_PORT}/`, collab, "Collab server");
+      // Supervised like a service: when it dies (a test kills it), it is started again.
+      const launchCollab = (restart: boolean): ChildProcess => {
+        const collab = launch("collab", ["src/collab-server.js"], backendDir, { ...backendEnv, COLLAB_PORT: String(COLLAB_PORT) }, restart);
+        writeFileSync(collabPidFile, String(collab.pid));
+        collab.once("exit", () => {
+          if (!stopped) setTimeout(() => !stopped && launchCollab(true), COLLAB_RESTART_DELAY_MS);
+        });
+        return collab;
+      };
+      await waitFor(`http://127.0.0.1:${COLLAB_PORT}/`, launchCollab(false), "Collab server");
     }
 
     const vite = launch(
@@ -150,6 +163,29 @@ export async function startStack(): Promise<{ seed: Seed; stop: () => Promise<vo
     await stop();
     throw error;
   }
+}
+
+/**
+ * Kills the collab server at once (no clean shutdown: edits it held but had not stored are gone)
+ * and waits until the stack has started it again. For tests in the worker processes.
+ */
+export async function restartCollab({ whileDown }: { whileDown?: () => Promise<void> } = {}) {
+  const pid = Number(readFileSync(collabPidFile, "utf8"));
+  process.kill(pid, "SIGKILL");
+  await whileDown?.();
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    if (Number(readFileSync(collabPidFile, "utf8")) !== pid) {
+      try {
+        const response = await fetch(`http://127.0.0.1:${COLLAB_PORT}/`);
+        if (response.status < 500) return;
+      } catch {
+        /* starting */
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error("The collab server was not restarted.");
 }
 
 /** Logs in over the API and returns the session as the app stores it (storedSessionToken in src/api.ts). */

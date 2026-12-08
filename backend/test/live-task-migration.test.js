@@ -90,6 +90,20 @@ test('task report content migration', async (t) => {
       assert.match(snapshot.html, /<h2>Work completed<\/h2><p>Reviewed the allowance policy\.<\/p>/)
     })
 
+    await t.test('a field the old editor left empty (<p><br></p>) is not a section', async () => {
+      const oneFilled = await task({
+        report_mode: 'structured',
+        contribution_summary: '<p><br></p>',
+        contribution_findings: '<p>The only finding.</p>',
+        contribution_next_actions: '<p></p>',
+      })
+      assert.equal((await migration.migrateTaskReport(oneFilled)).status, 'created')
+      assert.deepEqual(sectionsOf((await documentOf(oneFilled)).content_json), [{ title: 'Findings', text: 'The only finding.' }])
+      const allEmpty = await task({ report_mode: 'structured', contribution_summary: '<p><br></p>', evidence_reviewed: ' <p></p> ' })
+      assert.equal((await migration.migrateTaskReport(allEmpty)).status, 'none')
+      assert.equal(await documentOf(allEmpty), undefined)
+    })
+
     await t.test('a blank-mode report is split at its h1/h2 headings', async () => {
       const three = await task({
         report_mode: 'blank',

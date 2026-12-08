@@ -69,7 +69,8 @@ const hasText = (html) => Boolean(textOfHtml(html).trim()) || /<img\b/i.test(Str
 
 const blankContentOf = (task) => String(task.blank_content ?? '')
 const usesBlankContent = (task) => task.report_mode === 'blank' && hasText(sanitizeTaskReportHtml(blankContentOf(task)))
-const filledColumns = (task) => FIXED_SECTIONS.filter(([column]) => String(task[column] ?? '').trim())
+// The old editor saved an untouched field as `<p><br></p>`: a field counts only with text or an image.
+const filledColumns = (task) => FIXED_SECTIONS.filter(([column]) => String(task[column] ?? '').trim() && hasText(columnHtml(task[column])))
 
 /** Whether the task has report content written before live documents. */
 export const hasLegacyContent = (task) => usesBlankContent(task) || filledColumns(task).length > 0

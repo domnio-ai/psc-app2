@@ -541,16 +541,22 @@ html[data-theme="psc-uwazi"] .actionable-notification-list>article:hover{backgro
 /* ---------- One band per screen: the workspace header ---------- */
 html[data-theme="psc-uwazi"] .workspace-header:not(#uw){margin:0 0 18px;padding:16px 22px calc(16px + 4px)}
 html[data-theme="psc-uwazi"] .workspace-header .breadcrumbs ol:not(#uw){margin:0 0 10px;color:var(--uw-band-muted)}
-html[data-theme="psc-uwazi"] .workspace-header .breadcrumbs button:not(#uw):not(#uw2){
+html[data-theme="psc-uwazi"] .workspace-header nav.breadcrumbs button:not(#uw):not(#uw2):not(#uw3){
+  min-height:0!important;box-shadow:none!important;border-radius:0!important;font-weight:600!important;
   padding:0!important;border:0!important;background:none!important;
   color:#ffc766!important;-webkit-text-fill-color:#ffc766!important;text-decoration:underline;text-underline-offset:3px;
 }
 html[data-theme="psc-uwazi"] .workspace-header .breadcrumbs [aria-current]:not(#uw){color:var(--uw-band-text)!important;-webkit-text-fill-color:var(--uw-band-text)!important}
 html[data-theme="psc-uwazi"] .workspace-header .workspace-icon:not(#uw){border-color:rgba(255,255,255,.4);color:var(--psc-gold)}
 html[data-theme="psc-uwazi"] .workspace-header .workspace-heading h1:not(#uw){font-size:24px}
+/* Older themes paint the title row and icon as light cards; inside the band they are see-through */
+html[data-theme="psc-uwazi"] .workspace-header :is(.workspace-header-row,.workspace-heading,.workspace-heading > div,.workspace-icon,.breadcrumbs,.breadcrumbs ol,.breadcrumbs li):not(#uw):not(#uw2){
+  background:none!important;box-shadow:none!important;backdrop-filter:none!important;
+}
+html[data-theme="psc-uwazi"] .workspace-header :is(.workspace-header-row,.workspace-heading > div,.breadcrumbs,.breadcrumbs ol,.breadcrumbs li):not(#uw):not(#uw2){border:0!important}
 /* The screen's own head under the band: a plain row of its actions and counts */
 html[data-theme="psc-uwazi"] .workspace-subhead:not(#uw):not(#uw2){
-  display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;
+  display:flex!important;flex-direction:row!important;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;
   margin:0 0 14px!important;padding:0!important;border:0!important;border-radius:0!important;
   background:none!important;box-shadow:none!important;min-height:0!important;
 }

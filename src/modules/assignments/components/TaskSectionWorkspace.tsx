@@ -17,10 +17,16 @@ import TaskReportReviewerPicker from "../../tasks/TaskReportReviewerPicker";
 import { taskReportTemplatePreferenceKey } from "../../tasks/taskReportDraftWorkflow";
 import "../../tasks/task-report-workspace.css";
 import "./assignment-report-workspace.css";
+import type { LiveDocumentEditorHandle, LiveDocumentSection, LiveDocumentUser } from "../../live-document/LiveDocumentEditor";
+import { reportEditorAdapter } from "../../live-document/reportEditorAdapter";
 
 const App2LexicalReportEditor = lazy(
   () => import("../../report-editor/App2LexicalReportEditor"),
 );
+// Task reports on the live collaborative editor (modules/live-document): loaded only when used.
+const LiveDocumentEditor = lazy(() => import("../../live-document/LiveDocumentEditor"));
+const TemplateChangeDialog = lazy(() => import("../../live-document/TemplateChangeDialog"));
+const VersionHistoryPanel = lazy(() => import("../../live-document/VersionHistoryPanel"));
 const WORKSPACE_SIZE_KEY = "app2-report-workspace-maximized";
 
 const cleanKnownMojibake = (value: string) =>
@@ -34,8 +40,22 @@ const cleanKnownMojibake = (value: string) =>
     .replaceAll("\u00c2 ", " ");
 
 
+/** A report kept as a live document: everyone's edits sync and are stored by the collab service. */
+export type WorkspaceLiveDocument = {
+  documentId: string;
+  token: string;
+  user: LiveDocumentUser;
+  templateId: string | null;
+  /** Report owner or authorised manager and not locked: change template, restore a version. */
+  canManage: boolean;
+  /** The template changed (or a restore put another one back): reload the document view. */
+  onDocumentChanged: () => void;
+};
+
 type Props = {
   suspended?: boolean;
+  /** Set for task reports on the live editor: replaces the draft editor, its saves and autosave. */
+  liveDocument?: WorkspaceLiveDocument;
   title: string;
   reportTitle: string;
   reportDocumentMode?: "blank" | "structured";
@@ -159,6 +179,12 @@ export default function TaskSectionWorkspace(props: Props) {
     busy,
     onChange,
   } = props;
+  const live = props.liveDocument;
+  const liveHandleRef = useRef<LiveDocumentEditorHandle | null>(null);
+  const [liveSections, setLiveSections] = useState<LiveDocumentSection[]>([]);
+  const [liveTemplateChoice, setLiveTemplateChoice] = useState<string | null>(null);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [liveHasText, setLiveHasText] = useState(false);
   const cleanTaskText = (input: string) =>
     props.workspaceVariant === "task-report" ? cleanKnownMojibake(input) : input;
   const title = cleanTaskText(rawTitle);
@@ -201,8 +227,9 @@ export default function TaskSectionWorkspace(props: Props) {
   // The Blank-document choice lives only in the browser, so remember it for
   // task and assignment reports alike; otherwise reopening falls back to the
   // document's server template.
-  const taskTemplateStorageKey =
-    props.workspaceVariant === "task-report"
+  const taskTemplateStorageKey = live
+    ? ""
+    : props.workspaceVariant === "task-report"
       ? taskReportTemplatePreferenceKey(contextTitle || reportTitle)
       : props.workspaceVariant === "assignment-report"
         ? taskReportTemplatePreferenceKey(`assignment-report:${contextTitle || reportTitle}`)
@@ -299,7 +326,8 @@ export default function TaskSectionWorkspace(props: Props) {
   }, [props.currentSectionId]);
 
   useEffect(() => {
-    if (!editMode) return;
+    // A live document keeps unsent edits in the browser and syncs them later: nothing to lose.
+    if (!editMode || live) return;
     const beforeUnload = (event: BeforeUnloadEvent) => {
       if (currentEditorValue() === lastSavedValueRef.current) return;
       event.preventDefault();
@@ -323,6 +351,11 @@ export default function TaskSectionWorkspace(props: Props) {
   }, [props.currentReviewerId, props.reviewerOptions]);
 
   useEffect(() => {
+    // A live document's template is stored on the document itself.
+    if (live) {
+      setSelectedTemplateId(live.templateId ?? "");
+      return;
+    }
     const options = props.templateOptions || [];
     const persistedTemplateId = readPersistedTaskTemplateId();
     setSelectedTemplateId((current) => {
@@ -341,7 +374,7 @@ export default function TaskSectionWorkspace(props: Props) {
         return persistedTemplateId;
       return options[0]?.id || "";
     });
-  }, [props.currentTemplateId, props.templateOptions, taskTemplateStorageKey]);
+  }, [props.currentTemplateId, props.templateOptions, taskTemplateStorageKey, live?.templateId]);
 
   const isTaskReportRevisionConflict = (error: unknown): boolean => {
     const message = error instanceof Error ? error.message : String(error ?? "");
@@ -362,7 +395,7 @@ export default function TaskSectionWorkspace(props: Props) {
   };
 
   const autoSaveVariant =
-    props.workspaceVariant === "task-report" || props.workspaceVariant === "assignment-report";
+    !live && (props.workspaceVariant === "task-report" || props.workspaceVariant === "assignment-report");
   const scheduleTaskReportAutoSave = (delay = 1500) => {
     if (!autoSaveVariant || !editMode) return;
     if (autoSaveTimerRef.current !== null) window.clearTimeout(autoSaveTimerRef.current);
@@ -405,6 +438,8 @@ export default function TaskSectionWorkspace(props: Props) {
   };
 
   const saveDraftAndRemember = async () => {
+    // Every edit of a live document is already being stored; there is no draft to save.
+    if (live) return true;
     if (autoSaveTimerRef.current !== null) window.clearTimeout(autoSaveTimerRef.current);
     autoSaveTimerRef.current = null;
     if (props.workspaceVariant === "task-report" && saveState === "conflict") return false;
@@ -423,6 +458,7 @@ export default function TaskSectionWorkspace(props: Props) {
   // A close is a user-requested Draft save, not a background auto-save. This
   // lets the server refresh the Repository HTML working-copy mirror on close.
   const saveClosingDraftAndRemember = async () => {
+    if (live) return true;
     if (autoSaveTimerRef.current !== null) window.clearTimeout(autoSaveTimerRef.current);
     autoSaveTimerRef.current = null;
     if (props.workspaceVariant === "task-report" && saveState === "conflict") return false;
@@ -512,6 +548,10 @@ export default function TaskSectionWorkspace(props: Props) {
   };
 
   const requestClose = async () => {
+    if (live) {
+      props.onClose();
+      return;
+    }
     /* APP2_TASK_REPORT_CLOSE_SAVE_V1 */
     if (props.workspaceVariant === "task-report" && saveState === "conflict") {
       const discard = window.confirm(
@@ -583,6 +623,11 @@ export default function TaskSectionWorkspace(props: Props) {
   const runFullReportPreview = async () => {
     if (!props.onPreviewReport || workflowBusy || busy) {
       if (!props.onPreviewReport) setPreview((current) => !current);
+      return;
+    }
+    if (live && liveHandleRef.current?.getStatus() !== "Saved") {
+      setWorkflowTone("error");
+      setWorkflowMessage("Wait until the report shows Saved, then preview it: the preview and submission use what the server has stored.");
       return;
     }
 
@@ -789,6 +834,13 @@ export default function TaskSectionWorkspace(props: Props) {
         throw new Error(
           "No readable text was found in this report. A scanned PDF may require OCR first.",
         );
+      if (live) {
+        // Inserted at the cursor as one change; nobody's text is replaced.
+        if (!reportEditorRef.current?.insertHTML(html)) {
+          throw new Error("Click in the report where the imported text should go, then import again.");
+        }
+        return;
+      }
       const existingText = String(currentEditorValue() || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").trim();
       if (existingText && !window.confirm("Replace the text of this section with the imported file? You can undo this with Undo.")) return;
       setSelectedTemplateId("__blank__");
@@ -915,7 +967,7 @@ export default function TaskSectionWorkspace(props: Props) {
     .replace(/&nbsp;/gi, " ")
     .replace(/\s+/g, " ")
     .trim();
-  const hasBlankDocumentContent = blankDocumentText.length > 0;
+  const hasBlankDocumentContent = live ? liveHasText : blankDocumentText.length > 0;
   const effectiveSubmissionReady =
     props.workspaceVariant === "task-report"
       ? hasBlankDocumentContent
@@ -955,7 +1007,9 @@ export default function TaskSectionWorkspace(props: Props) {
   const templateMatchesOutline = selectedTemplate?.sections?.every((section) =>
     props.outlineSections?.some((item) => item.id === section.key),
   );
-  const displayedOutline = blankDocumentMode
+  const displayedOutline = live
+    ? liveSections.map((section) => ({ id: section.sectionId, title: section.title || "Untitled section", status: undefined as string | undefined }))
+    : blankDocumentMode
     ? undefined
     : props.workspaceVariant === "task-report"
       ? selectedTemplate?.sections?.length
@@ -976,6 +1030,10 @@ export default function TaskSectionWorkspace(props: Props) {
         : props.outlineSections;
   const navigateToOutlineSection = (section: { id: string; title: string }) => {
     setActiveOutlineSectionId(section.id);
+    if (live) {
+      liveHandleRef.current?.scrollToSection(section.id);
+      return;
+    }
     const editor = reportEditorHostRef.current?.querySelector<HTMLElement>(
       ".app2-lexical-document",
     );
@@ -1064,6 +1122,11 @@ export default function TaskSectionWorkspace(props: Props) {
     if (!selection || selection === "__blank__" || selection === "__download__") return;
     const template = props.templateOptions?.find((item) => item.id === selection);
     if (!template) return;
+    if (live) {
+      // Preview where each section goes, then change for everyone at once (with Undo).
+      if (selection !== live.templateId) setLiveTemplateChoice(selection);
+      return;
+    }
     if (props.onApplyDocumentTemplate && selection !== props.currentTemplateId) {
       if (!window.confirm(`Change the report outline to “${template.name}”? Matching section content will be preserved, but drafted sections absent from the new template will be removed.`)) return;
       await props.onApplyDocumentTemplate(selection);
@@ -1118,6 +1181,11 @@ export default function TaskSectionWorkspace(props: Props) {
   };
 
   const selectTemplate = async (selection: string) => {
+    if (live) {
+      if (selection === "__download__") downloadTemplate();
+      else if (selection && selection !== "__blank__" && selection !== live.templateId) setLiveTemplateChoice(selection);
+      return;
+    }
     if (selection === "__blank__") {
       setSelectedTemplateId("__blank__");
       persistTaskTemplateId("__blank__");
@@ -1364,6 +1432,16 @@ export default function TaskSectionWorkspace(props: Props) {
                 </span>
               </div>
               <div className="task-report-primary-actions" aria-label="Task report primary actions">
+                {live ? (
+                  <button
+                    type="button"
+                    className="task-report-versions-toggle"
+                    aria-expanded={versionsOpen}
+                    onClick={() => setVersionsOpen((open) => !open)}
+                  >
+                    Versions
+                  </button>
+                ) : (
                 <button
                   type="button"
                   className="primary task-report-save-primary"
@@ -1372,6 +1450,7 @@ export default function TaskSectionWorkspace(props: Props) {
                 >
                   {workflowAction === "save" || busy ? "Saving..." : "Save Draft"}
                 </button>
+                )}
                 <button
                   type="button"
                   className="task-report-preview-primary"
@@ -1392,6 +1471,11 @@ export default function TaskSectionWorkspace(props: Props) {
                   {workflowMessage || props.statusMessage}
                 </div>
               )}
+              {live ? (
+                <div className="task-report-save-status saved">
+                  Every change is saved as you type, for everyone working on this report.
+                </div>
+              ) : (
               <div className={`task-report-save-status ${saveState}`} role="status" aria-live="polite">
                 {saveState === "saving"
                     ? "Saving draft changes…"
@@ -1403,8 +1487,41 @@ export default function TaskSectionWorkspace(props: Props) {
                         ? `Draft saved at ${lastSavedAt}`
                         : "Draft changes save automatically after a short pause. You can also save or preview at any time."}
               </div>
+              )}
             </div>
           </section>
+        )}
+        {live && versionsOpen && (
+          <Suspense fallback={<div className="report-loading">Loading versions…</div>}>
+            <VersionHistoryPanel
+              documentId={live.documentId}
+              token={live.token}
+              editorRef={liveHandleRef}
+              canRestore={live.canManage}
+              canSave={editMode}
+              onRestored={live.onDocumentChanged}
+            />
+          </Suspense>
+        )}
+        {live && liveTemplateChoice && (
+          <Suspense fallback={null}>
+            <TemplateChangeDialog
+              documentId={live.documentId}
+              token={live.token}
+              templates={(props.templateOptions || []).map((template) => ({
+                id: template.id,
+                name: template.name,
+                sections: (template.sections || []).map((section) => ({ key: section.key, title: section.title })),
+              }))}
+              currentTemplateId={live.templateId}
+              editorRef={liveHandleRef}
+              initialTemplateId={liveTemplateChoice}
+              onDone={({ changed }) => {
+                setLiveTemplateChoice(null);
+                if (changed) live.onDocumentChanged();
+              }}
+            />
+          </Suspense>
         )}
                 <div className="document-ribbon">
           <div className="report-command-row">
@@ -1547,6 +1664,10 @@ export default function TaskSectionWorkspace(props: Props) {
                             : "",
                           !latestTaskText
                             ? "Add report content before submitting this Task Report."
+                            : "",
+                          // The server submits what it has stored: every change must have reached it.
+                          live && liveHandleRef.current?.getStatus() !== "Saved"
+                            ? "Wait until the report shows Saved, then submit."
                             : "",
                         ].filter(Boolean)
                       : submissionBlockers;
@@ -2445,7 +2566,7 @@ export default function TaskSectionWorkspace(props: Props) {
                   {selectedTemplate.name}
                 </div>
               )}
-              {props.workspaceVariant === "task-report" ? (
+              {props.workspaceVariant === "task-report" && !live ? (
                 <>
                   {(() => {
                     const groups: { label: string; ids: string[] }[] = [
@@ -2496,19 +2617,21 @@ export default function TaskSectionWorkspace(props: Props) {
                   key={section.id}
                   type="button"
                   className={
-                    section.id === props.currentSectionId ? "active" : ""
+                    section.id === (live ? activeOutlineSectionId : props.currentSectionId) ? "active" : ""
                   }
                   onClick={() =>
-                    void props.onSelectSection?.(
-                      section.id,
-                      currentEditorValue(),
-                    )
+                    live
+                      ? navigateToOutlineSection(section)
+                      : void props.onSelectSection?.(
+                          section.id,
+                          currentEditorValue(),
+                        )
                   }
                 >
                   <b>{String(index + 1).padStart(2, "0")}</b>
                   <span>
                     <strong>{section.title}</strong>
-                    <small>{section.status || "Draft"}</small>
+                    {!live && <small>{section.status || "Draft"}</small>}
                   </span>
                 </button>
               ))}
@@ -2582,7 +2705,24 @@ export default function TaskSectionWorkspace(props: Props) {
                   <h1>{title}</h1>
                 </header>
               ) : null}
-              {editMode && !preview ? (
+              {live ? (
+                <Suspense fallback={<div className="app2-report-editor-engine app2-report-editor-engine-loading" role="status">Loading report editor…</div>}>
+                  <LiveDocumentEditor
+                    documentId={live.documentId}
+                    token={live.token}
+                    user={live.user}
+                    ariaLabel={`${reportTitle || title || "Report"} editor`}
+                    onSectionsChange={setLiveSections}
+                    onHasTextChange={setLiveHasText}
+                    ref={(handle: LiveDocumentEditorHandle | null) => {
+                      liveHandleRef.current = handle;
+                      reportEditorRef.current = handle ? reportEditorAdapter(handle) : null;
+                      // The e2e tests drive the editor through this (development builds only).
+                      if (import.meta.env.DEV) (window as unknown as { liveDocumentEditor?: LiveDocumentEditorHandle | null }).liveDocumentEditor = handle;
+                    }}
+                  />
+                </Suspense>
+              ) : editMode && !preview ? (
                 <div
                   ref={reportEditorHostRef}
                   className="report-lexical-host"

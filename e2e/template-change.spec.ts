@@ -1,10 +1,11 @@
-// A5 (template change with a "Not placed" section and undo) and version history, in the live
-// document editor on the temporary dev page /dev/live-document/:id (removed in Task 10).
+// A5 (template change with a "Not placed" section and undo) and version history, in a task
+// report opened from the Tasks workspace.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { E2E_DATABASE_URL_ENV, loginAs, loginSession, seedFile, type Role, type Seed } from "./support/stack";
+import { E2E_DATABASE_URL_ENV, loginAs, loginSession, seedFile, type Seed } from "./support/stack";
+import { createStartedTask, openTaskReport, taskReportDocumentId } from "./support/task-report";
 
 const backendRequire = createRequire(path.resolve(import.meta.dirname, "..", "backend", "package.json"));
 const pg = backendRequire("pg");
@@ -15,7 +16,9 @@ type SectionText = { title: string; text: string };
 let seed: Seed;
 let pool: { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }>; end: () => Promise<void> };
 let documentId: string;
+let taskId: string;
 const suffix = globalThis.crypto.randomUUID().slice(0, 8);
+const TASK_TITLE = `Template change task ${suffix}`;
 const TEMPLATE_A = { name: `Template A ${suffix}`, sections: [
   { key: `a-background-${suffix}`, title: "Background" },
   { key: `a-findings-${suffix}`, title: "Findings" },
@@ -54,21 +57,21 @@ async function insertTemplate(template: typeof TEMPLATE_A) {
   return String(
     (
       await pool.query(
-        `INSERT INTO document_templates(template_key, name, context, sections) VALUES ($1, $2, 'Assignment', $3) RETURNING id`,
-        [`e2e-${template.name.toLowerCase().replace(/\W+/g, "-")}`, template.name, JSON.stringify(template.sections)],
+        `INSERT INTO document_templates(template_key, name, context, sections, governance_status, active)
+         VALUES ($1, $2, 'Assignment', $3, 'Approved', TRUE) RETURNING id`,
+        [`task-e2e-${template.name.toLowerCase().replace(/\W+/g, "-")}`, template.name, JSON.stringify(template.sections)],
       )
     ).rows[0].id,
   );
 }
 
-/** Opens the dev page as `role` in a new browser context; waits until the editor is synced. */
-async function openAs(browser: Browser, role: Role) {
-  const context = await browser.newContext();
+/** Opens the task's report as the owner in a new browser context; waits until the editor is synced. */
+async function openAs(browser: Browser) {
+  const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
   const page = await context.newPage();
-  await loginAs(page, seed, role);
-  await page.goto(`/dev/live-document/${documentId}`);
-  await expect(page.getByTestId("live-document-status")).toHaveText(role === "member" ? "Read-only" : "Saved");
-  return { page, editor: page.getByRole("textbox", { name: "Report document" }), close: () => context.close() };
+  await loginAs(page, seed, "owner");
+  const { editor } = await openTaskReport(page, TASK_TITLE);
+  return { page, editor, close: () => context.close() };
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -76,20 +79,13 @@ test.beforeAll(async ({ browser }) => {
   const url = process.env[E2E_DATABASE_URL_ENV];
   if (!url) throw new Error("The e2e stack did not provide its database.");
   pool = new pg.Pool({ connectionString: url, max: 2 });
-  // Another spec may have submitted the shared task: back to Draft unlocks its report.
-  await pool.query("UPDATE assignment_tasks SET contribution_status='Draft' WHERE id=$1", [seed.taskId]);
   templateA = await insertTemplate(TEMPLATE_A);
   templateB = await insertTemplate(TEMPLATE_B);
-
-  const page = await browser.newPage();
-  const { token } = await loginSession(page, seed, "owner");
-  const response = await page.request.post(`${seed.apiUrl}/assignments/${seed.assignmentId}/tasks/${seed.taskId}/report-document`, {
-    headers: { Authorization: `Bearer ${token}` },
-    data: {},
-  });
-  expect(response.ok()).toBeTruthy();
-  documentId = String((await response.json()).id);
-  await page.close();
+  taskId = await createStartedTask(pool, seed, TASK_TITLE);
+  // Opening the report the first time makes its document.
+  const { close } = await openAs(browser);
+  await close();
+  documentId = await taskReportDocumentId(pool, taskId);
   await pool.query("UPDATE documents SET template_id=$2 WHERE id=$1", [documentId, templateA]);
 });
 
@@ -100,7 +96,7 @@ test.afterAll(async () => {
 test.describe.serial("template change and version history", () => {
   test.beforeAll(async ({ browser }) => {
     // Text in every section of template A.
-    const { page, close } = await openAs(browser, "owner");
+    const { page, close } = await openAs(browser);
     const json = {
       type: "doc",
       content: ORIGINAL.map(({ title, text }, index) => ({
@@ -118,14 +114,16 @@ test.describe.serial("template change and version history", () => {
   });
 
   test("A5: change template with a preview, nothing lost, Not placed, live in a second browser, Undo restores", async ({ browser }) => {
-    const owner = await openAs(browser, "owner");
-    const second = await openAs(browser, "owner");
+    const owner = await openAs(browser);
+    const second = await openAs(browser);
     const { page } = owner;
     expect(await editorSections(page)).toEqual(ORIGINAL);
 
-    await page.getByRole("button", { name: "Change template" }).click();
+    // Choosing a template in the workspace's Templates tab opens the change preview.
+    await page.getByRole("button", { name: "Templates", exact: true }).click();
+    await page.getByRole("combobox", { name: /template/i }).first().selectOption(templateB);
     const dialog = page.getByRole("dialog", { name: "Change template" });
-    await dialog.getByLabel("New template").selectOption({ label: TEMPLATE_B.name });
+    await expect(dialog.getByLabel("New template")).toHaveValue(templateB);
 
     // One row per current section, preset by the proposed mapping, with its word count.
     const rows = dialog.getByRole("row").filter({ has: page.getByRole("combobox") });
@@ -142,7 +140,8 @@ test.describe.serial("template change and version history", () => {
     await dialog.getByRole("button", { name: "Change template" }).click();
     const changedAt = Date.now();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole("status").filter({ hasText: "Template changed." })).toBeVisible();
+    const notice = page.getByRole("status").filter({ hasText: "Template changed." });
+    await expect(notice).toBeVisible();
 
     const expected = [
       { title: "Background", text: "alpha background words" },
@@ -157,7 +156,7 @@ test.describe.serial("template change and version history", () => {
     await expect.poll(() => editorSections(second.page), { timeout: Math.max(1, 2_000 - (Date.now() - changedAt)), intervals: [50] }).toEqual(expected);
     expect(await documentTemplate()).toBe(templateB);
 
-    await page.getByRole("button", { name: "Undo" }).click();
+    await notice.getByRole("button", { name: "Undo" }).click();
     await expect.poll(() => editorSections(page)).toEqual(ORIGINAL);
     await expect.poll(() => editorSections(second.page)).toEqual(ORIGINAL);
     await expect.poll(documentTemplate).toBe(templateA);
@@ -168,9 +167,10 @@ test.describe.serial("template change and version history", () => {
   });
 
   test("version history: save, edit, restore in both browsers; a member cannot restore", async ({ browser }) => {
-    const owner = await openAs(browser, "owner");
-    const second = await openAs(browser, "owner");
+    const owner = await openAs(browser);
+    const second = await openAs(browser);
     const { page, editor } = owner;
+    await page.getByRole("button", { name: "Versions", exact: true }).click();
     const history = page.getByRole("region", { name: "Version history" });
 
     await history.getByRole("button", { name: "Save a version" }).click();
@@ -199,15 +199,18 @@ test.describe.serial("template change and version history", () => {
     await expect(history.getByRole("listitem").first()).toContainText(/^Version \d+ · Before a restore · Test owner/);
     await expect(page.getByTestId("live-document-status")).toHaveText("Saved");
 
-    const member = await openAs(browser, "member");
-    const memberHistory = member.page.getByRole("region", { name: "Version history" });
-    await memberHistory.getByRole("button", { name: /^Version \d+ · Saved version/ }).first().click();
-    await expect(memberHistory.getByRole("region", { name: /^Version \d+ preview$/ })).toContainText("gamma annex text");
-    await expect(memberHistory.getByRole("button", { name: /^Restore version/ })).toHaveCount(0);
-    await expect(memberHistory.getByRole("button", { name: "Save a version" })).toHaveCount(0);
-    await expect(member.page.getByRole("button", { name: "Change template" })).toHaveCount(0);
+    // An assignment member reads the versions but cannot restore or save one.
+    const { token } = await loginSession(page, seed, "member");
+    const headers = { Authorization: `Bearer ${token}` };
+    const versions = await page.request.get(`${seed.apiUrl}/documents/${documentId}/snapshots`, { headers });
+    expect(versions.ok()).toBeTruthy();
+    const snapshots: Array<{ id: string }> = await versions.json();
+    expect(snapshots.length).toBeGreaterThan(0);
+    const restore = await page.request.post(`${seed.apiUrl}/documents/${documentId}/snapshots/${snapshots[0]!.id}/restore`, { headers, data: {} });
+    expect(restore.status()).toBe(403);
+    const save = await page.request.post(`${seed.apiUrl}/documents/${documentId}/snapshots`, { headers, data: { reason: "manual" } });
+    expect(save.status()).toBe(403);
 
-    await member.close();
     await owner.close();
     await second.close();
   });

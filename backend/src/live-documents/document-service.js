@@ -183,6 +183,13 @@ export async function getOrCreateTaskReportDocument(user, assignmentId, taskId, 
   })
 }
 
+/** The id of a task's live report document, or null when the task has none yet. */
+export async function findTaskReportDocumentId(taskId, client) {
+  const run = client ? (sql, params) => client.query(sql, params) : query
+  const row = (await run('SELECT id FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [TASK_REPORT.kind, TASK_REPORT.entityType, taskId])).rows[0]
+  return row?.id ?? null
+}
+
 /** 'edit', 'read' or 'none'. A locked document is never editable. */
 export async function documentAccess(user, documentId) {
   const document = (await query('SELECT id, kind, entity_type, entity_id, locked FROM documents WHERE id=$1', [documentId])).rows[0]

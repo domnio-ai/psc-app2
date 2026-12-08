@@ -4471,8 +4471,8 @@ export default function App() {
         ? delegatedReportEditor
           ? `You are completing ${task.owner_name || "the task owner"}'s Task Report. Your changes and submission will be recorded under your account.`
           : taskHasReportDraft(task)
-            ? "Continue your saved task report. Save Draft and Preview Report before submission."
-            : "Task report ready. Start writing, then Save Draft and Preview Report before submission."
+            ? "Continue your task report. Every change is saved as you type; preview it before submission."
+            : "Task report ready. Start writing (every change is saved as you type), then preview it before submission."
         : task.contribution_status === "Ready for Integration"
           ? `Submitted report locked. ${task.reviewer_name || "The assigned reviewer"} is responsible for the next decision.`
           : task.contribution_status === "Integrated"
@@ -5073,11 +5073,16 @@ export default function App() {
   const taskReportMissingSectionKeys: string[] = [];
   const taskReportMissingSectionNames: string[] = [];
 
+  // A task report of an assignment task is a live document (TaskReportSectionPanel's `live`):
+  // its text is not in this state; the workspace checks it and the server submits the stored
+  // document, refusing an empty one. Other reports keep the check on their own text.
+  const taskReportIsLive = Boolean(user?.id && token && (selectedAssignmentTask?.assignment_id || selectedAssignmentId));
   const taskReportSubmissionReady =
     authorizedTaskReviewers.length > 0 &&
-    taskReportPlainText(
-      taskReportSectionValue(taskReportSectionModal?.key || "workCompleted") || "",
-    ).trim().length > 0;
+    (taskReportIsLive ||
+      taskReportPlainText(
+        taskReportSectionValue(taskReportSectionModal?.key || "workCompleted") || "",
+      ).trim().length > 0);
 
   const setTaskReportSectionValue = (key: string, value: string) => {
     const migrateRichTitleToDocument = key === "title" && taskReportContainsRichMedia(value);
@@ -16168,6 +16173,15 @@ export default function App() {
                               previewBusy={assignmentTaskReportPreviewBusy}
                               reviewControls={renderTaskReviewDecision()}
                               onOpenSubmittedReport={openSavedAssignmentTaskContributionReport}
+                              liveReport={
+                                user?.id && token && (selectedAssignmentTask.assignment_id || selectedAssignmentId)
+                                  ? {
+                                      assignmentId: String(selectedAssignmentTask.assignment_id || selectedAssignmentId),
+                                      token,
+                                      user: { id: user.id, name: user.name || "" },
+                                    }
+                                  : undefined
+                              }
                             />
                           </Suspense>
                         )}
@@ -16179,6 +16193,16 @@ export default function App() {
                             <Suspense fallback={<div className="report-loading">Loading report section...</div>}>
                               <TaskReportSectionPanel
                                 taskId={selectedAssignmentTask.id}
+                                live={
+                                  user?.id && token && (selectedAssignmentTask.assignment_id || selectedAssignmentId)
+                                    ? {
+                                        assignmentId: String(selectedAssignmentTask.assignment_id || selectedAssignmentId),
+                                        token,
+                                        user: { id: user.id, name: user.name || "" },
+                                        onSelectReviewer: selectAssignmentTaskReviewer,
+                                      }
+                                    : undefined
+                                }
                                 previewOpen={assignmentTaskReportPreviewOpen}
                                 key={`${selectedAssignmentTask.id}-${taskReportSectionModal.key}`}
                                 sectionKey={taskReportSectionModal.key}

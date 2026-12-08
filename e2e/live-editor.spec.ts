@@ -3,14 +3,14 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
 import { randomBytes } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 import * as Y from "yjs";
-import { E2E_DATABASE_URL_ENV, E2E_JWT_SECRET, loginAs, loginSession, seedFile, type Seed } from "./support/stack";
+import { E2E_DATABASE_URL_ENV, loginAs, loginSession, seedFile, type Seed } from "./support/stack";
+import { createStartedTask, openTaskReport, taskReportDocumentId } from "./support/task-report";
 
 // Backend-only packages (CommonJS, no types at the app root).
 const backendRequire = createRequire(path.resolve(import.meta.dirname, "..", "backend", "package.json"));
 const pg = backendRequire("pg");
-const jwt = backendRequire("jsonwebtoken");
 
 const STATUS = {
   saved: "Saved",
@@ -20,28 +20,21 @@ const STATUS = {
 
 let seed: Seed;
 let pool: { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }>; end: () => Promise<void> };
+// A task of this spec's own (the seeded task is shared with other specs).
+const TASK_TITLE = `Live editor task ${globalThis.crypto.randomUUID().slice(0, 8)}`;
+let taskId: string;
 
-test.beforeAll(() => {
+test.beforeAll(async () => {
   seed = JSON.parse(readFileSync(seedFile, "utf8")) as Seed;
   const url = process.env[E2E_DATABASE_URL_ENV];
   if (!url) throw new Error("The e2e stack did not provide its database.");
   pool = new pg.Pool({ connectionString: url, max: 2 });
+  taskId = await createStartedTask(pool, seed, TASK_TITLE);
 });
 
 test.afterAll(async () => {
   await pool?.end();
 });
-
-/** Creates (or opens) the task's report document as the owner; returns its id. */
-async function taskDocumentId(page: Page) {
-  const { token } = await loginSession(page, seed, "owner");
-  const response = await page.request.post(`${seed.apiUrl}/assignments/${seed.assignmentId}/tasks/${seed.taskId}/report-document`, {
-    headers: { Authorization: `Bearer ${token}` },
-    data: {},
-  });
-  expect(response.ok()).toBeTruthy();
-  return String((await response.json()).id);
-}
 
 /** The stored collaborative state of a document as XML text ('' when nothing is stored yet). */
 async function storedDocument(documentId: string) {
@@ -87,20 +80,11 @@ async function recordStatuses(page: Page) {
   return () => page.evaluate(() => (window as unknown as { __statuses: string[] }).__statuses);
 }
 
-/** Replaces the stored session and tells the page, as a sign-in in another tab would. */
-async function replaceSession(page: Page, session: { token: string; user: unknown }) {
-  await page.evaluate((value) => {
-    localStorage.setItem("psc-app2-session", value);
-    window.dispatchEvent(new StorageEvent("storage", { key: "psc-app2-session", newValue: value }));
-  }, JSON.stringify(session));
-}
-
-async function openEditor(page: Page, documentId: string) {
+/** Opens the task's report in the Tasks workspace as the owner; waits until the editor is synced. */
+async function openEditor(page: Page) {
+  await page.setViewportSize({ width: 1600, height: 1000 });
   await loginAs(page, seed, "owner");
-  await page.goto(`/dev/live-document/${documentId}`);
-  const editor = page.getByRole("textbox", { name: "Report document" });
-  const status = page.getByTestId("live-document-status");
-  await expect(status).toHaveText(STATUS.saved);
+  const { editor, status } = await openTaskReport(page, TASK_TITLE, STATUS.saved);
   await expect(editor).toHaveAttribute("contenteditable", "true");
   return { editor, status };
 }
@@ -145,15 +129,17 @@ test.describe.serial("live document editor", () => {
   let documentId: string;
 
   test.beforeAll(async ({ browser }) => {
+    // Opening the report the first time makes its document.
     const page = await browser.newPage();
-    documentId = await taskDocumentId(page);
+    await openEditor(page);
+    documentId = await taskReportDocumentId(pool, taskId);
     await page.close();
   });
 
   test("A1: typing shows Saving… then Saved, and the text reaches the database", async ({ page }) => {
     const console: string[] = [];
     page.on("console", (message) => console.push(message.text()));
-    const { editor, status } = await openEditor(page, documentId);
+    const { editor, status } = await openEditor(page);
     const statuses = await recordStatuses(page);
     await typeAtEnd(page, editor, "Findings typed live in A1");
     await expect(status).toHaveText(STATUS.saved);
@@ -163,34 +149,45 @@ test.describe.serial("live document editor", () => {
     expect(console.filter((text) => text.includes("Yjs was already imported"))).toEqual([]);
   });
 
-  test("Review Focus 1: an expired session keeps edits locally and syncs them after signing in again", async ({ page }) => {
-    const { editor, status } = await openEditor(page, documentId);
-    const owner = seed.users.owner;
-    const expired = jwt.sign(
-      { sub: owner.id, email: owner.email, role: owner.role, ver: 0, exp: Math.floor(Date.now() / 1000) - 60 },
-      E2E_JWT_SECRET,
-      { issuer: "psc-app2", audience: "psc-app2-web" },
-    );
-    const profile = JSON.parse((await page.evaluate(() => localStorage.getItem("psc-app2-session"))) ?? "{}").user;
-    await replaceSession(page, { token: expired, user: profile });
-    await expect(status).toHaveText(STATUS.sessionEnded);
+  test("Review Focus 1: an ended session keeps edits locally and syncs them after signing in again", async ({ page }) => {
+    // Every collab socket goes through this route, so the test can drop the connection
+    // (a network blip) and hold reconnections back.
+    let holdBack = false;
+    const sockets: WebSocketRoute[] = [];
+    await page.routeWebSocket(/\/collab/, (socket) => {
+      sockets.push(socket);
+      if (!holdBack) socket.connectToServer();
+    });
+    const { editor } = await openEditor(page);
 
-    await typeAtEnd(page, editor, "Written while signed out");
-    await expect(editor).toContainText("Written while signed out");
-    await expect.poll(() => offlineCopy(page, documentId)).toContain("Written while signed out");
-    // Longer than the 2 s store debounce: nothing reached the server meanwhile.
+    // The network drops, and meanwhile every token issued so far stops working (as after
+    // "sign out everywhere" or a password change).
+    holdBack = true;
+    await sockets.at(-1)!.close();
+    await pool.query("UPDATE users SET token_version=token_version+1 WHERE id=$1", [seed.users.owner.id]);
+    await typeAtEnd(page, editor, " Written after the session ended");
+    await expect.poll(() => offlineCopy(page, documentId)).toContain("Written after the session ended");
+
+    // The network is back: the collab service refuses the old token. The editor says the
+    // session ended (the app may sign out at once on the API's 401s); nothing reaches the server.
+    holdBack = false;
+    await sockets.at(-1)!.close();
+    await expect(page.getByText(STATUS.sessionEnded).or(page.getByRole("button", { name: /sign in/i }))).toBeVisible();
+    // Longer than the 2 s store debounce.
     await page.waitForTimeout(4_000);
-    expect((await storedDocument(documentId)).xml).not.toContain("Written while signed out");
-    await expect(status).toHaveText(STATUS.sessionEnded);
+    expect((await storedDocument(documentId)).xml).not.toContain("Written after the session ended");
+    expect(await offlineCopy(page, documentId)).toContain("Written after the session ended");
 
-    await replaceSession(page, await loginSession(page, seed, "owner"));
-    await expect(status).toHaveText(STATUS.saved);
-    await expect(editor).toContainText("Written while signed out");
-    await expect.poll(async () => (await storedDocument(documentId)).xml, { timeout: 20_000 }).toContain("Written while signed out");
+    // Signing in again and reopening the report sends the edits kept on this computer.
+    const session = await loginSession(page, seed, "owner");
+    await page.evaluate((value) => localStorage.setItem("psc-app2-session", value), JSON.stringify(session));
+    const reopened = await openTaskReport(page, TASK_TITLE, STATUS.saved);
+    await expect(reopened.editor).toContainText("Written after the session ended");
+    await expect.poll(async () => (await storedDocument(documentId)).xml, { timeout: 20_000 }).toContain("Written after the session ended");
   });
 
   test("A6: a pasted 3 MB PNG is stored once as an asset and the document stays small", async ({ page }) => {
-    const { editor, status } = await openEditor(page, documentId);
+    const { editor, status } = await openEditor(page);
     const before = await assetCount(documentId);
     const png = randomPng(3);
     expect(png.length).toBeGreaterThan(3 * 1024 * 1024);
@@ -233,7 +230,7 @@ test.describe.serial("live document editor", () => {
   });
 
   test("the toolbar handle: insertHTML through the schema, find/replace, commands, sections, applyDocument", async ({ page }) => {
-    const { editor, status } = await openEditor(page, documentId);
+    const { editor, status } = await openEditor(page);
     type Handle = import("../src/modules/live-document/LiveDocumentEditor").LiveDocumentEditorHandle;
     const handle = <T,>(run: (editor: Handle) => T) =>
       page.evaluate(`(${run.toString()})(window.liveDocumentEditor)`) as Promise<Awaited<T>>;
@@ -301,10 +298,9 @@ test.describe.serial("live document editor", () => {
       }
       return route.continue();
     });
+    await page.setViewportSize({ width: 1600, height: 1000 });
     await loginAs(page, seed, "owner");
-    await page.goto(`/dev/live-document/${documentId}`);
-    const editor = page.getByRole("textbox", { name: "Report document" });
-    const status = page.getByTestId("live-document-status");
+    const { editor, status } = await openTaskReport(page, TASK_TITLE, null);
     await expect(editor).toHaveAttribute("contenteditable", "true");
     await typeAtEnd(page, editor, " Typed while the API was down");
     // Retries at 2 s then 4 s: the view (and its asset token) arrives without a reload.
@@ -320,9 +316,9 @@ test.describe.serial("live document editor", () => {
 
   // Last: it locks the document.
   test("submitting the task makes the open editor read-only within 2 s", async ({ page }) => {
-    const { editor, status } = await openEditor(page, documentId);
+    const { editor, status } = await openEditor(page);
     const started = Date.now();
-    await pool.query("UPDATE assignment_tasks SET contribution_status='Ready for Integration' WHERE id=$1", [seed.taskId]);
+    await pool.query("UPDATE assignment_tasks SET contribution_status='Ready for Integration' WHERE id=$1", [taskId]);
     await expect(status).toHaveText("Read-only: submitted for review", { timeout: 2_000 });
     await expect(editor).toHaveAttribute("contenteditable", "false", { timeout: Math.max(1, 2_000 - (Date.now() - started)) });
     expect(Date.now() - started).toBeLessThanOrEqual(2_000);

@@ -53,6 +53,8 @@ import {registerLeaveManagementRoutes} from './users/leave-management.js'
 
 import {registerMeetingsRoutes} from './meetings/meetings-routes.js'
 import {ASSET_MAX_BYTES,ASSET_TYPES,registerLiveDocumentAssetAccess,registerLiveDocumentRoutes} from './live-documents/routes.js'
+import {createSnapshot,findTaskReportDocumentId} from './live-documents/document-service.js'
+import {flushLiveDocument} from './live-documents/store-flush.js'
 
 const escapeHtml=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 
@@ -2543,6 +2545,16 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-preview',authenticate,
       previewOverride.contributionTitle=plainTaskReportText(task.contribution_title||`${task.title} - Task Report`).slice(0,300)
     }
   }
+  // A live document is previewed as it would be submitted: the stored document, after the edits
+  // held by the collab service are stored.
+  const liveDocumentId=await findTaskReportDocumentId(task.id)
+  if(liveDocumentId){
+    await flushLiveDocument(liveDocumentId)
+    const state=(await query('SELECT html FROM document_state WHERE document_id=$1',[liveDocumentId])).rows[0]
+    previewOverride.reportMode='blank'
+    previewOverride.blankContent=sanitizeTaskReportHtml(state?.html||'')
+    previewOverride.contributionTitle=plainTaskReportText(task.contribution_title||`${task.title} - Task Report`).slice(0,300)
+  }
   res.json(buildTaskContributionReport({task,assignment,ownerName:task.owner_name,preparedBy:req.user.name||task.owner_name,override:previewOverride}))
 }catch(error){next(error)}})
 
@@ -2612,8 +2624,13 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
   }
   if(['Integrated','Accepted'].includes(v.contributionStatus))return res.status(403).json({error:'Use the formal reviewer decision workflow to approve or finalise a task report.'})
   let submissionReviewer=null
+  // A task report kept as a live document is submitted from the stored document, not from the
+  // browser's copy: the edits held by the collab service are stored first, and the text is read
+  // under the document_state row lock in the same transaction that locks the document (trigger)
+  // and takes the submit snapshot. Reviewer, PDF and snapshot therefore hold the same text.
+  const liveDocumentId=v.contributionStatus==='Ready for Integration'?await findTaskReportDocumentId(req.params.taskId):null
   if(v.contributionStatus==='Ready for Integration'){
-    const submissionText=taskReportSubmissionText(clean)
+    const submissionText=liveDocumentId||taskReportSubmissionText(clean)
     if(!submissionText)return res.status(409).json({error:'Add report content before submitting this task report.'})
     if(!current.reviewer_id)return res.status(409).json({error:'Assign a reviewer before submitting this task report.'})
     submissionReviewer=(await query('SELECT id,name,active FROM users WHERE id=$1',[current.reviewer_id])).rows[0]
@@ -2621,8 +2638,12 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
     if(current.owner_id===submissionReviewer.id||req.user.id===submissionReviewer.id)return res.status(409).json({error:'The task owner or the person completing this report cannot review the submitted version. Choose another reviewer before submission.'})
   }
   const assignment=(await query('SELECT title FROM assignments WHERE id=$1',[req.params.id])).rows[0]
-  const reportTask={...current,notes:clean.workNotes,contribution_title:clean.contributionTitle,contribution_summary:clean.contributionSummary,contribution_findings:clean.contributionFindings,contribution_recommendations:clean.contributionRecommendations,evidence_reviewed:clean.evidenceReviewed,contribution_challenges:clean.contributionChallenges,contribution_next_actions:clean.contributionNextActions,report_mode:clean.reportMode,blank_content:clean.blankContent}
-  const generated=buildTaskContributionReport({task:reportTask,assignment,ownerName:current.owner_name,preparedBy:req.user.name||current.owner_name})
+  if(liveDocumentId)await flushLiveDocument(liveDocumentId)
+  const reportFor=()=>{
+    const reportTask={...current,notes:clean.workNotes,contribution_title:clean.contributionTitle,contribution_summary:clean.contributionSummary,contribution_findings:clean.contributionFindings,contribution_recommendations:clean.contributionRecommendations,evidence_reviewed:clean.evidenceReviewed,contribution_challenges:clean.contributionChallenges,contribution_next_actions:clean.contributionNextActions,report_mode:clean.reportMode,blank_content:clean.blankContent}
+    return {reportTask,generated:buildTaskContributionReport({task:reportTask,assignment,ownerName:current.owner_name,preparedBy:req.user.name||current.owner_name})}
+  }
+  let {reportTask,generated}=reportFor()
   const row=await transaction(async client=>{
     // Re-check and lock the authoritative row inside the write transaction. A
     // delayed concurrent write must never revert a report that has been submitted.
@@ -2643,6 +2664,13 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
         throw Object.assign(new Error('The Task Report draft changed in another session. Copy any unsaved text, then reload the task before continuing.'),{statusCode:409})
       }
     }
+    if(liveDocumentId){
+      const state=(await client.query('SELECT html FROM document_state WHERE document_id=$1 FOR UPDATE',[liveDocumentId])).rows[0]
+      clean.reportMode='blank'
+      clean.blankContent=sanitizeTaskReportHtml(state?.html||'')
+      if(!taskReportSubmissionText(clean))throw Object.assign(new Error('Add report content before submitting this task report.'),{statusCode:409})
+      ;({reportTask,generated}=reportFor())
+    }
     const updated=(await client.query(`UPDATE assignment_tasks SET
       contribution_title=$1::text,contribution_summary=$2::text,contribution_findings=$3::text,contribution_recommendations=$4::text,
       evidence_reviewed=$5::text,contribution_challenges=$6::text,contribution_next_actions=$7::text,notes=$8::text,
@@ -2659,6 +2687,8 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
       WHERE id=$14 AND assignment_id=$15 AND owner_id=$16 AND status<>'Blocked' AND status<>'Completed' AND contribution_status='Draft' RETURNING *`,
       [clean.contributionTitle,clean.contributionSummary,clean.contributionFindings,clean.contributionRecommendations,clean.evidenceReviewed,clean.contributionChallenges,clean.contributionNextActions,clean.workNotes,v.contributionStatus,null,generated.html,clean.reportMode,clean.blankContent,req.params.taskId,req.params.id,locked.owner_id])).rows[0]
     if(!updated)throw Object.assign(new Error('The Task Report changed or was submitted while you were saving. Refresh the workspace before continuing.'),{statusCode:409})
+    // The trigger has locked the document in this transaction: no edit can land after this copy.
+    if(liveDocumentId)await createSnapshot(liveDocumentId,'submit',req.user.id,{client})
     await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details)VALUES($1,$2,$3,$4)',
       [req.params.id,req.user.id,v.contributionStatus==='Draft'?'TASK_CONTRIBUTION_DRAFT_SAVED':'TASK_CONTRIBUTION_UPDATED',JSON.stringify({taskId:updated.id,title:updated.title,contributionStatus:updated.contribution_status})])
     await audit(client,req.user.id,v.contributionStatus==='Draft'?'ASSIGNMENT_TASK_CONTRIBUTION_DRAFT_SAVED':'ASSIGNMENT_TASK_CONTRIBUTION_UPDATED','assignment_task',updated.id,{assignmentId:req.params.id,contributionStatus:updated.contribution_status})
@@ -2786,6 +2816,11 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-review',authenticate,v
           RETURNING *`,[req.params.taskId,req.params.id,req.user.id])).rows[0]
       }
       if(!row)throw Object.assign(new Error('This task report changed before the decision was saved. Refresh My Reviews and try again.'),{statusCode:409})
+      if(decision==='Approved'){
+        reviewStage='live-document-snapshot'
+        const liveDocumentId=await findTaskReportDocumentId(row.id,client)
+        if(liveDocumentId)await createSnapshot(liveDocumentId,'approve',req.user.id,{client})
+      }
 
       await client.query(`UPDATE task_report_versions SET status=$1,reviewed_by=$2,reviewed_at=NOW(),review_comments=$3
         WHERE task_id=$4 AND version_number=$5 AND status='Submitted'`,[decision,req.user.id,comments,row.id,Number(row.contribution_report_version||0)])
@@ -8902,7 +8937,7 @@ registerBudgetRoutes(app,{validate,canAccessAssignment,canAccessResearch})
 registerStaffTrainingRoutes(app,{validate})
 
 app.use((_req,res)=>res.status(404).json({error:'API endpoint not found.'}))
-app.use((error,_req,res,_next)=>{console.error(error);const status=Number(error.statusCode||error.status)||500;res.status(status).json({error:status>=500&&config.environment==='production'?'The service could not complete your request.':error.message})})
+app.use((error,_req,res,_next)=>{console.error(error);const status=Number(error.statusCode||error.status)||500;res.status(status).json({error:status>=500&&status!==503&&config.environment==='production'?'The service could not complete your request.':error.message})})
 // APP2_REPOSITORY_SYNC_OUTBOX_R2
 // Primary domain data and a Repository-sync job are committed in the same DB transaction.
 // Repository rendering runs after commit, so renderer/storage failures cannot roll back user work.

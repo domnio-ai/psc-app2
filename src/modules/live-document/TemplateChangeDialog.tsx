@@ -44,11 +44,13 @@ type Props = {
   /** The document's template now (DocumentView.templateId), left out of the choices. */
   currentTemplateId: string | null;
   editorRef: RefObject<LiveDocumentEditorHandle | null>;
+  /** Opens with this template already chosen (the workspace's Templates tab). */
+  initialTemplateId?: string;
   /** The flow is over: cancelled, or the change made and its Undo notice closed or used. */
   onDone: (result: { changed: boolean; undone: boolean }) => void;
 };
 
-export default function TemplateChangeDialog({ documentId, token, templates, currentTemplateId, editorRef, onDone }: Props) {
+export default function TemplateChangeDialog({ documentId, token, templates, currentTemplateId, editorRef, initialTemplateId, onDone }: Props) {
   const titleId = useId();
   const templateSelectId = useId();
   const choices = useMemo(() => templates.filter((template) => template.id !== currentTemplateId), [templates, currentTemplateId]);
@@ -79,6 +81,12 @@ export default function TemplateChangeDialog({ documentId, token, templates, cur
     setSections(current);
     setMapping(proposeTemplateMapping(current, chosen.sections));
   };
+
+  useEffect(() => {
+    if (initialTemplateId) chooseTemplate(initialTemplateId);
+    // Once, on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const placeRow = (sectionId: string, targetKey: string) =>
     setMapping((rows) => rows.map((row) => (row.sectionId === sectionId ? { ...row, targetKey: targetKey || null } : row)));

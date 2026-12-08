@@ -177,11 +177,14 @@ export function useLiveDocument({ documentId, token, userId }: { documentId: str
           if (event?.code === ACCESS_CHANGED) void refreshView();
         });
         live.on("awarenessChange", ({ states }: { states: Array<{ clientId: number; user?: { name?: string; color?: string } }> }) => {
-          setPeers(
-            states
-              .filter((state) => state.clientId !== ydoc.clientID && state.user?.name)
-              .map((state) => ({ clientId: state.clientId, name: String(state.user!.name), colour: String(state.user!.color ?? "#64748b") })),
-          );
+          const peers = states
+            .filter((state) => state.clientId !== ydoc.clientID && state.user?.name)
+            .map((state) => ({ clientId: state.clientId, name: String(state.user!.name), colour: String(state.user!.color ?? "#64748b") }));
+          // The caret extension sets this user's awareness while Tiptap builds the editor, which
+          // happens during a render: update after it, never inside it.
+          queueMicrotask(() => {
+            if (!cancelled) setPeers(peers);
+          });
         });
         setSession({ ydoc, provider: live });
       });

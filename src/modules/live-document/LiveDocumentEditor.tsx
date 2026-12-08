@@ -49,6 +49,10 @@ export type LiveDocumentEditorHandle = {
   getDocument: () => JSONContent;
   /** The status line's current text ("Saved" once every change reached the server). */
   getStatus: () => LiveDocumentStatus;
+  /** The document as HTML (schema rendering, as the server renders it). */
+  getHTML: () => string;
+  /** Puts the cursor at the start of a section's title and scrolls it into view. */
+  scrollToSection: (sectionId: string) => boolean;
 };
 
 export type LiveDocumentUser = { id: string; name: string; colour: string };
@@ -60,6 +64,8 @@ type LiveDocumentEditorProps = {
   token: string;
   onStatus?: (status: LiveDocumentStatus) => void;
   onSectionsChange?: (sections: LiveDocumentSection[]) => void;
+  /** Whether any section has text beyond its title, reported when that changes. */
+  onHasTextChange?: (hasText: boolean) => void;
   ariaLabel?: string;
   className?: string;
   ref?: Ref<LiveDocumentEditorHandle>;
@@ -223,6 +229,7 @@ export default function LiveDocumentEditor({
   token,
   onStatus,
   onSectionsChange,
+  onHasTextChange,
   ariaLabel = "Report document",
   className,
   ref,
@@ -254,10 +261,24 @@ export default function LiveDocumentEditor({
   // Sections for the outline, reported when they change.
   const onSectionsRef = useRef(onSectionsChange);
   onSectionsRef.current = onSectionsChange;
+  const onHasTextRef = useRef(onHasTextChange);
+  onHasTextRef.current = onHasTextChange;
   useEffect(() => {
     if (!editor) return;
     let last = "";
+    let lastHasText: boolean | null = null;
     const report = () => {
+      let hasText = false;
+      editor.state.doc.forEach((node) => {
+        if (hasText || node.type.name !== "reportSection") return;
+        node.forEach((child, _offset, index) => {
+          if (index > 0 && child.textContent.trim()) hasText = true;
+        });
+      });
+      if (hasText !== lastHasText) {
+        lastHasText = hasText;
+        onHasTextRef.current?.(hasText);
+      }
       const sections = listEditorSections(editor);
       const key = JSON.stringify(sections);
       if (key === last) return;
@@ -368,6 +389,23 @@ export default function LiveDocumentEditor({
       },
       getDocument: () => editorRef.current?.getJSON() ?? { type: "doc", content: [] },
       getStatus: () => statusRef.current,
+      getHTML: () => editorRef.current?.getHTML() ?? "",
+      scrollToSection: (sectionId) => {
+        const current = editorRef.current;
+        if (!current) return false;
+        let position = -1;
+        current.state.doc.forEach((node, offset) => {
+          if (position < 0 && node.type.name === "reportSection" && node.attrs.sectionId === sectionId) position = offset;
+        });
+        if (position < 0) return false;
+        // Inside the section's title: reportSection opens at `position`, its title one further.
+        const selection = TextSelection.near(current.state.doc.resolve(position + 2));
+        current.view.dispatch(current.state.tr.setSelection(selection).scrollIntoView());
+        const dom = current.view.nodeDOM(position);
+        if (dom instanceof HTMLElement) dom.scrollIntoView({ behavior: "smooth", block: "start" });
+        current.view.focus();
+        return true;
+      },
     }),
     [insertImageFile],
   );

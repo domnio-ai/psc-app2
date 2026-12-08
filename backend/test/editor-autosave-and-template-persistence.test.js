@@ -24,7 +24,8 @@ test('the research report editor saves after a pause and when it is removed',()=
 
 test('assignment reports autosave like task reports, without reloading the editor',()=>{
   const ws=read('src/modules/assignments/components/TaskSectionWorkspace.tsx');
-  assert.match(ws,/const autoSaveVariant =\n\s+props\.workspaceVariant === "task-report" \|\| props\.workspaceVariant === "assignment-report";/);
+  // A live task report (Task 10) is saved by the collab service as it is typed: no autosave.
+  assert.match(ws,/const autoSaveVariant =\n\s+!live && \(props\.workspaceVariant === "task-report" \|\| props\.workspaceVariant === "assignment-report"\);/);
   assert.match(ws,/if \(!autoSaveVariant \|\| !editMode\) return;/);
   assert.match(ws,/APP2_EDITOR_UNMOUNT_SAVE_V1/);
   assert.match(ws,/unmountSaveRef\.current\(\);\n\s+\}, \[\]\);/);

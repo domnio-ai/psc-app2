@@ -71,6 +71,14 @@ async function request<T>(path: string, token: string, init: RequestInit = {}): 
 export const fetchDocumentView = (documentId: string, token: string) =>
   request<DocumentView>(`/documents/${encodeURIComponent(documentId)}`, token);
 
+/** Opens a task's report document, creating it for the task owner or their manager on first use. */
+export const openTaskReportDocument = (assignmentId: string, taskId: string, token: string) =>
+  request<DocumentView>(
+    `/assignments/${encodeURIComponent(assignmentId)}/tasks/${encodeURIComponent(taskId)}/report-document`,
+    token,
+    jsonBody({}),
+  );
+
 /** Uploads an image as the raw request body; returns the token-free asset URL to store. */
 export const uploadDocumentImage = (documentId: string, token: string, image: Blob) =>
   request<UploadedAsset>(`/documents/${encodeURIComponent(documentId)}/assets`, token, {

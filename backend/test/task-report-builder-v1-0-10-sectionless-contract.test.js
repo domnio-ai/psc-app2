@@ -26,7 +26,8 @@ test("Task Report hides section progress while keeping its document outline",()=
 });
 
 test("server submit checks document content and reviewer only",()=>{
-  assert.match(backend,/const submissionText=taskReportSubmissionText\(clean\)/);
+  // A live task report (Task 10) is checked again on its stored text, inside the transaction.
+  assert.match(backend,/const submissionText=liveDocumentId\|\|taskReportSubmissionText\(clean\)/);
   const start=backend.indexOf("if(v.contributionStatus==='Ready for Integration')");
   const end=backend.indexOf("const assignment=",start);
   const block=backend.slice(start,end);

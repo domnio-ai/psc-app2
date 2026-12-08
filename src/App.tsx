@@ -9475,8 +9475,8 @@ export default function App() {
                 <h1>Good {now.getHours() < 12 ? "morning" : now.getHours() < 17 ? "afternoon" : "evening"}, {user.name.split(" ")[0]}</h1>
                 <p>{now.toLocaleDateString("en-KE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · {user.role}</p>
               </> : <>
-                <h1>{currentWorkspace.title}</h1>
-                <p>Research Department · Public Service Commission</p>
+                <strong className="topbar-brand">Research Department</strong>
+                <p>Public Service Commission</p>
               </>}
             </div>
             <div className="header-actions">
@@ -9534,7 +9534,6 @@ export default function App() {
           >
             {active !== "Profile" && active !== "Dashboard" && active !== "Messages" && active !== "Meetings" && (
               <WorkspaceHeader
-                eyebrow={active === "Dashboard" ? "APP2" : "WORKSPACE"}
                 title={currentWorkspace.title}
                 subtitle={currentWorkspace.subtitle}
                 icon={<Icon name={currentWorkspace.icon} />}
@@ -9548,21 +9547,6 @@ export default function App() {
                         },
                         { label: currentWorkspace.title },
                       ]
-                }
-                onBack={
-                  active === "Dashboard"
-                    ? undefined
-                    : () => navigateTo("Dashboard")
-                }
-                onDashboard={
-                  active === "Dashboard"
-                    ? undefined
-                    : () => navigateTo("Dashboard")
-                }
-                onClose={
-                  active === "Dashboard"
-                    ? undefined
-                    : () => navigateTo("Dashboard")
                 }
               />
             )}
@@ -9586,16 +9570,6 @@ export default function App() {
             )}
 
             <section className="settings-management-view">
-              <div className="assignment-page-head">
-                <div>
-                  <p>SETTINGS</p>
-                  <h2>System configuration and preferences</h2>
-                  <span>
-                    Administrator controls are separated from your personal
-                    notification and display preferences.
-                  </span>
-                </div>
-              </div>
               {settingsNotice && (
                 <div className="session-message">{settingsNotice}</div>
               )}
@@ -10350,15 +10324,7 @@ export default function App() {
               )}
             </section>
             <section className="audit-management-view">
-              <div className="assignment-page-head">
-                <div>
-                  <p>AUDIT LOGS</p>
-                  <h2>System accountability record</h2>
-                  <span>
-                    Read-only evidence of security events and changes across
-                    every module.
-                  </span>
-                </div>
+              <div className="assignment-page-head workspace-subhead">
                 <div className="audit-export">
                   <button
                     data-tooltip="Download the currently filtered audit records as a CSV file."
@@ -10536,15 +10502,7 @@ export default function App() {
             </section>
             {active === "Team & Users" && (
             <section className="user-management-view" data-user-tab={userWorkspaceTab}>
-              <div className="assignment-page-head">
-                <div>
-                  <p>USER & ROLE MANAGEMENT</p>
-                  <h2>People, access and workload</h2>
-                  <span>
-                    Manage active accounts, organizational roles, divisions and
-                    secure access.
-                  </span>
-                </div>
+              <div className="assignment-page-head workspace-subhead">
                 {canAdministerUsers && userWorkspaceTab === "Administration" ? (
                   <button onClick={() => openUserEditor()}>
                     + Create account
@@ -10994,16 +10952,6 @@ export default function App() {
               </>
             )}
             <section className="notice-board-view">
-              <div className="assignment-page-head">
-                <div>
-                  <p>NOTICE BOARD</p>
-                  <h2>Approved public information</h2>
-                  <span>
-                    Every member may submit information. Administrators and
-                    Research Managers review it before publication.
-                  </span>
-                </div>
-              </div>
               {active === "Notice Board" && <Suspense fallback={<div className="report-loading">Loading notice board...</div>}><NoticeBoardWorkspace
                 rows={noticeRows}
                 form={noticeForm}
@@ -11027,16 +10975,6 @@ export default function App() {
               )}
             </section>
             <section className="calendar-management-view">
-              <div className="assignment-page-head">
-                <div>
-                  <p>CALENDAR</p>
-                  <h2>Deadlines and approved events</h2>
-                  <span>
-                    Live assignment due dates and dated Notice Board posts
-                    visible to your role.
-                  </span>
-                </div>
-              </div>
                 {active === "Calendar" && <Suspense fallback={<div className="report-loading">Loading calendar...</div>}><CalendarView
                   items={[
                     ...calendarRows,
@@ -11080,15 +11018,7 @@ export default function App() {
               )}
             </section>
             <section className="notification-management-view">
-              <div className="assignment-page-head">
-                <div>
-                  <p>NOTIFICATIONS</p>
-                  <h2>My activity inbox</h2>
-                  <span>
-                    Review assignments, approval decisions and required
-                    corrections appear here.
-                  </span>
-                </div>
+              <div className="assignment-page-head workspace-subhead">
                 <b>
                   {myActivityNotifications.filter((item) => !item.read_at).length} unread
                 </b>
@@ -12109,15 +12039,7 @@ export default function App() {
               />
             </Suspense>
             <section className="ai-research-management-view">
-              <div className="assignment-page-head">
-                <div>
-                  <p>AI RESEARCHER</p>
-                  <h2>Evidence-led research workspace</h2>
-                  <span>
-                    Research approved APP2 documents and live local records while
-                    keeping every result offline and under human review.
-                  </span>
-                </div>
+              <div className="assignment-page-head workspace-subhead">
                 <button onClick={() => setAiResearchOpen(true)}>
                   + Plan research
                 </button>

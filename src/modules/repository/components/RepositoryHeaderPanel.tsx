@@ -33,14 +33,7 @@ export default function RepositoryHeaderPanel({
 }: Props) {
   return (
     <>
-      <div className="assignment-page-head">
-        <div>
-          <p>RECORDS & DOCUMENT MANAGEMENT</p>
-          <h2>Records Repository</h2>
-          <span>
-            One governed home for records, working documents, versions, improvements, review, retention and audit history.
-          </span>
-        </div>
+      <div className="assignment-page-head workspace-subhead">
         <div className="repository-head-actions">
           <span className="repository-governance-chip">Versioned · reviewer governed · audited</span>
           <button onClick={onAddDocument}>+ Add record / document</button>

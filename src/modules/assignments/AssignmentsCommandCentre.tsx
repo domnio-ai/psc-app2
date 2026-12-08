@@ -113,12 +113,7 @@ export default function AssignmentsCommandCentre({
 
   return (
     <section className="assignments-command-centre assignments-command-centre-compact" aria-label="Assignments command centre">
-      <header className="module-command-centre-head module-command-centre-head-compact">
-        <div>
-          <small>ASSIGNMENTS</small>
-          <h3>Assignment workspace</h3>
-          <p>Open work, deadlines, reviews and finalisation in one place.</p>
-        </div>
+      <header className="module-command-centre-head module-command-centre-head-compact workspace-subhead">
         <span>{mine} assigned to you</span>
       </header>
 

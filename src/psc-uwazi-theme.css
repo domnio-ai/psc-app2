@@ -366,9 +366,13 @@ html[data-theme="psc-uwazi"] :is(
 html[data-theme="psc-uwazi"] .account-active{background:var(--uw-ok-soft)!important;color:var(--uw-ok-ink)!important}
 html[data-theme="psc-uwazi"] .account-disabled{background:var(--uw-alert-soft)!important;color:var(--uw-alert-ink)!important}
 
-/* ---------- Header bands: UWAZI .uw-work-head ---------- */
+/* ---------- Header bands: UWAZI .uw-work-head ----------
+   One green band per screen: the workspace header. Where a screen has one,
+   its own heads below render as plain rows; screens without it (Dashboard,
+   Messages, Meetings) keep their own head as the band. */
 html[data-theme="psc-uwazi"] :is(
-  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+  .workspace-header,
+  .dashboard-content:not(:has(> .workspace-header)) :is(.assignment-page-head,.workspace-command-header,.module-command-centre-head)
 ):not(#uw){
   position:relative;
   overflow:hidden;
@@ -381,7 +385,8 @@ html[data-theme="psc-uwazi"] :is(
   padding-bottom:calc(1rem + 4px)!important;
 }
 html[data-theme="psc-uwazi"] :is(
-  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+  .workspace-header,
+  .dashboard-content:not(:has(> .workspace-header)) :is(.assignment-page-head,.workspace-command-header,.module-command-centre-head)
 ):not(#uw)::after{
   content:"";
   position:absolute;
@@ -391,22 +396,26 @@ html[data-theme="psc-uwazi"] :is(
   pointer-events:none;
 }
 html[data-theme="psc-uwazi"] :is(
-  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+  .workspace-header,
+  .dashboard-content:not(:has(> .workspace-header)) :is(.assignment-page-head,.workspace-command-header,.module-command-centre-head)
 ):not(#uw) :is(h1,h2,h3,strong){
   color:var(--uw-band-text)!important;
   -webkit-text-fill-color:var(--uw-band-text)!important;
 }
 html[data-theme="psc-uwazi"] :is(
-  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+  .workspace-header,
+  .dashboard-content:not(:has(> .workspace-header)) :is(.assignment-page-head,.workspace-command-header,.module-command-centre-head)
 ):not(#uw) :is(h1,h2){font-family:var(--uw-font-heading)!important;font-weight:600!important}
 html[data-theme="psc-uwazi"] :is(
-  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+  .workspace-header,
+  .dashboard-content:not(:has(> .workspace-header)) :is(.assignment-page-head,.workspace-command-header,.module-command-centre-head)
 ):not(#uw) :is(p,small,span:not([class*="badge"]):not([class*="pill"]):not([class*="chip"]),dt,dd,time){
   color:var(--uw-band-muted)!important;
   -webkit-text-fill-color:var(--uw-band-muted)!important;
 }
 html[data-theme="psc-uwazi"] :is(
-  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+  .workspace-header,
+  .dashboard-content:not(:has(> .workspace-header)) :is(.assignment-page-head,.workspace-command-header,.module-command-centre-head)
 ):not(#uw) :is(.eyebrow,[class*="eyebrow"],[class*="kicker"],[class*="overline"]){
   color:var(--psc-gold)!important;
   -webkit-text-fill-color:var(--psc-gold)!important;
@@ -415,7 +424,8 @@ html[data-theme="psc-uwazi"] :is(
 }
 /* Chips and stat boxes inside the band: translucent white, like .uw-stat */
 html[data-theme="psc-uwazi"] :is(
-  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+  .workspace-header,
+  .dashboard-content:not(:has(> .workspace-header)) :is(.assignment-page-head,.workspace-command-header,.module-command-centre-head)
 ):not(#uw) :is([class*="scope"],[class*="stat"],[class*="badge"],[class*="pill"],[class*="chip"],[class*="meta"]>span){
   background:rgba(255,255,255,.08)!important;
   background-image:none!important;
@@ -425,7 +435,8 @@ html[data-theme="psc-uwazi"] :is(
   box-shadow:none!important;
 }
 html[data-theme="psc-uwazi"] :is(
-  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+  .workspace-header,
+  .dashboard-content:not(:has(> .workspace-header)) :is(.assignment-page-head,.workspace-command-header,.module-command-centre-head)
 ):not(#uw) :is([class*="scope"],[class*="stat"],[class*="badge"],[class*="pill"],[class*="chip"],[class*="meta"]>span) *{
   color:inherit!important;
   -webkit-text-fill-color:inherit!important;
@@ -433,14 +444,16 @@ html[data-theme="psc-uwazi"] :is(
 
 /* Alert and warning chips in the band: .uw-stat--alert / --warn colours (>=9:1 on the band) */
 html[data-theme="psc-uwazi"] :is(
-  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+  .workspace-header,
+  .dashboard-content:not(:has(> .workspace-header)) :is(.assignment-page-head,.workspace-command-header,.module-command-centre-head)
 ):not(#uw) :is([class*="danger"],[class*="overdue"]):is([class*="badge"],[class*="pill"],[class*="chip"]){
   border-color:#ff8a80!important;
   color:#ffb4ab!important;
   -webkit-text-fill-color:#ffb4ab!important;
 }
 html[data-theme="psc-uwazi"] :is(
-  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+  .workspace-header,
+  .dashboard-content:not(:has(> .workspace-header)) :is(.assignment-page-head,.workspace-command-header,.module-command-centre-head)
 ):not(#uw) :is([class*="warning"],[class*="due-soon"]):is([class*="badge"],[class*="pill"],[class*="chip"]){
   border-color:var(--psc-gold)!important;
   color:#ffc766!important;
@@ -449,7 +462,8 @@ html[data-theme="psc-uwazi"] :is(
 
 /* Buttons inside the band: gold primary, outlined white secondary (uw-work-head__actions) */
 html[data-theme="psc-uwazi"] :is(
-  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+  .workspace-header,
+  .dashboard-content:not(:has(> .workspace-header)) :is(.assignment-page-head,.workspace-command-header,.module-command-centre-head)
 ):not(#uw) button:not(#app2-button-legacy-override):not(:disabled){
   background:rgba(255,255,255,.06)!important;
   border:1px solid rgba(255,255,255,.45)!important;
@@ -457,10 +471,12 @@ html[data-theme="psc-uwazi"] :is(
   -webkit-text-fill-color:var(--uw-band-text)!important;
 }
 html[data-theme="psc-uwazi"] :is(
-  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+  .workspace-header,
+  .dashboard-content:not(:has(> .workspace-header)) :is(.assignment-page-head,.workspace-command-header,.module-command-centre-head)
 ):not(#uw) button:not(#app2-button-legacy-override):not(:disabled) *{color:inherit!important;-webkit-text-fill-color:inherit!important}
 html[data-theme="psc-uwazi"] :is(
-  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+  .workspace-header,
+  .dashboard-content:not(:has(> .workspace-header)) :is(.assignment-page-head,.workspace-command-header,.module-command-centre-head)
 ):not(#uw) button:not(#app2-button-legacy-override):not(:disabled):hover{
   background:#ffffff!important;
   border-color:#ffffff!important;
@@ -468,7 +484,8 @@ html[data-theme="psc-uwazi"] :is(
   -webkit-text-fill-color:var(--psc-black)!important;
 }
 html[data-theme="psc-uwazi"] :is(
-  .assignment-page-head,.workspace-command-header,.module-command-centre-head
+  .workspace-header,
+  .dashboard-content:not(:has(> .workspace-header)) :is(.assignment-page-head,.workspace-command-header,.module-command-centre-head)
 ):not(#uw) button:not(#app2-button-legacy-override):is(.primary,.app-action-primary,[class*="create-"],[class*="save-"]):not(:disabled){
   background:var(--psc-gold)!important;
   border-color:var(--psc-gold)!important;
@@ -521,4 +538,33 @@ html[data-theme="psc-uwazi"] .actionable-notification-list>article{color:var(--t
 html[data-theme="psc-uwazi"] .actionable-notification-list .notification-summary strong{color:var(--text-primary)!important;opacity:1!important}
 html[data-theme="psc-uwazi"] .actionable-notification-list .notification-summary :is(small,time){color:var(--text-secondary)!important;opacity:1!important}
 html[data-theme="psc-uwazi"] .actionable-notification-list>article:hover{background-color:var(--interaction-hover-bg)!important;color:var(--text-primary)!important}
+/* ---------- One band per screen: the workspace header ---------- */
+html[data-theme="psc-uwazi"] .workspace-header:not(#uw){margin:0 0 18px;padding:16px 22px calc(16px + 4px)}
+html[data-theme="psc-uwazi"] .workspace-header .breadcrumbs ol:not(#uw){margin:0 0 10px;color:var(--uw-band-muted)}
+html[data-theme="psc-uwazi"] .workspace-header .breadcrumbs button:not(#uw):not(#uw2){
+  padding:0!important;border:0!important;background:none!important;
+  color:#ffc766!important;-webkit-text-fill-color:#ffc766!important;text-decoration:underline;text-underline-offset:3px;
+}
+html[data-theme="psc-uwazi"] .workspace-header .breadcrumbs [aria-current]:not(#uw){color:var(--uw-band-text)!important;-webkit-text-fill-color:var(--uw-band-text)!important}
+html[data-theme="psc-uwazi"] .workspace-header .workspace-icon:not(#uw){border-color:rgba(255,255,255,.4);color:var(--psc-gold)}
+html[data-theme="psc-uwazi"] .workspace-header .workspace-heading h1:not(#uw){font-size:24px}
+/* The screen's own head under the band: a plain row of its actions and counts */
+html[data-theme="psc-uwazi"] .workspace-subhead:not(#uw):not(#uw2){
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;
+  margin:0 0 14px!important;padding:0!important;border:0!important;border-radius:0!important;
+  background:none!important;box-shadow:none!important;min-height:0!important;
+}
+html[data-theme="psc-uwazi"] .workspace-subhead:not(#uw):not(#uw2)::after{display:none}
 
+/* ---------- Unavailable buttons stay readable ----------
+   #46504b on #eef0ee is about 7:1. The reason sits in the button's title. */
+html[data-theme="psc-uwazi"] button:is(:disabled,[aria-disabled="true"]):not(:is(.app2-report-builder,.doc-shell,.live-document) *):not(#uw):not(#uw2){
+  opacity:1!important;
+  background:#eef0ee!important;
+  border:1px dashed #8a948f!important;
+  color:#46504b!important;
+  -webkit-text-fill-color:#46504b!important;
+  box-shadow:none!important;
+  cursor:not-allowed!important;
+}
+html[data-theme="psc-uwazi"] button:is(:disabled,[aria-disabled="true"]):not(:is(.app2-report-builder,.doc-shell,.live-document) *):not(#uw):not(#uw2) *{color:inherit!important;-webkit-text-fill-color:inherit!important;opacity:1!important}

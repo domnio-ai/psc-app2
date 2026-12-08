@@ -10,9 +10,6 @@ type WorkspaceHeaderProps={
   icon?:ReactNode
   reference?:string
   status?:string
-  onBack?:()=>void
-  onDashboard?:()=>void
-  onClose?:()=>void
   actions?:ReactNode
 }
 
@@ -24,7 +21,7 @@ export function Breadcrumbs({items}:{items:BreadcrumbItem[]}){
   </nav>
 }
 
-export default function WorkspaceHeader({eyebrow,title,subtitle,breadcrumbs,icon,reference,status,onBack,onDashboard,onClose,actions}:WorkspaceHeaderProps){
+export default function WorkspaceHeader({eyebrow,title,subtitle,breadcrumbs,icon,reference,status,actions}:WorkspaceHeaderProps){
   return <header className="workspace-header">
     <Breadcrumbs items={breadcrumbs}/>
     <div className="workspace-header-row">
@@ -35,10 +32,7 @@ export default function WorkspaceHeader({eyebrow,title,subtitle,breadcrumbs,icon
       <div className="workspace-actions">
         {reference&&<span className="workspace-reference">{reference}</span>}
         {status&&<span className="status-badge">{status}</span>}
-        {onBack&&<button type="button" className="secondary" onClick={onBack}>← Back</button>}
-        {onDashboard&&<button type="button" className="secondary" onClick={onDashboard}>Dashboard</button>}
         {actions}
-        {onClose&&<button type="button" className="workspace-close" onClick={onClose} aria-label={`Close ${title} workspace`}>Close</button>}
       </div>
     </div>
   </header>

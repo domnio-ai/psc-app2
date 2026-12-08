@@ -159,12 +159,7 @@ export default function TasksCommandCentre({
 
   return (
     <section className="tasks-command-centre" aria-label="Tasks command centre">
-      <header className="module-command-centre-head">
-        <div>
-          <small>APP2 TASKS COMMAND CENTRE</small>
-          <h3>Task delivery command centre</h3>
-          <p>Execution · deadlines · reviews · approvals</p>
-        </div>
+      <header className="module-command-centre-head workspace-subhead">
         <button
           type="button"
           className="command-scope-summary"

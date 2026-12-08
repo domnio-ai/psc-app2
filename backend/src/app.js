@@ -52,7 +52,7 @@ import {registerRichMessagingRoutes} from './messages/rich-messaging.js'
 import {registerLeaveManagementRoutes} from './users/leave-management.js'
 
 import {registerMeetingsRoutes} from './meetings/meetings-routes.js'
-import {ASSET_MAX_BYTES,ASSET_TYPES,registerLiveDocumentAssetAccess,registerLiveDocumentRoutes} from './live-documents/routes.js'
+import {ASSET_MAX_BYTES,ASSET_TYPES,inlineLiveDocumentImages,registerLiveDocumentAssetAccess,registerLiveDocumentRoutes} from './live-documents/routes.js'
 import {createSnapshot,findTaskReportDocumentId} from './live-documents/document-service.js'
 import {flushLiveDocument} from './live-documents/store-flush.js'
 
@@ -2549,10 +2549,13 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-preview',authenticate,
   // held by the collab service are stored.
   const liveDocumentId=await findTaskReportDocumentId(task.id)
   if(liveDocumentId){
-    await flushLiveDocument(liveDocumentId)
+    // A locked (submitted) document is already stored as submitted: no flush, so a reviewer can
+    // read it while the collab service is down.
+    const locked=(await query('SELECT locked FROM documents WHERE id=$1',[liveDocumentId])).rows[0]?.locked
+    if(!locked)await flushLiveDocument(liveDocumentId)
     const state=(await query('SELECT html FROM document_state WHERE document_id=$1',[liveDocumentId])).rows[0]
     previewOverride.reportMode='blank'
-    previewOverride.blankContent=sanitizeTaskReportHtml(state?.html||'')
+    previewOverride.blankContent=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''))
     previewOverride.contributionTitle=plainTaskReportText(task.contribution_title||`${task.title} - Task Report`).slice(0,300)
   }
   res.json(buildTaskContributionReport({task,assignment,ownerName:task.owner_name,preparedBy:req.user.name||task.owner_name,override:previewOverride}))
@@ -2667,7 +2670,8 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
     if(liveDocumentId){
       const state=(await client.query('SELECT html FROM document_state WHERE document_id=$1 FOR UPDATE',[liveDocumentId])).rows[0]
       clean.reportMode='blank'
-      clean.blankContent=sanitizeTaskReportHtml(state?.html||'')
+      // Images are copied in: the reviewer, the version record and the PDF read it outside the editor.
+      clean.blankContent=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''),(sql,params)=>client.query(sql,params))
       if(!taskReportSubmissionText(clean))throw Object.assign(new Error('Add report content before submitting this task report.'),{statusCode:409})
       ;({reportTask,generated}=reportFor())
     }

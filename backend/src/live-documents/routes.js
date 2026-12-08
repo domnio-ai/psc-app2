@@ -117,6 +117,33 @@ const assetPath = (documentId, sha256) => {
   return path.resolve(config.uploadDir, 'documents', documentId.toLowerCase(), sha256)
 }
 
+/** Largest image copied into a submitted report (the PDF renderer takes images up to 8 MB). */
+const INLINE_IMAGE_MAX_BYTES = 8 * 1024 * 1024
+const ASSET_SRC_ATTRIBUTE = /\ssrc="\/api\/documents\/([0-9a-f-]{36})\/assets\/([0-9a-f-]{36})"/gi
+
+/**
+ * The document's HTML with its own images copied in as data: URLs. A submitted report (reviewer
+ * preview, version record, PDF) is read outside the editor, where the asset links cannot load:
+ * they need the editor's asset token. Only this document's assets are copied; any other image
+ * link stays as it is.
+ */
+export async function inlineLiveDocumentImages(documentId, html, run = query) {
+  const ids = [...String(html).matchAll(ASSET_SRC_ATTRIBUTE)]
+    .filter((match) => match[1].toLowerCase() === String(documentId).toLowerCase())
+    .map((match) => match[2].toLowerCase())
+  if (!ids.length) return html
+  const { rows } = await run('SELECT id, mime_type, sha256 FROM document_assets WHERE document_id=$1 AND id = ANY($2::uuid[])', [documentId, [...new Set(ids)]])
+  const dataUrls = new Map()
+  for (const asset of rows) {
+    const bytes = await fs.readFile(assetPath(String(documentId), asset.sha256)).catch(() => null)
+    if (bytes && bytes.length <= INLINE_IMAGE_MAX_BYTES) dataUrls.set(String(asset.id).toLowerCase(), `data:${asset.mime_type};base64,${bytes.toString('base64')}`)
+  }
+  return String(html).replace(ASSET_SRC_ATTRIBUTE, (attribute, docId, assetId) =>
+    docId.toLowerCase() === String(documentId).toLowerCase() && dataUrls.has(assetId.toLowerCase())
+      ? ` src="${dataUrls.get(assetId.toLowerCase())}"`
+      : attribute)
+}
+
 /** Streams an asset of the document after the caller has checked read access. */
 const sendAsset = async (res, documentId, assetId) => {
   const asset = (

@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import { createLiveTestDatabase, requireLiveDb, seedTask, seedUsers } from './support/live-db.js'
 import { doc, editedState, section, storedState } from './support/live-doc-states.js'
 
@@ -11,6 +14,8 @@ test('task report workflow on a live document', async (t) => {
   const db = await createLiveTestDatabase()
   process.env.DATABASE_URL = db.url
   process.env.JWT_SECRET ||= 'test-jwt-secret-for-live-db-tests-0123456789'
+  const uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), 'app2-live-task-workflow-'))
+  process.env.UPLOAD_DIR = uploadDir
   let appPool
   let server
   try {
@@ -29,11 +34,11 @@ test('task report workflow on a live document', async (t) => {
       const { rows } = await db.pool.query('SELECT id, email, role, token_version FROM users WHERE id=$1', [user.id])
       return createToken(rows[0])
     }
-    const call = async (method, url, { token, body } = {}) => {
+    const call = async (method, url, { token, body, raw, type } = {}) => {
       const response = await fetch(`${base}${url}`, {
         method,
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': raw === undefined ? 'application/json' : type },
+        body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
       })
       return { status: response.status, data: await response.json().catch(() => null) }
     }
@@ -130,6 +135,46 @@ test('task report workflow on a live document', async (t) => {
       assert.doesNotMatch(preview.data.title, /pasted into the title/)
     })
 
+    await t.test('a submitted report carries its images: the reviewer and the PDF read it outside the editor', async () => {
+      const { users, tokens, assignmentId, taskId, document, task, submit } = await setup()
+      const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('png body for the report')])
+      const uploaded = await call('POST', `/api/documents/${document.id}/assets`, { token: tokens.owner, raw: png, type: 'image/png' })
+      assert.equal(uploaded.status, 201, JSON.stringify(uploaded.data))
+      const otherDocument = '00000000-0000-4000-8000-000000000000'
+      const json = doc(section(null, 'Findings', 'text with a figure'))
+      json.content[0].content.push(
+        { type: 'image', attrs: { src: uploaded.data.url } },
+        { type: 'image', attrs: { src: `/api/documents/${otherDocument}/assets/${uploaded.data.id}` } },
+      )
+      await write(document.id, json, users.owner.id)
+      const dataUrl = `data:image/png;base64,${png.toString('base64')}`
+
+      const preview = await call('POST', `/api/assignments/${assignmentId}/tasks/${taskId}/contribution-preview`, { token: tokens.owner, body: {} })
+      assert.equal(preview.status, 200, JSON.stringify(preview.data))
+      assert.ok(preview.data.html.includes(dataUrl), 'the preview shows the image')
+
+      assert.equal((await submit('')).status, 200)
+      const row = await task()
+      assert.ok(row.blank_content.includes(dataUrl))
+      assert.ok(row.contribution_report_html.includes(dataUrl), 'the reviewer preview and PDF read this')
+      assert.doesNotMatch(row.blank_content, new RegExp(`/api/documents/${document.id}/assets/`))
+      // Another document's asset is never copied in, even with an id that exists.
+      assert.ok(row.blank_content.includes(`/api/documents/${otherDocument}/assets/${uploaded.data.id}`))
+    })
+
+    await t.test('edits stored after the submit locked the document do not change it', async () => {
+      const { users, document, task, submit } = await setup()
+      await write(document.id, doc(section(null, 'Findings', 'as submitted')), users.owner.id)
+      assert.equal((await submit('')).status, 200)
+      const before = (await db.pool.query('SELECT html, ydoc FROM document_state WHERE document_id=$1', [document.id])).rows[0]
+      // The collab server stores an edit it took just before the lock reached it.
+      await write(document.id, doc(section(null, 'Findings', 'as submitted, then typed after')), users.owner.id)
+      const after = (await db.pool.query('SELECT html, ydoc FROM document_state WHERE document_id=$1', [document.id])).rows[0]
+      assert.equal(after.html, before.html)
+      assert.ok(after.ydoc.equals(before.ydoc))
+      assert.doesNotMatch((await task()).blank_content, /typed after/)
+    })
+
     await t.test('a task without a live document submits the browser copy as before', async () => {
       const { task, submit } = await setup({ live: false })
       assert.equal((await submit('<p>classic editor text</p>')).status, 200)
@@ -139,5 +184,6 @@ test('task report workflow on a live document', async (t) => {
     await new Promise((resolve) => (server ? server.close(resolve) : resolve()))
     await appPool?.end().catch(() => {})
     await db.drop()
+    await fs.rm(uploadDir, { recursive: true, force: true })
   }
 })

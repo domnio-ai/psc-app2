@@ -234,6 +234,14 @@ export async function storeDocumentState(documentId, state, editorUserIds = []) 
     .map((id) => id.toLowerCase())
   await inDocumentQueue(documentId, () => transaction(async (client) => {
     const stored = (await client.query('SELECT ydoc FROM document_state WHERE document_id=$1 FOR UPDATE', [documentId])).rows[0]
+    // A submitted (locked) document stays exactly as submitted. Edits the collab server took
+    // just before the lock reached it would otherwise be stored after the submit, under the
+    // reviewer's eyes; they stay in the editors' offline copies and come back when unlocked.
+    // (A submit holds this row lock while it locks the document, so this sees its outcome.)
+    if ((await client.query('SELECT locked FROM documents WHERE id=$1', [documentId])).rows[0]?.locked) {
+      console.warn(`Not stored: document ${documentId} is locked.`)
+      return
+    }
     const rendered = renderMerged(stored?.ydoc, state)
     const known = new Set(
       (await client.query('SELECT id FROM users WHERE id = ANY($1::uuid[])', [candidates])).rows.map((row) => row.id),

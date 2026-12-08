@@ -29,7 +29,7 @@ test("Assignment and Task ribbon expose table tools", () => {
     "Insert table","Add row","Delete row","Add column","Delete column",
     "Header row","Merge cells","Split cell","Delete table"
   ]) assert.match(workspace, new RegExp(label));
-  assert.match(workspace, /command\("insertTable"\)/);
+  assert.match(workspace, /\["insertTable", "Insert table"\]/);
 });
 
 test("Research ribbon consumes the same shared table commands", () => {

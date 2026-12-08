@@ -7,14 +7,6 @@ const editor = fs.readFileSync("src/modules/report-editor/App2LexicalReportEdito
 const html = fs.readFileSync("src/modules/report-editor/reportHtml.ts", "utf8");
 const css = fs.readFileSync("src/modules/tasks/task-report-workspace.css", "utf8");
 
-test("Task Report Builder V1.0.2 exposes persistent Save and Preview actions", () => {
-  assert.match(workspace, /task-report-primary-actions/);
-  assert.match(workspace, /task-report-save-primary/);
-  assert.match(workspace, /task-report-preview-primary/);
-  assert.match(workspace, /onClick=\{handleSaveDraft\}/);
-  assert.match(workspace, /onClick=\{handlePreview\}/);
-});
-
 test("Task Report Builder V1.0.2 removes duplicate task Save and Preview controls", () => {
   assert.match(workspace, /editMode && props\.workspaceVariant !== "task-report"/);
   assert.match(workspace, /props\.workspaceVariant !== "task-report" && \(/);

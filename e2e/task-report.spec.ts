@@ -85,8 +85,8 @@ test.describe.serial("task reports on the live editor", () => {
     const { page, close } = await openReport(browser);
     await expect(page.getByRole("button", { name: /Save Draft/ })).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Templates", exact: true }).click();
-    await page.getByRole("combobox", { name: /template/i }).first().selectOption(templateId);
+    // The template is chosen at the top of the outline.
+    await page.getByRole("combobox", { name: "Document template" }).selectOption(templateId);
     const dialog = page.getByRole("dialog", { name: "Change template" });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Change template" }).click();

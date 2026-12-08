@@ -16,13 +16,6 @@ test("Task Reports have no mandatory section gate",()=>{
 test("Task Report workspace uses content instead of section counts",()=>{
   assert.match(workspace,/props\.workspaceVariant === "task-report"\s*\?\s*hasBlankDocumentContent/);
   assert.match(workspace,/Add report content before submitting this Task Report/);
-  assert.match(workspace,/TASK REPORT · EDITING DOCUMENT/);
-});
-
-test("Task Report hides section progress while keeping its document outline",()=>{
-  assert.match(workspace,/props\.workspaceVariant !== "task-report" &&\s*props\.sectionNumber/);
-  assert.match(workspace,/props\.workspaceVariant !== "task-report" &&\s*props\.sectionNumber/);
-  assert.match(workspace,/workspaceVariant === "task-report" \? "TASK REPORT OUTLINE" : "REPORT OUTLINE"/);
 });
 
 test("server submit checks document content and reviewer only",()=>{

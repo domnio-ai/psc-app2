@@ -4986,6 +4986,18 @@ export default function App() {
     return headings.length >= 2 || /<[a-z][\s\S]*>/i.test(value) || /\u00c3\u00a2/.test(value);
   };
 
+  /** The people on a task report: its owner, the owner's manager and the reviewer. */
+  const taskReportPeople = (
+    task: { owner_id?: string | null; owner_name?: string | null; reviewer_id?: string | null; reviewer_name?: string | null },
+    members: { id: string; name: string; supervisor_id?: string | null; supervisor_name?: string | null }[] = [],
+  ) => {
+    const owner = members.find((member) => member.id === task.owner_id);
+    return [
+      task.owner_id ? { id: String(task.owner_id), name: task.owner_name || owner?.name || "Report owner", role: "Owner" } : null,
+      owner?.supervisor_id ? { id: String(owner.supervisor_id), name: owner.supervisor_name || "Manager", role: "Manager" } : null,
+      task.reviewer_id ? { id: String(task.reviewer_id), name: task.reviewer_name || "Reviewer", role: "Reviewer" } : null,
+    ].filter((person): person is { id: string; name: string; role: string } => Boolean(person));
+  };
   const taskReportSafeTitle = (candidate: unknown): string => {
     const value = String(candidate ?? "").trim();
     if (!taskReportTitleNeedsRepair(value)) return value;
@@ -16204,6 +16216,7 @@ export default function App() {
                                     : undefined
                                 }
                                 previewOpen={assignmentTaskReportPreviewOpen}
+                                people={taskReportPeople(selectedAssignmentTask, selectedAssignmentRecord?.members)}
                                 key={`${selectedAssignmentTask.id}-${taskReportSectionModal.key}`}
                                 sectionKey={taskReportSectionModal.key}
                                 currentReviewerId={selectedAssignmentTask.reviewer_id}

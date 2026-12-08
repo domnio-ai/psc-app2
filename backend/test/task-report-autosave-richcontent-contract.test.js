@@ -22,7 +22,6 @@ test('Task Report automatically persists rich editor changes and reports save fa
   assert.match(workspace, /const scheduleTaskReportAutoSave = \(delay = 1500\)/);
   assert.match(workspace, /Promise\.resolve\(\)\.then\(\(\) => props\.onSave\(latestValue, undefined, \{ autoSave: true \}\)\)/);
   assert.match(workspace, /scheduleTaskReportAutoSave\(5000\)/);
-  assert.match(workspace, /Draft changes save automatically after a short pause/);
   assert.match(app, /saved\.persistence_status !== "saved"/);
   assert.match(app, /save response did not contain the latest Task Report content/);
 });
@@ -140,14 +139,10 @@ test('Task Report outline follows the chosen template and navigates within the e
   assert.doesNotMatch(app, /outlineSections=\{\[\]\}/);
   assert.match(app, /outlineSections=\{taskReportRequiredSectionKeys\.map\(\(key\) => \(\{/);
   assert.match(workspace, /selectedTemplate\?\.sections\?\.length[\s\S]{0,240}status: props\.outlineSections\?\.find/);
-  assert.match(workspace, /task-report-outline-group/);
-  assert.match(workspace, /WORK & EVIDENCE/);
-  assert.match(workspace, /ACTIONS & FOLLOW-UP/);
   assert.match(workspace, /navigateToOutlineSection\(section\)/);
   assert.match(workspace, /\.app2-lexical-document/);
   assert.match(workspace, /scrollIntoView\(\{ behavior: "smooth", block: "center" \}\)/);
   assert.match(workspace, /headingAliases/);
-  assert.match(read('src/modules/report-builder/styles/report-builder.css'), /task-report-outline-group/);
 });
 
 test('Task Report reader base formatting matches the Lexical editor presentation', () => {

@@ -249,9 +249,10 @@ test.describe.serial("acceptance: live task reports", () => {
     await page.keyboard.type(analysisText);
     await expect(status).toHaveText(STATUS.saved);
 
-    await page.getByRole("button", { name: "View", exact: true }).click();
+    // Export is in the toolbar's More menu.
     const download = async (name: string) => {
-      const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name, exact: true }).click()]);
+      await page.getByRole("button", { name: "More", exact: true }).click();
+      const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name, exact: true }).click()]);
       return { name: file.suggestedFilename(), bytes: readFileSync((await file.path())!) };
     };
     const word = await download("Export to Word");
@@ -264,6 +265,50 @@ test.describe.serial("acceptance: live task reports", () => {
     const pdfText = await pdfPlainText(pdf.bytes);
     expect(pdfText).toMatch(new RegExp(`Context\\s*${contextText}\\s*Analysis\\s*${analysisText}`));
     await context.close();
+  });
+
+  test("The editor frame: one toolbar row, the people on the report with who is online and where, and a steady save status", async ({ browser }) => {
+    const owner = await signedInContext(browser, "owner");
+    const report = await reportTask(owner.page, "Frame");
+    const { status } = await openTaskReport(owner.page, report.title);
+    const page = owner.page;
+    // No ribbon tabs: the formatting tools are one toolbar.
+    await expect(page.getByRole("navigation", { name: "Formatting" })).toBeVisible();
+    for (const tab of ["Home", "Insert", "Layout", "References", "Review", "View", "Templates"]) {
+      await expect(page.getByRole("button", { name: tab, exact: true })).toHaveCount(0);
+    }
+    // The template is chosen in the outline.
+    await expect(page.getByRole("complementary", { name: "Task report outline" }).getByRole("combobox", { name: "Document template" })).toBeVisible();
+
+    // Typing shows Saving… once, then Saved once it stops: not a flip on every key.
+    await caretAtEnd(page, "Context");
+    await status.evaluate((element) => {
+      const seen: string[] = [];
+      (window as unknown as { statusesSeen: string[] }).statusesSeen = seen;
+      new MutationObserver(() => {
+        if (seen[seen.length - 1] !== element.textContent) seen.push(element.textContent ?? "");
+      }).observe(element, { childList: true, characterData: true, subtree: true });
+    });
+    await page.keyboard.type("A steady status while typing.", { delay: 60 });
+    await expect(status).toHaveText(STATUS.saved);
+    const seen = await page.evaluate(() => (window as unknown as { statusesSeen: string[] }).statusesSeen);
+    expect(seen.filter((text) => text === "Saving…").length).toBeLessThanOrEqual(2);
+
+    // The manager opens the report: the owner sees them online, in the section they are in.
+    const manager = await signedInContext(browser, "manager");
+    await openTaskReport(manager.page, report.title, "Saved", { asManager: true });
+    await caretAtEnd(manager.page, "Analysis");
+    const managerName = String((await pool.query("SELECT name FROM users WHERE id=$1", [seed.users.manager.id])).rows[0].name);
+    await expect(page.getByRole("button", { name: "2 online" })).toBeVisible();
+    await page.getByRole("button", { name: "2 online" }).click();
+    const people = page.getByRole("dialog", { name: "People on this report" });
+    await expect(people.locator("li", { hasText: managerName })).toContainText("online · in Analysis");
+    await expect(page.getByRole("complementary", { name: "Task report outline" }).getByLabel(`${managerName} is here`)).toBeVisible();
+
+    // The manager leaves: they go offline (or drop off the list) for the owner.
+    await manager.context.close();
+    await expect(page.getByRole("button", { name: "1 online" })).toBeVisible({ timeout: 45_000 });
+    await owner.context.close();
   });
 });
 

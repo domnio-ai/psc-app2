@@ -23,13 +23,6 @@ test("Task Report submission is content governed rather than section governed",(
   assert.doesNotMatch(app,/Complete the required TASK REPORT sections before submission/);
 });
 
-test("Task Report submit workflow is visible outside Review tab",()=>{
-  assert.match(
-    workspace,
-    /\(props\.workspaceVariant === "task-report" \|\|\s*activeRibbonTab === "Review"\)/
-  );
-});
-
 test("Task Report submission remains reviewer + content governed",()=>{
   assert.match(
     workspace,

@@ -27,7 +27,8 @@ export type LiveConnection = {
   scope: "read-write" | "readonly" | null;
 };
 
-export type Peer = { clientId: number; name: string; colour: string };
+/** Someone else with the document open. `cursor` is their selection as Yjs relative positions. */
+export type Peer = { clientId: number; userId: string; name: string; colour: string; cursor: { anchor: unknown; head: unknown } | null };
 
 const INITIAL_CONNECTION: LiveConnection = { online: null, synced: false, unsyncedChanges: 0, problem: null, scope: null };
 
@@ -176,16 +177,25 @@ export function useLiveDocument({ documentId, token, userId }: { documentId: str
           readCounters();
           if (event?.code === ACCESS_CHANGED) void refreshView();
         });
-        live.on("awarenessChange", ({ states }: { states: Array<{ clientId: number; user?: { name?: string; color?: string } }> }) => {
+        live.on(
+          "awarenessChange",
+          ({ states }: { states: Array<{ clientId: number; user?: { id?: string; name?: string; color?: string }; cursor?: { anchor: unknown; head: unknown } | null }> }) => {
           const peers = states
             .filter((state) => state.clientId !== ydoc.clientID && state.user?.name)
-            .map((state) => ({ clientId: state.clientId, name: String(state.user!.name), colour: String(state.user!.color ?? "#64748b") }));
+            .map((state) => ({
+              clientId: state.clientId,
+              userId: String(state.user!.id ?? ""),
+              name: String(state.user!.name),
+              colour: String(state.user!.color ?? "#64748b"),
+              cursor: state.cursor ?? null,
+            }));
           // The caret extension sets this user's awareness while Tiptap builds the editor, which
           // happens during a render: update after it, never inside it.
           queueMicrotask(() => {
             if (!cancelled) setPeers(peers);
           });
-        });
+          },
+        );
         setSession({ ydoc, provider: live });
       });
 

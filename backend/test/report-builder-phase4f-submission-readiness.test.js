@@ -8,29 +8,10 @@ test("Assignment and Task derive submission readiness from existing props only",
   const workspace = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
 
   assert.match(workspace, /const selectedReviewer = props\.reviewerOptions\?\.find/);
-  assert.match(workspace, /const selectedReportStructure = props\.reportTemplateOptions\?\.find/);
   assert.match(workspace, /const submissionBlockers = \[/);
   assert.match(workspace, /remainingSectionCount/);
   assert.match(workspace, /No eligible reviewer is currently available/);
   assert.match(workspace, /Wait for the current operation to finish/);
-});
-
-test("submission readiness UI names reviewer, structure, section progress and blockers", () => {
-  const workspace = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
-
-  for (const label of [
-    "Submission readiness",
-    "Reviewer",
-    "Report structure",
-    "Sections drafted",
-    "Ready to submit",
-    "Action required",
-  ]) {
-    assert.match(workspace, new RegExp(label));
-  }
-
-  assert.match(workspace, /submissionBlockerMessage/);
-  assert.match(workspace, /role="status"/);
 });
 
 test("Submit button title explains the actual first blocker", () => {

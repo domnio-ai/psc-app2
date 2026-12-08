@@ -49,6 +49,8 @@ test("Lexical dependencies are pinned to one MIT-licensed release and legacy edi
     "@tiptap/pm": "3.35.1",
     "@tiptap/react": "3.35.1",
     "@tiptap/starter-kit": "3.35.1",
+    // Its collaboration binding (one copy, shared with the collaboration extensions).
+    "@tiptap/y-tiptap": "3.3.2",
   };
   const oldEditorDeps = Object.keys(deps).filter((name) => name.startsWith("@tiptap/") && !(name in liveDocumentDeps));
   assert.deepEqual(oldEditorDeps, []);

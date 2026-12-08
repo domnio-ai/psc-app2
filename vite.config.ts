@@ -36,6 +36,16 @@ export default defineConfig(({ mode }) => {
         'y-prosemirror',
       ],
     },
+    // Pre-bundled up front, in one pass: discovered later (the live editor imports y-tiptap
+    // directly), Vite re-optimises and reloads the page mid-session.
+    optimizeDeps: {
+      include: [
+        '@tiptap/y-tiptap',
+        '@tiptap/extension-collaboration',
+        '@tiptap/extension-collaboration-caret',
+        'yjs',
+      ],
+    },
     build: {
       rollupOptions: {
         output: {

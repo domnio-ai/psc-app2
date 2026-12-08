@@ -17,13 +17,6 @@ test("task report workspace contains no known mojibake close glyphs", () => {
   assert.match(workspace, />\s*×\s*<\/button>/);
 });
 
-test("task report outline is explicitly labelled as task report outline", () => {
-  assert.match(
-    workspace,
-    /props\.workspaceVariant === "task-report" \? "TASK REPORT OUTLINE" : "REPORT OUTLINE"/,
-  );
-});
-
 test("V1.2 task outline overflow protection remains present", () => {
   assert.match(
     css,

@@ -58,7 +58,7 @@ test("V1.0.4.1 preview does not race a second reviewer assignment write",()=>{
 test("V1.0.4.2 preserves established Preview busy-label contract",()=>{
   assert.match(
     workspace,
-    /workflowAction === "preview" \? "Opening\.\.\." : "Preview"/
+    /workflowAction === "preview" \? "Opening\.\.\." : preview \? "Back to editing" : "Preview"/
   );
 });
 

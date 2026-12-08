@@ -17,7 +17,10 @@ import TaskReportReviewerPicker from "../../tasks/TaskReportReviewerPicker";
 import { taskReportTemplatePreferenceKey } from "../../tasks/taskReportDraftWorkflow";
 import "../../tasks/task-report-workspace.css";
 import "./assignment-report-workspace.css";
-import type { LiveDocumentEditorHandle, LiveDocumentSection, LiveDocumentUser } from "../../live-document/LiveDocumentEditor";
+import "../../report-builder/styles/doc-editor-frame.css";
+import type { LiveDocumentEditorHandle, LiveDocumentPeer, LiveDocumentSection, LiveDocumentUser } from "../../live-document/LiveDocumentEditor";
+import { statusTone, type LiveDocumentStatus } from "../../live-document/ConnectionStatus";
+import { userColour } from "../../live-document/userColour";
 import { reportEditorAdapter } from "../../live-document/reportEditorAdapter";
 import { exportDocument } from "../../live-document/liveDocumentApi";
 
@@ -41,6 +44,29 @@ const cleanKnownMojibake = (value: string) =>
     .replaceAll("\u00c2 ", " ");
 
 
+/** Someone on a report: its owner, their manager, the reviewer, an assignment member. */
+export type ReportPerson = { id: string; name: string; role: string };
+
+const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]!.toUpperCase())
+    .join("") || "?";
+
+const TABLE_COMMANDS: [string, string][] = [
+  ["insertTable", "Insert table"],
+  ["addRowAfter", "Add row below"],
+  ["deleteRow", "Delete row"],
+  ["addColumnAfter", "Add column right"],
+  ["deleteColumn", "Delete column"],
+  ["toggleHeaderRow", "Header row on/off"],
+  ["mergeCells", "Merge cells"],
+  ["splitCell", "Split cell"],
+  ["deleteTable", "Delete table"],
+];
+
 /** A report kept as a live document: everyone's edits sync and are stored by the collab service. */
 export type WorkspaceLiveDocument = {
   documentId: string;
@@ -55,6 +81,8 @@ export type WorkspaceLiveDocument = {
 
 type Props = {
   suspended?: boolean;
+  /** The people on the report, shown in the top bar (with who is online, for a live document). */
+  people?: ReportPerson[];
   /** Set for task reports on the live editor: replaces the draft editor, its saves and autosave. */
   liveDocument?: WorkspaceLiveDocument;
   title: string;
@@ -186,6 +214,13 @@ export default function TaskSectionWorkspace(props: Props) {
   const [liveTemplateChoice, setLiveTemplateChoice] = useState<string | null>(null);
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [liveHasText, setLiveHasText] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<LiveDocumentStatus | null>(null);
+  const [livePeers, setLivePeers] = useState<LiveDocumentPeer[]>([]);
+  const [outlineOpen, setOutlineOpen] = useState(true);
+  const [peopleOpen, setPeopleOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+  const [openMenu, setOpenMenu] = useState<"table" | "more" | null>(null);
+  const [dismissedStatus, setDismissedStatus] = useState("");
   const cleanTaskText = (input: string) =>
     props.workspaceVariant === "task-report" ? cleanKnownMojibake(input) : input;
   const title = cleanTaskText(rawTitle);
@@ -218,13 +253,12 @@ export default function TaskSectionWorkspace(props: Props) {
   const [referencesOpen, setReferencesOpen] = useState(false);
   const [openCommentCount, setOpenCommentCount] = useState<number | null>(null);
   const findInputRef = useRef<HTMLInputElement | null>(null);
+  const shellRef = useRef<HTMLElement | null>(null);
   const [cursorPosition, setCursorPosition] = useState(0);
   const [preview, setPreview] = useState(props.initialPreview ?? mode === "review");
   const [maximized, setMaximized] = useState(
     () => sessionStorage.getItem(WORKSPACE_SIZE_KEY) !== "false",
   );
-  const [fontFamily, setFontFamily] = useState("Calibri");
-  const [fontSize, setFontSize] = useState("12");
   // The Blank-document choice lives only in the browser, so remember it for
   // task and assignment reports alike; otherwise reopening falls back to the
   // document's server template.
@@ -257,7 +291,6 @@ export default function TaskSectionWorkspace(props: Props) {
       ? "__blank__"
       : props.currentTemplateId || readPersistedTaskTemplateId(),
   );
-  const [templatePreviewOpen, setTemplatePreviewOpen] = useState(false);
   const [reportTemplateKey, setReportTemplateKey] = useState("");
   const [reportTemplateBusy, setReportTemplateBusy] = useState(false);
   const [reportTemplateMessage, setReportTemplateMessage] = useState("");
@@ -275,7 +308,6 @@ export default function TaskSectionWorkspace(props: Props) {
   );
   const [reportImportError, setReportImportError] = useState("");
   const [importingReport, setImportingReport] = useState(false);
-  const [activeRibbonTab, setActiveRibbonTab] = useState("Home");
   const [reviewerId, setReviewerId] = useState(props.currentReviewerId || "");
   const [reviewNote, setReviewNote] = useState("");
   const [workflowBusy, setWorkflowBusy] = useState(false);
@@ -286,9 +318,6 @@ export default function TaskSectionWorkspace(props: Props) {
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error" | "conflict">("idle");
   const [lastSavedAt, setLastSavedAt] = useState("");
   const editMode = mode === "edit" && props.isEditable !== false;
-  const openRibbonTab = (tab: string) => {
-    setActiveRibbonTab(tab);
-  };
 
   useEffect(() => {
     setPreview(props.initialPreview ?? mode === "review");
@@ -845,7 +874,6 @@ export default function TaskSectionWorkspace(props: Props) {
       const existingText = String(currentEditorValue() || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").trim();
       if (existingText && !window.confirm("Replace the text of this section with the imported file? You can undo this with Undo.")) return;
       setSelectedTemplateId("__blank__");
-      setTemplatePreviewOpen(false);
       latestValueRef.current = html;
       reportEditorRef.current?.setHTML(html);
       onChange(html);
@@ -892,7 +920,12 @@ export default function TaskSectionWorkspace(props: Props) {
   const applyEditorLink = () => {
     const href = (linkDraft || "").trim();
     setLinkDraft(null);
-    if (!href || href === "https://") return;
+    if (href === "https://") return;
+    // An empty address removes the link, as in Google Docs.
+    if (!href) {
+      command("unlink");
+      return;
+    }
     command("createLink", href);
   };
   useEffect(() => {
@@ -930,10 +963,9 @@ export default function TaskSectionWorkspace(props: Props) {
     // Ctrl/Cmd+F inside the workspace opens the find box instead of the browser's.
     const onKey = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "f") return;
-      const host = reportEditorHostRef.current;
-      if (!host || !host.isConnected) return;
+      if (!editMode || !shellRef.current?.isConnected) return;
       event.preventDefault();
-      if (props.workspaceVariant === "task-report") setActiveRibbonTab("Review");
+      setFindOpen(true);
       window.setTimeout(() => findInputRef.current?.focus(), 0);
     };
     window.addEventListener("keydown", onKey);
@@ -948,9 +980,6 @@ export default function TaskSectionWorkspace(props: Props) {
     });
   const selectedTemplate = props.templateOptions?.find(
     (template) => template.id === selectedTemplateId,
-  );
-  const selectedReportStructure = props.reportTemplateOptions?.find(
-    (template) => template.key === reportTemplateKey,
   );
   const selectedReviewer = props.reviewerOptions?.find(
     (reviewer) => reviewer.id === reviewerId,
@@ -1190,7 +1219,6 @@ export default function TaskSectionWorkspace(props: Props) {
     if (selection === "__blank__") {
       setSelectedTemplateId("__blank__");
       persistTaskTemplateId("__blank__");
-      setTemplatePreviewOpen(false);
       return;
     }
     if (selection === "__download__") {
@@ -1198,7 +1226,6 @@ export default function TaskSectionWorkspace(props: Props) {
       return;
     }
     setSelectedTemplateId(selection);
-    setTemplatePreviewOpen(false);
     persistTaskTemplateId(selection);
   };
   const downloadWord = () => {
@@ -1218,14 +1245,208 @@ export default function TaskSectionWorkspace(props: Props) {
   const printSection = () => {
     const popup = window.open("", "_blank", "width=900,height=700");
     if (!popup) return;
+    const body = live ? liveHandleRef.current?.getHTML() || "" : `<h2>${safeName(title)}</h2>${formattedHtml()}`;
     popup.document.write(
-      `<!doctype html><html><head><title>${safeName(title)}</title><style>@page{size:A4;margin:22mm}body{font-family:Calibri,sans-serif;font-size:11pt;line-height:1.55}</style></head><body><h1>${safeName(reportTitle)}</h1><h2>${safeName(title)}</h2>${formattedHtml()}</body></html>`,
+      `<!doctype html><html><head><title>${safeName(live ? reportTitle || title : title)}</title><style>@page{size:A4;margin:22mm}body{font-family:Calibri,sans-serif;font-size:11pt;line-height:1.55}</style></head><body><h1>${safeName(reportTitle)}</h1>${body}</body></html>`,
     );
     popup.document.close();
     popup.focus();
     popup.print();
   };
 
+  // ── The editor frame (the same for task, assignment and research reports) ──
+  const isTaskReport = props.workspaceVariant === "task-report";
+  const keepSelection = (event: { preventDefault: () => void }) => event.preventDefault();
+  const toggleMenu = (menu: "table" | "more") => setOpenMenu((current) => (current === menu ? null : menu));
+  const documentTitle = isTaskReport ? reportTitle || title : reportTitle || title;
+  const documentSubtitle = isTaskReport
+    ? contextTitle && contextTitle !== documentTitle ? contextTitle : ""
+    : [
+        props.sectionNumber && props.sectionCount ? `Section ${props.sectionNumber} of ${props.sectionCount}: ${title}` : title !== documentTitle ? title : "",
+        contextTitle && contextTitle !== documentTitle ? contextTitle : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+  const saveStateText =
+    saveState === "saving"
+      ? "Saving…"
+      : saveState === "saved"
+        ? lastSavedAt ? `Saved at ${lastSavedAt}` : "Saved"
+        : saveState === "error"
+          ? "Not saved"
+          : saveState === "conflict"
+            ? "Newer draft saved elsewhere"
+            : "";
+  const sectionTitleOf = (sectionId: string | null) =>
+    sectionId ? displayedOutline?.find((section) => section.id === sectionId)?.title || "" : "";
+  const reportPeople = (() => {
+    const me = live?.user.id;
+    const listed = [...(props.people || [])];
+    // The reviewer chosen here, before the task record has caught up.
+    if (selectedReviewer && !listed.some((person) => person.role === "Reviewer" && person.id === selectedReviewer.id)) {
+      const index = listed.findIndex((person) => person.role === "Reviewer");
+      const reviewer = { id: selectedReviewer.id, name: selectedReviewer.name, role: "Reviewer" };
+      if (index >= 0) listed[index] = reviewer;
+      else listed.push(reviewer);
+    }
+    const people = listed.map((person) => {
+      const peer = livePeers.find((candidate) => candidate.userId === person.id);
+      const isMe = person.id === me;
+      return {
+        key: `${person.role}:${person.id}`,
+        name: person.name,
+        role: person.role,
+        colour: peer?.colour || userColour(person.id),
+        isMe,
+        presence: (live ? (isMe || peer ? "online" : "offline") : "unknown") as "online" | "offline" | "unknown",
+        sectionTitle: isMe ? "" : sectionTitleOf(peer?.sectionId ?? null),
+      };
+    });
+    if (live && me && !listed.some((person) => person.id === me)) {
+      people.push({ key: `me:${me}`, name: live.user.name, role: "Editing", colour: live.user.colour, isMe: true, presence: "online", sectionTitle: "" });
+    }
+    // Anyone else with the report open (an assignment lead, a colleague with access).
+    for (const peer of livePeers) {
+      if (listed.some((person) => person.id === peer.userId) || people.some((person) => person.key === `peer:${peer.userId || peer.clientId}`)) continue;
+      people.push({
+        key: `peer:${peer.userId || peer.clientId}`,
+        name: peer.name,
+        role: "Viewing",
+        colour: peer.colour,
+        isMe: false,
+        presence: "online",
+        sectionTitle: sectionTitleOf(peer.sectionId),
+      });
+    }
+    return people;
+  })();
+  const onlineCount = reportPeople.filter((person) => person.presence === "online").length;
+  useEffect(() => {
+    if (!openMenu && !peopleOpen) return;
+    const close = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      if (target?.closest(".doc-menu-anchor, .doc-people")) return;
+      setOpenMenu(null);
+      setPeopleOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [openMenu, peopleOpen]);
+  const noticeText =
+    workflowMessage ||
+    (props.statusMessage && props.statusMessage !== dismissedStatus ? props.statusMessage : "") ||
+    reportImportError;
+  const noticeTone = workflowMessage ? workflowTone : props.statusMessage && props.statusMessage !== dismissedStatus ? props.statusTone || "info" : "error";
+  const dismissNotice = () => {
+    if (workflowMessage) setWorkflowMessage("");
+    else if (props.statusMessage && props.statusMessage !== dismissedStatus) setDismissedStatus(props.statusMessage);
+    else setReportImportError("");
+  };
+  const submitForReview = () => {
+    const latestValue = currentEditorValue();
+    const latestTaskText = latestValue
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;|&#160;/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    const blockers = isTaskReport
+      ? [
+          !reviewerId
+            ? reviewerCount
+              ? "Select a reviewer."
+              : "No eligible reviewer is currently available."
+            : "",
+          !(live ? liveHasText : latestTaskText) ? "Add report content before submitting this Task Report." : "",
+          // The server submits what it has stored: every change must have reached it.
+          live && liveHandleRef.current?.getStatus() !== "Saved" ? "Wait until the report shows Saved, then submit." : "",
+        ].filter(Boolean)
+      : submissionBlockers;
+    if (blockers.length) {
+      setWorkflowTone("error");
+      setWorkflowMessage(blockers[0]);
+      // The reviewer is chosen in the people panel.
+      if (!reviewerId) setPeopleOpen(true);
+      return;
+    }
+    if (!reviewerId) return;
+    setWorkflowBusy(true);
+    setWorkflowMessage("");
+    void Promise.resolve(props.onSubmitForReview?.(reviewerId, reviewNote.trim(), latestValue))
+      .then(() => {
+        setWorkflowTone("success");
+        setWorkflowMessage("Report submitted to reviewer.");
+      })
+      .catch((error) => {
+        setWorkflowTone("error");
+        setWorkflowMessage(error instanceof Error ? error.message : "The report could not be submitted.");
+      })
+      .finally(() => setWorkflowBusy(false));
+  };
+  /** The whole report as stored on the server, with every section (spec 7.7). */
+  const exportLive = async (format: "docx" | "pdf") => {
+    if (!live) return;
+    try {
+      setWorkflowTone("info");
+      setWorkflowMessage(`Preparing the ${format === "pdf" ? "PDF" : "Word document"}…`);
+      await exportDocument(live.documentId, live.token, format);
+      setWorkflowMessage("");
+    } catch (error) {
+      setWorkflowTone("error");
+      setWorkflowMessage(error instanceof Error ? error.message : "The file could not be prepared.");
+    }
+  };
+  const downloadFullReportWord = async () => {
+    try {
+      setWorkflowTone("info");
+      setWorkflowMessage("Preparing the Word document…");
+      await props.onDownloadFullReportWord?.(currentEditorValue());
+      setWorkflowMessage("");
+    } catch (error) {
+      setWorkflowTone("error");
+      setWorkflowMessage(error instanceof Error ? error.message : "The Word document could not be prepared.");
+    }
+  };
+  const importExternalReport = async (file: File) => {
+    if (!props.onImportExternalReport) return;
+    setWorkflowBusy(true);
+    setWorkflowMessage("");
+    try {
+      await props.onImportExternalReport(file);
+      setWorkflowTone("success");
+      setWorkflowMessage("External report imported and preserved for formal review.");
+    } catch (error) {
+      setWorkflowTone("error");
+      setWorkflowMessage(error instanceof Error ? error.message : "The external report could not be imported.");
+    } finally {
+      setWorkflowBusy(false);
+    }
+  };
+  const applyReportStructure = async () => {
+    if (!reportTemplateKey || !props.onApplyReportTemplate) return;
+    setReportTemplateBusy(true);
+    setReportTemplateMessage("Updating outline...");
+    try {
+      await props.onApplyReportTemplate(reportTemplateKey);
+      setReportTemplateMessage("Report outline updated.");
+      setReportTemplateKey("");
+    } catch (error) {
+      setReportTemplateMessage(error instanceof Error ? error.message : "Template could not be applied.");
+    } finally {
+      setReportTemplateBusy(false);
+    }
+  };
+  const insertLinkedWork = async () => {
+    setInsertingLinkedWork(true);
+    setLinkedWorkError("");
+    try {
+      await props.onInsertLinkedWorkItem?.(linkedWorkItemId, linkedWorkSectionId);
+      setLinkedWorkItemId("");
+    } catch (error) {
+      setLinkedWorkError(error instanceof Error ? error.message : "The selected item could not be attached.");
+    } finally {
+      setInsertingLinkedWork(false);
+    }
+  };
   return createPortal(
     <div
       className="section-workspace-backdrop app2-report-builder"
@@ -1236,261 +1457,465 @@ export default function TaskSectionWorkspace(props: Props) {
       aria-label={`${editMode ? "Edit" : "Review"} ${title}`}
     >
       <section
+        ref={shellRef}
         data-format-host="true"
-        className={`section-workspace-shell${maximized ? " maximized" : ""}${props.workspaceVariant === "assignment-report" ? " assignment-report-v2" : ""}${props.workspaceVariant === "task-report" ? " task-report-builder-v1 task-report-builder-refined" : ""}`}
+        className={`section-workspace-shell doc-shell${maximized ? " maximized" : ""}${props.workspaceVariant === "assignment-report" ? " assignment-report-v2" : ""}${props.workspaceVariant === "task-report" ? " task-report-builder-v1 task-report-builder-refined" : ""}`}
         data-workspace-variant={props.workspaceVariant || "default"}
       >
-        <header>
-          <div>
-            <small>
-              {props.workspaceVariant === "task-report"
-                ? editMode
-                  ? "TASK REPORT · EDITING DOCUMENT"
-                  : "TASK REPORT · PREVIEWING DOCUMENT"
-                : editMode
-                  ? "EDITING REPORT SECTION"
-                  : "PREVIEWING REPORT SECTION"}
-              {props.workspaceVariant !== "task-report" &&
-              props.sectionNumber &&
-              props.sectionCount
-                ? ` · ${props.sectionNumber} OF ${props.sectionCount}`
-                : ""}
-            </small>
-            <h2>{title}</h2>
-            <p>{contextTitle || reportTitle}</p>
-            {props.statusMessage && (
-              <div
-                className={`section-workspace-feedback ${props.statusTone || "info"}`}
-                role={props.statusTone === "error" ? "alert" : "status"}
-              >
-                {props.statusMessage}
-              </div>
-            )}
-            {props.reviewerOptionsError && (
-              <div className="task-reviewer-load-error" role="alert">
-                <span>Reviewers could not be loaded: {props.reviewerOptionsError}</span>
-                <button type="button" disabled={props.reviewerOptionsLoading} onClick={props.onRetryReviewerOptions}>
-                  {props.reviewerOptionsLoading ? "Retrying…" : "Retry reviewer list"}
-                </button>
-              </div>
-            )}
-            {!!props.linkedWorkItems?.length && (
-              <>
-                <div
-                  className="workspace-linked-work"
-                  aria-label={`${props.linkedWorkLabel || "Add from task"} to this section`}
+        <header className="doc-topbar">
+          <button
+            type="button"
+            className="doc-icon-button"
+            aria-label={outlineOpen ? "Hide outline" : "Show outline"}
+            aria-pressed={outlineOpen}
+            title={outlineOpen ? "Hide outline" : "Show outline"}
+            onClick={() => setOutlineOpen((open) => !open)}
+          >
+            ☰
+          </button>
+          <div className="doc-topbar-title">
+            <h2 title={documentTitle}>{documentTitle}</h2>
+            <p>
+              <span className={`doc-state doc-state-${status.toLowerCase().replaceAll(" ", "-")}`}>
+                {editMode ? status : `${status} · Read only`}
+              </span>
+              {live ? (
+                <span
+                  className={`live-document__status live-document__status--${liveStatus ? statusTone(liveStatus) : "saving"}`}
+                  role="status"
+                  aria-live="polite"
+                  data-testid="live-document-status"
                 >
-                  <span>{props.linkedWorkLabel || "Add from task"}</span>
-                  <select
-                    aria-label={
-                      props.linkedWorkPlaceholder || "Completed assignment task"
-                    }
-                    value={linkedWorkItemId}
-                    onChange={(event) => {
-                      setLinkedWorkItemId(event.target.value);
-                      setLinkedWorkError("");
-                    }}
-                  >
-                    <option value="">
-                      {props.linkedWorkPlaceholder || "Choose completed task"}
-                    </option>
-                    {props.linkedWorkItems.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.title}
-                        {item.status ? ` — ${item.status}` : ""}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Destination report section"
-                    value={linkedWorkSectionId}
-                    onChange={(event) => {
-                      setLinkedWorkSectionId(event.target.value);
-                      setLinkedWorkError("");
-                    }}
-                  >
-                    <option value="">Choose report section</option>
-                    {props.outlineSections?.map((item) => (
-                      <option key={item.id} value={item.id}>{item.title}</option>
-                    ))}
-                  </select>
-                  {props.onInsertLinkedWorkItem && (
-                    <button
-                      type="button"
-                      disabled={!linkedWorkItemId || !linkedWorkSectionId || insertingLinkedWork}
-                      onClick={async () => {
-                        setInsertingLinkedWork(true);
-                        setLinkedWorkError("");
-                        try {
-                          await props.onInsertLinkedWorkItem?.(
-                            linkedWorkItemId,
-                            linkedWorkSectionId,
-                          );
-                          setLinkedWorkItemId("");
-                        } catch (error) {
-                          setLinkedWorkError(
-                            error instanceof Error
-                              ? error.message
-                              : "The selected item could not be attached.",
-                          );
-                        } finally {
-                          setInsertingLinkedWork(false);
-                        }
-                      }}
-                    >
-                      {insertingLinkedWork
-                        ? "Adding…"
-                        : `${props.linkedWorkActionLabel || "Add to"} ${props.outlineSections?.find((item) => item.id === linkedWorkSectionId)?.title || "report section"}`}
-                    </button>
-                  )}
-                  {props.workspaceVariant === "assignment-report" &&
-                    !!props.templateOptions?.length && (
-                      <label className="assignment-header-template-picker">
-                        <span>Assignment template</span>
-                        <select
-                          aria-label="Assignment report template"
-                          value={selectedTemplateId}
-                          onChange={(event) =>
-                            void selectTemplate(event.target.value)
-                          }
-                        >
-                          {props.templateOptions.map((template) => (
-                            <option key={template.id} value={template.id}>
-                              {template.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
-                </div>
-                {linkedWorkError && (
-                  <small className="workspace-linked-work-error">
-                    {linkedWorkError}
-                  </small>
-                )}
-              </>
-            )}
+                  {liveStatus ?? "Opening…"}
+                </span>
+              ) : (
+                editMode && saveStateText && (
+                  <span className={`doc-save-state doc-save-state-${saveState}`} role="status" aria-live="polite">
+                    {saveStateText}
+                  </span>
+                )
+              )}
+              {documentSubtitle && <span className="doc-context" title={documentSubtitle}>{documentSubtitle}</span>}
+            </p>
           </div>
-          <div className="section-workspace-state">
-            <strong className={`section-editability ${editMode ? "editable" : "readonly"}`}>
-              {editMode ? "EDITABLE" : "READ ONLY"}
-            </strong>
-            <small>STATUS</small>
-            <span
-              className={`section-status section-${status.toLowerCase().replaceAll(" ", "-")}`}
-            >
-              {status}
-            </span>
-          </div>
-          <div className="section-window-actions">
-            {props.closeLabel && (
+          {!!reportPeople.length && (
+            <div className="doc-people">
+              <ul aria-label="People on this report">
+                {reportPeople.map((person) => (
+                  <li
+                    key={person.key}
+                    className="doc-avatar"
+                    data-presence={person.presence}
+                    style={{ backgroundColor: person.colour }}
+                    title={`${person.name} · ${person.role}${person.presence === "unknown" ? "" : ` · ${person.presence === "online" ? "online" : "offline"}`}`}
+                  >
+                    <span aria-hidden="true">{initialsOf(person.name)}</span>
+                    <span className="doc-visually-hidden">
+                      {person.name}, {person.role}
+                      {person.presence === "unknown" ? "" : person.presence === "online" ? ", online" : ", offline"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
               <button
                 type="button"
-                className="section-return-button"
-                onClick={() => void requestClose()}
+                className="doc-people-button"
+                aria-expanded={peopleOpen}
+                onClick={() => setPeopleOpen((open) => !open)}
               >
-                {props.closeLabel}
+                {live ? `${onlineCount} online` : "People"}
+              </button>
+              {peopleOpen && (
+                <div className="doc-popover doc-people-panel" role="dialog" aria-label="People on this report">
+                  <ul>
+                    {reportPeople.map((person) => (
+                      <li key={person.key}>
+                        <i className="doc-avatar" data-presence={person.presence} style={{ backgroundColor: person.colour }} aria-hidden="true">
+                          {initialsOf(person.name)}
+                        </i>
+                        <span>
+                          <strong>{person.name}{person.isMe ? " (you)" : ""}</strong>
+                          <small>
+                            {person.role}
+                            {person.presence === "online"
+                              ? ` · online${person.sectionTitle ? ` · in ${person.sectionTitle}` : ""}`
+                              : person.presence === "offline"
+                                ? " · offline"
+                                : ""}
+                          </small>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {editMode && isTaskReport && (
+                    <TaskReportReviewerPicker
+                      options={props.reviewerOptions || []}
+                      value={reviewerId}
+                      busy={busy || workflowBusy}
+                      onChange={(nextReviewerId) => persistTaskReviewerChoice(nextReviewerId)}
+                      label="Reviewer for this Task Report"
+                    />
+                  )}
+                  {editMode && !isTaskReport && props.onSubmitForReview && !props.reviewerLocked && (
+                    <label className="doc-field">
+                      <span>Reviewer</span>
+                      <select aria-label="Reviewer" value={reviewerId} onChange={(event) => setReviewerId(event.target.value)}>
+                        <option value="">Select reviewer</option>
+                        {props.reviewerOptions?.map((reviewer) => (
+                          <option key={reviewer.id} value={reviewer.id}>
+                            {reviewer.name} — {reviewer.role}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {editMode && props.onSubmitForReview && props.submissionNoteEnabled !== false && (
+                    <label className="doc-field">
+                      <span>Note to the reviewer (optional)</span>
+                      <input value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} />
+                    </label>
+                  )}
+                  {props.reviewerOptionsError && (
+                    <p className="doc-field-error" role="alert">
+                      Reviewers could not be loaded: {props.reviewerOptionsError}{" "}
+                      <button type="button" disabled={props.reviewerOptionsLoading} onClick={props.onRetryReviewerOptions}>
+                        {props.reviewerOptionsLoading ? "Retrying…" : "Retry"}
+                      </button>
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+          <div className="doc-topbar-actions">
+            {props.externalReport && props.onOpenExternalReport && (
+              <button type="button" disabled={busy || workflowBusy} onClick={() => void props.onOpenExternalReport?.()}>
+                Open Imported Report
               </button>
             )}
-            <button type="button" onClick={toggleMaximized}>
-              {maximized ? "Minimize" : "Maximize"}
+            {editMode && !live && !isTaskReport && (
+              <button type="button" className="report-action-save" disabled={busy || workflowBusy} onClick={handleSaveDraft}>
+                Save Draft
+              </button>
+            )}
+            <button
+              type="button"
+              className="doc-preview-button"
+              disabled={busy || workflowBusy}
+              onClick={() => {
+                if (isTaskReport) {
+                  handlePreview();
+                  return;
+                }
+                if (props.onPreviewReport && !preview) {
+                  void runFooterAction(props.onPreviewReport, "The report preview could not be opened.");
+                  return;
+                }
+                setPreview((current) => !current);
+              }}
+            >
+              {workflowAction === "preview" ? "Opening..." : preview ? "Back to editing" : "Preview"}
+            </button>
+            {editMode && props.onSubmitForReview && (isTaskReport || props.canSubmitForReview) && (
+              <button
+                type="button"
+                className="report-action-submit primary"
+                disabled={busy || workflowBusy}
+                aria-disabled={submissionBlockers.length > 0}
+                title={submissionBlockers.length ? submissionBlockerMessage : "Submit the completed report to the selected reviewer."}
+                onClick={submitForReview}
+              >
+                {workflowBusy ? "Working..." : submissionBlockers.length ? "Submit to Reviewer" : submissionActionLabel}
+              </button>
+            )}
+            <button
+              type="button"
+              className="doc-icon-button"
+              aria-label={maximized ? "Restore window size" : "Maximize"}
+              title={maximized ? "Restore window size" : "Maximize"}
+              onClick={toggleMaximized}
+            >
+              {maximized ? "🗗" : "🗖"}
             </button>
             <button
               type="button"
+              className="doc-icon-button doc-close-button"
               aria-label="Close section workspace"
+              title={props.closeLabel || "Close"}
               onClick={() => void requestClose()}
             >
               ×
             </button>
           </div>
         </header>
-        {props.workspaceVariant === "task-report" && editMode && (
-          <section className="task-report-governance-bar" aria-label="Task report governance">
-            <TaskReportReviewerPicker
-              options={props.reviewerOptions || []}
-              value={reviewerId}
-              busy={busy || workflowBusy}
-              onChange={(nextReviewerId) => persistTaskReviewerChoice(nextReviewerId)}
-              label="Reviewer for this Task Report"
+        {editMode && !preview && (
+          <nav className="doc-toolbar" aria-label="Formatting">
+            <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" onMouseDown={keepSelection} onClick={() => command("undo")}>↶</button>
+            <button type="button" aria-label="Redo" title="Redo (Ctrl+Y)" onMouseDown={keepSelection} onClick={() => command("redo")}>↷</button>
+            <span className="doc-toolbar-divider" aria-hidden="true" />
+            <select
+              aria-label="Text style"
+              title="Text style"
+              value=""
+              onChange={(event) => {
+                if (event.target.value) command("formatBlock", event.target.value);
+                event.target.value = "";
+              }}
+            >
+              <option value="">Text style</option>
+              <option value="p">Normal text</option>
+              <option value="h2">Heading</option>
+              <option value="h3">Subheading</option>
+              <option value="h4">Minor heading</option>
+              <option value="blockquote">Quote</option>
+            </select>
+            <span className="doc-toolbar-divider" aria-hidden="true" />
+            <button type="button" aria-label="Bold" title="Bold (Ctrl+B)" data-format-button="bold" onMouseDown={keepSelection} onClick={() => command("bold")}><b>B</b></button>
+            <button type="button" aria-label="Italic" title="Italic (Ctrl+I)" data-format-button="italic" onMouseDown={keepSelection} onClick={() => command("italic")}><i>I</i></button>
+            <button type="button" aria-label="Underline" title="Underline (Ctrl+U)" data-format-button="underline" onMouseDown={keepSelection} onClick={() => command("underline")}><u>U</u></button>
+            <button type="button" aria-label="Strikethrough" title="Strikethrough" data-format-button="strikethrough" onMouseDown={keepSelection} onClick={() => command("strikeThrough")}><s>S</s></button>
+            <button type="button" aria-label="Link" title="Link: select the words first (clear the address to remove a link)" onMouseDown={keepSelection} onClick={createEditorLink}>🔗</button>
+            {linkDraft !== null && (
+              <span className="inline-link-editor">
+                <input
+                  autoFocus
+                  aria-label="Link address"
+                  value={linkDraft}
+                  onChange={(event) => setLinkDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") { event.preventDefault(); applyEditorLink(); }
+                    if (event.key === "Escape") { event.preventDefault(); setLinkDraft(null); }
+                  }}
+                />
+                <button type="button" onMouseDown={keepSelection} onClick={applyEditorLink}>Apply</button>
+                <button type="button" aria-label="Cancel link" onClick={() => setLinkDraft(null)}>×</button>
+              </span>
+            )}
+            <span className="doc-toolbar-divider" aria-hidden="true" />
+            <button type="button" aria-label="Bulleted list" title="Bulleted list" data-format-button="bullet" onMouseDown={keepSelection} onClick={() => command("insertUnorderedList")}>••</button>
+            <button type="button" aria-label="Numbered list" title="Numbered list" data-format-button="number" onMouseDown={keepSelection} onClick={() => command("insertOrderedList")}>1.</button>
+            <button type="button" aria-label="Decrease indent" title="Decrease indent" onMouseDown={keepSelection} onClick={() => command("outdent")}>⇤</button>
+            <button type="button" aria-label="Increase indent" title="Increase indent" onMouseDown={keepSelection} onClick={() => command("indent")}>⇥</button>
+            <select
+              aria-label="Alignment"
+              title="Alignment"
+              value=""
+              onChange={(event) => {
+                if (event.target.value) command(event.target.value);
+                event.target.value = "";
+              }}
+            >
+              <option value="">Align</option>
+              <option value="justifyLeft">Left</option>
+              <option value="justifyCenter">Centre</option>
+              <option value="justifyRight">Right</option>
+              <option value="justifyFull">Justified</option>
+            </select>
+            <span className="doc-toolbar-divider" aria-hidden="true" />
+            <button type="button" aria-label="Insert image" title="Insert image" onClick={() => imageInputRef.current?.click()}>🖼</button>
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              hidden
+              onChange={(event) => {
+                insertImage(event.target.files?.[0]);
+                event.currentTarget.value = "";
+              }}
             />
-            <div className="task-report-governance-state" role="status">
-              <div className="task-report-review-meta" aria-label="Task report readiness">
-                <span>
-                  <small>Document</small>
-                  <strong>Task Report</strong>
-                </span>
-                <span>
-                  <small>Reviewer</small>
-                  <strong>{selectedReviewer?.name || "Select reviewer"}</strong>
-                </span>
-                <span>
-                  <small>Structure</small>
-                  <strong>{blankDocumentMode ? "Blank document" : selectedTemplate?.name || "Task report"}</strong>
-                </span>
-                <span className={effectiveSubmissionReady && reviewerId ? "ready" : "action-required"}>
-                  <small>Status</small>
-                  <strong>{effectiveSubmissionReady && reviewerId ? "Ready for review" : submissionBlockerMessage}</strong>
-                </span>
-              </div>
-              <div className="task-report-primary-actions" aria-label="Task report primary actions">
-                {live ? (
-                  <button
-                    type="button"
-                    className="task-report-versions-toggle"
-                    aria-expanded={versionsOpen}
-                    onClick={() => setVersionsOpen((open) => !open)}
-                  >
-                    Versions
+            <span className="doc-menu-anchor">
+              <button type="button" aria-label="Table" title="Table" aria-expanded={openMenu === "table"} onMouseDown={keepSelection} onClick={() => toggleMenu("table")}>
+                ▦ ▾
+              </button>
+              {openMenu === "table" && (
+                <div className="doc-popover doc-menu" role="menu" aria-label="Table">
+                  {TABLE_COMMANDS.map(([name, label]) => (
+                    <button key={name} type="button" role="menuitem" onMouseDown={keepSelection} onClick={() => { setOpenMenu(null); command(name); }}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </span>
+            <button type="button" aria-label="Clear formatting" title="Clear formatting" onMouseDown={keepSelection} onClick={() => command("removeFormat")}>T̸</button>
+            <span className="doc-toolbar-spacer" />
+            <button type="button" aria-label="Find and replace" title="Find and replace (Ctrl+F)" aria-pressed={findOpen} onClick={() => setFindOpen((open) => !open)}>🔍</button>
+            {props.versionCompare && (
+              <button
+                type="button"
+                aria-label="Comments"
+                title="Comments on passages of this report"
+                aria-pressed={commentsOpen}
+                onMouseDown={keepSelection}
+                onClick={() => setCommentsOpen((value) => !value)}
+              >
+                💬{openCommentCount ? <span className="doc-count">{openCommentCount}</span> : null}
+              </button>
+            )}
+            {live ? (
+              <button type="button" aria-label="Versions" title="Version history" aria-expanded={versionsOpen} onClick={() => setVersionsOpen((open) => !open)}>
+                🕘
+              </button>
+            ) : (
+              props.versionCompare && (
+                <button type="button" aria-label="Compare versions" title="See what changed between submitted versions and the current draft" onClick={() => setCompareOpen(true)}>
+                  🕘
+                </button>
+              )
+            )}
+            <span className="doc-menu-anchor">
+              <button type="button" aria-label="More" title="More" aria-expanded={openMenu === "more"} onClick={() => toggleMenu("more")}>⋯</button>
+              {openMenu === "more" && (
+                <div className="doc-popover doc-menu doc-menu-end" role="menu" aria-label="More">
+                  {live ? (
+                    <>
+                      <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); void exportLive("docx"); }}>Export to Word</button>
+                      <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); void exportLive("pdf"); }}>Export to PDF</button>
+                    </>
+                  ) : (
+                    <>
+                      <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); downloadWord(); }}>Section to Word</button>
+                    </>
+                  )}
+                  {props.onDownloadFullReportWord && (
+                    <button type="button" role="menuitem" disabled={busy || workflowBusy} onClick={() => { setOpenMenu(null); void downloadFullReportWord(); }}>
+                      Full report to Word
+                    </button>
+                  )}
+                  <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); printSection(); }}>Print</button>
+                  <hr />
+                  <button type="button" role="menuitem" disabled={importingReport} onClick={() => { setOpenMenu(null); reportImportInputRef.current?.click(); }}>
+                    {importingReport ? "Importing…" : "Import a file into the report"}
                   </button>
-                ) : (
-                <button
-                  type="button"
-                  className="primary task-report-save-primary"
-                  disabled={workflowBusy}
-                  onClick={() => void handleSaveDraft()}
-                >
-                  {workflowAction === "save" || busy ? "Saving..." : "Save Draft"}
-                </button>
-                )}
-                <button
-                  type="button"
-                  className="task-report-preview-primary"
-                  disabled={workflowBusy}
-                  onClick={handlePreview}
-                >
-                  {workflowAction === "preview" ? "Opening..." : "Preview"}
-                </button>
-              </div>
-              {(workflowMessage || props.statusMessage) && (
-                <div
-                  className={`task-report-action-feedback ${
-                    workflowMessage ? workflowTone : props.statusTone || "info"
-                  }`}
-                  role="status"
-                  aria-live="polite"
-                >
-                  {workflowMessage || props.statusMessage}
+                  {props.canImportExternalReport && (
+                    <button type="button" role="menuitem" disabled={busy || workflowBusy} onClick={() => { setOpenMenu(null); externalReportInputRef.current?.click(); }}>
+                      Import an external report for review
+                    </button>
+                  )}
+                  {props.versionCompare && (
+                    <>
+                      <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); setReferencesOpen(true); }}>Cite a source</button>
+                      <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); setReferencesOpen(true); }}>Insert bibliography</button>
+                    </>
+                  )}
+                  <hr />
+                  <button type="button" role="menuitem" aria-pressed={isFullscreen} onClick={() => { setOpenMenu(null); toggleFullscreen(); }}>
+                    {isFullscreen ? "Exit full screen" : "Full screen"}
+                  </button>
                 </div>
               )}
-              {live ? (
-                <div className="task-report-save-status saved">
-                  Every change is saved as you type, for everyone working on this report.
-                </div>
-              ) : (
-              <div className={`task-report-save-status ${saveState}`} role="status" aria-live="polite">
-                {saveState === "saving"
-                    ? "Saving draft changes…"
-                    : saveState === "conflict"
-                    ? workflowMessage || "A newer draft was saved in another session. Copy any unsaved text, then reload this task before continuing."
-                    : saveState === "error"
-                      ? workflowMessage || "Draft save failed. Your edits remain open; retry Save Draft."
-                      : saveState === "saved" && lastSavedAt
-                        ? `Draft saved at ${lastSavedAt}`
-                        : "Draft changes save automatically after a short pause. You can also save or preview at any time."}
-              </div>
-              )}
-            </div>
-          </section>
+            </span>
+            <input
+              ref={reportImportInputRef}
+              hidden
+              type="file"
+              accept=".pdf,.doc,.docx,.html,.htm,.txt,.md,.markdown"
+              onChange={(event) => {
+                void importReport(event.target.files?.[0]);
+                event.currentTarget.value = "";
+              }}
+            />
+            {props.canImportExternalReport && (
+              <input
+                ref={externalReportInputRef}
+                hidden
+                type="file"
+                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) void importExternalReport(file);
+                }}
+              />
+            )}
+          </nav>
+        )}
+        {editMode && !preview && findOpen && (
+          <div className="doc-subbar find-replace-tools" role="search" aria-label="Find and replace">
+            <input
+              ref={findInputRef}
+              autoFocus
+              value={find}
+              placeholder="Find in the report"
+              aria-label="Find in this section"
+              onChange={(event) => { setFind(event.target.value); setFindStatus(""); }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  runFind(event.shiftKey);
+                }
+                if (event.key === "Escape") setFindOpen(false);
+              }}
+            />
+            <button type="button" aria-label="Previous match" title="Previous match (Shift+Enter)" onMouseDown={keepSelection} onClick={() => runFind(true)}>↑</button>
+            <button type="button" aria-label="Next match" title="Next match (Enter)" onMouseDown={keepSelection} onClick={() => runFind()}>↓</button>
+            <input
+              value={replaceText}
+              placeholder="Replace with"
+              aria-label="Replace with"
+              onChange={(event) => setReplaceText(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  replaceCurrent();
+                }
+              }}
+            />
+            <button type="button" onMouseDown={keepSelection} onClick={replaceCurrent} disabled={!find.trim()}>Replace</button>
+            <button type="button" onMouseDown={keepSelection} onClick={replaceEvery} disabled={!find.trim()}>Replace all</button>
+            {findStatus && <small role="status">{findStatus}</small>}
+            <button type="button" className="doc-icon-button" aria-label="Close find" onClick={() => setFindOpen(false)}>×</button>
+          </div>
+        )}
+        {editMode && !preview && selectedImage && (
+          <div className="doc-subbar image-tools" aria-label="Selected image">
+            <small>Image</small>
+            <button type="button" onClick={() => setImageWidth("40%")}>Small</button>
+            <button type="button" onClick={() => setImageWidth("70%")}>Medium</button>
+            <button type="button" onClick={() => setImageWidth("100%")}>Full width</button>
+            <span className="doc-toolbar-divider" aria-hidden="true" />
+            <button type="button" title="Align image left" onClick={() => alignImage("left")}>Left</button>
+            <button type="button" title="Centre image" onClick={() => alignImage("center")}>Centre</button>
+            <button type="button" title="Align image right" onClick={() => alignImage("right")}>Right</button>
+            <span className="doc-toolbar-divider" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => {
+                imageToReplaceRef.current = selectedImage;
+                imageInputRef.current?.click();
+              }}
+            >
+              Replace
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const alt = window.prompt("Describe this image for accessibility", selectedImage.alt);
+                if (alt !== null) {
+                  reportEditorRef.current?.updateImage(selectedImage, { alt: alt.trim() });
+                  selectReportImage(null);
+                }
+              }}
+            >
+              Alt text
+            </button>
+            <button
+              type="button"
+              className="image-remove"
+              onClick={() => {
+                reportEditorRef.current?.removeImage(selectedImage);
+                selectReportImage(null);
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        )}
+        {noticeText && (
+          <div className={`doc-notice ${noticeTone}`} role={noticeTone === "error" ? "alert" : "status"} aria-live="polite">
+            <span>{noticeText}</span>
+            <button type="button" className="doc-icon-button" aria-label="Dismiss" onClick={dismissNotice}>×</button>
+          </div>
         )}
         {live && versionsOpen && (
           <Suspense fallback={<div className="report-loading">Loading versions…</div>}>
@@ -1524,1145 +1949,170 @@ export default function TaskSectionWorkspace(props: Props) {
             />
           </Suspense>
         )}
-                <div className="document-ribbon">
-          <div className="report-command-row">
-            <nav className="ribbon-tabs" aria-label="Document ribbon">
-            {[
-              "Home",
-              "Insert",
-              "Layout",
-              "References",
-              "Review",
-              "View",
-              ...(props.reportTemplateOptions?.length || props.templateOptions?.length
-                ? ["Templates"]
-                : []),
-            ].map((tab) => (
-              <button
-                type="button"
-                key={tab}
-                className={activeRibbonTab === tab ? "active" : ""}
-                aria-pressed={activeRibbonTab === tab}
-                onClick={() => openRibbonTab(tab)}
-              >
-                {tab}
-              </button>
-            ))}
-            </nav>
-            <div className="report-command-workflow-slot">
-            {["assignment-report", "task-report"].includes(
-              props.workspaceVariant || "",
-            ) &&
-              (props.workspaceVariant === "task-report" ||
-                activeRibbonTab === "Review") && (
-                <section
-                  className="report-review-workflow"
-                  aria-label={
-                    props.workspaceVariant === "task-report"
-                      ? "Task report workflow"
-                      : "Assignment report workflow"
-                  }
-                >
-            {props.workspaceVariant !== "task-report" && (
-              <div className="assignment-report-editor-status">
-                <span>
-                  {props.externalReport
-                    ? `External report v${props.externalReport.version_number}: ${props.externalReport.original_name}`
-                    : `${props.readySectionCount || 0}/${props.totalSectionCount || 0} drafted`}
-                </span>
-              </div>
-            )}
-            {props.onSubmitForReview && props.workspaceVariant !== "task-report" && (
-              <>
-                <div
-                  className={`report-compact-readiness ${
-                    props.submissionReady ? "ready" : "incomplete"
-                  }`}
-                  aria-label="Report submission readiness"
-                  title={submissionBlockerMessage}
-                >
-                  <strong>
-                    {readySectionCount}/{totalSectionCount} drafted
-                  </strong>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    {props.submissionReady
-                      ? "Ready for review"
-                      : `${Math.max(totalSectionCount - readySectionCount, 0)} sections remaining`}
-                  </span>
-                </div>
-
-                <div className="report-readiness-contract" role="status">
-                  <span>Submission readiness</span>
-                  <span>
-                    {selectedReviewer
-                      ? `Reviewer: ${selectedReviewer.name}`
-                      : "Reviewer"}
-                  </span>
-                  <span>
-                    {selectedReportStructure
-                      ? `Report structure: ${selectedReportStructure.name}`
-                      : "Report structure"}
-                  </span>
-                  <span>Sections drafted</span>
-                  <span>
-                    {props.submissionReady && reviewerId
-                      ? "Ready to submit"
-                      : "Action required"}
-                  </span>
-                  <span>{submissionBlockerMessage}</span>
-                </div>
-              </>
-            )}
-            {(props.workspaceVariant === "task-report" ||
-              props.canSubmitForReview) &&
-              props.onSubmitForReview && (
-              <div className="assignment-report-submit-inline">
-                {!props.reviewerLocked && props.workspaceVariant !== "task-report" && (
-                  <select className="report-reviewer-select"
-                    aria-label="Reviewer"
-                    value={reviewerId}
-                    onChange={(event) => setReviewerId(event.target.value)}
-                  >
-                    <option value="">Select reviewer</option>
-                    {props.reviewerOptions?.map((reviewer) => (
-                      <option key={reviewer.id} value={reviewer.id}>
-                        {reviewer.name} — {reviewer.role}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                {props.submissionNoteEnabled !== false && (
-                  <input className="report-submission-note"
-                    value={reviewNote}
-                    onChange={(event) => setReviewNote(event.target.value)}
-                    placeholder="Submission note (optional)"
-                  />
-                )}
-                <button
-                  type="button"
-                  className="report-action-submit primary"
-                  disabled={busy || workflowBusy}
-                  aria-disabled={submissionBlockers.length > 0}
-                  title={
-                    submissionBlockers.length
-                      ? submissionBlockerMessage
-                      : "Submit the completed report to the selected reviewer."
-                  }
-                  onClick={() => {
-                    const latestValue = currentEditorValue();
-                    const latestTaskText = latestValue
-                      .replace(/<[^>]+>/g, " ")
-                      .replace(/&nbsp;|&#160;/gi, " ")
-                      .replace(/\s+/g, " ")
-                      .trim();
-                    const blockers = props.workspaceVariant === "task-report"
-                      ? [
-                          !reviewerId
-                            ? reviewerCount
-                              ? "Select a reviewer."
-                              : "No eligible reviewer is currently available."
-                            : "",
-                          !latestTaskText
-                            ? "Add report content before submitting this Task Report."
-                            : "",
-                          // The server submits what it has stored: every change must have reached it.
-                          live && liveHandleRef.current?.getStatus() !== "Saved"
-                            ? "Wait until the report shows Saved, then submit."
-                            : "",
-                        ].filter(Boolean)
-                      : submissionBlockers;
-                    if (blockers.length) {
-                      setWorkflowTone("error");
-                      setWorkflowMessage(blockers[0]);
-                      return;
-                    }
-                    if (!reviewerId) return;
-                    setWorkflowBusy(true);
-                    setWorkflowMessage("");
-                    void Promise.resolve(
-                      props.onSubmitForReview?.(
-                        reviewerId,
-                        reviewNote.trim(),
-                        latestValue,
-                      ),
-                    )
-                      .then(() => {
-                        setWorkflowTone("success");
-                        setWorkflowMessage("Report submitted to reviewer.");
-                      })
-                      .catch((error) => {
-                        setWorkflowTone("error");
-                        setWorkflowMessage(
-                          error instanceof Error
-                            ? error.message
-                            : "The report could not be submitted.",
-                        );
-                      })
-                      .finally(() => setWorkflowBusy(false));
-                  }}
-                >
-                  {workflowBusy ? "Working..." : submissionActionLabel}
-                </button>
-              </div>
-            )}
-            {workflowMessage && (
-              <div className={`assignment-report-workflow-message ${workflowTone}`}>
-                {workflowMessage}
-              </div>
-            )}
-          
-              {props.externalReport && props.onOpenExternalReport && (
-                <button
-                  type="button"
-                  className="secondary"
-                  disabled={busy || workflowBusy}
-                  onClick={() => void props.onOpenExternalReport?.()}
-                >
-                  Open Imported Report
-                </button>
-              )}
-                </section>
-              )}
-            </div>
-            <div className="assignment-report-editor-buttons report-command-actions">
-              {editMode && props.workspaceVariant !== "task-report" && (
-                <button
-                  type="button"
-                  className="primary report-action-save"
-                  title="Save the current report draft"
-                  disabled={busy || workflowBusy}
-                  onClick={handleSaveDraft}
-                >
-                  Save Draft
-                </button>
-              )}
-              {props.workspaceVariant !== "task-report" && (
-              <button
-                type="button"
-                className="report-action-preview"
-                title="Preview the full report"
-                disabled={busy || workflowBusy}
-                onClick={handlePreview}
-              >
-                {preview ? "Return to Edit" : "Preview"}
-              </button>
-              )}
-              {props.canImportExternalReport && (
-                <>
-                  <button
-                    type="button"
-                    className="report-action-import"
-                    title="Import a PDF or DOCX report for formal review"
-                    disabled={busy || workflowBusy}
-                    onClick={() => externalReportInputRef.current?.click()}
-                  >
-                    Import
-                  </button>
-                  <input
-                    ref={externalReportInputRef}
-                    hidden
-                    type="file"
-                    accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                    onChange={(event) => {
-                      const file = event.currentTarget.files?.[0];
-                      event.currentTarget.value = "";
-                      if (!file || !props.onImportExternalReport) return;
-                      setWorkflowBusy(true);
-                      setWorkflowMessage("");
-                      void Promise.resolve(props.onImportExternalReport(file))
-                        .then(() => {
-                          setWorkflowTone("success");
-                          setWorkflowMessage("External report imported and preserved for formal review.");
-                        })
-                        .catch((error) => {
-                          setWorkflowTone("error");
-                          setWorkflowMessage(
-                            error instanceof Error
-                              ? error.message
-                              : "The external report could not be imported.",
-                          );
-                        })
-                        .finally(() => setWorkflowBusy(false));
-                    }}
-                  />
-                </>
-              )}
-            </div>
-          </div>
-          <nav
-            className="section-word-toolbar"
-            aria-label="Document tools"
-            data-active-tab={activeRibbonTab}
-          >
-            {props.workspaceVariant === "task-report" &&
-              activeRibbonTab === "References" && (
-                props.versionCompare ? (
-                  <div className="ribbon-group references-tools">
-                    <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => setReferencesOpen(true)} title="Cite a source from the department's reference library">
-                      Cite a source
-                    </button>
-                    <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => setReferencesOpen(true)} title="Insert the list of sources cited in this report">
-                      Insert bibliography
-                    </button>
-                    <small>Sources</small>
-                  </div>
-                ) : (
-                  <div className="task-report-ribbon-empty">
-                    {props.workspaceVariant === "task-report"
-                      ? "References tools are not required for this TASK Report."
-                      : "List your sources in the “References and Supporting Evidence” section of this report."}
-                  </div>
-                )
-              )}
-            {editMode && (
-              <>
-{(props.workspaceVariant !== "task-report" || activeRibbonTab === "Home") && (
-                  <>
-                <div className="ribbon-group history-tools">
-                  <button
-                    type="button"
-                    title="Undo"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => command("undo")}
-                  >
-                    ↶
-                  </button>
-                  <button
-                    type="button"
-                    title="Redo"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => command("redo")}
-                  >
-                    ↷
-                  </button>
-                  <small>History</small>
-                </div>
-                  </>
-                )}
-{(props.workspaceVariant !== "task-report" || activeRibbonTab === "Home") && (
-                  <>
-                <div className="ribbon-group font-tools">
-                  <span>
-                    <select
-                      aria-label="Font family"
-                      value={fontFamily}
-                      onChange={(event) => {
-                        setFontFamily(event.target.value);
-                        command("fontName", event.target.value);
-                      }}
-                    >
-                      <option>Calibri</option>
-                      <option>Arial</option>
-                      <option>Times New Roman</option>
-                      <option>Georgia</option>
-                      <option>Verdana</option>
-                    </select>
-                    <select
-                      aria-label="Font size"
-                      value={fontSize}
-                      onChange={(event) => {
-                        setFontSize(event.target.value);
-                        command("fontSize", event.target.value);
-                      }}
-                    >
-                      {[9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32].map(
-                        (size) => (
-                          <option key={size}>{size}</option>
-                        ),
-                      )}
-                    </select>
-                  </span>
-                  <span>
-                    <button
-                      type="button"
-                      title="Bold"
-                      onMouseDown={(event) => event.preventDefault()}
-                      data-format-button="bold" onClick={() => command("bold")}
-                    >
-                      Bold
-                    </button>
-                    <button
-                      type="button"
-                      title="Italic"
-                      onMouseDown={(event) => event.preventDefault()}
-                      data-format-button="italic" onClick={() => command("italic")}
-                    >
-                      Italic
-                    </button>
-                    <button
-                      type="button"
-                      title="Underline"
-                      onMouseDown={(event) => event.preventDefault()}
-                      data-format-button="underline" onClick={() => command("underline")}
-                    >
-                      Underline
-                    </button>
-                    <button
-                      type="button"
-                      title="Strikethrough"
-                      onMouseDown={(event) => event.preventDefault()}
-                      data-format-button="strikethrough" onClick={() => command("strikeThrough")}
-                    >
-                      Strike
-                    </button>
-                  </span>
-                  <small>Font</small>
-                </div>
-                  </>
-                )}
-{(props.workspaceVariant !== "task-report" || activeRibbonTab === "Home") && (
-                  <>
-                <div className="ribbon-group paragraph-tools">
-                  <span>
-                    <button
-                      type="button"
-                      onMouseDown={(event) => event.preventDefault()}
-                      data-format-button="bullet" onClick={() => command("insertUnorderedList")}
-                    >
-                      • List
-                    </button>
-                    <button
-                      type="button"
-                      onMouseDown={(event) => event.preventDefault()}
-                      data-format-button="number" onClick={() => command("insertOrderedList")}
-                    >
-                      1. List
-                    </button>
-                    <button
-                      type="button"
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("indent")}
-                    >
-                      Increase indent
-                    </button>
-                  </span>
-                  <span>
-                    <button
-                      type="button"
-                      title="Align left"
-                      onMouseDown={(event) => event.preventDefault()}
-                      data-format-button="left" onClick={() => command("justifyLeft")}
-                    >
-                      Left
-                    </button>
-                    <button
-                      type="button"
-                      title="Align center"
-                      onMouseDown={(event) => event.preventDefault()}
-                      data-format-button="center" onClick={() => command("justifyCenter")}
-                    >
-                      Centre
-                    </button>
-                    <button
-                      type="button"
-                      title="Align right"
-                      onMouseDown={(event) => event.preventDefault()}
-                      data-format-button="right" onClick={() => command("justifyRight")}
-                    >
-                      Right
-                    </button>
-                    <button
-                      type="button"
-                      title="Justify"
-                      onMouseDown={(event) => event.preventDefault()}
-                      data-format-button="justify" onClick={() => command("justifyFull")}
-                    >
-                      Justify
-                    </button>
-                  </span>
-                  <small>Paragraph</small>
-                </div>
-                  </>
-                )}
-{(props.workspaceVariant !== "task-report" || activeRibbonTab === "Layout") && (
-                  <>
-                <div className="ribbon-group layout-tools">
-                  <span>
-                    <button
-                      type="button"
-                      title="Decrease indent"
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("outdent")}
-                    >
-                      Decrease indent
-                    </button>
-                    <button
-                      type="button"
-                      title="Increase indent"
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => command("indent")}
-                    >
-                      Increase indent
-                    </button>
-                  </span>
-                  <span>
-                    <button
-                      type="button"
-                      onMouseDown={(event) => event.preventDefault()}
-                      data-format-button="left" onClick={() => command("justifyLeft")}
-                    >
-                      Align left
-                    </button>
-                    <button
-                      type="button"
-                      onMouseDown={(event) => event.preventDefault()}
-                      data-format-button="center" onClick={() => command("justifyCenter")}
-                    >
-                      Centre
-                    </button>
-                    <button
-                      type="button"
-                      onMouseDown={(event) => event.preventDefault()}
-                      data-format-button="right" onClick={() => command("justifyRight")}
-                    >
-                      Align right
-                    </button>
-                    <button
-                      type="button"
-                      onMouseDown={(event) => event.preventDefault()}
-                      data-format-button="justify" onClick={() => command("justifyFull")}
-                    >
-                      Justify
-                    </button>
-                  </span>
-                  <small>Layout</small>
-                </div>
-                  </>
-                )}
-{(props.workspaceVariant !== "task-report" || activeRibbonTab === "Home") && (
-                  <>
-                <div className="ribbon-group styles-tools">
-                  <button
-                    type="button"
-                    onMouseDown={(event) => event.preventDefault()}
-                    data-format-button="paragraph" onClick={() => command("formatBlock", "p")}
-                  >
-                    Paragraph
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(event) => event.preventDefault()}
-                    data-format-button="h2" onClick={() => command("formatBlock", "h2")}
-                    title="Heading: main heading inside this section"
-                  >
-                    Heading
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(event) => event.preventDefault()}
-                    data-format-button="h3" onClick={() => command("formatBlock", "h3")}
-                    title="Subheading"
-                  >
-                    Subheading
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(event) => event.preventDefault()}
-                    data-format-button="h4" onClick={() => command("formatBlock", "h4")}
-                    title="Minor heading"
-                  >
-                    Minor heading
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(event) => event.preventDefault()}
-                    data-format-button="quote" onClick={() => command("formatBlock", "blockquote")}
-                  >
-                    Quote
-                  </button>
-                  <small>Styles</small>
-                </div>
-                  </>
-                )}
-{(props.workspaceVariant !== "task-report" || activeRibbonTab === "Insert") && (
-                  <>
-                <div className="ribbon-group insert-tools">
-                  <button
-                    type="button"
-                    onClick={() => imageInputRef.current?.click()}
-                  >
-                    Image
-                  </button>
-                  <input
-                    ref={imageInputRef}
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif"
-                    hidden
-                    onChange={(event) => {
-                      insertImage(event.target.files?.[0]);
-                      event.currentTarget.value = "";
-                    }}
-                  />
-                  <small>Insert</small>
-                </div>
-                <div className="ribbon-group table-tools">
-                  <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => command("insertTable")}>
-                    Insert table
-                  </button>
-                  <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => command("addRowAfter")}>
-                    Add row
-                  </button>
-                  <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => command("deleteRow")}>
-                    Delete row
-                  </button>
-                  <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => command("addColumnAfter")}>
-                    Add column
-                  </button>
-                  <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => command("deleteColumn")}>
-                    Delete column
-                  </button>
-                  <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => command("toggleHeaderRow")}>
-                    Header row
-                  </button>
-                  <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => command("mergeCells")}>
-                    Merge cells
-                  </button>
-                  <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => command("splitCell")}>
-                    Split cell
-                  </button>
-                  <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => command("deleteTable")}>
-                    Delete table
-                  </button>
-                  <small>Table</small>
-                </div>
-                  </>
-                )}
-                {selectedImage &&
-                  (props.workspaceVariant !== "task-report" || activeRibbonTab === "Insert") && (
-                  <div className="ribbon-group image-tools">
-                    <span>
-                      <button
-                        type="button"
-                        onClick={() => setImageWidth("40%")}
-                      >
-                        Small
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setImageWidth("70%")}
-                      >
-                        Medium
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setImageWidth("100%")}
-                      >
-                        Full
-                      </button>
-                    </span>
-                    <span>
-                      <button
-                        type="button"
-                        title="Align image left"
-                        onClick={() => alignImage("left")}
-                      >
-                        Left
-                      </button>
-                      <button
-                        type="button"
-                        title="Centre image"
-                        onClick={() => alignImage("center")}
-                      >
-                        Centre
-                      </button>
-                      <button
-                        type="button"
-                        title="Align image right"
-                        onClick={() => alignImage("right")}
-                      >
-                        Right
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          imageToReplaceRef.current = selectedImage;
-                          imageInputRef.current?.click();
-                        }}
-                      >
-                        Replace
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const alt = window.prompt(
-                            "Describe this image for accessibility",
-                            selectedImage.alt,
-                          );
-                          if (alt !== null) {
-                            reportEditorRef.current?.updateImage(
-                              selectedImage,
-                              { alt: alt.trim() },
-                            );
-                            selectReportImage(null);
-                          }
-                        }}
-                      >
-                        Alt text
-                      </button>
-                      <button
-                        type="button"
-                        className="image-remove"
-                        onClick={() => {
-                          reportEditorRef.current?.removeImage(selectedImage);
-                          selectReportImage(null);
-                        }}
-                      >
-                        Remove
-                      </button>
-                    </span>
-                    <small>Selected image</small>
-                  </div>
-                )}
-{(props.workspaceVariant !== "task-report" || activeRibbonTab === "Review") && (
-                  <>
-                <div className="ribbon-group editing-tools find-replace-tools">
-                  <label>
-                    Find
-                    <input
-                      ref={findInputRef}
-                      value={find}
-                      placeholder="Find in this section"
-                      aria-label="Find in this section"
-                      onChange={(event) => { setFind(event.target.value); setFindStatus(""); }}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") {
-                          event.preventDefault();
-                          runFind(event.shiftKey);
-                        }
-                      }}
-                    />
-                  </label>
-                  <button type="button" aria-label="Previous match" title="Previous match (Shift+Enter)" onMouseDown={(event) => event.preventDefault()} onClick={() => runFind(true)}>
-                    ↑
-                  </button>
-                  <button type="button" title="Next match (Enter)" onMouseDown={(event) => event.preventDefault()} onClick={() => runFind()}>
-                    Find next
-                  </button>
-                  {editMode && (
-                    <>
-                      <label>
-                        Replace
-                        <input
-                          value={replaceText}
-                          placeholder="Replace with"
-                          aria-label="Replace with"
-                          onChange={(event) => setReplaceText(event.target.value)}
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter") {
-                              event.preventDefault();
-                              replaceCurrent();
-                            }
-                          }}
-                        />
-                      </label>
-                      <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={replaceCurrent} disabled={!find.trim()}>
-                        Replace
-                      </button>
-                      <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={replaceEvery} disabled={!find.trim()}>
-                        Replace all
-                      </button>
-                    </>
-                  )}
-                  <span className="find-status" role="status" aria-live="polite">{findStatus}</span>
-                  {props.versionCompare && (
-                    <button type="button" title="See what changed between submitted versions and the current draft" onClick={() => setCompareOpen(true)}>
-                      Compare versions
-                    </button>
-                  )}
-                  {props.versionCompare && (
-                    <button type="button" aria-pressed={commentsOpen} title="Review comments on passages of this report" onMouseDown={(event) => event.preventDefault()} onClick={() => setCommentsOpen((value) => !value)}>
-                      Comments{openCommentCount ? ` (${openCommentCount})` : ""}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    title="Create link"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={createEditorLink}
-                  >
-                    Link
-                  </button>
-                  {linkDraft !== null && (
-                    <span className="inline-link-editor">
-                      <input
-                        autoFocus
-                        aria-label="Link address"
-                        value={linkDraft}
-                        onChange={(event) => setLinkDraft(event.target.value)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") { event.preventDefault(); applyEditorLink(); }
-                          if (event.key === "Escape") { event.preventDefault(); setLinkDraft(null); }
-                        }}
-                      />
-                      <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={applyEditorLink}>Apply</button>
-                      <button type="button" aria-label="Cancel link" onClick={() => setLinkDraft(null)}>×</button>
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    title="Remove link"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => command("unlink")}
-                  >
-                    Unlink
-                  </button>
-                  <button
-                    type="button"
-                    title="Clear formatting"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => command("removeFormat")}
-                  >
-                    Clear formatting
-                  </button>
-                  <button
-                    type="button"
-                    className={preview ? "active-view" : ""}
-                    onClick={() => {
-                      if (props.onPreviewReport) {
-                        void props.onPreviewReport(
-                          currentEditorValue(),
-                        );
-                        return;
-                      }
-                      setPreview((current) => !current);
-                    }}
-                  >
-                    {preview ? "Edit" : "Preview"}
-                  </button>
-                  <small>Review & preview</small>
-                </div>
-                  </>
-                )}
-              </>
-            )}
-            {!!props.reportTemplateOptions?.length &&
-              (props.workspaceVariant !== "task-report" || activeRibbonTab === "Templates") && (
-              <div className="ribbon-group report-template-tools">
-                <label className="workspace-report-template-picker">
-                  Report template
-                  <select
-                    aria-label="Report structure template"
-                    value={reportTemplateKey}
-                    disabled={reportTemplateBusy}
-                    onChange={(event) => {
-                      setReportTemplateKey(event.target.value);
-                      setReportTemplateMessage("");
-                    }}
-                  >
-                    <option value="">Choose report structure</option>
-                    {props.reportTemplateOptions.map((template) => (
-                      <option key={template.key} value={template.key}>
-                        {template.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={!reportTemplateKey || reportTemplateBusy}
-                  onClick={() => {
-                    if (!reportTemplateKey || !props.onApplyReportTemplate) return;
-                    setReportTemplateBusy(true);
-                    setReportTemplateMessage("Updating outline...");
-                    void Promise.resolve(
-                      props.onApplyReportTemplate(reportTemplateKey),
-                    )
-                      .then(() => {
-                        setReportTemplateMessage("Report outline updated.");
-                        setReportTemplateKey("");
-                      })
-                      .catch((error) => {
-                        setReportTemplateMessage(
-                          error instanceof Error
-                            ? error.message
-                            : "Template could not be applied.",
-                        );
-                      })
-                      .finally(() => setReportTemplateBusy(false));
-                  }}
-                >
-                  {reportTemplateBusy ? "Applying..." : "Apply to Outline"}
-                </button>
-                <small>
-                  {reportTemplateMessage ||
-                    `${props.reportTemplateOptions.length} report structures`}
-                </small>
-              </div>
-            )}
-            {!!props.templateOptions?.length &&
-              (props.workspaceVariant !== "task-report" || activeRibbonTab === "Templates") &&
-              (props.workspaceVariant !== "assignment-report" || activeRibbonTab === "Templates") && (
-              <div className="ribbon-group template-tools">
-                <label className="workspace-template-picker">
-                  Template
-                  <select
-                    aria-label="Document template"
-                    value={selectedTemplateId}
-                    onChange={(event) => void selectTemplate(event.target.value)}
-                  >
-                    <option value="">Select approved template</option>
-                    <option value="__blank__">
-                      Blank document (no template)
-                    </option>
-                    {props.templateOptions.map((template) => (
-                      <option key={template.id} value={template.id}>
-                        {template.name}
-                      </option>
-                    ))}
-                    <option value="__download__">
-                      Download selected template
-                    </option>
-                  </select>
-                </label>
-                {props.workspaceVariant === "task-report" && (
-                  <button
-                    type="button"
-                    className="task-report-template-details-toggle"
-                    onClick={() => setTemplatePreviewOpen((open) => !open)}
-                    aria-expanded={templatePreviewOpen}
-                  >
-                    {templatePreviewOpen ? "Hide details" : "Template details"}
-                  </button>
-                )}
-                {props.workspaceVariant === "task-report" && selectedTemplate?.sections?.length ? (
-                  <button
-                    type="button"
-                    onClick={() => void applySelectedTemplateStructure()}
-                    title="Add any missing template headings to the end of the current document"
-                  >
-                    Insert missing headings
-                  </button>
-                ) : null}
-                <>
-                    <button
-                      type="button"
-                      disabled={importingReport}
-                      onClick={() => reportImportInputRef.current?.click()}
-                    >
-                      {importingReport ? "Importing…" : "Import into section"}
-                    </button>
-                    <input
-                      ref={reportImportInputRef}
-                      hidden
-                      type="file"
-                      accept=".pdf,.doc,.docx,.html,.htm,.txt,.md,.markdown"
-                      onChange={(event) => {
-                        void importReport(event.target.files?.[0]);
-                        event.currentTarget.value = "";
-                      }}
-                    />
-                </>
-                <small>Template & import</small>
-              </div>
-            )}
-{(props.workspaceVariant !== "task-report" || activeRibbonTab === "View") && (
-                  <>
-            <div className="ribbon-group view-tools">
-              <button type="button" aria-pressed={isFullscreen} onClick={toggleFullscreen}>
-                {isFullscreen ? "Exit full screen" : "Full screen"}
-              </button>
-              <small>View</small>
-            </div>
-                  </>
-                )}
-{(props.workspaceVariant !== "task-report" || activeRibbonTab === "View") && (
-                  <>
-            <div className="ribbon-group output-tools">
-              {live ? (
-                // The whole report as stored on the server, with every section (spec 7.7).
-                (["docx", "pdf"] as const).map((format) => (
-                  <button
-                    key={format}
-                    type="button"
-                    disabled={workflowBusy}
-                    title={`Download the whole report as ${format === "pdf" ? "a PDF" : "a Word document"}`}
-                    onClick={() => void (async () => {
-                      try {
-                        setWorkflowTone("info");
-                        setWorkflowMessage(`Preparing the ${format === "pdf" ? "PDF" : "Word document"}…`);
-                        await exportDocument(live.documentId, live.token, format);
-                        setWorkflowMessage("");
-                      } catch (error) {
-                        setWorkflowTone("error");
-                        setWorkflowMessage(error instanceof Error ? error.message : "The file could not be prepared.");
-                      }
-                    })()}
-                  >
-                    {format === "pdf" ? "Export to PDF" : "Export to Word"}
-                  </button>
-                ))
-              ) : (
-                <>
-                  <button type="button" onClick={downloadWord} title="Download this section as a Word file">
-                    Section to Word
-                  </button>
-                  <button type="button" onClick={printSection} title="Print this section only">
-                    Print section
-                  </button>
-                </>
-              )}
-              {props.onDownloadFullReportWord && (
-                <button
-                  type="button"
-                  title="Save, then download the whole report as a Word document"
-                  disabled={busy || workflowBusy}
-                  onClick={() => void (async () => {
-                    try {
-                      setWorkflowTone("info");
-                      setWorkflowMessage("Preparing the Word document…");
-                      await props.onDownloadFullReportWord?.(currentEditorValue());
-                      setWorkflowMessage("");
-                    } catch (error) {
-                      setWorkflowTone("error");
-                      setWorkflowMessage(error instanceof Error ? error.message : "The Word document could not be prepared.");
-                    }
-                  })()}
-                >
-                  Full report to Word
-                </button>
-              )}
-              <small>Output</small>
-            </div>
-                  </>
-                )}
-          </nav>
-        </div>
-        {templatePreviewOpen && selectedTemplate && (
-          <aside className="workspace-template-preview">
-            <header>
-              <div>
-                <small>APPROVED TEMPLATE</small>
-                <strong>{selectedTemplate.name}</strong>
-                <p>
-                  {selectedTemplate.description ||
-                    "Controlled document structure"}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close template preview"
-                onClick={() => setTemplatePreviewOpen(false)}
-              >
-                ×
-              </button>
-            </header>
-            <ol>
-              {selectedTemplate.sections?.map((section, index) => (
-                <li key={section.key}>
-                  <b>{String(index + 1).padStart(2, "0")}</b>
-                  <span>{section.title}</span>
-                </li>
-              ))}
-            </ol>
-            <footer>
-              <span>
-                {selectedTemplate.sections?.length || 0} controlled sections
-              </span>
-              <button
-                type="button"
-                onClick={() => setTemplatePreviewOpen(false)}
-              >
-                Keep selected
-              </button>
-            </footer>
-          </aside>
-        )}
-        {reportImportError && (
-          <div className="workspace-import-error" role="alert">
-            <span>{reportImportError}</span>
-            <button type="button" onClick={() => setReportImportError("")}>
-              Dismiss
-            </button>
-          </div>
-        )}
         <div
           className={`section-document-stage${blankDocumentMode ? " blank-document-mode" : ""}`}
         >
-          {!!displayedOutline?.length && (
+          {outlineOpen && (
             <aside
-              className={`workspace-section-outline${props.workspaceVariant === "task-report" ? " task-report-outline" : ""}`}
-              aria-label={props.workspaceVariant === "task-report" ? "Task report outline" : "Report outline"}
+              className="doc-outline"
+              aria-label={isTaskReport ? "Task report outline" : "Report outline"}
             >
-              <header>
-                <small>{props.workspaceVariant === "task-report" ? "TASK REPORT OUTLINE" : "REPORT OUTLINE"}</small>
-                <strong>{displayedOutline.length} sections</strong>
-              </header>
-              {props.workspaceVariant === "task-report" && selectedTemplate?.name && (
-                <div className="task-report-outline-template" title={selectedTemplate.name}>
-                  {selectedTemplate.name}
-                </div>
+              {!!props.templateOptions?.length && editMode && (
+                <section className="doc-outline-template" aria-label="Template">
+                  <label className="doc-field">
+                    <span>Template</span>
+                    <select
+                      aria-label="Document template"
+                      value={live ? live.templateId || "" : selectedTemplateId}
+                      disabled={Boolean(live && !live.canManage)}
+                      title={live && !live.canManage ? "Only the report owner or their manager can change the template." : undefined}
+                      onChange={(event) => void selectTemplate(event.target.value)}
+                    >
+                      <option value="">{live ? "No template" : "Select approved template"}</option>
+                      {!live && <option value="__blank__">Blank document (no template)</option>}
+                      {props.templateOptions.map((template) => (
+                        <option key={template.id} value={template.id}>
+                          {template.name}
+                        </option>
+                      ))}
+                      <option value="__download__">Download the template</option>
+                    </select>
+                  </label>
+                  {!live && isTaskReport && selectedTemplate?.sections?.length ? (
+                    <button
+                      type="button"
+                      className="doc-link-button"
+                      onClick={() => void applySelectedTemplateStructure()}
+                      title="Add any missing template headings to the end of the current document"
+                    >
+                      Insert missing headings
+                    </button>
+                  ) : null}
+                </section>
               )}
-              {props.workspaceVariant === "task-report" && !live ? (
-                <>
-                  {(() => {
-                    const groups: { label: string; ids: string[] }[] = [
-                    { label: "REPORT IDENTITY", ids: ["title"] },
-                    { label: "WORK & EVIDENCE", ids: ["workCompleted", "evidence", "findings"] },
-                    { label: "ACTIONS & FOLLOW-UP", ids: ["recommendations", "challenges", "nextActions"] },
-                    ];
-                    const knownIds = new Set(groups.flatMap((group) => group.ids));
-                    const allGroups = [
-                      ...groups,
-                      {
-                        label: "OTHER SECTIONS",
-                        ids: displayedOutline
-                          .map((section) => section.id)
-                          .filter((id) => !knownIds.has(id)),
-                      },
-                    ];
-                    return allGroups.map((group) => {
-                    const sections = displayedOutline
-                      .map((section, index) => ({ section, index }))
-                      .filter(({ section }) => group.ids.some((id: string) => id === section.id));
-                    if (!sections.length) return null;
+              {!!props.reportTemplateOptions?.length && editMode && (
+                <section className="doc-outline-template" aria-label="Report structure">
+                  <label className="doc-field">
+                    <span>Report structure</span>
+                    <select
+                      aria-label="Report structure template"
+                      value={reportTemplateKey}
+                      disabled={reportTemplateBusy}
+                      onChange={(event) => {
+                        setReportTemplateKey(event.target.value);
+                        setReportTemplateMessage("");
+                      }}
+                    >
+                      <option value="">Choose report structure</option>
+                      {props.reportTemplateOptions.map((template) => (
+                        <option key={template.key} value={template.key}>
+                          {template.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="doc-link-button"
+                    disabled={!reportTemplateKey || reportTemplateBusy}
+                    onClick={() => void applyReportStructure()}
+                  >
+                    {reportTemplateBusy ? "Applying..." : "Apply to outline"}
+                  </button>
+                  {reportTemplateMessage && <small role="status">{reportTemplateMessage}</small>}
+                </section>
+              )}
+              <h3>
+                Outline
+                {!!displayedOutline?.length && <small>{displayedOutline.length} sections</small>}
+              </h3>
+              {displayedOutline?.length ? (
+                <ol>
+                  {displayedOutline.map((section, index) => {
+                    const here = livePeers.filter((peer) => peer.sectionId === section.id);
+                    const current = section.id === (live || isTaskReport ? activeOutlineSectionId : props.currentSectionId);
                     return (
-                      <section className="task-report-outline-group" key={group.label}>
-                        <h2>{group.label}</h2>
-                        {sections.map(({ section, index }) => (
-                          <button
-                            key={section.id}
-                            type="button"
-                            className={section.id === activeOutlineSectionId ? "active" : ""}
-                            aria-current={section.id === activeOutlineSectionId ? "location" : undefined}
-                            onClick={() => navigateToOutlineSection(section)}
-                          >
-                            <b>{String(index + 1).padStart(2, "0")}</b>
-                            <span>
-                              <strong>{section.title}</strong>
-                              <small data-status={section.status || "Not Started"}>{section.status || "Not Started"}</small>
-                            </span>
-                          </button>
-                        ))}
-                      </section>
+                      <li key={section.id}>
+                        <button
+                          type="button"
+                          className={current ? "active" : ""}
+                          aria-current={current ? "location" : undefined}
+                          onClick={() =>
+                            live || isTaskReport
+                              ? navigateToOutlineSection(section)
+                              : void props.onSelectSection?.(section.id, currentEditorValue())
+                          }
+                        >
+                          <b>{index + 1}</b>
+                          <span>{section.title}</span>
+                          {!live && section.status && <small data-status={section.status}>{section.status}</small>}
+                          {!!here.length && (
+                            <i className="doc-outline-presence" aria-label={`${here.map((peer) => peer.name).join(", ")} ${here.length === 1 ? "is" : "are"} here`}>
+                              {here.slice(0, 3).map((peer) => (
+                                <i key={peer.clientId} style={{ backgroundColor: peer.colour }} title={`${peer.name} is here`}>
+                                  {initialsOf(peer.name)}
+                                </i>
+                              ))}
+                            </i>
+                          )}
+                        </button>
+                      </li>
                     );
-                    });
-                  })()}
-                </>
-              ) : displayedOutline.map((section, index) => (
-                <button
-                  key={section.id}
-                  type="button"
-                  className={
-                    section.id === (live ? activeOutlineSectionId : props.currentSectionId) ? "active" : ""
-                  }
-                  onClick={() =>
-                    live
-                      ? navigateToOutlineSection(section)
-                      : void props.onSelectSection?.(
-                          section.id,
-                          currentEditorValue(),
-                        )
-                  }
-                >
-                  <b>{String(index + 1).padStart(2, "0")}</b>
-                  <span>
-                    <strong>{section.title}</strong>
-                    {!live && <small>{section.status || "Draft"}</small>}
-                  </span>
-                </button>
-              ))}
+                  })}
+                </ol>
+              ) : (
+                <p className="doc-outline-empty">
+                  {blankDocumentMode ? "Blank document: no template sections." : "Headings you add appear here."}
+                </p>
+              )}
+              {!!props.linkedWorkItems?.length && editMode && (
+                <section className="doc-outline-linked" aria-label={`${props.linkedWorkLabel || "Add from task"} to this section`}>
+                  <h3>{props.linkedWorkLabel || "Add from task"}</h3>
+                  <select
+                    aria-label={props.linkedWorkPlaceholder || "Completed assignment task"}
+                    value={linkedWorkItemId}
+                    onChange={(event) => {
+                      setLinkedWorkItemId(event.target.value);
+                      setLinkedWorkError("");
+                    }}
+                  >
+                    <option value="">{props.linkedWorkPlaceholder || "Choose completed task"}</option>
+                    {props.linkedWorkItems.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.title}
+                        {item.status ? ` — ${item.status}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Destination report section"
+                    value={linkedWorkSectionId}
+                    onChange={(event) => {
+                      setLinkedWorkSectionId(event.target.value);
+                      setLinkedWorkError("");
+                    }}
+                  >
+                    <option value="">Choose report section</option>
+                    {props.outlineSections?.map((item) => (
+                      <option key={item.id} value={item.id}>{item.title}</option>
+                    ))}
+                  </select>
+                  {props.onInsertLinkedWorkItem && (
+                    <button
+                      type="button"
+                      className="doc-link-button"
+                      disabled={!linkedWorkItemId || !linkedWorkSectionId || insertingLinkedWork}
+                      title={!linkedWorkItemId || !linkedWorkSectionId ? "Choose a task and a report section first." : undefined}
+                      onClick={() => void insertLinkedWork()}
+                    >
+                      {insertingLinkedWork
+                        ? "Adding…"
+                        : `${props.linkedWorkActionLabel || "Add to"} ${props.outlineSections?.find((item) => item.id === linkedWorkSectionId)?.title || "report section"}`}
+                    </button>
+                  )}
+                  {linkedWorkError && <small className="workspace-linked-work-error">{linkedWorkError}</small>}
+                </section>
+              )}
             </aside>
           )}
           <main>
@@ -2727,7 +2177,7 @@ export default function TaskSectionWorkspace(props: Props) {
                     <h2 className="app2-task-report-section-title">Report body</h2>
                   </section>
                 </section>
-              ) : !blankDocumentMode ? (
+              ) : !blankDocumentMode && !live ? (
                 <header className="a4-document-header">
                   <small>{reportTitle}</small>
                   <h1>{title}</h1>
@@ -2741,6 +2191,9 @@ export default function TaskSectionWorkspace(props: Props) {
                     user={live.user}
                     ariaLabel={`${reportTitle || title || "Report"} editor`}
                     onSectionsChange={setLiveSections}
+                    onStatus={setLiveStatus}
+                    onPeersChange={setLivePeers}
+                    statusBar={false}
                     onHasTextChange={setLiveHasText}
                     ref={(handle: LiveDocumentEditorHandle | null) => {
                       liveHandleRef.current = handle;
@@ -2824,6 +2277,7 @@ export default function TaskSectionWorkspace(props: Props) {
             </div>
           </main>
         </div>
+        {!live && (
         <footer className={props.workspaceVariant === "task-report" ? "task-report-footer" : undefined}>
           <span>
             {editMode
@@ -2926,16 +2380,6 @@ export default function TaskSectionWorkspace(props: Props) {
                 {props.finalDocumentLabel || "Download"}
               </button>
             )}
-            {!preview && (
-              <button
-                type="button"
-                className="report-footer-cancel secondary"
-                disabled={busy || workflowBusy}
-                onClick={() => void requestClose()}
-              >
-                {props.closeLabel || (editMode ? "Cancel" : "Close")}
-              </button>
-            )}
             {!preview && editMode && props.workspaceVariant !== "task-report" && props.onMarkReady && (
               <button
                 type="button"
@@ -2991,6 +2435,7 @@ export default function TaskSectionWorkspace(props: Props) {
             )}
           </div>
         </footer>
+        )}
       </section>
       {compareOpen && props.versionCompare && (
         <ReportVersionCompare area={props.versionCompare.area} id={props.versionCompare.id} onClose={() => setCompareOpen(false)} />

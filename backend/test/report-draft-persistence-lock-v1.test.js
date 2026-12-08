@@ -165,7 +165,6 @@ test("Task Report autosave is debounced, serialized, and requires server confirm
   assert.match(sharedWorkspace, /autoSaveTimerRef/);
   assert.match(sharedWorkspace, /autoSaveInFlightRef/);
   assert.match(sharedWorkspace, /const scheduleTaskReportAutoSave = \(delay = 1500\)/);
-  assert.match(sharedWorkspace, /Draft changes save automatically after a short pause/);
   assert.match(sharedWorkspace, /autoSave: true/);
   assert.match(app, /saved\.persistence_status !== "saved"/);
   assert.match(app, /save response did not contain the latest Task Report content/);

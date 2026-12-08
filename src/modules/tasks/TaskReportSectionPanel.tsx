@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import TaskSectionWorkspace, { type WorkspaceLiveDocument } from "../assignments/components/TaskSectionWorkspace";
+import TaskSectionWorkspace, { type ReportPerson, type WorkspaceLiveDocument } from "../assignments/components/TaskSectionWorkspace";
 import { userColour } from "../live-document/userColour";
 import { useTaskReportDocument } from "../live-document/useTaskReportDocument";
 
@@ -37,6 +37,8 @@ type Props = {
     onSelectReviewer: (reviewerId: string) => Promise<boolean>;
   };
   previewOpen?: boolean;
+  /** The people on the report (owner, their manager, the reviewer), shown with who is online. */
+  people?: ReportPerson[];
   sectionKey: string;
   currentReviewerId?: string | null;
   sectionTitle: string;
@@ -121,6 +123,7 @@ export default function TaskReportSectionPanel({
   onOpenFinalDocument,
   taskId,
   live,
+  people,
 }: Props) {
   const report = useTaskReportDocument(live?.assignmentId, live ? taskId : undefined, live?.token ?? "");
   const view = report.view;
@@ -161,6 +164,7 @@ export default function TaskReportSectionPanel({
   return (
       <TaskSectionWorkspace
       liveDocument={liveDocument}
+      people={people}
       suspended={previewOpen}
       title={sectionTitle}
       reportTitle={reportTitle}

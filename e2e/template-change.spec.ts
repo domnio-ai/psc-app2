@@ -119,9 +119,8 @@ test.describe.serial("template change and version history", () => {
     const { page } = owner;
     expect(await editorSections(page)).toEqual(ORIGINAL);
 
-    // Choosing a template in the workspace's Templates tab opens the change preview.
-    await page.getByRole("button", { name: "Templates", exact: true }).click();
-    await page.getByRole("combobox", { name: /template/i }).first().selectOption(templateB);
+    // Choosing a template at the top of the outline opens the change preview.
+    await page.getByRole("combobox", { name: "Document template" }).selectOption(templateB);
     const dialog = page.getByRole("dialog", { name: "Change template" });
     await expect(dialog.getByLabel("New template")).toHaveValue(templateB);
 

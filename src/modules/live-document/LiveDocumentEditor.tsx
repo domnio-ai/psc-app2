@@ -10,7 +10,9 @@ import { Collaboration } from "@tiptap/extension-collaboration";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import { ReportImage, isAllowedImageSrc, reportExtensions } from "@live-schema/extensions.js";
 import { ensureSectionIds } from "@live-schema/report-section.js";
-import ConnectionStatus, { liveDocumentStatus, type LiveDocumentStatus } from "./ConnectionStatus";
+import * as Y from "yjs";
+import { relativePositionToAbsolutePosition, ySyncPluginKey } from "@tiptap/y-tiptap";
+import ConnectionStatus, { liveDocumentStatus, useSteadyStatus, type LiveDocumentStatus } from "./ConnectionStatus";
 import {
   findInEditor,
   listEditorSections,
@@ -27,7 +29,7 @@ import {
   displayImageSource,
   uploadDocumentImage,
 } from "./liveDocumentApi";
-import { useLiveDocument, type LiveSession } from "./useLiveDocument";
+import { useLiveDocument, type LiveSession, type Peer } from "./useLiveDocument";
 import "./live-document.css";
 
 export type { FindResult, LiveDocumentSection, LiveDocumentStatus };
@@ -57,6 +59,9 @@ export type LiveDocumentEditorHandle = {
 
 export type LiveDocumentUser = { id: string; name: string; colour: string };
 
+/** Someone else in the document, and the section their cursor is in (null: not placed yet). */
+export type LiveDocumentPeer = { clientId: number; userId: string; name: string; colour: string; sectionId: string | null };
+
 type LiveDocumentEditorProps = {
   documentId: string;
   user: LiveDocumentUser;
@@ -66,10 +71,48 @@ type LiveDocumentEditorProps = {
   onSectionsChange?: (sections: LiveDocumentSection[]) => void;
   /** Whether any section has text beyond its title, reported when that changes. */
   onHasTextChange?: (hasText: boolean) => void;
+  /** Who else has the document open, reported when that or their section changes. */
+  onPeersChange?: (peers: LiveDocumentPeer[]) => void;
+  /** Show the status line and avatars above the page (off when the page's frame shows them). */
+  statusBar?: boolean;
   ariaLabel?: string;
   className?: string;
   ref?: Ref<LiveDocumentEditorHandle>;
 };
+
+/** The report section holding each peer's cursor. */
+function peerSections(editor: Editor, peers: Peer[]): LiveDocumentPeer[] {
+  const binding = ySyncPluginKey.getState(editor.state)?.binding as
+    | { doc: Y.Doc; type: Y.XmlFragment; mapping: Map<Y.AbstractType<unknown>, unknown> }
+    | undefined;
+  return peers.map((peer) => {
+    let sectionId: string | null = null;
+    const anchor = peer.cursor?.anchor;
+    if (binding && anchor) {
+      try {
+        const position = relativePositionToAbsolutePosition(
+          binding.doc,
+          binding.type,
+          Y.createRelativePositionFromJSON(anchor),
+          binding.mapping as never,
+        );
+        if (position !== null && position <= editor.state.doc.content.size) {
+          const resolved = editor.state.doc.resolve(position);
+          for (let depth = resolved.depth; depth > 0; depth -= 1) {
+            const node = resolved.node(depth);
+            if (node.type.name === "reportSection") {
+              sectionId = String(node.attrs.sectionId ?? "") || null;
+              break;
+            }
+          }
+        }
+      } catch {
+        sectionId = null;
+      }
+    }
+    return { clientId: peer.clientId, userId: peer.userId, name: peer.name, colour: peer.colour, sectionId };
+  });
+}
 
 const isDocumentImage = (blob: Blob) => (DOCUMENT_IMAGE_TYPES as readonly string[]).includes(blob.type);
 
@@ -251,6 +294,8 @@ export default function LiveDocumentEditor({
   onStatus,
   onSectionsChange,
   onHasTextChange,
+  onPeersChange,
+  statusBar = true,
   ariaLabel = "Report document",
   className,
   ref,
@@ -267,12 +312,38 @@ export default function LiveDocumentEditor({
   const canEdit = view ? view.access === "edit" && !locked : connection.scope === "read-write";
   const editable = canEdit && connection.scope !== "readonly" && connection.problem !== "access";
   const status = liveDocumentStatus({ connection, canEdit, locked });
+  // Shown without the per-keystroke Saving/Saved flicker; getStatus() keeps the exact one.
+  const shownStatus = useSteadyStatus(status);
 
   const onStatusRef = useRef(onStatus);
   onStatusRef.current = onStatus;
   const statusRef = useRef(status);
   statusRef.current = status;
-  useEffect(() => onStatusRef.current?.(status), [status]);
+  useEffect(() => onStatusRef.current?.(shownStatus), [shownStatus]);
+
+  // Who else is here and in which section, reported when that changes (not on every keystroke).
+  const onPeersRef = useRef(onPeersChange);
+  onPeersRef.current = onPeersChange;
+  const { peers } = live;
+  useEffect(() => {
+    if (!onPeersRef.current) return;
+    let last = "";
+    const report = () => {
+      const next = editor
+        ? peerSections(editor, peers)
+        : peers.map((peer) => ({ clientId: peer.clientId, userId: peer.userId, name: peer.name, colour: peer.colour, sectionId: null }));
+      const key = JSON.stringify(next);
+      if (key === last) return;
+      last = key;
+      onPeersRef.current?.(next);
+    };
+    report();
+    if (!editor) return;
+    editor.on("update", report);
+    return () => {
+      editor.off("update", report);
+    };
+  }, [editor, peers]);
 
   const handleEditor = useCallback((next: Editor | null) => {
     editorRef.current = next;
@@ -433,7 +504,7 @@ export default function LiveDocumentEditor({
 
   return (
     <div className={["live-document", className].filter(Boolean).join(" ")} data-editor-engine="tiptap-yjs">
-      <ConnectionStatus status={status} peers={live.peers} />
+      {statusBar && <ConnectionStatus status={shownStatus} peers={live.peers} />}
       {notice && (
         <p className="live-document__notice" role="alert">
           {notice}

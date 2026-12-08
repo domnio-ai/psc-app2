@@ -161,13 +161,6 @@ test('task and assignment report template libraries are populated on catalogue l
   assert.match(backend,/Assignment Technical Report/)
 })
 
-test('assignment report builder exposes approved templates beside task composition controls',()=>{
-  assert.match(taskSectionWorkspace,/props\.reportTemplateOptions\?\.length \|\| props\.templateOptions\?\.length/)
-  assert.match(taskSectionWorkspace,/className="assignment-header-template-picker"/)
-  assert.match(taskSectionWorkspace,/aria-label="Assignment report template"/)
-  assert.match(taskSectionWorkspace,/props\.workspaceVariant !== "assignment-report" \|\| activeRibbonTab === "Templates"/)
-})
-
 test('assignment report preview opens the dedicated reader and returns to the builder',()=>{
   assert.match(assignmentBuilder,/const \[readerPreview, setReaderPreview\] = useState<GeneratedDocument \| null>\(null\)/)
   assert.match(assignmentBuilder,/if \(readerPreview\) \{[\s\S]*<AssignmentReportReader[\s\S]*onClose=\{\(\) => setReaderPreview\(null\)\}/)
@@ -182,16 +175,12 @@ test('changing an assignment template rebuilds and refreshes the report outline'
   assert.match(assignmentBuilder,/onApplyDocumentTemplate=\{async \(templateId\)/)
   assert.match(assignmentBuilder,/api\.applyAssignmentReportTemplate\(token, report\.id, templateId, true\)/)
   assert.match(taskSectionWorkspace,/Change the report outline to/)
-  assert.match(taskSectionWorkspace,/className="assignment-header-template-picker"/)
-  assert.match(taskSectionWorkspace,/aria-label="Assignment report template"/)
-  assert.match(taskSectionWorkspace,/props\.workspaceVariant !== "assignment-report" \|\| activeRibbonTab === "Templates"/)
 })
 
 test('assignment report uses saved draft content instead of per-section Ready gates',()=>{
   assert.doesNotMatch(assignmentBuilder,/onMarkReady=/)
   assert.doesNotMatch(assignmentBuilder,/canMarkReady=/)
   assert.match(assignmentBuilder,/meaningfulDraftLength >= 100/)
-  assert.match(taskSectionWorkspace,/[Ss]ections drafted/)
   assert.match(assignmentBuilder,/meaningfulDraftLength >= 100/)
 })
 

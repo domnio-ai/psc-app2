@@ -147,7 +147,6 @@ type Props = {
   workspaceVariant?: "default" | "assignment-report" | "task-report" | "research-report";
   reviewerLocked?: boolean;
   submissionNoteEnabled?: boolean;
-  saveLabel?: string;
   closeLabel?: string;
   reviewerOptions?: { id: string; name: string; role: string }[];
   canSubmitForReview?: boolean;
@@ -174,7 +173,7 @@ type Props = {
   onImmediateChange?: (value: string) => void;
   onClose: () => void;
   /** Record whose submitted versions can be compared (shows "Compare versions"). */
-  versionCompare?: { area: "assignment" | "task"; id: string };
+  versionCompare?: { area: "assignment" | "task" | "research"; id: string };
   /** Save the current section, then download the WHOLE report as Word. */
   onDownloadFullReportWord?: (latestValue: string) => void | Promise<void>;
   onSave: (
@@ -415,7 +414,7 @@ export default function TaskSectionWorkspace(props: Props) {
 
   const rememberSavedDraft = (latestValue: string) => {
     lastSavedValueRef.current = latestValue;
-    if (props.workspaceVariant === "task-report") {
+    if (!live) {
       setLastSavedAt(new Date().toLocaleTimeString("en-KE", {
         hour: "2-digit",
         minute: "2-digit",
@@ -424,8 +423,12 @@ export default function TaskSectionWorkspace(props: Props) {
     }
   };
 
+  const draftNoun = props.workspaceVariant === "task-report" ? "Task Report draft" : "report draft";
   const autoSaveVariant =
-    !live && (props.workspaceVariant === "task-report" || props.workspaceVariant === "assignment-report");
+    !live &&
+    (props.workspaceVariant === "task-report" ||
+      props.workspaceVariant === "assignment-report" ||
+      props.workspaceVariant === "research-report");
   const scheduleTaskReportAutoSave = (delay = 1500) => {
     if (!autoSaveVariant || !editMode) return;
     if (autoSaveTimerRef.current !== null) window.clearTimeout(autoSaveTimerRef.current);
@@ -447,7 +450,7 @@ export default function TaskSectionWorkspace(props: Props) {
       let conflictDetected = false;
       let saveSucceeded = false;
       void Promise.resolve().then(() => props.onSave(latestValue, undefined, { autoSave: true })).then((result) => {
-        if (result === false) throw new Error("The Task Report draft could not be saved.");
+        if (result === false) throw new Error(`The ${draftNoun} could not be saved.`);
         saveSucceeded = true;
         rememberSavedDraft(latestValue);
         setWorkflowMessage("");
@@ -456,7 +459,7 @@ export default function TaskSectionWorkspace(props: Props) {
         conflictDetected = conflict;
         setSaveState(conflict ? "conflict" : "error");
         setWorkflowTone("error");
-        setWorkflowMessage(error instanceof Error ? error.message : "The Task Report draft could not be saved.");
+        setWorkflowMessage(error instanceof Error ? error.message : `The ${draftNoun} could not be saved.`);
         if (!conflict) scheduleTaskReportAutoSave(5000);
       }).finally(() => {
         autoSaveInFlightRef.current = false;
@@ -507,12 +510,12 @@ export default function TaskSectionWorkspace(props: Props) {
     setWorkflowBusy(true);
     setWorkflowAction("save");
     setWorkflowTone("info");
-    setWorkflowMessage("Saving the latest Task Report draft...");
+    setWorkflowMessage(props.workspaceVariant === "task-report" ? "Saving the latest Task Report draft..." : "Saving the latest report draft...");
 
     try {
       const saved = await saveDraftAndRemember();
       if (!saved) {
-        throw new Error("The Task Report draft could not be saved.");
+        throw new Error(props.workspaceVariant === "task-report" ? "The Task Report draft could not be saved." : "The report draft could not be saved.");
       }
 
       const time = new Date().toLocaleTimeString("en-KE", {
@@ -1628,6 +1631,29 @@ export default function TaskSectionWorkspace(props: Props) {
                 {workflowBusy ? "Working..." : submissionBlockers.length ? "Submit to Reviewer" : submissionActionLabel}
               </button>
             )}
+            {editMode && !preview && props.onProceedForReview && !props.onSubmitForReview && (
+              <button
+                type="button"
+                className="primary"
+                disabled={busy || workflowBusy}
+                aria-disabled={props.canSubmitForReview === false}
+                title={
+                  props.canSubmitForReview === false
+                    ? "Only the research lead, a report builder or a manager can send the report to review."
+                    : "Save this section and go to the Review stage."
+                }
+                onClick={() => {
+                  if (props.canSubmitForReview === false) {
+                    setWorkflowTone("info");
+                    setWorkflowMessage("Only the research lead, a report builder or a manager can send the report to review.");
+                    return;
+                  }
+                  void runFooterAction(props.onProceedForReview!, "The review stage could not be opened.");
+                }}
+              >
+                Proceed to Review
+              </button>
+            )}
             <button
               type="button"
               className="doc-icon-button"
@@ -1649,10 +1675,10 @@ export default function TaskSectionWorkspace(props: Props) {
           </div>
         </header>
         {editMode && !preview && (
-          <nav className="doc-toolbar" aria-label="Formatting">
+          <nav className="doc-tools" aria-label="Formatting">
             <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" onMouseDown={keepSelection} onClick={() => command("undo")}>↶</button>
             <button type="button" aria-label="Redo" title="Redo (Ctrl+Y)" onMouseDown={keepSelection} onClick={() => command("redo")}>↷</button>
-            <span className="doc-toolbar-divider" aria-hidden="true" />
+            <span className="doc-tools-divider" aria-hidden="true" />
             <select
               aria-label="Text style"
               title="Text style"
@@ -1669,7 +1695,7 @@ export default function TaskSectionWorkspace(props: Props) {
               <option value="h4">Minor heading</option>
               <option value="blockquote">Quote</option>
             </select>
-            <span className="doc-toolbar-divider" aria-hidden="true" />
+            <span className="doc-tools-divider" aria-hidden="true" />
             <button type="button" aria-label="Bold" title="Bold (Ctrl+B)" data-format-button="bold" onMouseDown={keepSelection} onClick={() => command("bold")}><b>B</b></button>
             <button type="button" aria-label="Italic" title="Italic (Ctrl+I)" data-format-button="italic" onMouseDown={keepSelection} onClick={() => command("italic")}><i>I</i></button>
             <button type="button" aria-label="Underline" title="Underline (Ctrl+U)" data-format-button="underline" onMouseDown={keepSelection} onClick={() => command("underline")}><u>U</u></button>
@@ -1691,7 +1717,7 @@ export default function TaskSectionWorkspace(props: Props) {
                 <button type="button" aria-label="Cancel link" onClick={() => setLinkDraft(null)}>×</button>
               </span>
             )}
-            <span className="doc-toolbar-divider" aria-hidden="true" />
+            <span className="doc-tools-divider" aria-hidden="true" />
             <button type="button" aria-label="Bulleted list" title="Bulleted list" data-format-button="bullet" onMouseDown={keepSelection} onClick={() => command("insertUnorderedList")}>••</button>
             <button type="button" aria-label="Numbered list" title="Numbered list" data-format-button="number" onMouseDown={keepSelection} onClick={() => command("insertOrderedList")}>1.</button>
             <button type="button" aria-label="Decrease indent" title="Decrease indent" onMouseDown={keepSelection} onClick={() => command("outdent")}>⇤</button>
@@ -1711,7 +1737,7 @@ export default function TaskSectionWorkspace(props: Props) {
               <option value="justifyRight">Right</option>
               <option value="justifyFull">Justified</option>
             </select>
-            <span className="doc-toolbar-divider" aria-hidden="true" />
+            <span className="doc-tools-divider" aria-hidden="true" />
             <button type="button" aria-label="Insert image" title="Insert image" onClick={() => imageInputRef.current?.click()}>🖼</button>
             <input
               ref={imageInputRef}
@@ -1738,7 +1764,7 @@ export default function TaskSectionWorkspace(props: Props) {
               )}
             </span>
             <button type="button" aria-label="Clear formatting" title="Clear formatting" onMouseDown={keepSelection} onClick={() => command("removeFormat")}>T̸</button>
-            <span className="doc-toolbar-spacer" />
+            <span className="doc-tools-spacer" />
             <button type="button" aria-label="Find and replace" title="Find and replace (Ctrl+F)" aria-pressed={findOpen} onClick={() => setFindOpen((open) => !open)}>🔍</button>
             {props.versionCompare && (
               <button
@@ -1873,11 +1899,11 @@ export default function TaskSectionWorkspace(props: Props) {
             <button type="button" onClick={() => setImageWidth("40%")}>Small</button>
             <button type="button" onClick={() => setImageWidth("70%")}>Medium</button>
             <button type="button" onClick={() => setImageWidth("100%")}>Full width</button>
-            <span className="doc-toolbar-divider" aria-hidden="true" />
+            <span className="doc-tools-divider" aria-hidden="true" />
             <button type="button" title="Align image left" onClick={() => alignImage("left")}>Left</button>
             <button type="button" title="Centre image" onClick={() => alignImage("center")}>Centre</button>
             <button type="button" title="Align image right" onClick={() => alignImage("right")}>Right</button>
-            <span className="doc-toolbar-divider" aria-hidden="true" />
+            <span className="doc-tools-divider" aria-hidden="true" />
             <button
               type="button"
               onClick={() => {
@@ -1954,11 +1980,11 @@ export default function TaskSectionWorkspace(props: Props) {
         >
           {outlineOpen && (
             <aside
-              className="doc-outline"
+              className="doc-toc"
               aria-label={isTaskReport ? "Task report outline" : "Report outline"}
             >
               {!!props.templateOptions?.length && editMode && (
-                <section className="doc-outline-template" aria-label="Template">
+                <section className="doc-toc-template" aria-label="Template">
                   <label className="doc-field">
                     <span>Template</span>
                     <select
@@ -1991,7 +2017,7 @@ export default function TaskSectionWorkspace(props: Props) {
                 </section>
               )}
               {!!props.reportTemplateOptions?.length && editMode && (
-                <section className="doc-outline-template" aria-label="Report structure">
+                <section className="doc-toc-template" aria-label="Report structure">
                   <label className="doc-field">
                     <span>Report structure</span>
                     <select
@@ -2047,7 +2073,7 @@ export default function TaskSectionWorkspace(props: Props) {
                           <span>{section.title}</span>
                           {!live && section.status && <small data-status={section.status}>{section.status}</small>}
                           {!!here.length && (
-                            <i className="doc-outline-presence" aria-label={`${here.map((peer) => peer.name).join(", ")} ${here.length === 1 ? "is" : "are"} here`}>
+                            <i className="doc-toc-presence" aria-label={`${here.map((peer) => peer.name).join(", ")} ${here.length === 1 ? "is" : "are"} here`}>
                               {here.slice(0, 3).map((peer) => (
                                 <i key={peer.clientId} style={{ backgroundColor: peer.colour }} title={`${peer.name} is here`}>
                                   {initialsOf(peer.name)}
@@ -2061,12 +2087,12 @@ export default function TaskSectionWorkspace(props: Props) {
                   })}
                 </ol>
               ) : (
-                <p className="doc-outline-empty">
+                <p className="doc-toc-empty">
                   {blankDocumentMode ? "Blank document: no template sections." : "Headings you add appear here."}
                 </p>
               )}
               {!!props.linkedWorkItems?.length && editMode && (
-                <section className="doc-outline-linked" aria-label={`${props.linkedWorkLabel || "Add from task"} to this section`}>
+                <section className="doc-toc-linked" aria-label={`${props.linkedWorkLabel || "Add from task"} to this section`}>
                   <h3>{props.linkedWorkLabel || "Add from task"}</h3>
                   <select
                     aria-label={props.linkedWorkPlaceholder || "Completed assignment task"}
@@ -2281,7 +2307,10 @@ export default function TaskSectionWorkspace(props: Props) {
         <footer className={props.workspaceVariant === "task-report" ? "task-report-footer" : undefined}>
           <span>
             {editMode
-              ? `${value.length.toLocaleString()} characters · ${totalPages} page${totalPages === 1 ? "" : "s"} · Changes save as Draft`
+              ? props.workspaceVariant === "research-report"
+                ? // Sections have a size limit on the stored HTML, which images and tables inflate.
+                  `${blankDocumentText.length.toLocaleString()} text characters · ${props.value.length.toLocaleString()} editor HTML characters`
+                : `${blankDocumentText.length.toLocaleString()} characters · ${totalPages} page${totalPages === 1 ? "" : "s"}`
               : "Read-only report preview"}
           </span>
           <div className="section-footer-navigation">
@@ -2350,21 +2379,6 @@ export default function TaskSectionWorkspace(props: Props) {
                 Next section →
               </button>
             )}
-            {!preview && props.onPreviewReport && props.workspaceVariant !== "task-report" && (
-              <button
-                type="button"
-                className="report-footer-preview secondary research-footer-preview"
-                disabled={busy || workflowBusy}
-                onClick={() =>
-                  void runFooterAction(
-                    props.onPreviewReport!,
-                    "The report preview could not be opened.",
-                  )
-                }
-              >
-                Preview Report
-              </button>
-            )}
             {props.onOpenFinalDocument && (
               <button
                 type="button"
@@ -2398,20 +2412,6 @@ export default function TaskSectionWorkspace(props: Props) {
                 }}
               >
                 {busy || markingReady ? "Marking Ready…" : "Mark Section Ready"}
-              </button>
-            )}
-            {!preview && editMode && props.workspaceVariant !== "task-report" && (
-              <button className="report-footer-save"
-                type="button"
-                disabled={busy || workflowBusy}
-                onClick={() =>
-                  void runFooterAction(
-                    props.onSave,
-                    "The report draft could not be saved.",
-                  )
-                }
-              >
-                {busy ? "Saving Draft..." : props.saveLabel || "Save Draft & Return"}
               </button>
             )}
             {mode === "review" && props.canSendReview && props.onSendReview && (

@@ -5,45 +5,32 @@ import fs from "node:fs";
 const read = (path) => fs.readFileSync(path, "utf8");
 
 test("Research Report Builder uses the current Lexical editor", () => {
-  const research = read("src/modules/research/components/ResearchReportWorkspace.tsx");
-  assert.match(research, /App2LexicalReportEditor/);
-  assert.match(research, /ref=\{editorRef\}/);
-  assert.doesNotMatch(research, /contentEditable=/);
-  assert.doesNotMatch(research, /document\.execCommand/);
+  const app = read("src/App.tsx");
+  const frame = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
+  assert.match(app, /const TaskSectionWorkspace = lazy\(\(\) => import\("\.\/modules\/assignments\/components\/TaskSectionWorkspace"\)\)/);
+  assert.match(app, /workspaceVariant="research-report"/);
+  assert.match(frame, /<App2LexicalReportEditor/);
+  assert.doesNotMatch(frame, /document\.execCommand/);
 });
 
 test("Research section HTML persistence and approval lock are preserved", () => {
-  const research = read("src/modules/research/components/ResearchReportWorkspace.tsx");
-  assert.match(research, /editorRef\.current\?\.getHTML\(\)/);
-  assert.match(research, /editable=\{editable\}/);
-  assert.match(research, /props\.onChange\(html\);/);
-  assert.match(research, /props\.onSave\(currentValue\(\)\)/);
+  const app = read("src/App.tsx");
+  const frame = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
+  assert.match(frame, /const currentEditorValue = \(\): string =>/);
+  assert.match(app, /isEditable=\{canEditSelectedResearchSection === true\}/);
+  assert.match(app, /\{!researchReportIsLocked && researchSectionWorkspaceMode && selectedReportSection && \(/);
 });
 
 test("Research ribbon uses the current Lexical command bridge", () => {
-  const research = read("src/modules/research/components/ResearchReportWorkspace.tsx");
+  const research = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
   const editor = read("src/modules/report-editor/App2LexicalReportEditor.tsx");
-
-  assert.match(research, /editorRef\.current\?\.executeCommand/);
+  assert.match(research, /reportEditorRef\.current\?\.executeCommand\(name, argument\)/);
   assert.match(editor, /executeCommand:\s*\(name, argument\)/);
-
   for (const command of ["createLink", "unlink", "removeFormat"]) {
     assert.match(editor, new RegExp(command));
   }
-
-  assert.match(editor, /executeCommand:\s*\(name, argument\)/);
   assert.match(editor, /case "blockquote"|blockquote/i);
   assert.match(editor, /setFormat|formatBlock|paragraph/i);
-});
-
-test("Research font-size controls pass pixel sizes to Lexical", () => {
-  const research = read(
-    "src/modules/research/components/ResearchReportWorkspace.tsx",
-  );
-
-  assert.match(research, /useState\("12"\)/);
-  assert.match(research, /\[10,11,12,14,16,18,20,24\]/);
-  assert.match(research, /run\("fontSize", event\.target\.value\)/);
 });
 
 test("Assignment and Task shared workspace is not duplicated in Research", () => {

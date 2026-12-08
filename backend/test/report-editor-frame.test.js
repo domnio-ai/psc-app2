@@ -12,8 +12,8 @@ const css = read("src/modules/report-builder/styles/doc-editor-frame.css");
 
 test("one frame for every report: top bar, one toolbar row, outline and page", () => {
   assert.match(workspace, /className="doc-topbar"/);
-  assert.match(workspace, /<nav className="doc-toolbar" aria-label="Formatting">/);
-  assert.match(workspace, /className="doc-outline"/);
+  assert.match(workspace, /<nav className="doc-tools" aria-label="Formatting">/);
+  assert.match(workspace, /className="doc-toc"/);
   assert.match(workspace, /section-workspace-shell doc-shell/);
   // No variant-specific chrome: the frame is not chosen by workspaceVariant.
   assert.doesNotMatch(workspace, /className="doc-topbar"[^>]*workspaceVariant/);

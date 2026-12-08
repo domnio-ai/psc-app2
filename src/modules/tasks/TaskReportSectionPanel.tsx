@@ -181,7 +181,6 @@ export default function TaskReportSectionPanel({
       reviewerOptionsError={reviewerOptionsError}
       reviewerOptionsLoading={reviewerOptionsLoading}
       onRetryReviewerOptions={onRetryReviewerOptions}
-      saveLabel={live ? undefined : "Save Draft"}
       closeLabel="Return to Task"
       workspaceVariant="task-report"
       versionCompare={taskId ? { area: "task", id: taskId } : undefined}

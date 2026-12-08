@@ -13,7 +13,7 @@ const migration = readFileSync(join(root,'migrations','20261024_02_repository_sy
 const api = readFileSync(join(root,'..','src','api.ts'),'utf8');
 const appTsx = readFileSync(join(root,'..','src','App.tsx'),'utf8');
 const assignmentBuilder = readFileSync(join(root,'..','src','modules','assignments','components','AssignmentReportBuilder.tsx'),'utf8');
-const researchBuilder = readFileSync(join(root,'..','src','modules','research','components','ResearchReportWorkspace.tsx'),'utf8');
+const researchBuilder = readFileSync(join(root,'..','src','modules','assignments','components','TaskSectionWorkspace.tsx'),'utf8');
 
 test('outbox migration creates retryable Repository sync jobs',()=>{
   assert.match(migration,/CREATE TABLE IF NOT EXISTS repository_sync_queue/);
@@ -116,10 +116,12 @@ test('Research preview falls back to the successfully saved local section when r
   assert.ok(appTsx.includes('setResearchReportPreviewOpen(true)'));
 });
 test('Research Save Draft differentiates primary save success from Repository sync status',()=>{
-  assert.ok(researchBuilder.includes('saved?: boolean; message?: string'));
-  assert.ok(researchBuilder.includes('result.saved === false'));
-  assert.ok(researchBuilder.includes('setMessage(result.message)'));
+  const app=readFileSync(join(root,'..','src','App.tsx'),'utf8');
+  assert.ok(app.includes('Research section saved; Repository synchronization is queued for automatic retry.'));
+  assert.ok(app.includes('Draft saved to Document Repository'));
+  assert.ok(app.includes('The Research section could not be saved.'));
 });
+
 test('Outbox worker marks a job done in the same transaction as Repository artifact creation',()=>{
   assert.ok(app.includes('async function saveRepositorySyncAndCompleteJob(job, saveWithClient)'));
   assert.ok(app.includes('savedAt: job.created_at'));

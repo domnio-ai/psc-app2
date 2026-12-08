@@ -65,6 +65,8 @@ import {
 } from "./api";
 const CalendarView = lazy(() => import("./CalendarView"));
 const MeetingsWorkspace = lazy(() => import("./modules/meetings/MeetingsWorkspace"));
+// Every report (task, assignment, research) is edited in the same frame.
+const TaskSectionWorkspace = lazy(() => import("./modules/assignments/components/TaskSectionWorkspace"));
 const UserLeaveManagement = lazy(() => import("./modules/users/UserLeaveManagement"));
 const NotificationCenter = lazy(() => import("./NotificationCenter"));
 const StaffTrainingRegister = lazy(() => import("./modules/users/StaffTrainingRegister"));
@@ -122,7 +124,6 @@ import ThemeProvider from "./components/ThemeProvider";
 import { readDeviceThemePreferences, writeDeviceThemePreferences, type ThemeMode, type AccentColor } from "./theme-preferences";
 import DateInputPolicy from "./DateInputPolicy";
 import WorkspaceHeader from "./components/WorkspaceHeader";
-import ResearchReportWorkspace from "./modules/research/components/ResearchReportWorkspace";
 import ResearchReportLockedPanel from "./modules/research/components/ResearchReportLockedPanel";
 import ResearchReportPreviewModal from "./modules/research/components/ResearchReportPreviewModal";
 import { normalizeResearchReportSnapshot } from "./modules/research/utils/normalizeResearchReportSnapshot";
@@ -14163,7 +14164,7 @@ export default function App() {
               }
               window.setTimeout(() => {
                 const builder = document.querySelector<HTMLElement>(
-                  ".research-report-workspace",
+                  ".doc-shell",
                 );
                 builder?.scrollIntoView({ behavior: "smooth", block: "start" });
                 builder?.querySelector<HTMLElement>("select, textarea, button")?.focus({
@@ -14714,8 +14715,9 @@ export default function App() {
             )}
 
             {!researchReportIsLocked && researchSectionWorkspaceMode && selectedReportSection && (
-              <ResearchReportWorkspace
-                versionCompareId={selectedResearch.id}
+              <Suspense fallback={<div className="report-loading">Loading report editor…</div>}>
+              <TaskSectionWorkspace
+                versionCompare={{ area: "research", id: selectedResearch.id }}
                 key={selectedReportSection.id}
                 title={selectedReportSection.title}
                 reportTitle={`${selectedResearch.title} — Research Report`}
@@ -14730,9 +14732,12 @@ export default function App() {
                 }
                 value={reportContent}
                 busy={reportSaving}
-                canEditSection={canEditSelectedResearchSection}
-                sectionOwnerName={selectedResearchSectionAccess?.owner_name ?? selectedReportSection.owner_name}
-                readOnlyReason={selectedResearchSectionAccess?.reason}
+                isEditable={canEditSelectedResearchSection === true}
+                statusMessage={
+                  researchSectionWorkspaceMode === "edit" && canEditSelectedResearchSection !== true
+                    ? `${canEditSelectedResearchSection === false ? "Read-only" : "Checking your access to this section"}: ${selectedResearchSectionAccess?.reason || "editing is disabled until section access is verified."} Section owner: ${selectedResearchSectionAccess?.owner_name ?? selectedReportSection.owner_name ?? "Unassigned"}.`
+                    : researchWorkspaceNotice
+                }
                 contextTitle={`${selectedResearch.title} — Research Report`}
                 linkedWorkLabel="Attach assignment"
                 linkedWorkPlaceholder="Choose assignment"
@@ -14852,16 +14857,6 @@ export default function App() {
                     `${result.template.name} applied. Report Outline updated to ${nextSections.length} section${nextSections.length === 1 ? "" : "s"}.`,
                   );
                 }}
-                templateOptions={researchDocumentTemplates
-                  .filter(
-                    (template) => template.governance_status === "Approved",
-                  )
-                  .map((template) => ({
-                    id: template.id,
-                    name: template.name,
-                    description: template.description,
-                    sections: template.sections,
-                  }))}
                 sectionNumber={
                   researchReport.findIndex(
                     (section) => section.id === selectedReportSection.id,
@@ -14892,7 +14887,6 @@ export default function App() {
                 totalSectionCount={researchReport.length}
                 onChange={setReportContent}
                 closeLabel="Return to Research"
-                saveLabel="Save Draft & Return to Research"
                 onPreviewReport={async (latestValue) => {
                   const contentToPreview =
                     typeof latestValue === "string" ? latestValue : reportContent;
@@ -14947,28 +14941,29 @@ export default function App() {
                   setResearchTab("Overview");
                   window.history.replaceState({}, "", `/research/${selectedResearch.id}/overview`);
                 }}
-                onAutoSave={async (latestValue) => {
-                  // Background save of this section only: no repository version and no
-                  // reload of the editor, so text typed while it runs is never replaced.
-                  if (researchReportIsLocked || researchSectionWorkspaceMode !== "edit") return false;
-                  const researchId = selectedResearch.id;
-                  const section = selectedReportSection;
-                  try {
-                    await api.updateResearchReportSection(token, researchId, section.id, {
-                      content: latestValue,
-                      status: latestValue.trim() ? "In Progress" : "Draft",
-                      ownerId: section.owner_id,
-                      reviewerId: section.reviewer_id,
-                      persistDraft: false,
-                    });
-                    setResearchReport((current) => current.map((item) =>
-                      item.id === section.id ? { ...item, content: latestValue } : item));
-                    return true;
-                  } catch {
-                    return false;
+                onSave={async (latestValue, _reviewerId, saveOptions) => {
+                  if (saveOptions?.autoSave) {
+                    if (typeof latestValue !== "string") return false;
+                    // Background save of this section only: no repository version and no
+                    // reload of the editor, so text typed while it runs is never replaced.
+                    if (researchReportIsLocked || researchSectionWorkspaceMode !== "edit") return false;
+                    const researchId = selectedResearch.id;
+                    const section = selectedReportSection;
+                    try {
+                      await api.updateResearchReportSection(token, researchId, section.id, {
+                        content: latestValue,
+                        status: latestValue.trim() ? "In Progress" : "Draft",
+                        ownerId: section.owner_id,
+                        reviewerId: section.reviewer_id,
+                        persistDraft: false,
+                      });
+                      setResearchReport((current) => current.map((item) =>
+                        item.id === section.id ? { ...item, content: latestValue } : item));
+                      return true;
+                    } catch {
+                      return false;
+                    }
                   }
-                }}
-                onSave={async (latestValue) => {
                   if (researchReportIsLocked) {
                     throw new Error(`This submitted report is locked while ${researchReportLockReviewerName} reviews it.`);
                   }
@@ -14981,12 +14976,12 @@ export default function App() {
                   }
                   const syncResult = researchRepositorySyncResultRef.current;
                   const pending = Boolean(syncResult?.status && syncResult.status !== "done");
-                  return {
-                    saved: true,
-                    message: pending
-                      ? (syncResult?.message || "Research section saved; Repository synchronization is queued for automatic retry.")
+                  setResearchWorkspaceNotice(
+                    pending
+                      ? syncResult?.message || "Research section saved; Repository synchronization is queued for automatic retry."
                       : `Draft saved to Document Repository${syncResult?.version ? ` (version ${syncResult.version})` : ""}.`,
-                  };
+                  );
+                  return true;
                 }}
                 onPrevious={async (latestValue) => {
                   const index = researchReport.findIndex(
@@ -15039,6 +15034,7 @@ export default function App() {
                   setReportContent(next.content || "");
                 }}
               />
+              </Suspense>
             )}
 
             <ResearchEvidencePanel
@@ -16221,9 +16217,10 @@ export default function App() {
                                 sectionKey={taskReportSectionModal.key}
                                 currentReviewerId={selectedAssignmentTask.reviewer_id}
                                 sectionTitle={taskReportSectionName(taskReportSectionModal.key)}
-                                reportTitle={taskReportSafeTitle(assignmentTaskWorkspaceForm.contributionTitle)}
+                                // A live report is the task's report: its title is the task's.
+                                reportTitle={selectedAssignmentTask.title || taskReportSafeTitle(assignmentTaskWorkspaceForm.contributionTitle)}
                                 
-                                contextTitle={`${selectedAssignmentRecord?.title || selectedAssignment || "Assignment"} — ${selectedAssignmentTask.title}`}
+                                contextTitle={selectedAssignmentRecord?.title || selectedAssignment || "Assignment"}
                                 reportDocumentMode={taskReportDocumentMode}
                                 documentFrameMeta={{
                                   reference: selectedAssignmentTask.id,

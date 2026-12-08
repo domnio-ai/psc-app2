@@ -522,7 +522,6 @@ function LegacyAssignmentReportBuilder({
         }
       }}
       finalDocumentLabel={editable ? "Download Draft PDF" : "Download Reviewed PDF"}
-      saveLabel="Save Draft"
       reviewerOptions={availableReviewers}
       canSubmitForReview={canSubmit}
       submissionReady={submissionReady}

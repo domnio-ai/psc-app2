@@ -8,7 +8,7 @@ const read = (file) => fs.readFileSync(file, "utf8");
 const packageJson = JSON.parse(read("package.json"));
 const taskWorkspace = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
 const assignmentWorkspace = read("src/modules/assignments/components/AssignmentReportBuilder.tsx");
-const researchWorkspace = read("src/modules/research/components/ResearchReportWorkspace.tsx");
+const researchWorkspace = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
 const editor = read("src/modules/report-editor/App2LexicalReportEditor.tsx");
 const html = read("src/modules/report-editor/reportHtml.ts");
 
@@ -29,8 +29,8 @@ test("all report-authorship workspaces use the shared Lexical engine", () => {
   assert.match(researchWorkspace, /<App2LexicalReportEditor/);
   assert.match(researchWorkspace, /const App2LexicalReportEditor = lazy/);
   assert.match(researchWorkspace, /<Suspense fallback=/);
-  assert.match(researchWorkspace, /run\("mergeCells"\)/);
-  assert.match(researchWorkspace, /run\("splitCell"\)/);
+  assert.match(researchWorkspace, /\["mergeCells", "Merge cells"\]/);
+  assert.match(researchWorkspace, /\["splitCell", "Split cell"\]/);
   assert.match(editor, /data-editor-engine="lexical"/);
 });
 

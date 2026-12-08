@@ -9,7 +9,7 @@ const root = path.resolve(here, '..', '..');
 const backend = readFileSync(path.join(root, 'backend', 'src', 'app.js'), 'utf8');
 const api = readFileSync(path.join(root, 'src', 'api.ts'), 'utf8');
 const app = readFileSync(path.join(root, 'src', 'App.tsx'), 'utf8');
-const editor = readFileSync(path.join(root, 'src', 'modules', 'research', 'components', 'ResearchReportWorkspace.tsx'), 'utf8');
+const editor = readFileSync(path.join(root, 'src', 'modules', 'assignments', 'components', 'TaskSectionWorkspace.tsx'), 'utf8');
 
 test('Research access probe preserves PATCH authorization and mirrors the actual content-lock contract', () => {
   assert.match(backend, /app\.get\(\s*['"]\/api\/research\/:id\/report\/:sectionId\/access['"]/);
@@ -22,16 +22,17 @@ test('Research access probe preserves PATCH authorization and mirrors the actual
 });
 
 test('Research Report Builder fails closed until the server explicitly confirms edit access', () => {
-  assert.match(editor, /props\.mode === "edit" && props\.canEditSection === true && !props\.busy/);
-  assert.match(editor, /props\.mode === "review" \|\| props\.canEditSection !== true/);
-  assert.match(editor, /VERIFYING ACCESS/);
-  assert.match(editor, /props\.sectionOwnerName/);
-  assert.match(editor, /disabled=\{!editable\} onChange=\{\(event\) => setReviewerId/);
+  const app = readFileSync(path.join(root, 'src', 'App.tsx'), 'utf8');
+  assert.match(app, /isEditable=\{canEditSelectedResearchSection === true\}/);
+  assert.match(app, /Checking your access to this section/);
+  assert.match(app, /Section owner: \$\{selectedResearchSectionAccess\?\.owner_name \?\? selectedReportSection\.owner_name \?\? "Unassigned"\}/);
+  // Without edit rights the frame shows no toolbar and no save.
+  assert.match(editor, /const editMode = mode === "edit" && props\.isEditable !== false;/);
 });
 
 test('App checks access before saving and cancels navigation if permission or draft save fails', () => {
   assert.match(app, /const access = await loadResearchSectionAccess\(selectedResearch\.id, selectedReportSection\.id\);[\s\S]*if \(!access\.can_edit\)[\s\S]*return false;/);
-  assert.match(app, /canEditSection=\{canEditSelectedResearchSection\}/);
+  assert.match(app, /isEditable=\{canEditSelectedResearchSection === true\}/);
   assert.match(app, /if \(!access\.can_edit\) \{ if \(contentToSave === selectedReportSection\.content && !researchReportPreviewWarning\) return true/);
   assert.match(app, /return Boolean\(await saveResearchSectionDraft\(contentToSave, false\)\)/);
 });

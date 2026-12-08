@@ -62,7 +62,6 @@ test('task owners are routed to the shared report builder with task templates',(
   assert.match(reportCatalog,/template\.context === "Assignment"/)
   assert.match(reportCatalog,/governedTemplate\(template\)/)
   assert.match(taskSectionWorkspace,/return options\[0\]\?\.id \|\| ""/)
-  assert.match(app,/Save Draft & Return to Report|saveLabel="Save Draft"/)
   assert.match(app,/onPreviewReport=/)
   assert.match(app,/if \(openReport \|\| shouldOpenEditableReport\) focusTaskReportEditor\(\)/)
 })

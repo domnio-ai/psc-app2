@@ -32,15 +32,6 @@ test("Assignment and Task ribbon expose table tools", () => {
   assert.match(workspace, /\["insertTable", "Insert table"\]/);
 });
 
-test("Research ribbon consumes the same shared table commands", () => {
-  const research = read("src/modules/research/components/ResearchReportWorkspace.tsx");
-  assert.match(research, /run\("insertTable"\)/);
-  assert.match(research, /run\("addRowAfter"\)/);
-  assert.match(research, /run\("addColumnAfter"\)/);
-  assert.match(research, /run\("deleteTable"\)/);
-  assert.match(research, /disabled=\{!editable\}/);
-});
-
 test("table presentation is shared and A4-safe", () => {
   const css = read("src/modules/report-editor/lexical-editor.css");
   assert.match(css, /table-layout: fixed/);

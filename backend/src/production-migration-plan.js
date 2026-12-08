@@ -40,6 +40,7 @@ export const migrationSources = [
   ['20261203_02_project_budgets.sql', '25B491DF075B1A42AF76A085090226E71E4D402B0206B21E95B95979432BC58A'],
   ['20261203_03_staff_training.sql', '11A26A35634C352E0E6AB8E68E3DBB7F493D088D8D648A25E6E2906C58174CA9'],
   ['20261207_01_psc_uwazi_theme.sql', '10DF3A65D0B8915822971F12FDB1BB657E7B4C04DF8275F8FD2AB619AFD0B69D'],
+  ['20261208_10_psc_uwazi_default.sql', '71BE069B6AB340A7A53889CE3CA7EA71D52CE74216A934DA6A9DB792D42A79F4'],
 ].map(([file, sha256]) => ({ id: `migration:${file}`, file: `migrations/${file}`, sha256 }))
 
 export const embeddedMeetingMigration = {

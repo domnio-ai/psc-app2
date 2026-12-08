@@ -20,7 +20,7 @@ export type DeviceThemePreferences = {
 
 export const THEME_STORAGE_KEY = "psc-app2-theme";
 export const DEFAULT_DEVICE_THEME: DeviceThemePreferences = {
-  themeMode: "Executive Gold",
+  themeMode: "PSC Uwazi",
   accentColor: "Gold",
   compactLayout: false,
 };

@@ -294,7 +294,7 @@ const defaultPreferences: PreferenceForm = {
   importantEmailNotifications: true,
   deadlineReminders: true,
   compactLayout: false,
-  themeMode: "Executive Gold",
+  themeMode: "PSC Uwazi",
   accentColor: "Gold",
 };
 
@@ -2413,7 +2413,7 @@ export default function App() {
             important_email_notifications: true,
             deadline_reminders: true,
             compact_layout: false,
-            theme_mode: "Executive Gold" as const,
+            theme_mode: "PSC Uwazi" as const,
             accent_color: "Gold" as const,
           };
           setSettingsData({ ...result, system, preferences });
@@ -2434,7 +2434,7 @@ export default function App() {
             importantEmailNotifications: preferences.important_email_notifications ?? true,
             deadlineReminders: preferences.deadline_reminders ?? true,
             compactLayout: preferences.compact_layout,
-            themeMode: preferences.theme_mode || "Executive Gold",
+            themeMode: preferences.theme_mode || "PSC Uwazi",
             accentColor: preferences.accent_color || "Gold",
           };
 
@@ -10033,7 +10033,7 @@ export default function App() {
                       <h4>Colour theme</h4>
                       <div className="theme-options">
                         {(
-                          ["Dark", "Light", "System", "Gold Grey", "Navy Blue", "PSC Slate", "Low-Contrast Navy", "Executive Gold", "Sage Ivory", "PSC Uwazi"] as const
+                          ["PSC Uwazi", "Dark", "Light", "System", "Gold Grey", "Navy Blue", "PSC Slate", "Low-Contrast Navy", "Executive Gold", "Sage Ivory"] as const
                         ).map((theme) => (
                           <button
                             type="button"
@@ -10061,7 +10061,7 @@ export default function App() {
                                 : theme === "Sage Ivory"
                                   ? "Calm ivory workspace with comfortable sage accents"
                                 : theme === "PSC Uwazi"
-                                  ? "UWAZI look: sand sidebar, navy tables, PSC gold"
+                                  ? "Default · UWAZI look: sand sidebar, navy tables, PSC gold"
                                 : theme === "System"
                                   ? "Follow this device"
                                   : `${theme} dashboard`}

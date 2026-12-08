@@ -59,10 +59,10 @@ test('Felix publication indexing is background-only and preserves publication id
 })
 
 
-test('PSC Executive is the default fallback without removing other themes',()=>{
-  assert.match(theme,/themeMode: "Executive Gold"/)
+test('PSC Uwazi is the default fallback; PSC Executive stays selectable',()=>{
+  assert.match(theme,/themeMode: "PSC Uwazi"/)
   assert.match(frontend,/theme === "Executive Gold" \? "PSC Executive" : theme/)
-  assert.match(frontend,/preferences\.theme_mode \|\| "Executive Gold"/)
+  assert.match(frontend,/preferences\.theme_mode \|\| "PSC Uwazi"/)
 })
 
 

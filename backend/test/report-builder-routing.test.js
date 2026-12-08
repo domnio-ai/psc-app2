@@ -411,7 +411,7 @@ test('Low-Contrast Navy is selectable, non-default, gradient-free and isolated',
   assert.match(lowContrastNavyTheme,/--app-background:#111927/)
   assert.match(lowContrastNavyTheme,/--surface-primary:#182234/)
   assert.match(lowContrastNavyTheme,/--sidebar-background:#101925/)
-  assert.match(themePreferences,/themeMode: "Executive Gold"/)
+  assert.match(themePreferences,/themeMode: "PSC Uwazi"/)
   assert.doesNotMatch(app,/themeMode: "Low-Contrast Navy"/)
 })
 

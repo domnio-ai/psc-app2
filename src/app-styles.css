@@ -123,3 +123,7 @@
 
 /* PSC Uwazi loads last so its scoped rules win; it changes nothing outside html[data-theme="psc-uwazi"]. */
 @import "./psc-uwazi-theme.css";
+
+/* The workspace header is the one title on every screen. Older screen rules hide everything
+   but their own view ("x-active > :not(.x-view)"); the header is exempt. */
+.dashboard-content > .workspace-header:not(#ws){display:block!important}

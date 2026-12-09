@@ -606,3 +606,62 @@ html[data-theme="psc-uwazi"] .task-workspace-modal-header :is(.task-header-work-
   color:var(--psc-black)!important;
   -webkit-text-fill-color:var(--psc-black)!important;
 }
+
+/* ---------- Notifications: uniform screen ----------
+   The band is the only title; the screen's own head is the action row under it.
+   Rows: white, unread marked by a green edge, no tints. Row actions sit on their own
+   line under the selected row, so they never cover a title. The preview has no back
+   button; its close control appears only where the preview covers the list. */
+html[data-theme="psc-uwazi"] .notification-mailbox-header.workspace-subhead:not(#uw):not(#uw2){overflow:visible;min-height:0!important}
+html[data-theme="psc-uwazi"] .notification-mailbox-header .notification-unread-count:not(#uw){margin-right:auto;color:var(--text-secondary)!important;-webkit-text-fill-color:var(--text-secondary)!important;font-size:13px}
+html[data-theme="psc-uwazi"] .notification-header-actions :is(button,.notification-compose-button):not(#uw):not(#uw2){
+  min-height:36px;padding:7px 14px!important;border:1px solid var(--border-strong)!important;border-radius:var(--uw-btn-radius)!important;
+  background:#ffffff!important;background-image:none!important;color:var(--text-primary)!important;font-size:13px!important;box-shadow:none!important;
+}
+html[data-theme="psc-uwazi"] .notification-header-actions .notification-compose-button:not(#uw):not(#uw2){border-color:var(--psc-gold)!important;background:var(--psc-gold)!important;color:var(--psc-black)!important}
+html[data-theme="psc-uwazi"] .notification-folder-line:not(#uw){margin:0 0 8px;color:var(--text-primary)}
+html[data-theme="psc-uwazi"] .notification-folder-line>span{font-family:var(--uw-font-heading);font-size:17px}
+html[data-theme="psc-uwazi"] .notification-folder-line>small{color:var(--text-secondary)!important}
+
+html[data-theme="psc-uwazi"] .notification-time-group>article:not(#uw):not(#uw2){
+  grid-template-columns:minmax(0,1fr)!important;
+  border-left:3px solid var(--border-default)!important;
+  background:#ffffff!important;background-image:none!important;box-shadow:none!important;outline:0!important;
+}
+html[data-theme="psc-uwazi"] .notification-time-group>article.unread:not(#uw):not(#uw2){border-left-color:var(--psc-green)!important}
+html[data-theme="psc-uwazi"] .notification-time-group>article:hover:not(#uw):not(#uw2){background:var(--interaction-hover-bg)!important}
+html[data-theme="psc-uwazi"] .notification-time-group>article:is(.selected,[data-selected="true"]):not(#uw):not(#uw2){background:var(--psc-gold-soft)!important;box-shadow:inset 0 0 0 1px var(--psc-gold)!important}
+html[data-theme="psc-uwazi"] .notification-time-group>article :is(.notification-message-title-row strong,.notification-message-copy>small,.notification-message-state):not(#uw){color:var(--text-primary)!important}
+html[data-theme="psc-uwazi"] .notification-time-group>article .notification-message-copy>small:not(#uw){color:var(--text-secondary)!important}
+html[data-theme="psc-uwazi"] .notification-time-group>article.unread .notification-message-state:not(#uw){color:var(--psc-green)!important}
+html[data-theme="psc-uwazi"] .notification-time-group>article:not(.unread) .notification-message-state:not(#uw){color:var(--text-muted)!important}
+html[data-theme="psc-uwazi"] .notification-message-meta b:not(#uw){border-color:var(--border-default)!important;background:var(--surface-secondary)!important;color:var(--text-secondary)!important}
+html[data-theme="psc-uwazi"] .notification-message-meta b.priority-critical:not(#uw){background:var(--uw-alert-soft)!important;color:var(--uw-alert-ink)!important}
+html[data-theme="psc-uwazi"] .notification-message-meta b.priority-high:not(#uw){background:var(--uw-warn-soft)!important;color:var(--uw-warn-ink)!important}
+
+html[data-theme="psc-uwazi"] .notification-row-quick-actions:not(#uw):not(#uw2){display:none;justify-content:flex-end;gap:6px;padding:0 10px 9px 35px!important;opacity:1!important;pointer-events:auto!important}
+html[data-theme="psc-uwazi"] .notification-time-group>article:is(.selected,[data-selected="true"],:focus-within) .notification-row-quick-actions:not(#uw):not(#uw2){display:flex}
+html[data-theme="psc-uwazi"] .notification-row-quick-actions button:not(#uw):not(#uw2){min-width:0;padding:4px 10px!important;border:1px solid var(--border-strong)!important;border-radius:var(--uw-btn-radius)!important;background:#ffffff!important;color:var(--text-primary)!important;font-size:12px!important}
+
+html[data-theme="psc-uwazi"] .notification-reading-content>header small:not(#uw){color:var(--psc-gold-text)!important;letter-spacing:.08em}
+html[data-theme="psc-uwazi"] .notification-reading-content h3:not(#uw){font-family:var(--uw-font-heading)!important}
+html[data-theme="psc-uwazi"] .notification-reading-body:not(#uw){border-left-color:var(--psc-green)!important;background:var(--surface-secondary)!important}
+html[data-theme="psc-uwazi"] .notification-reading-summary>div:not(#uw){background:var(--surface-secondary)!important;background-image:none!important;border-color:var(--border-default)!important}
+html[data-theme="psc-uwazi"] .notification-reading-close:not(#uw):not(#uw2){display:none}
+@media(max-width:900px){html[data-theme="psc-uwazi"] .notification-reading-close:not(#uw):not(#uw2){display:inline-grid;place-items:center;flex:0 0 auto;width:32px;height:32px;padding:0!important;font-size:18px}}
+
+/* Bell dropdown: green band head, plain rows, a list that scrolls, footer button */
+html[data-theme="psc-uwazi"] .pulse-inbox:not(#uw):not(#uw2){display:flex;flex-direction:column;overflow:hidden;padding:0!important;border:1px solid var(--border-default)!important;border-radius:14px!important;background:#ffffff!important;box-shadow:0 12px 32px rgba(19,32,26,.18)!important}
+html[data-theme="psc-uwazi"] .pulse-inbox>header:not(#uw):not(#uw2){position:relative;padding:12px 14px calc(12px + 4px)!important;background:var(--uw-band)!important;border:0!important}
+html[data-theme="psc-uwazi"] .pulse-inbox>header:not(#uw):not(#uw2)::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--uw-stripe)}
+html[data-theme="psc-uwazi"] .pulse-inbox>header strong:not(#uw){font-family:var(--uw-font-heading);font-size:16px;color:var(--uw-band-text)!important;-webkit-text-fill-color:var(--uw-band-text)!important}
+html[data-theme="psc-uwazi"] .pulse-inbox>header .pulse-inbox-count:not(#uw){color:var(--uw-band-muted)!important;-webkit-text-fill-color:var(--uw-band-muted)!important}
+html[data-theme="psc-uwazi"] .pulse-inbox>header button:not(#uw):not(#uw2){min-width:28px;min-height:28px;padding:0!important;border:1px solid rgba(255,255,255,.3)!important;border-radius:var(--uw-btn-radius)!important;background:rgba(255,255,255,.08)!important;color:#ffffff!important;box-shadow:none!important}
+html[data-theme="psc-uwazi"] .pulse-inbox-list:not(#uw){flex:1 1 auto;min-height:0;max-height:min(420px,60vh);overflow:auto}
+html[data-theme="psc-uwazi"] .pulse-inbox-list>button:not(#uw):not(#uw2){display:grid;gap:3px;width:100%;padding:11px 14px 11px 16px!important;border:0!important;border-left:3px solid var(--psc-green)!important;border-bottom:1px solid var(--border-default)!important;border-radius:0!important;background:#ffffff!important;color:var(--text-primary)!important;text-align:left;box-shadow:none!important}
+html[data-theme="psc-uwazi"] .pulse-inbox-list>button:hover:not(#uw):not(#uw2){background:var(--interaction-hover-bg)!important}
+html[data-theme="psc-uwazi"] .pulse-inbox-list>button strong:not(#uw){font-size:13.5px;color:var(--text-primary)!important}
+html[data-theme="psc-uwazi"] .pulse-inbox-list>button span:not(#uw){display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:12.5px;line-height:1.4;color:var(--text-secondary)!important}
+html[data-theme="psc-uwazi"] .pulse-inbox-list>p:not(#uw){margin:0;padding:22px 14px;text-align:center;color:var(--text-secondary)}
+html[data-theme="psc-uwazi"] .pulse-inbox>.pulse-inbox-footer:not(#uw):not(#uw2){flex:0 0 auto;width:calc(100% - 24px);margin:10px 12px 12px!important;padding:8px 12px!important;border:1px solid var(--border-strong)!important;border-radius:var(--uw-btn-radius)!important;background:#ffffff!important;color:var(--text-primary)!important;box-shadow:none!important}
+html[data-theme="psc-uwazi"] .pulse-inbox>.pulse-inbox-footer:hover:not(#uw):not(#uw2){border-color:var(--psc-gold)!important;background:var(--psc-gold-soft)!important}

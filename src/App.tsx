@@ -11150,11 +11150,6 @@ export default function App() {
               )}
             </section>
             <section className="notification-management-view">
-              <div className="assignment-page-head workspace-subhead">
-                <b>
-                  {myActivityNotifications.filter((item) => !item.read_at).length} unread
-                </b>
-              </div>
               {active === "Notifications" && <Suspense fallback={<div className="report-loading">Loading notifications...</div>}><NotificationCenter
                 token={token}
                 items={myActivityNotifications}

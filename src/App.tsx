@@ -68,6 +68,7 @@ const MeetingsWorkspace = lazy(() => import("./modules/meetings/MeetingsWorkspac
 // Every report (task, assignment, research) is edited in the same frame.
 const TaskSectionWorkspace = lazy(() => import("./modules/assignments/components/TaskSectionWorkspace"));
 const LiveResearchReport = lazy(() => import("./modules/research/components/LiveResearchReport"));
+const MemosPanel = lazy(() => import("./modules/memos/MemosPanel"));
 const UserLeaveManagement = lazy(() => import("./modules/users/UserLeaveManagement"));
 const NotificationCenter = lazy(() => import("./NotificationCenter"));
 const StaffTrainingRegister = lazy(() => import("./modules/users/StaffTrainingRegister"));
@@ -11151,6 +11152,12 @@ export default function App() {
                 onStatusChange={setDocumentStatus}
                 onSearchChange={setDocumentSearch}
               />
+
+              {token && user?.id && (
+                <Suspense fallback={<div className="report-loading">Loading memos...</div>}>
+                  <MemosPanel token={token} currentUserId={user.id} currentUserName={user.name || ""} />
+                </Suspense>
+              )}
 
               <details className="repository-administration-hub">
                 <summary>

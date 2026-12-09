@@ -332,6 +332,20 @@ export function registerMemoRoutes(app, { exportReport, documentView, inlineImag
     }),
   )
 
+  // Who can be chosen as an approver: every other active user (a memo may go to anyone in PSC).
+  app.get(
+    '/api/memos/approver-options',
+    authenticate,
+    route(async (req, res) => {
+      const { rows } = await query(
+        `SELECT id, name, role, division FROM users WHERE active=TRUE AND id<>$1
+          ORDER BY CASE role WHEN 'Director' THEN 1 WHEN 'Deputy Director' THEN 2 WHEN 'Assistant Director' THEN 3 ELSE 4 END, name`,
+        [req.user.id],
+      )
+      res.json(rows)
+    }),
+  )
+
   app.post(
     '/api/memos',
     authenticate,

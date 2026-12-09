@@ -21,24 +21,13 @@ test('Research access probe preserves PATCH authorization and mirrors the actual
   assert.match(api, /researchReportSectionAccess:/);
 });
 
-test('Research Report Builder fails closed until the server explicitly confirms edit access', () => {
-  const app = readFileSync(path.join(root, 'src', 'App.tsx'), 'utf8');
-  assert.match(app, /isEditable=\{canEditSelectedResearchSection === true\}/);
-  assert.match(app, /Checking your access to this section/);
-  assert.match(app, /Section owner: \$\{selectedResearchSectionAccess\?\.owner_name \?\? selectedReportSection\.owner_name \?\? "Unassigned"\}/);
+test('The live research report fails closed: the server decides edit access and a lock makes it read-only', () => {
+  const service = readFileSync(path.join(root, 'backend', 'src', 'live-documents', 'document-service.js'), 'utf8');
+  const live = readFileSync(path.join(root, 'src', 'modules', 'research', 'components', 'LiveResearchReport.tsx'), 'utf8');
+  assert.match(service, /document\.kind === RESEARCH_REPORT\.kind[\s\S]{0,120}access = await researchReportAccess\(/);
+  assert.match(service, /return access === 'edit' && document\.locked \? 'read' : access/);
+  assert.match(live, /const editable = view\.access === "edit" && !view\.locked;/);
+  assert.match(live, /isEditable=\{editable\}/);
   // Without edit rights the frame shows no toolbar and no save.
   assert.match(editor, /const editMode = mode === "edit" && props\.isEditable !== false;/);
-});
-
-test('App checks access before saving and cancels navigation if permission or draft save fails', () => {
-  assert.match(app, /const access = await loadResearchSectionAccess\(selectedResearch\.id, selectedReportSection\.id\);[\s\S]*if \(!access\.can_edit\)[\s\S]*return false;/);
-  assert.match(app, /isEditable=\{canEditSelectedResearchSection === true\}/);
-  assert.match(app, /if \(!access\.can_edit\) \{ if \(contentToSave === selectedReportSection\.content && !researchReportPreviewWarning\) return true/);
-  assert.match(app, /return Boolean\(await saveResearchSectionDraft\(contentToSave, false\)\)/);
-});
-
-test('Unsaved local preview fallback remains intact when permission or the save API denies persistence', () => {
-  assert.match(app, /const saved = await saveResearchSectionDraft\(contentToPreview, false\);[\s\S]*if \(!saved\)[\s\S]*setResearchReportPreviewWarning\(warning\);[\s\S]*setResearchReportPreviewOpen\(true\);/);
-  assert.match(app, /section\.id === localPreviewSection\.id \? \{ \.\.\.section, content: contentToPreview \} : section/);
-  assert.doesNotMatch(app, /const access = await loadResearchSectionAccess\(selectedResearch\.id, selectedReportSection\.id\);\s*if \(!access\.can_edit\)\s*\{\s*setResearchReportPreviewWarning\(""\)/);
 });

@@ -1,17 +1,17 @@
-// Opens an assignment report's live document (created from its stored sections on first use).
+// Opens a report's live document (created from its stored sections on first use).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { openAssignmentReportDocument, type DocumentView } from "./liveDocumentApi";
+import { openAssignmentReportDocument, openResearchReportDocument, type DocumentView } from "./liveDocumentApi";
 
-export function useAssignmentReportDocument(reportId: string | undefined, token: string) {
+function useOpenedReportDocument(id: string | undefined, token: string, open: (id: string, token: string) => Promise<DocumentView>) {
   const [view, setView] = useState<DocumentView | null>(null);
   const [error, setError] = useState<{ status: number; message: string } | null>(null);
   const request = useRef(0);
 
   const load = useCallback(async () => {
-    if (!reportId || !token) return;
+    if (!id || !token) return;
     const current = ++request.current;
     try {
-      const next = await openAssignmentReportDocument(reportId, token);
+      const next = await open(id, token);
       if (current !== request.current) return;
       setView(next);
       setError(null);
@@ -20,7 +20,7 @@ export function useAssignmentReportDocument(reportId: string | undefined, token:
       const status = Number((caught as { status?: number })?.status ?? 0);
       setError({ status, message: caught instanceof Error && caught.message ? caught.message : "The report could not be opened." });
     }
-  }, [reportId, token]);
+  }, [id, token, open]);
 
   useEffect(() => {
     void load();
@@ -31,3 +31,9 @@ export function useAssignmentReportDocument(reportId: string | undefined, token:
 
   return { view, error, reload: load };
 }
+
+export const useAssignmentReportDocument = (reportId: string | undefined, token: string) =>
+  useOpenedReportDocument(reportId, token, openAssignmentReportDocument);
+
+export const useResearchReportDocument = (projectId: string | undefined, token: string) =>
+  useOpenedReportDocument(projectId, token, openResearchReportDocument);

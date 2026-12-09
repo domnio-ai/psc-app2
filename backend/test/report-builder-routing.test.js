@@ -264,7 +264,7 @@ test('research review alerts open the Review workspace and join the personal rev
 })
 
 test('research reports begin with the defined project team and roles',()=>{
-  assert.match(backend,/JSON\.stringify\(\{team,sections,sources\}\)/)
+  assert.match(backend,/JSON\.stringify\(\{team,sections:submittedSections,sources\}\)/)
   assert.match(backend,/SELECT source_type,title,author,publisher,publication_date,url,identifier FROM research_sources/)
   assert.match(backend,/title:'Research Team and Roles'/)
   assert.match(researchPreview,/Research Team and Roles[\s\S]*props\.team\.map[\s\S]*member\.role/)

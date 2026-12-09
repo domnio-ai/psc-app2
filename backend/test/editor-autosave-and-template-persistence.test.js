@@ -13,10 +13,10 @@ test('the research report editor saves after a pause and when it is removed',()=
   const ws=read('src/modules/assignments/components/TaskSectionWorkspace.tsx');
   assert.match(ws,/props\.workspaceVariant === "research-report"\);/);
   assert.match(ws,/APP2_EDITOR_UNMOUNT_SAVE_V1/);
-  const app=read('src/App.tsx');
-  assert.match(app,/onSave=\{async \(latestValue, _reviewerId, saveOptions\) => \{\r?\n\s+if \(saveOptions\?\.autoSave\) \{/);
-  // The background save stores the section only: no repository version, no editor reload.
-  assert.match(app,/persistDraft: false,\r?\n\s+\}\);\r?\n\s+setResearchReport\(\(current\) => current\.map/);
+  // A research report is now a live document: the collab service saves it as it is typed.
+  const live=read('src/modules/research/components/LiveResearchReport.tsx');
+  assert.match(live,/liveDocument=\{liveDocument\}/);
+  assert.match(live,/workspaceVariant="research-report"/);
 });
 
 test('assignment reports autosave like task reports, without reloading the editor',()=>{

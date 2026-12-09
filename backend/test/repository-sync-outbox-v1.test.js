@@ -110,16 +110,11 @@ test('Assignment Report preview remains available from saved content if refresh 
   assert.ok(assignmentBuilder.includes('Preview is using the saved content; the live report refresh is temporarily unavailable.'));
   assert.ok(assignmentBuilder.includes('const saved = await save(false, latestValue)'));
 });
-test('Research preview falls back to the successfully saved local section when refresh fails',()=>{
-  assert.ok(appTsx.includes('PREVIEW ONLY — this section was not saved to APP2. The preview uses the current editor content. Save error:'));
-  assert.ok(appTsx.includes('Unsaved content has been kept open; navigation was cancelled.'));
-  assert.ok(appTsx.includes('setResearchReportPreviewOpen(true)'));
-});
-test('Research Save Draft differentiates primary save success from Repository sync status',()=>{
-  const app=readFileSync(join(root,'..','src','App.tsx'),'utf8');
-  assert.ok(app.includes('Research section saved; Repository synchronization is queued for automatic retry.'));
-  assert.ok(app.includes('Draft saved to Document Repository'));
-  assert.ok(app.includes('The Research section could not be saved.'));
+// Research reports are live documents: the collab service saves them as typed (no Save Draft or
+// local preview fallback), and submit copies the live text back into the stored sections.
+test('A live research report is flushed and copied back into its sections on submit',()=>{
+  assert.ok(app.includes('if(liveDocumentId)await flushLiveDocument(liveDocumentId)'));
+  assert.ok(app.includes('await writeResearchSectionsBack(client,project.id,html,req.user.id)'));
 });
 
 test('Outbox worker marks a job done in the same transaction as Repository artifact creation',()=>{

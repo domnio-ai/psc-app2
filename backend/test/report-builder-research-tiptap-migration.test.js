@@ -8,7 +8,8 @@ test("Research Report Builder uses the current Lexical editor", () => {
   const app = read("src/App.tsx");
   const frame = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
   assert.match(app, /const TaskSectionWorkspace = lazy\(\(\) => import\("\.\/modules\/assignments\/components\/TaskSectionWorkspace"\)\)/);
-  assert.match(app, /workspaceVariant="research-report"/);
+  assert.match(app, /const LiveResearchReport = lazy\(\(\) => import\("\.\/modules\/research\/components\/LiveResearchReport"\)\)/);
+  assert.match(read("src/modules/research/components/LiveResearchReport.tsx"), /workspaceVariant="research-report"/);
   assert.match(frame, /<App2LexicalReportEditor/);
   assert.doesNotMatch(frame, /document\.execCommand/);
 });
@@ -17,8 +18,8 @@ test("Research section HTML persistence and approval lock are preserved", () => 
   const app = read("src/App.tsx");
   const frame = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
   assert.match(frame, /const currentEditorValue = \(\): string =>/);
-  assert.match(app, /isEditable=\{canEditSelectedResearchSection === true\}/);
-  assert.match(app, /\{!researchReportIsLocked && researchSectionWorkspaceMode && selectedReportSection && \(/);
+  assert.match(read("src/modules/research/components/LiveResearchReport.tsx"), /isEditable=\{editable\}/);
+  assert.match(app, /\{!researchReportIsLocked && researchSectionWorkspaceMode && user && \(/);
 });
 
 test("Research ribbon uses the current Lexical command bridge", () => {

@@ -32,11 +32,12 @@ test("Assignment and Task retain complete selected-image controls", () => {
 });
 
 test("Research consumes the same image engine and remains approval-safe", () => {
-  // Research sections open in the shared frame: same image tools, editable only with confirmed access.
-  const app = read("src/App.tsx");
+  // A research report opens in the shared frame: same image tools, editable only when the server grants edit.
+  const live = read("src/modules/research/components/LiveResearchReport.tsx");
   const frame = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
-  assert.match(app, /<TaskSectionWorkspace\s+versionCompare=\{\{ area: "research"/);
-  assert.match(app, /isEditable=\{canEditSelectedResearchSection === true\}/);
+  assert.match(live, /<TaskSectionWorkspace[\s\S]{0,200}versionCompare=\{\{ area: "research"/);
+  assert.match(live, /const editable = view\.access === "edit" && !view\.locked;/);
+  assert.match(live, /isEditable=\{editable\}/);
   assert.match(frame, /aria-label="Insert image"/);
   assert.match(frame, /reportEditorRef\.current\?\.updateImage/);
 });

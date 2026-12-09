@@ -21,8 +21,10 @@ import {
   documentAccess,
   findReportTemplate,
   getOrCreateAssignmentReportDocument,
+  getOrCreateResearchReportDocument,
   getOrCreateTaskReportDocument,
   isReportOwnerOrManager,
+  RESEARCH_REPORT,
 } from './document-service.js'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -243,8 +245,39 @@ const exportHeading = async (document) => {
       }
     }
   }
+  if (document.kind === RESEARCH_REPORT.kind) {
+    const project = (
+      await query(
+        `SELECT p.title, p.status, u.name AS lead_name,
+                (SELECT MAX(version_number) FROM research_report_versions v WHERE v.project_id=p.id) AS version
+           FROM research_projects p LEFT JOIN users u ON u.id=p.lead_id WHERE p.id=$1`,
+        [document.entity_id],
+      )
+    ).rows[0]
+    if (project) {
+      return {
+        title: `${project.title} — Research Report`.slice(0, 300),
+        metadata: {
+          'Research Project': project.title,
+          'Research Lead': project.lead_name,
+          Version: project.version == null ? null : String(project.version),
+          Status: document.locked ? 'Submitted for review' : 'Draft',
+          Date: new Date().toISOString().slice(0, 10),
+        },
+      }
+    }
+  }
   return { title: document.title || 'Report', metadata: { Date: new Date().toISOString().slice(0, 10) } }
 }
+
+/** Whether `user` may own a section of a research report: its lead or a collaborator. */
+const isResearchMember = async (user, projectId) =>
+  (
+    await query(
+      'SELECT 1 FROM research_projects p WHERE p.id=$1 AND (p.lead_id=$2 OR EXISTS (SELECT 1 FROM research_collaborators WHERE project_id=p.id AND user_id=$2))',
+      [projectId, user.id],
+    )
+  ).rowCount > 0
 
 /** The assignment a document belongs to (a section owner must be able to open it). */
 const assignmentOfDocument = async (document) => {
@@ -288,6 +321,20 @@ export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
     }),
   )
 
+  app.post(
+    '/api/research/:id/report-document',
+    authenticate,
+    uuidParams,
+    route(async (req, res) => {
+      const existed = (
+        await query('SELECT 1 FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [RESEARCH_REPORT.kind, RESEARCH_REPORT.entityType, req.params.id])
+      ).rowCount
+      const document = await getOrCreateResearchReportDocument(req.user, req.params.id)
+      const access = await documentAccess(req.user, document.id)
+      res.status(existed ? 200 : 201).json(await documentView(req.user, document, access))
+    }),
+  )
+
   // Ids that are not live documents fall through to the knowledge-document route of the same path.
   app.get(
     '/api/documents/:id',
@@ -313,9 +360,15 @@ export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
       if (ownerId) {
         const owner = (await query('SELECT id, role, division, supervisor_id FROM users WHERE id=$1 AND active=TRUE', [ownerId])).rows[0]
         if (!owner) throw httpError(400, 'Choose an active user as the section owner.')
-        const assignmentId = await assignmentOfDocument(document)
-        if (!assignmentId || !(await canAccessAssignment(owner, assignmentId))) {
-          throw httpError(422, 'The section owner must be able to open this assignment.')
+        if (document.kind === RESEARCH_REPORT.kind) {
+          if (!(await isResearchMember(owner, document.entity_id))) {
+            throw httpError(422, 'The section owner must be the research lead or a collaborator.')
+          }
+        } else {
+          const assignmentId = await assignmentOfDocument(document)
+          if (!assignmentId || !(await canAccessAssignment(owner, assignmentId))) {
+            throw httpError(422, 'The section owner must be able to open this assignment.')
+          }
         }
       }
       const updated = await query(
@@ -334,6 +387,13 @@ export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
               SET owner_id=CASE WHEN $3 THEN $4::uuid ELSE owner_id END, section_status=COALESCE($5, section_status), updated_by=$6, updated_at=NOW()
             WHERE id=$1 AND document_id=$2`,
           [req.params.sectionId, document.entity_id, ownerId !== undefined, ownerId ?? null, status ?? null, req.user.id],
+        )
+      }
+      // A research report keeps its stored section's owner (the research workspace shows it).
+      if (document.kind === RESEARCH_REPORT.kind && ownerId !== undefined) {
+        await query(
+          'UPDATE research_report_sections SET owner_id=$3, updated_by=$4, updated_at=NOW() WHERE id=$1 AND project_id=$2',
+          [req.params.sectionId, document.entity_id, ownerId ?? null, req.user.id],
         )
       }
       res.json(sectionView(updated.rows[0]))

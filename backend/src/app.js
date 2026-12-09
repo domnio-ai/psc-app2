@@ -54,8 +54,9 @@ import {registerLeaveManagementRoutes} from './users/leave-management.js'
 
 import {registerMeetingsRoutes} from './meetings/meetings-routes.js'
 import {ASSET_MAX_BYTES,ASSET_TYPES,inlineLiveDocumentImages,registerLiveDocumentAssetAccess,registerLiveDocumentRoutes} from './live-documents/routes.js'
-import {createSnapshot,findAssignmentReportDocumentId,findTaskReportDocumentId} from './live-documents/document-service.js'
+import {createSnapshot,findAssignmentReportDocumentId,findResearchReportDocumentId,findTaskReportDocumentId} from './live-documents/document-service.js'
 import {writeLiveSectionsBack} from './live-documents/assignment-report-migration.js'
+import {writeResearchSectionsBack} from './live-documents/research-report-migration.js'
 import {flushLiveDocument} from './live-documents/store-flush.js'
 
 const escapeHtml=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -5458,6 +5459,7 @@ app.post(
       if(!isManager&&!isLead){
         return res.status(403).json({error:'Only the Research Lead or an authorised research manager can apply a report template.'})
       }
+      if(await findResearchReportDocumentId(req.params.id))return res.status(409).json({error:'This report is edited in the live editor: change its template there.',code:'LIVE_DOCUMENT'})
 
       const latest=(await query(
         "SELECT status FROM research_report_versions WHERE project_id=$1 ORDER BY version_number DESC LIMIT 1",
@@ -5734,6 +5736,7 @@ app.patch(
           error:'Report section was not found.'
         })
       }
+      if(await findResearchReportDocumentId(req.params.id))return res.status(409).json({error:'This report is edited in the live editor. Reload it to keep editing.',code:'LIVE_DOCUMENT'})
       const latestSubmission=(await query("SELECT status FROM research_report_versions WHERE project_id=$1 AND status IN('Submitted','Approved','Rejected') ORDER BY version_number DESC LIMIT 1",[req.params.id])).rows[0]
       if(latestSubmission?.status==='Submitted'&&(req.validated.content!==undefined||req.validated.title!==undefined||req.validated.ownerId!==undefined||req.validated.reviewerId!==undefined||req.validated.status!==undefined))return res.status(409).json({error:'This submitted research report version is locked while it is under review. Record the decision on the submitted version instead of editing sections.'})
       if(latestSubmission?.status==='Approved'&&(req.validated.content!==undefined||req.validated.title!==undefined||req.validated.status!==undefined))return res.status(409).json({error:'The approved research report is locked.'})
@@ -5914,7 +5917,9 @@ app.post('/api/research/:id/report/submit',authenticate,validate(z.object({title
     UNION ALL SELECT u.id,u.name,rc.role,1 FROM research_collaborators rc JOIN users u ON u.id=rc.user_id WHERE rc.project_id=$2
     UNION ALL SELECT u.id,u.name,COALESCE(rr.review_role,'Formal Reviewer'),2 FROM research_reviewers rr JOIN users u ON u.id=rr.reviewer_id WHERE rr.project_id=$2 AND rr.active=TRUE
     ORDER BY role_order,name`,[project.lead_id,project.id])).rows
-  if(!sections.some(section=>String(section.content||'').trim()))return res.status(409).json({error:'Write and save report content before submission.'})
+  const liveDocumentId=await findResearchReportDocumentId(project.id)
+  if(liveDocumentId)await flushLiveDocument(liveDocumentId)
+  if(!liveDocumentId&&!sections.some(section=>String(section.content||'').trim()))return res.status(409).json({error:'Write and save report content before submission.'})
   const active=(await query("SELECT id,status FROM research_report_versions WHERE project_id=$1 AND status='Submitted' ORDER BY version_number DESC LIMIT 1",[project.id])).rows[0]
   if(active)return res.status(409).json({error:'A research report version is already awaiting reviewer decision.'})
   const row=await transaction(async client=>{
@@ -5927,14 +5932,25 @@ app.post('/api/research/:id/report/submit',authenticate,validate(z.object({title
     const latestVersion=(await client.query('SELECT id,status,version_number FROM research_report_versions WHERE project_id=$1 ORDER BY version_number DESC LIMIT 1 FOR UPDATE',[project.id])).rows[0]
     if(latestVersion?.status==='Submitted')throw Object.assign(new Error('A research report version is already awaiting reviewer decision.'),{statusCode:409})
     if(latestVersion?.status==='Approved')throw Object.assign(new Error('The latest research report version is approved and must proceed to final publication.'),{statusCode:409})
+    let submittedSections=sections
+    if(liveDocumentId){
+      // Held until commit: no store can land between this copy and the lock the new version sets.
+      const state=(await client.query('SELECT html FROM document_state WHERE document_id=$1 FOR UPDATE',[liveDocumentId])).rows[0]
+      const html=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''),(sql,params)=>client.query(sql,params))
+      await writeResearchSectionsBack(client,project.id,html,req.user.id)
+      submittedSections=(await client.query('SELECT id,section_key,title,content,section_order,status,owner_id,reviewer_id FROM research_report_sections WHERE project_id=$1 ORDER BY section_order',[project.id])).rows
+      if(!submittedSections.some(section=>String(section.content||'').replace(/<[^>]+>/g,' ').trim()))throw Object.assign(new Error('Write report content before submission.'),{statusCode:409})
+    }
     const latest=(await client.query('SELECT COALESCE(MAX(version_number),0)::int n FROM research_report_versions WHERE project_id=$1',[project.id])).rows[0]
     const previous=(await client.query("SELECT id FROM research_report_versions WHERE project_id=$1 AND status IN('Changes Requested','Rejected') ORDER BY version_number DESC LIMIT 1",[project.id])).rows[0]
     const sources=(await client.query('SELECT source_type,title,author,publisher,publication_date,url,identifier FROM research_sources WHERE project_id=$1 ORDER BY created_at,title',[project.id])).rows
-    const snapshotJson=JSON.stringify({team,sections,sources})
+    const snapshotJson=JSON.stringify({team,sections:submittedSections,sources})
     const created=(await client.query(`INSERT INTO research_report_versions(project_id,version_number,title,report_snapshot,created_by,status,reviewer_id,submitted_by,submitted_at,parent_version_id,snapshot_sha256)
       VALUES($1,$2,$3,$4::jsonb,$5,'Submitted',$6,$5,NOW(),$7,encode(digest(convert_to($4::jsonb::text,'UTF8'),'sha256'),'hex')) RETURNING *`,[project.id,latest.n+1,req.validated.title,snapshotJson,req.user.id,reviewer.id,previous?.id||null])).rows[0]
     await client.query("UPDATE research_projects SET status='Under Review',updated_at=NOW() WHERE id=$1",[project.id])
     await client.query("UPDATE research_report_sections SET status='Ready for Review',reviewer_id=$2,updated_at=NOW() WHERE project_id=$1 AND content<>''",[project.id,reviewer.id])
+    // The new version's trigger has locked the live document in this transaction.
+    if(liveDocumentId)await createSnapshot(liveDocumentId,'submit',req.user.id,{client})
     await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id)VALUES($1,'Research report awaiting review',$2,'research',$3)",[reviewer.id,`Version ${created.version_number} of “${project.title}” is ready for your review.`,project.id])
     await client.query('INSERT INTO research_activity(project_id,user_id,action,details)VALUES($1,$2,$3,$4)',[project.id,req.user.id,'REPORT_SUBMITTED_FOR_REVIEW',JSON.stringify({versionId:created.id,versionNumber:created.version_number,reviewerId:reviewer.id})])
     await audit(client,req.user.id,'RESEARCH_REPORT_SUBMITTED','research_report_version',created.id,{projectId:project.id,versionNumber:created.version_number,reviewerId:reviewer.id})

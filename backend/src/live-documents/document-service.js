@@ -4,7 +4,7 @@ import * as Y from 'yjs'
 import { assignmentDocumentRole } from '../assignment-report-role.js'
 import { isManagementRole } from '../auth.js'
 import { query, transaction } from '../db.js'
-import { canAccessAssignment, canManageUser } from '../scope.js'
+import { canAccessAssignment, canManageResearch, canManageUser, isImmediateSupervisorOf, isOrganisationScopeRole, isTeamScopeRole } from '../scope.js'
 import { YDOC_FIELD, jsonToHtml, jsonToText, jsonToYdocState, listSections, ydocStateToJson, ydocToJson } from './render.js'
 import { documentFromTemplate } from './schema/template-mapping.js'
 
@@ -12,6 +12,9 @@ const TASK_REPORT = { kind: 'task_report', entityType: 'assignment_task' }
 export const ASSIGNMENT_REPORT = { kind: 'assignment_report', entityType: 'generated_document' }
 // An assignment report in one of these stages is read-only (the generated-documents rule).
 export const ASSIGNMENT_REPORT_LOCKED_STATUSES = ['Submitted', 'Under Review', 'Approved', 'Final']
+export const RESEARCH_REPORT = { kind: 'research_report', entityType: 'research_project' }
+// A research report whose latest version is in one of these is read-only (the research rule).
+export const RESEARCH_REPORT_LOCKED_STATUSES = ['Submitted', 'Approved']
 const SNAPSHOT_INTERVAL = "interval '30 minutes'"
 // A user's edits belong to one edit-log session until they pause for this long.
 const EDIT_SESSION_GAP = "interval '30 minutes'"
@@ -82,12 +85,57 @@ const isAssignmentReportOwnerOrManager = async (user, report) =>
 
 export const isAssignmentReportLocked = (report) => ASSIGNMENT_REPORT_LOCKED_STATUSES.includes(report.status)
 
+const loadResearchProject = async (projectId, run = query) =>
+  (await run('SELECT id, title, lead_id, status FROM research_projects WHERE id=$1', [projectId])).rows[0]
+
+/** The lead, a manager who may manage the project, or the lead's immediate manager: the report-level actions (7.4a). */
+const isResearchReportOwnerOrManager = async (user, project) => {
+  if (!user?.id || !project) return false
+  if (project.lead_id === user.id) return true
+  if (isOrganisationScopeRole(user.role)) return true
+  if (isTeamScopeRole(user.role) && (await canManageResearch(user, project.id))) return true
+  return isImmediateSupervisorOf(user.id, project.lead_id)
+}
+
+/**
+ * Access to a research report, ignoring the document lock (spec 7.4): the lead, collaborators
+ * other than reviewers and managers who may manage the project edit; assigned reviewers, and
+ * collaborators taking the Reviewer role, read.
+ */
+const researchReportAccess = async (user, project) => {
+  if (!user?.id || !project) return 'none'
+  if (await isResearchReportOwnerOrManager(user, project)) return 'edit'
+  const member = (
+    await query(
+      `SELECT (SELECT COALESCE(role, 'Researcher') FROM research_collaborators WHERE project_id=$1 AND user_id=$2) AS collaborator_role,
+              EXISTS (SELECT 1 FROM research_reviewers WHERE project_id=$1 AND reviewer_id=$2 AND active=TRUE) AS reviewer`,
+      [project.id, user.id],
+    )
+  ).rows[0]
+  if (member?.reviewer) return 'read'
+  if (member?.collaborator_role) return member.collaborator_role === 'Reviewer' ? 'read' : 'edit'
+  return 'none'
+}
+
+/** Whether the research report's latest version holds it for review or approval. */
+export async function isResearchReportLocked(projectId, run = query) {
+  const latest = (
+    await run('SELECT status FROM research_report_versions WHERE project_id=$1 ORDER BY version_number DESC LIMIT 1', [projectId])
+  ).rows[0]
+  return RESEARCH_REPORT_LOCKED_STATUSES.includes(latest?.status)
+}
+
 const isTaskLocked = (task) => task.contribution_status !== 'Draft' || ['Completed', 'Blocked'].includes(task.status)
 
 /** An active template a task report may use (an Assignment template); throws 400 or 422. */
-export async function findTaskReportTemplate(templateId) {
+const loadActiveTemplate = async (templateId) => {
   const template = (await query('SELECT id, context, sections, template_key, version, governance_status FROM document_templates WHERE id=$1 AND active=TRUE', [templateId])).rows[0]
   if (!template) throw httpError(400, 'Template not found.')
+  return template
+}
+
+export async function findTaskReportTemplate(templateId) {
+  const template = await loadActiveTemplate(templateId)
   if (template.context !== 'Assignment') throw httpError(422, 'Task reports can only use assignment templates.')
   return template
 }
@@ -97,6 +145,11 @@ export async function findTaskReportTemplate(templateId) {
  * approved Assignment template that is not a task-report template (as `apply-template` does).
  */
 export async function findReportTemplate(document, templateId) {
+  if (document?.kind === RESEARCH_REPORT.kind) {
+    const template = await loadActiveTemplate(templateId)
+    if (template.context !== 'Research') throw httpError(422, 'Research reports can only use research templates.')
+    return template
+  }
   const template = await findTaskReportTemplate(templateId)
   if (document?.kind === ASSIGNMENT_REPORT.kind) {
     if (String(template.template_key ?? '').startsWith('task-') || !['Standard', 'Approved'].includes(template.governance_status)) {
@@ -325,6 +378,66 @@ export async function insertAssignmentReportDocument(client, reportId, { id = nu
   return { document: inserted, created: true }
 }
 
+/** The id of a research report's live document, or null when it has none yet. */
+export async function findResearchReportDocumentId(projectId, client) {
+  const run = client ? (sql, params) => client.query(sql, params) : query
+  const row = (
+    await run('SELECT id FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [RESEARCH_REPORT.kind, RESEARCH_REPORT.entityType, projectId])
+  ).rows[0]
+  return row?.id ?? null
+}
+
+/**
+ * Returns the research report's live document, creating it from the project's stored report
+ * sections (each keeps its id as the section id). Anyone who may read the report may create it,
+ * as for assignment reports.
+ */
+export async function getOrCreateResearchReportDocument(user, projectId) {
+  const project = await loadResearchProject(projectId)
+  if (!project) throw httpError(404, 'Research project not found.')
+  const access = await researchReportAccess(user, project)
+  if (access === 'none') throw httpError(403, 'You cannot open this research report.')
+  const existing = await findDocument(RESEARCH_REPORT.kind, RESEARCH_REPORT.entityType, project.id)
+  if (existing) return existing
+  const { migrateResearchReport } = await import('./research-report-migration.js')
+  return (await migrateResearchReport(project.id, { createdBy: user.id })).document
+}
+
+/**
+ * Inserts a research report's live document and its first state, in the caller's transaction,
+ * and copies each stored section's owner onto its live section. Returns `{ document, created }`.
+ */
+export async function insertResearchReportDocument(client, projectId, { id = null, createdBy = null, state }) {
+  // Lock the project: a submit (which locks it too) is then either seen here or sees this document.
+  const project = (await client.query('SELECT id, title, lead_id FROM research_projects WHERE id=$1 FOR UPDATE', [projectId])).rows[0]
+  if (!project) throw httpError(404, 'Research project not found.')
+  const author = createdBy ?? project.lead_id
+  const inserted = (
+    await client.query(
+      `INSERT INTO documents(id, kind, entity_type, entity_id, title, template_id, locked, owner_id, created_by)
+       VALUES (COALESCE($1::uuid, gen_random_uuid()), $2, $3, $4, $5, NULL, $6, $7, $8)
+       ON CONFLICT (kind, entity_type, entity_id) DO NOTHING
+       RETURNING *`,
+      [id, RESEARCH_REPORT.kind, RESEARCH_REPORT.entityType, project.id, `${project.title} — Research Report`.slice(0, 300),
+        await isResearchReportLocked(project.id, (sql, params) => client.query(sql, params)), project.lead_id, author],
+    )
+  ).rows[0]
+  if (!inserted) {
+    const document = (
+      await client.query('SELECT * FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [RESEARCH_REPORT.kind, RESEARCH_REPORT.entityType, project.id])
+    ).rows[0]
+    return { document, created: false }
+  }
+  await writeState(client, inserted.id, renderState(state), author)
+  await client.query(
+    `UPDATE document_sections live SET owner_id=stored.owner_id
+       FROM research_report_sections stored
+      WHERE live.document_id=$1 AND stored.project_id=$2 AND live.id=stored.id`,
+    [inserted.id, project.id],
+  )
+  return { document: inserted, created: true }
+}
+
 /** 'edit', 'read' or 'none'. A locked document is never editable. */
 export async function documentAccess(user, documentId) {
   const document = (await query('SELECT id, kind, entity_type, entity_id, locked FROM documents WHERE id=$1', [documentId])).rows[0]
@@ -334,6 +447,8 @@ export async function documentAccess(user, documentId) {
     access = await taskReportAccess(user, await loadTask(document.entity_id))
   } else if (document.kind === ASSIGNMENT_REPORT.kind && document.entity_type === ASSIGNMENT_REPORT.entityType) {
     access = await assignmentReportAccess(user, await loadAssignmentReport(document.entity_id))
+  } else if (document.kind === RESEARCH_REPORT.kind && document.entity_type === RESEARCH_REPORT.entityType) {
+    access = await researchReportAccess(user, await loadResearchProject(document.entity_id))
   }
   return access === 'edit' && document.locked ? 'read' : access
 }
@@ -344,6 +459,9 @@ export async function isReportOwnerOrManager(user, documentRow) {
   if (documentRow.owner_id === user.id) return true
   if (documentRow.kind === ASSIGNMENT_REPORT.kind && documentRow.entity_type === ASSIGNMENT_REPORT.entityType) {
     return isAssignmentReportOwnerOrManager(user, await loadAssignmentReport(documentRow.entity_id))
+  }
+  if (documentRow.kind === RESEARCH_REPORT.kind && documentRow.entity_type === RESEARCH_REPORT.entityType) {
+    return isResearchReportOwnerOrManager(user, await loadResearchProject(documentRow.entity_id))
   }
   if (documentRow.kind !== TASK_REPORT.kind || documentRow.entity_type !== TASK_REPORT.entityType) return false
   const task = await loadTask(documentRow.entity_id)

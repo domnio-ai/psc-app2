@@ -1,0 +1,25 @@
+/* Confirm dialog (before an action) and locked notice; Uwazi's done/lock pattern in app2's tokens. */
+.confirm-action-backdrop{position:fixed;inset:0;z-index:13000;display:grid;place-items:center;padding:20px;background:rgba(12,18,28,.55)}
+.confirm-action{width:min(540px,94vw);overflow:hidden;border:1px solid var(--border-default,#d8dce3);border-radius:14px;background:var(--surface-primary,#fff);color:var(--text-primary,#1b1f24);box-shadow:0 28px 90px rgba(0,0,0,.32)}
+.confirm-action__band{padding:18px 22px 16px;background:#0f3d2e;color:#fff;border-bottom:4px solid #e0a100}
+.confirm-action--danger .confirm-action__band{background:#6b1d1d;border-bottom-color:#c0392b}
+.confirm-action__over{display:block;margin-bottom:4px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
+.confirm-action__band h2{margin:0;font-size:20px;line-height:1.3;color:#fff}
+.confirm-action__body{display:grid;gap:14px;padding:18px 22px}
+.confirm-action__body p{margin:0;line-height:1.55}
+.confirm-action__after{padding:12px 14px;border-radius:10px;background:var(--surface-secondary,#f6f5f1)}
+.confirm-action__after span{display:block;margin-bottom:6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-secondary,#58616d)}
+.confirm-action__after ul{margin:0;padding-left:18px;display:grid;gap:4px;line-height:1.5}
+.confirm-action__ack{display:flex;gap:10px;align-items:flex-start;line-height:1.45;cursor:pointer}
+.confirm-action__ack input{margin-top:3px;width:16px;height:16px;flex:0 0 auto}
+.confirm-action__foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 22px 18px;border-top:1px solid var(--border-default,#e3e5ea)}
+.confirm-action__foot button{min-height:38px;padding:0 16px;border:1px solid var(--border-strong,#c5cad3);border-radius:8px;background:var(--surface-primary,#fff);color:var(--text-primary,#1b1f24);cursor:pointer}
+.confirm-action__foot .confirm-action__go{background:#0f5c3f;border-color:#0f5c3f;color:#fff}
+.confirm-action--danger .confirm-action__foot .confirm-action__go{background:#a12b2b;border-color:#a12b2b}
+.confirm-action__foot .confirm-action__go:disabled{opacity:.5;cursor:not-allowed}
+
+.locked-notice{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border:1px solid #d9c27a;border-left:4px solid #b8860b;border-radius:8px;background:#fdf7e6;color:#3d3214}
+.locked-notice__label{padding:2px 8px;border-radius:999px;background:#3d3214;color:#fdf7e6;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.locked-notice p{flex:1 1 260px;margin:0;line-height:1.45}
+.locked-notice button{min-height:32px;padding:0 14px;border:1px solid #3d3214;border-radius:7px;background:transparent;color:#3d3214;cursor:pointer}
+.locked-notice button:hover{background:#3d3214;color:#fdf7e6}

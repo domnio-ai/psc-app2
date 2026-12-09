@@ -632,6 +632,7 @@ export type GeneratedDocument = GeneratedDocumentSummary & {
   can_finalize_report?: boolean;
   external_import?: ExternalAssignmentReportImport | null;
   reviewer_name?: string;
+  submitted_by?: string | null;
   submitted_by_name?: string;
   submitted_at?: string;
   approved_by_name?: string;
@@ -3443,6 +3444,13 @@ export const api = {
       { method: "POST", body: JSON.stringify({ decision, comments }) },
       token,
     ),
+  // Recall: the submitter takes a report back until the reviewer acts (409 after that).
+  recallTaskReport: (token: string, assignmentId: string, taskId: string) =>
+    request(`/assignments/${assignmentId}/tasks/${taskId}/recall-report`, { method: "POST" }, token),
+  recallAssignmentReport: (token: string, id: string) =>
+    request(`/assignment-reports/${id}/recall`, { method: "POST" }, token),
+  recallResearchReport: (token: string, researchId: string, versionId: string) =>
+    request(`/research/${researchId}/report/versions/${versionId}/recall`, { method: "POST" }, token),
   submitAssignmentReport: (
     token: string,
     id: string,

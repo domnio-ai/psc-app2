@@ -17,6 +17,7 @@ import TaskReportReviewerPicker from "../../tasks/TaskReportReviewerPicker";
 import { taskReportTemplatePreferenceKey } from "../../tasks/taskReportDraftWorkflow";
 import "../../tasks/task-report-workspace.css";
 import "./assignment-report-workspace.css";
+import { LockedNotice } from "../../../components/ConfirmAction";
 
 const App2LexicalReportEditor = lazy(
   () => import("../../report-editor/App2LexicalReportEditor"),
@@ -60,6 +61,8 @@ type Props = {
   linkedWorkActionLabel?: string;
   mode: "edit" | "review";
   isEditable?: boolean;
+  /** Why the report is locked and what opens it; onRecall while the submitter may still recall it. */
+  lockNotice?: { reason: string; opensFor: string; actor: string; onRecall?: () => void; recallBusy?: boolean };
   initialPreview?: boolean;
   status: "Draft" | "In Review" | "Final";
   value: string;
@@ -1189,6 +1192,7 @@ export default function TaskSectionWorkspace(props: Props) {
             </small>
             <h2>{title}</h2>
             <p>{contextTitle || reportTitle}</p>
+            {props.lockNotice && props.workspaceVariant !== "task-report" && <LockedNotice {...props.lockNotice} />}
             {props.statusMessage && (
               <div
                 className={`section-workspace-feedback ${props.statusTone || "info"}`}
@@ -1381,6 +1385,7 @@ export default function TaskSectionWorkspace(props: Props) {
                   {workflowAction === "preview" ? "Opening..." : "Preview"}
                 </button>
               </div>
+              {props.lockNotice && props.workspaceVariant === "task-report" && <LockedNotice {...props.lockNotice} />}
               {(workflowMessage || props.statusMessage) && (
                 <div
                   className={`task-report-action-feedback ${
@@ -1570,6 +1575,8 @@ export default function TaskSectionWorkspace(props: Props) {
                         setWorkflowMessage("Report submitted to reviewer.");
                       })
                       .catch((error) => {
+                        // Cancel in the confirm dialog: nothing happened, so nothing to report.
+                        if ((error as { cancelled?: boolean })?.cancelled) { setWorkflowMessage(""); return; }
                         setWorkflowTone("error");
                         setWorkflowMessage(
                           error instanceof Error

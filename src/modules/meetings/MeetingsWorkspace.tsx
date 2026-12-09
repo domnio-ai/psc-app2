@@ -14,6 +14,7 @@ import './minutes-workspace.css';
 import "./meetings-command-centre.css";
 import "./meetings-schedule.css";
 import LiveMeetingRoom from "./live/LiveMeetingRoom";
+import { LockedNotice, confirmAction, submitConsequences } from "../../components/ConfirmAction";
 
 type Props = {
   token: string;
@@ -905,12 +906,44 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
       setNotice("Save the latest draft before submitting it for review.");
       return;
     }
+    const reviewerName = selected.reviewer_name || null;
+    if (!(await confirmAction({
+      title: "Submit these minutes for review?",
+      message: `The minutes for “${selected.title}” go to ${reviewerName || "the reviewer"} for review.`,
+      consequences: submitConsequences(reviewerName).map((line) => line.replace("The report locks", "The minutes lock").replace("returns it", "returns them").replace("recall it", "recall them")),
+      acknowledge: "I understand the minutes lock once submitted.",
+      confirmLabel: "Submit for review",
+    }))) return;
     try {
       await meetingsApi.submitMinutes(token, selected.id, selected.reviewer_id);
       setSelected(await meetingsApi.detail(token, selected.id));
       setNotice("Saved minutes submitted for review.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Minutes could not be submitted.");
+    }
+  };
+
+  const [minutesRecallBusy, setMinutesRecallBusy] = useState(false);
+  const recallMinutes = async () => {
+    if (!selected || selected.minutes?.status !== "Submitted" || minutesRecallBusy) return;
+    const reviewerName = selected.reviewer_name || "the reviewer";
+    if (!(await confirmAction({
+      title: "Recall these minutes?",
+      message: `The minutes come back to you as a draft, and ${reviewerName} is told that nothing is needed until you submit them again.`,
+      consequences: ["You can edit the minutes again.", "Submit them again when they are ready."],
+      confirmLabel: "Recall minutes",
+    }))) return;
+    setMinutesRecallBusy(true);
+    try {
+      await meetingsApi.recallMinutes(token, selected.id);
+      const fresh = await meetingsApi.detail(token, selected.id);
+      setSelected(fresh);
+      setMinutesText(fresh.minutes?.content || "");
+      setNotice("Minutes recalled. They are a draft again.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Minutes could not be recalled.");
+    } finally {
+      setMinutesRecallBusy(false);
     }
   };
 
@@ -1278,6 +1311,16 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
                 <button type="button" onClick={() => void decideMinutes("Returned")}>Return with comments</button>
               </>}
             </div>
+
+            {selected.minutes?.status === "Submitted" && selected.reviewer_id !== currentUser.id && (
+              <LockedNotice
+                reason="the minutes were submitted for review"
+                actor={selected.reviewer_name || "the reviewer"}
+                opensFor="returns them for changes"
+                onRecall={selected.can_manage ? () => void recallMinutes() : undefined}
+                recallBusy={minutesRecallBusy}
+              />
+            )}
 
             <div className="minutes-state minutes-workflow-state" aria-live="polite">
               <span>Status: <b>{selected.minutes?.status || "Not generated"}</b></span>

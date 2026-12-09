@@ -17,6 +17,7 @@ import type { NoticeFormState } from "./NoticeComposer";
 import {startMessageRealtime,stopMessageRealtime,type MessageRealtimeEvent} from "./modules/messages/messageRealtime";
 import AppLiveClock from "./components/runtime/AppLiveClock";
 import WorkflowNextActionDialog from "./components/WorkflowNextActionDialog";
+import { ConfirmActionHost, LockedNotice, confirmAction, submitConsequences } from "./components/ConfirmAction";
 import "./components/workflow-next-action.css";
 import { useVisiblePolling } from "./hooks/useVisiblePolling";
 import {
@@ -4680,6 +4681,17 @@ export default function App() {
       if (options?.throwOnError) throw new Error(message);
       return false;
     }
+    if (statusOverride === "Ready for Integration" && !options?.autoSave) {
+      const reviewerName = selectedAssignmentTask.reviewer_name || null;
+      const confirmed = await confirmAction({
+        title: "Submit this task report for review?",
+        message: `“${selectedAssignmentTask.contribution_title || selectedAssignmentTask.title}” goes to ${reviewerName || "the reviewer"} for review.`,
+        consequences: submitConsequences(reviewerName),
+        acknowledge: "I understand the report locks once submitted.",
+        confirmLabel: "Submit to reviewer",
+      });
+      if (!confirmed) return false;
+    }
     // Explicit Task Report writes are serialized and revision-checked.
     const taskAssignmentId =
       selectedAssignmentTask.assignment_id || selectedAssignmentId;
@@ -4957,6 +4969,47 @@ export default function App() {
       );
     } finally {
       setAssignmentTaskReviewSaving(false);
+    }
+  };
+
+  // Recall: the owner takes the submitted report back while the reviewer has not acted on it.
+  const [taskReportRecallBusy, setTaskReportRecallBusy] = useState(false);
+  const recallSelectedTaskReport = async () => {
+    if (!selectedAssignmentTask || taskReportRecallBusy) return;
+    const taskAssignmentId = selectedAssignmentTask.assignment_id || selectedAssignmentId;
+    if (!taskAssignmentId) return;
+    const reviewerName = selectedAssignmentTask.reviewer_name || "the reviewer";
+    if (!(await confirmAction({
+      title: "Recall this task report?",
+      message: `The report comes back to you as a draft, and ${reviewerName} is told that nothing is needed until you submit it again.`,
+      consequences: ["You and your co-authors can edit it again.", "Submit it again when it is ready; the reviewer sees the new version."],
+      confirmLabel: "Recall report",
+    }))) return;
+    setTaskReportRecallBusy(true);
+    setAssignmentNotice("");
+    try {
+      await api.recallTaskReport(token, taskAssignmentId, selectedAssignmentTask.id);
+      const [tasks, history] = await Promise.all([
+        api.assignmentTasks(token, taskAssignmentId),
+        api.history(token, taskAssignmentId),
+      ]);
+      setAssignmentTasks(tasks);
+      setAssignmentHistory(history);
+      const refreshed = tasks.find((task) => task.id === selectedAssignmentTask.id);
+      if (refreshed) {
+        setSelectedAssignmentTask(refreshed);
+        applySavedTaskContribution(refreshed);
+        setAssignmentTaskWorkspaceForm((current) => ({ ...current, contributionStatus: refreshed.contribution_status }));
+      }
+      setWorkflowDecision({
+        title: "Report recalled",
+        outcome: `The task report is a draft again. ${reviewerName} has been told it was recalled.`,
+        nextAction: "Make your changes, then submit it to the reviewer again.",
+      });
+    } catch (error) {
+      setAssignmentNotice(error instanceof Error ? error.message : "The report could not be recalled.");
+    } finally {
+      setTaskReportRecallBusy(false);
     }
   };
 
@@ -5879,6 +5932,13 @@ export default function App() {
     const reviewerName =
       assignmentReportReviewerOptions.find((candidate) => candidate.id === reviewerId)?.name ||
       "the assigned reviewer";
+    if (!(await confirmAction({
+      title: "Submit this assignment report for review?",
+      message: `The report goes to ${reviewerName} for review.`,
+      consequences: submitConsequences(reviewerName),
+      acknowledge: "I understand the report locks once submitted.",
+      confirmLabel: "Submit for review",
+    }))) throw Object.assign(new Error("Submission cancelled."), { cancelled: true });
     await api.submitAssignmentReport(token, documentId, {
       reviewerId,
       reviewDueDate: null,
@@ -8833,12 +8893,19 @@ export default function App() {
       setResearchWorkspaceNotice("Before submission, add a controlled research source or link a published Repository document. Your report remains an editable draft.");
       return;
     }
+    const assignedReviewerName =
+      eligibleResearchReviewers.find((reviewer) => reviewer.id === researchDraftReviewerId)?.name ||
+      selectedResearch.reviewers?.find((reviewer) => reviewer.reviewer_id === researchDraftReviewerId)?.name ||
+      "the assigned reviewer";
+    if (!(await confirmAction({
+      title: "Submit this research report for review?",
+      message: `“${selectedResearch.title}” goes to ${assignedReviewerName} for review.`,
+      consequences: submitConsequences(assignedReviewerName),
+      acknowledge: "I understand the report locks once submitted.",
+      confirmLabel: "Submit for review",
+    }))) return;
     try {
       setResearchReportSubmitting(true);
-      const assignedReviewerName =
-        eligibleResearchReviewers.find((reviewer) => reviewer.id === researchDraftReviewerId)?.name ||
-        selectedResearch.reviewers?.find((reviewer) => reviewer.reviewer_id === researchDraftReviewerId)?.name ||
-        "the assigned reviewer";
 
       if (
         canChooseResearchReviewer &&
@@ -8884,6 +8951,39 @@ export default function App() {
       setResearchWorkspaceNotice(error instanceof Error ? error.message : "Research report could not be submitted.");
     } finally {
       setResearchReportSubmitting(false);
+    }
+  };
+
+  const [researchReportRecallBusy, setResearchReportRecallBusy] = useState(false);
+  const recallCompleteResearchReport = async () => {
+    const version = researchReportVersions[0];
+    if (!selectedResearch || !version || version.status !== "Submitted" || researchReportRecallBusy) return;
+    const reviewerName = researchReportLockReviewerName || "the reviewer";
+    if (!(await confirmAction({
+      title: "Recall this research report?",
+      message: `The report comes back to the team as a draft, and ${reviewerName} is told that nothing is needed until it is submitted again.`,
+      consequences: ["The team can edit the sections again.", "Submit it again when it is ready; the reviewer sees the new version."],
+      confirmLabel: "Recall report",
+    }))) return;
+    setResearchReportRecallBusy(true);
+    try {
+      await api.recallResearchReport(token, selectedResearch.id, version.id);
+      setResearchReportVersions(await api.researchReportVersions(token, selectedResearch.id));
+      setResearchReport(await api.researchReport(token, selectedResearch.id));
+      const projects = await api.research(token);
+      setResearchRows(projects);
+      setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
+      setResearchTab("Report");
+      window.history.replaceState({}, "", `/research/${selectedResearch.id}/report`);
+      setWorkflowDecision({
+        title: "Report recalled",
+        outcome: `The research report is a draft again. ${reviewerName} has been told it was recalled.`,
+        nextAction: "Make your changes, then submit it to the reviewer again.",
+      });
+    } catch (error) {
+      setResearchWorkspaceNotice(error instanceof Error ? error.message : "The report could not be recalled.");
+    } finally {
+      setResearchReportRecallBusy(false);
     }
   };
 
@@ -14559,6 +14659,19 @@ export default function App() {
               onGenerate={generateApprovedResearchFinalReport}
             />
 
+            {researchTab === "Report" && researchReportIsLocked && latestResearchReportVersion?.status === "Submitted" && (
+              <LockedNotice
+                reason={`version ${latestResearchReportVersion.version_number || ""} was submitted for review`.replace("  ", " ")}
+                actor={researchReportLockReviewerName || "the reviewer"}
+                opensFor="returns it for changes"
+                onRecall={
+                  user?.id && (latestResearchReportVersion.submitted_by === user.id || selectedResearch.lead_id === user.id)
+                    ? recallCompleteResearchReport
+                    : undefined
+                }
+                recallBusy={researchReportRecallBusy}
+              />
+            )}
             {researchTab === "Report" && researchReportIsLocked && (
               <ResearchReportLockedPanel
                 status={
@@ -16039,6 +16152,15 @@ export default function App() {
 
                         {isManager || isSelectedTaskOwner || isSelectedTaskReviewer ? (
                           <div className="task-workspace-body task-screen-body">
+                            {selectedAssignmentTask.contribution_status === "Ready for Integration" && (
+                              <LockedNotice
+                                reason={`it was submitted to ${selectedAssignmentTask.reviewer_name || "the reviewer"} for review`}
+                                actor={selectedAssignmentTask.reviewer_name || "the reviewer"}
+                                opensFor="returns it for changes"
+                                onRecall={isSelectedTaskOwner ? () => void recallSelectedTaskReport() : undefined}
+                                recallBusy={taskReportRecallBusy}
+                              />
+                            )}
                             <Suspense fallback={<div className="report-loading">Loading task status...</div>}>
                               <TaskWorkflowStatusPanel
                                 taskStatus={selectedAssignmentTask.status}
@@ -16542,6 +16664,7 @@ export default function App() {
           />
         </Suspense>
         {workflowDecision && <WorkflowNextActionDialog {...workflowDecision} onClose={() => setWorkflowDecision(null)} />}
+        <ConfirmActionHost />
       </AppShell>
     </ThemeProvider>
   );

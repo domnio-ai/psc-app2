@@ -1,4 +1,5 @@
-/* APP2 PSC Uwazi — canonical theme owner.
+/* APP2 PSC Uwazi — canonical theme owner. People see it as "PSC Green" (themeLabel in
+   theme-preferences.ts); the stored value and data-theme key stay "PSC Uwazi" / psc-uwazi.
    Gives app2 the look of the UWAZI system (src/PSC.Uwazi/wwwroot/css/theme.css,
    uwazi.css, uw-desk.css): sand sidebar, warm page, navy table heads, dark green
    header bands with the PSC stripe, Georgia titles, 8px-corner buttons and

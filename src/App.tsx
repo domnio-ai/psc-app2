@@ -123,7 +123,7 @@ import FelixAssistant from "./FelixAssistant";
 const FelixAdmin = lazy(() => import("./FelixAdmin"));
 import AppShell from "./components/AppShell";
 import ThemeProvider from "./components/ThemeProvider";
-import { readDeviceThemePreferences, writeDeviceThemePreferences, type ThemeMode, type AccentColor } from "./theme-preferences";
+import { readDeviceThemePreferences, writeDeviceThemePreferences, themeLabel, type ThemeMode, type AccentColor } from "./theme-preferences";
 import DateInputPolicy from "./DateInputPolicy";
 import WorkspaceHeader from "./components/WorkspaceHeader";
 import ResearchReportWorkspace from "./modules/research/components/ResearchReportWorkspace";
@@ -8670,11 +8670,11 @@ export default function App() {
     try {
       await api.updatePreferences(token, requestedPreferences);
       setSettingsNotice(
-        `Theme saved: ${requestedPreferences.themeMode}. It will remain active across logout, login and refresh.`,
+        `Theme saved: ${themeLabel(requestedPreferences.themeMode)}. It will remain active across logout, login and refresh.`,
       );
     } catch {
       setSettingsNotice(
-        `Theme saved on this device as ${requestedPreferences.themeMode}. Server synchronization can retry later.`,
+        `Theme saved on this device as ${themeLabel(requestedPreferences.themeMode)}. Server synchronization can retry later.`,
       );
     } finally {
       setSavingSettings(false);
@@ -10154,7 +10154,7 @@ export default function App() {
                             <i
                               className={`theme-preview ${theme.toLowerCase().replaceAll(" ", "-")}`}
                             />
-                            <strong>{theme === "Executive Gold" ? "PSC Executive" : theme}</strong>
+                            <strong>{themeLabel(theme)}</strong>
                             <small>
                               {theme === "Navy Blue"
                                 ? "Low-contrast, eye-friendly navy"
@@ -10167,7 +10167,7 @@ export default function App() {
                                 : theme === "Sage Ivory"
                                   ? "Calm ivory workspace with comfortable sage accents"
                                 : theme === "PSC Uwazi"
-                                  ? "Default · UWAZI look: sand sidebar, navy tables, PSC gold"
+                                  ? "Default · green header bands, sand sidebar, navy tables, PSC gold"
                                 : theme === "System"
                                   ? "Follow this device"
                                   : `${theme} dashboard`}

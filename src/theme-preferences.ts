@@ -31,6 +31,15 @@ const themes = new Set<ThemeMode>([
 ]);
 const accents = new Set<AccentColor>(["Gold", "Blue", "Green"]);
 
+/** The name people see for a theme. The stored value stays as it was, so accounts and
+ *  devices that already chose a theme keep it: "PSC Uwazi" is shown as "PSC Green",
+ *  "Executive Gold" as "PSC Executive". */
+export function themeLabel(mode: ThemeMode): string {
+  if (mode === "PSC Uwazi") return "PSC Green";
+  if (mode === "Executive Gold") return "PSC Executive";
+  return mode;
+}
+
 export function readDeviceThemePreferences(): DeviceThemePreferences | null {
   if (typeof window === "undefined") return null;
   try {

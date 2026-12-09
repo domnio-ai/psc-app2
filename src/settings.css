@@ -31,7 +31,7 @@
 .theme-settings .theme-preview.low-contrast-navy{background:linear-gradient(135deg,#0D1522 0 30%,#182234 30% 72%,#5A83C6 72%);border-color:#2F3D52}
 .theme-settings .theme-preview.executive-gold{background:linear-gradient(135deg,#2F2C27 0 25%,#FFFCF6 25% 72%,#B8892F 72%);border-color:#D8C9AD}
 .theme-settings .theme-preview.sage-ivory{background:linear-gradient(135deg,#33483A 0 25%,#FFFEFA 25% 72%,#5F7E63 72%);border-color:#CCD5CA}
-.theme-settings .theme-preview.psc-uwazi{background:linear-gradient(135deg,#F1EBDF 0 25%,#FBFAF6 25% 58%,#0A2342 58% 72%,#E68C00 72%);border-color:#E7E4DA}
+.theme-settings .theme-preview.psc-uwazi{background:linear-gradient(135deg,#1B4733 0 30%,#F1EBDF 30% 52%,#FBFAF6 52% 76%,#E68C00 76%);border-color:#E7E4DA}
 .theme-settings .setting-toggle{background:var(--surface-secondary);border-color:var(--border-default);color:var(--text-primary)}
 .theme-settings .setting-toggle small{color:var(--text-secondary)}
 .theme-settings .accent-options button{background:var(--surface-primary);border-color:var(--border-default);color:var(--text-primary)}

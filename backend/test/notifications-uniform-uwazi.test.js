@@ -40,7 +40,15 @@ test("Bell dropdown: titled Notifications with count, scrolling list and footer 
   assert.doesNotMatch(bell,/What changed/);
 });
 
-test("PSC Uwazi theme styles the notification rows and bell",()=>{
+test("PSC Green theme styles the notification rows and bell",()=>{
   assert.match(theme,/Notifications: uniform screen/);
   assert.match(theme,/\.pulse-inbox/);
+});
+
+test("PSC Uwazi is shown to people as PSC Green; the stored value stays, so saved choices keep working",()=>{
+  const prefs=readFileSync("src/theme-preferences.ts","utf8");
+  assert.match(prefs,/if \(mode === "PSC Uwazi"\) return "PSC Green";/);
+  assert.match(prefs,/themeMode: "PSC Uwazi"/);
+  assert.match(app,/Theme saved: \$\{themeLabel\(requestedPreferences\.themeMode\)\}/);
+  assert.doesNotMatch(app,/UWAZI look/);
 });

@@ -496,13 +496,48 @@ html body .app2-report-builder .doc-shell .section-document-stage > main {
   background: transparent !important;
 }
 
+html body .app2-report-builder .doc-shell .section-document-stage > main {
+  background: #f0f2f4 !important;
+}
+
+/* Pages, as in Google Docs: 8.5 x 11in sheets with 1in margins and a grey gap between them.
+   The sheet's background draws the pages; pageBreaks.ts moves text off each page's bottom
+   margin and sets the sheet's height to whole pages. Keep these numbers in step with it. */
 html body .app2-report-builder .doc-shell .section-document-stage > main > .a4-document-page {
+  --page-h: 1056px;
+  --page-gap: 20px;
+  --page-edge: #d3d6da;
+  --canvas: #f0f2f4;
   width: min(816px, 100%) !important;
   max-width: 816px !important;
+  min-height: var(--page-h) !important;
   margin: 0 auto !important;
-  border: 1px solid #dadce0 !important;
+  padding: 0 !important;
+  border: 0 !important;
   border-radius: 0 !important;
-  box-shadow: 0 1px 3px rgba(60, 64, 67, 0.15) !important;
+  box-shadow: none !important;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--page-edge) 0 1px,
+    #fff 1px calc(var(--page-h) - 1px),
+    var(--page-edge) calc(var(--page-h) - 1px) var(--page-h),
+    var(--canvas) var(--page-h) calc(var(--page-h) + var(--page-gap))
+  ) !important;
+  outline: 1px solid var(--page-edge);
+  outline-offset: -1px;
+}
+html body .app2-report-builder .doc-shell .a4-document-page:has(.live-document) { outline: 0; }
+html body .app2-report-builder .doc-shell .a4-document-page .live-document__content {
+  min-height: calc(var(--page-h) - 192px) !important;
+  padding: 96px 96px !important;
+}
+.doc-shell .doc-page-break { display: block; pointer-events: none; user-select: none; }
+
+/* A report reads as one plain document: sections run on without rules between them. */
+html body .app2-report-builder .doc-shell .live-document__content section[data-report-section] + section[data-report-section] {
+  margin-top: 8px !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
 }
 
 /* The page is the paper: the live editor draws no box or focus ring of its own inside it. */

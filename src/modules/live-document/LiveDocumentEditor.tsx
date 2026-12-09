@@ -9,6 +9,7 @@ import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import { ReportImage, isAllowedImageSrc, reportExtensions } from "@live-schema/extensions.js";
+import { PageBreaks } from "./pageBreaks";
 import { ensureSectionIds } from "@live-schema/report-section.js";
 import * as Y from "yjs";
 import { relativePositionToAbsolutePosition, ySyncPluginKey } from "@tiptap/y-tiptap";
@@ -220,6 +221,7 @@ function LiveDocumentSurface({
     const DisplayImage = createDisplayImage(assetToken, assetTokenEvents);
     return [
       ...reportExtensions({ collaboration: true }).map((extension) => (extension.name === "image" ? DisplayImage : extension)),
+      PageBreaks,
       Collaboration.configure({ document: session.ydoc, field: "default" }),
       CollaborationCaret.configure({
         provider: session.provider,

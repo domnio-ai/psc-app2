@@ -1,6 +1,6 @@
+BEGIN;
 -- A submitted report can be recalled by the person who submitted it until the reviewer acts.
 -- The recalled submission keeps its row, marked 'Recalled', so the record of what was sent stays.
-BEGIN;
 DO $$
 DECLARE c record;
 BEGIN

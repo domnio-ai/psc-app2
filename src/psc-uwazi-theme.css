@@ -574,17 +574,18 @@ html[data-theme="psc-uwazi"] button:is(:disabled,[aria-disabled="true"]):not(:is
   cursor:not-allowed!important;
 }
 html[data-theme="psc-uwazi"] button:is(:disabled,[aria-disabled="true"]):not(:is(.app2-report-builder,.doc-shell,.live-document) *):not(#uw):not(#uw2) *{color:inherit!important;-webkit-text-fill-color:inherit!important;opacity:1!important}
-/* ---------- No bold lettering ----------
-   Hierarchy comes from size, not weight: text 400, headings and titles 500.
-   What people write in a report keeps its own bold. */
-html[data-theme="psc-uwazi"] body *:not(:is(.live-document__content, [contenteditable="true"], [class*="report-preview"], [class*="report-reader"], [class*="document-reader"]) *):not(#uw):not(#uw2){
+/* ---------- No bold lettering, in every theme ----------
+   Bold makes the app look heavy. Hierarchy comes from size, not weight: text 400, headings
+   and titles 500. What people write in a report keeps its own bold. Four to six id guards
+   outrank the heaviest older weight rule (three). */
+html body *:not(:is(.live-document__content, [contenteditable="true"], [class*="report-preview"], [class*="report-reader"], [class*="document-reader"]) *):not(#nb):not(#nb2):not(#nb3):not(#nb4){
   font-weight:400!important;
 }
-html[data-theme="psc-uwazi"] body :is(h1,h2,h3,.workspace-heading h1,.doc-title):not(:is(.live-document__content, [contenteditable="true"], [class*="report-preview"], [class*="report-reader"], [class*="document-reader"]) *):not(#uw):not(#uw2):not(#uw3){
+html body :is(h1,h2,h3,.workspace-heading h1,.doc-title):not(:is(.live-document__content, [contenteditable="true"], [class*="report-preview"], [class*="report-reader"], [class*="document-reader"]) *):not(#nb):not(#nb2):not(#nb3):not(#nb4):not(#nb5){
   font-weight:500!important;
 }
 /* The Bold button shows what it does */
-html[data-theme="psc-uwazi"] body button[aria-label="Bold"]:not(#uw):not(#uw2):not(#uw3),html[data-theme="psc-uwazi"] body button[aria-label="Bold"] *:not(#uw):not(#uw2):not(#uw3){font-weight:700!important}
+html body button[aria-label="Bold"]:not(#nb):not(#nb2):not(#nb3):not(#nb4):not(#nb5):not(#nb6),html body button[aria-label="Bold"] *:not(#nb):not(#nb2):not(#nb3):not(#nb4):not(#nb5):not(#nb6){font-weight:700!important}
 /* Task header (dark band): its status box and Work / Documents menus are light text on a
    see-through face, so their labels never sit white on white. */
 html[data-theme="psc-uwazi"] .task-workspace-modal-header :is(.task-next-responsibility,.task-header-operational-gate,.task-header-work-update > summary,.task-header-documents > summary):not(#uw):not(#uw2){

@@ -574,3 +574,12 @@ html[data-theme="psc-uwazi"] button:is(:disabled,[aria-disabled="true"]):not(:is
   cursor:not-allowed!important;
 }
 html[data-theme="psc-uwazi"] button:is(:disabled,[aria-disabled="true"]):not(:is(.app2-report-builder,.doc-shell,.live-document) *):not(#uw):not(#uw2) *{color:inherit!important;-webkit-text-fill-color:inherit!important;opacity:1!important}
+/* ---------- No bold lettering ----------
+   Hierarchy comes from size, not weight: text 400, headings and titles 500.
+   What people write in a report keeps its own bold. */
+html[data-theme="psc-uwazi"] body *:not(:is(.ProseMirror, .live-document__content, [contenteditable="true"], [class*="report-preview"], [class*="report-reader"], [class*="document-reader"]) *):not(#uw):not(#uw2){
+  font-weight:400!important;
+}
+html[data-theme="psc-uwazi"] body :is(h1,h2,h3,.workspace-heading h1,.doc-title):not(:is(.ProseMirror, .live-document__content, [contenteditable="true"], [class*="report-preview"], [class*="report-reader"], [class*="document-reader"]) *):not(#uw):not(#uw2):not(#uw3){
+  font-weight:500!important;
+}

@@ -292,7 +292,7 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
 
   const openMeeting = async (row: MeetingSummary) => {
     if (selected?.id && selected.id !== row.id && ["unsaved", "saving", "error"].includes(minutesSaveState)) {
-      const leave = window.confirm("The current minutes draft has unsaved changes. Leave this meeting without saving?");
+      const leave = await confirmAction({ title: "Leave without saving?", message: "The minutes draft has changes that are not saved. They are lost if you open another meeting now.", confirmLabel: "Leave without saving", tone: "danger" });
       if (!leave) return;
     }
     try {
@@ -629,7 +629,7 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
 
   const removeParticipant = async (participantId: string) => {
     if (!selected) return;
-    if (!window.confirm("Remove this person from the meeting participant list?")) return;
+    if (!(await confirmAction({ title: "Remove this participant?", message: "They are taken off the meeting participant list.", confirmLabel: "Remove", tone: "danger" }))) return;
     setParticipantBusy(true);
     try {
       setSelected(await meetingsApi.removeParticipant(token, selected.id, participantId));

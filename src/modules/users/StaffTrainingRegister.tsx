@@ -1,6 +1,7 @@
 import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useMemo, useState } from "react";
 import { api, type StaffTrainingEntry } from "../../api";
+import { confirmAction } from "../../components/ConfirmAction";
 
 // Feature 11: training and qualifications register, with expiry warnings for planning.
 
@@ -128,7 +129,7 @@ function TrainingEditor({ entry, people, currentUserId, onClose, onSaved }: { en
     }
   };
   const remove = async () => {
-    if (!entry || !window.confirm(`Remove “${entry.title}” from the register?`)) return;
+    if (!entry || !(await confirmAction({ title: "Remove this entry?", message: `“${entry.title}” is removed from the training register.`, confirmLabel: "Remove entry", tone: "danger" }))) return;
     setBusy(true);
     try { await api.deleteStaffTraining(entry.id); onSaved(); } catch (reason) { setError(reason instanceof Error ? reason.message : "The entry could not be removed."); setBusy(false); }
   };

@@ -1,6 +1,7 @@
 import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useMemo, useState } from "react";
 import { api, type WorkPlanLink, type WorkPlanTarget } from "../../api";
+import { confirmAction } from "../../components/ConfirmAction";
 
 // Feature 7: annual work plan targets per directorate, with progress counted from linked
 // assignments and research projects that are completed.
@@ -224,7 +225,7 @@ function TargetDetail({ target, canEdit, canLink, onClose, onSaved }: { target: 
               </select>
             </label>
             <footer>
-              {canEdit && target.status === "Active" && <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" className="proposal-decline" disabled={busy} onClick={() => { if (window.confirm("Drop this target from the work plan? It stays visible as Dropped.")) void run(() => api.updateWorkPlanTarget(target.id, { status: "Dropped" })); }}>Drop target</button>}
+              {canEdit && target.status === "Active" && <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" className="proposal-decline" disabled={busy} onClick={async () => { if ((await confirmAction({ title: "Drop this target?", message: "It stays on the work plan, marked Dropped.", confirmLabel: "Drop target", tone: "normal" }))) void run(() => api.updateWorkPlanTarget(target.id, { status: "Dropped" })); }}>Drop target</button>}
               {canEdit && target.status !== "Active" && <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" disabled={busy} onClick={() => void run(() => api.updateWorkPlanTarget(target.id, { status: "Active" }))}>Make active again</button>}
               <button title={whyDisabled(busy || !chosen, [busy, "Please wait: the last action is still finishing."], [!chosen, "Choose the work to link first."])} type="submit" className="rec-primary" disabled={busy || !chosen}>Link</button>
             </footer>

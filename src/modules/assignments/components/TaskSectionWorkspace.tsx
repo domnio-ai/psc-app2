@@ -17,7 +17,7 @@ import TaskReportReviewerPicker from "../../tasks/TaskReportReviewerPicker";
 import { taskReportTemplatePreferenceKey } from "../../tasks/taskReportDraftWorkflow";
 import "../../tasks/task-report-workspace.css";
 import "./assignment-report-workspace.css";
-import { LockedNotice } from "../../../components/ConfirmAction";
+import { LockedNotice, confirmAction } from "../../../components/ConfirmAction";
 
 const App2LexicalReportEditor = lazy(
   () => import("../../report-editor/App2LexicalReportEditor"),
@@ -517,9 +517,7 @@ export default function TaskSectionWorkspace(props: Props) {
   const requestClose = async () => {
     /* APP2_TASK_REPORT_CLOSE_SAVE_V1 */
     if (props.workspaceVariant === "task-report" && saveState === "conflict") {
-      const discard = window.confirm(
-        "A newer Task Report draft exists on the server. Copy any unsaved text first. Close without saving and reopen the task to load the latest version? Your unsaved editor changes will be lost.",
-      );
+      const discard = (await confirmAction({ title: "Close without saving?", message: "A newer Task Report draft exists on the server. Copy any unsaved text first. Close without saving and reopen the task to load the latest version; your unsaved changes here are lost.", confirmLabel: "Close without saving", tone: "danger" }));
       if (discard) props.onClose();
       return;
     }
@@ -793,7 +791,7 @@ export default function TaskSectionWorkspace(props: Props) {
           "No readable text was found in this report. A scanned PDF may require OCR first.",
         );
       const existingText = String(currentEditorValue() || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").trim();
-      if (existingText && !window.confirm("Replace the text of this section with the imported file? You can undo this with Undo.")) return;
+      if (existingText && !(await confirmAction({ title: "Replace this section's text?", message: "The imported file replaces the current text. You can undo this with Undo.", confirmLabel: "Replace text", tone: "normal" }))) return;
       setSelectedTemplateId("__blank__");
       setTemplatePreviewOpen(false);
       latestValueRef.current = html;
@@ -1068,7 +1066,7 @@ export default function TaskSectionWorkspace(props: Props) {
     const template = props.templateOptions?.find((item) => item.id === selection);
     if (!template) return;
     if (props.onApplyDocumentTemplate && selection !== props.currentTemplateId) {
-      if (!window.confirm(`Change the report outline to “${template.name}”? Matching section content will be preserved, but drafted sections absent from the new template will be removed.`)) return;
+      if (!(await confirmAction({ title: `Change the report outline to “${template.name}”?`, message: "Matching section content is kept. Drafted sections that are not in the new template are removed.", confirmLabel: "Change outline", tone: "danger" }))) return;
       await props.onApplyDocumentTemplate(selection);
       return;
     }

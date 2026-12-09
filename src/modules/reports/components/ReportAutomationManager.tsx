@@ -1,6 +1,7 @@
 import { whyDisabled } from "../../../components/whyDisabled";
 import {useEffect,useState} from 'react'
 import {api,type ReportDefinition,type ReportSchedule,type ReportView} from '../../../api'
+import { confirmAction } from "../../../components/ConfirmAction";
 
 type Filters=Record<string,string>
 export default function ReportAutomationManager({token,reports,filters}:{token:string;reports:ReportDefinition[];filters:Filters}){
@@ -48,7 +49,7 @@ export default function ReportAutomationManager({token,reports,filters}:{token:s
     finally{setBusy(false)}
   }
   const deleteSchedule=async(item:ReportSchedule)=>{
-    if(!window.confirm(`Delete the “${item.name}” schedule?`))return
+    if(!(await confirmAction({ title: "Delete this schedule?", message: `The “${item.name}” schedule stops and is deleted.`, confirmLabel: "Delete schedule", tone: "danger" })))return
     setBusy(true)
     try{await api.deleteReportSchedule(token,item.id);await reload();setMessage('Report schedule deleted.')}
     catch(value){setMessage(value instanceof Error?value.message:'Report schedule could not be deleted.')}

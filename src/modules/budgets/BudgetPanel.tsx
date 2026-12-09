@@ -1,6 +1,7 @@
 import { whyDisabled } from "../../components/whyDisabled";
 import { Fragment, useEffect, useState } from "react";
 import { api, type BudgetLine } from "../../api";
+import { confirmAction } from "../../components/ConfirmAction";
 
 // Feature 10: planned and actual spending for a research project or an assignment (KES).
 
@@ -53,7 +54,7 @@ export default function BudgetPanel({ entityType, entityId }: Props) {
     }
   };
   const remove = async (line: BudgetLine) => {
-    if (!window.confirm(`Delete the “${line.category}” budget line?`)) return;
+    if (!(await confirmAction({ title: "Delete this budget line?", message: `The “${line.category}” line is removed from the budget.`, confirmLabel: "Delete line", tone: "danger" }))) return;
     setBusy(true);
     setError("");
     try { apply(await api.deleteBudgetLine(entityType, entityId, line.id)); } catch (reason) { setError(reason instanceof Error ? reason.message : "The line could not be deleted."); } finally { setBusy(false); }

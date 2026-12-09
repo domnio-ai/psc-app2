@@ -3,6 +3,7 @@ import { meetingsApi } from "../meetingsApi";
 import type { MeetingDetail, MeetingUser } from "../types";
 import type { ConferenceProviderStatus, LiveConferenceSession, LivePresence } from "./types";
 import "./live-meeting.css";
+import { confirmAction } from "../../../components/ConfirmAction";
 
 type Props = {
   token: string;
@@ -52,7 +53,7 @@ export default function LiveMeetingRoom({token,meeting,currentUser,users,onClose
   const activeCount=useMemo(()=>presence.filter(p=>p.active).length,[presence]);
   const refreshMeeting=async()=>{const fresh=await meetingsApi.detail(token,meeting.id);onChanged(fresh)};
   const leave=async()=>{if(session)await meetingsApi.leaveConference(token,meeting.id).catch(()=>undefined);onClose()};
-  const end=async()=>{if(!window.confirm("End this private live conference for APP2 participants? The governed meeting record will remain open for minutes and actions."))return;try{await meetingsApi.endConference(token,meeting.id);setSession(s=>s?{...s,status:"Ended",endedAt:new Date().toISOString()}:s);setNotice("Live conference ended. Meeting governance remains available in APP2.")}catch(error){setNotice(error instanceof Error?error.message:"Conference could not be ended.")}};
+  const end=async()=>{if(!(await confirmAction({ title: "End the live conference?", message: "Everyone in the conference is disconnected. The meeting record stays open for minutes and actions.", confirmLabel: "End conference", tone: "danger" })))return;try{await meetingsApi.endConference(token,meeting.id);setSession(s=>s?{...s,status:"Ended",endedAt:new Date().toISOString()}:s);setNotice("Live conference ended. Meeting governance remains available in APP2.")}catch(error){setNotice(error instanceof Error?error.message:"Conference could not be ended.")}};
 
   const addAction=async()=>{if(!actionText.trim())return;try{await meetingsApi.addAction(token,meeting.id,{title:actionText.trim(),description:"Created during live meeting",ownerId:actionOwner||null,dueDate:null});setActionText("");setActionOwner("");await refreshMeeting()}catch(error){setNotice(error instanceof Error?error.message:"Action could not be recorded.")}};
   const addDecision=async()=>{if(!decisionText.trim())return;try{await meetingsApi.addDecision(token,meeting.id,decisionText.trim());setDecisionText("");await refreshMeeting()}catch(error){setNotice(error instanceof Error?error.message:"Decision could not be recorded.")}};

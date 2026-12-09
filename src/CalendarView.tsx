@@ -1,5 +1,6 @@
 import { useMemo, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import { api, type CalendarItem } from './api'
+import { confirmAction } from "./components/ConfirmAction";
 
 const dateKey=(value:Date|string)=>{const date=value instanceof Date?value:new Date(value);return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
 const monthValue=(value:Date)=>`${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,'0')}`
@@ -44,7 +45,7 @@ export default function CalendarView({items,token,onChange,onOpen}:{items:Calend
   const openCreate=()=>{setEditing(null);setForm({title:'',description:'',startAt:`${selected}T09:00`,endAt:`${selected}T10:00`,eventType:'Meeting'});setFormNotice('')}
   const openEdit=(item:CalendarItem)=>{setEditing(item);setForm({title:item.title,description:item.description||'',startAt:localValue(item.start_at),endAt:localValue(item.end_at),eventType:item.status});setFormNotice('')}
   const saveEvent=async(event:FormEvent)=>{event.preventDefault();try{setFormNotice('Saving...');const input={title:form.title,description:form.description,startAt:toIso(form.startAt),endAt:form.endAt?toIso(form.endAt):null,eventType:form.eventType};if(editing)await api.updateCalendarEvent(token,editing.id,input);else await api.createCalendarEvent(token,input);onChange(await api.calendar(token));setEditing(undefined)}catch(error){setFormNotice(error instanceof Error?error.message:'Event could not be saved.')}}
-  const deleteEvent=async()=>{if(!editing||!window.confirm(`Delete “${editing.title}”?`))return;try{await api.deleteCalendarEvent(token,editing.id);onChange(await api.calendar(token));setEditing(undefined)}catch(error){setFormNotice(error instanceof Error?error.message:'Event could not be deleted.')}}
+  const deleteEvent=async()=>{if(!editing||!(await confirmAction({ title: "Delete this event?", message: `“${editing.title}” is removed from the calendar.`, confirmLabel: "Delete event", tone: "danger" })))return;try{await api.deleteCalendarEvent(token,editing.id);onChange(await api.calendar(token));setEditing(undefined)}catch(error){setFormNotice(error instanceof Error?error.message:'Event could not be deleted.')}}
   const filters:CalendarFilter[]=['All','Delivery','Research','Reviews','Notices','Leave','Events']
 
   return <div className="calendar-planning-shell">

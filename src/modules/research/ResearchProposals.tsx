@@ -1,6 +1,7 @@
 import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useMemo, useState } from "react";
 import { api, type ProposalApproverInfo, type ResearchProposal, type ResearchProposalEvent, type ResearchProposalInput } from "../../api";
+import { confirmAction } from "../../components/ConfirmAction";
 
 type View = "decide" | "mine" | "all";
 type Props = { token: string; userId: string | null; userRole: string; onOpenProject: (projectId: string) => void; onCount?: (pending: number) => void };
@@ -179,7 +180,7 @@ function ProposalDetail({ token, row, info, onClose, onSaved, onEdit, onDeleted,
               </label>
             )}
             <footer>
-              {row.status === "Draft" && <button title={whyDisabled(!!busy, [!!busy, "Please wait: the last action is still finishing."])} type="button" className="proposal-decline" disabled={!!busy} onClick={() => { if (window.confirm("Delete this draft proposal? This cannot be undone.")) void run("delete", async () => { await api.deleteResearchProposal(token, row.id); onDeleted(); }); }}>Delete draft</button>}
+              {row.status === "Draft" && <button title={whyDisabled(!!busy, [!!busy, "Please wait: the last action is still finishing."])} type="button" className="proposal-decline" disabled={!!busy} onClick={async () => { if ((await confirmAction({ title: "Delete this draft proposal?", message: "This cannot be undone.", confirmLabel: "Delete proposal", tone: "danger" }))) void run("delete", async () => { await api.deleteResearchProposal(token, row.id); onDeleted(); }); }}>Delete draft</button>}
               <button title={whyDisabled(!!busy, [!!busy, "Please wait: the last action is still finishing."])} type="button" disabled={!!busy} onClick={onEdit}>Edit</button>
               <button title={whyDisabled(!!busy || (needsChoice && !approverId), [!!busy, "Please wait: the last action is still finishing."], [needsChoice && !approverId, "Choose who will approve it first."])} type="submit" className="rec-primary" disabled={!!busy || (needsChoice && !approverId)}>{busy === "submit" ? "Submitting…" : row.status === "Returned" ? "Resubmit for approval" : "Submit for approval"}</button>
             </footer>

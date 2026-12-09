@@ -12,6 +12,7 @@ import {label,periodDates} from './utils/reportTableFormatting'
 import App2Tabs from '../../components/App2Tabs'
 import '../../reports-module.css'
 import '../../institutional-reports.css'
+import { confirmAction } from "../../components/ConfirmAction";
 
 export default function ReportsModule({
   token,
@@ -360,7 +361,7 @@ export default function ReportsModule({
   const resolveDecision = async (id: string) => {
     if (
       !selected ||
-      !window.confirm("Mark this management decision as resolved?")
+      !(await confirmAction({ title: "Mark this decision as resolved?", message: "It moves out of the open management decisions.", confirmLabel: "Mark resolved", tone: "normal" }))
     )
       return;
     setDecisionBusy(id);
@@ -405,9 +406,7 @@ export default function ReportsModule({
   const configureReport = async () => {
     const key = window.prompt("Report key to enable or disable");
     if (!key) return;
-    const enabled = window.confirm(
-      "Select OK to enable this report, or Cancel to disable it.",
-    );
+    const enabled = (await confirmAction({ title: "Enable this report?", message: "An enabled report appears in the reports catalogue. A disabled one is hidden until it is enabled again.", confirmLabel: "Enable report", tone: "normal", cancelLabel: "Disable report" }));
     const note = window.prompt("Administrative access note", "") || "";
     try {
       await api.updateReportDefinition(token, key, enabled, note);

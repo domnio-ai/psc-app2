@@ -3473,7 +3473,7 @@ export default function App() {
     }
   };
   const deleteNotice = async (item: NoticeItem) => {
-    if (!window.confirm(`Delete notice "${item.title}"?`)) return;
+    if (!(await confirmAction({ title: "Delete this notice?", message: `“${item.title}” is removed from the notice board and the calendar.`, confirmLabel: "Delete notice", tone: "danger" }))) return;
     try {
       await api.deleteNotice(token, item.id);
       setNoticeRows(await api.alerts(token));
@@ -3754,7 +3754,7 @@ export default function App() {
   const removeAssignment = async (assignment: ApiAssignment) => {
     if (
       !token ||
-      !window.confirm(`Delete "${assignment.title}"? This cannot be undone.`)
+      !(await confirmAction({ title: "Delete this assignment?", message: `“${assignment.title}” and its tasks are deleted. This cannot be undone.`, confirmLabel: "Delete assignment", tone: "danger" }))
     )
       return;
     try {
@@ -3772,7 +3772,7 @@ export default function App() {
 
   const archiveSelectedResearch = async () => {
     if (!token || !selectedResearch || !isManager) return;
-    if (!window.confirm(`Archive "${selectedResearch.title}"? It will leave active research views but retain its institutional record.`)) return;
+    if (!(await confirmAction({ title: "Archive this research project?", message: `“${selectedResearch.title}” leaves the active research views. Its institutional record is kept.`, confirmLabel: "Archive project", tone: "normal" }))) return;
     try {
       await api.updateResearchStatus(token, selectedResearch.id, "Archived");
       const refreshed = await api.research(token);
@@ -3795,7 +3795,7 @@ export default function App() {
       setResearchWorkspaceNotice("A deletion reason of at least 5 characters is required.");
       return;
     }
-    if (!window.confirm(`Permanently delete "${selectedResearch.title}" and its related research records? This cannot be undone.`)) return;
+    if (!(await confirmAction({ title: "Permanently delete this research project?", message: `“${selectedResearch.title}” and its related research records are deleted. This cannot be undone.`, confirmLabel: "Delete permanently", tone: "danger" }))) return;
     try {
       await api.deleteResearch(token, selectedResearch.id, reason);
       setSelectedResearch(null);
@@ -5709,9 +5709,7 @@ export default function App() {
     )
       return;
     if (
-      !window.confirm(
-        `Archive "${selectedAssignmentTask.title}"? It will leave the active task list but remain in the audit trail.`,
-      )
+      !(await confirmAction({ title: "Archive this task?", message: `“${selectedAssignmentTask.title}” leaves the active task list. It stays in the audit trail.`, confirmLabel: "Archive task", tone: "normal" }))
     )
       return;
     setAssignmentTaskManagementBusy(true);
@@ -7231,9 +7229,7 @@ export default function App() {
 
   const removeKnowledge = async (item: KnowledgeItem) => {
     if (
-      !window.confirm(
-        `Delete "${item.title}" and every uploaded version? This cannot be undone.`,
-      )
+      !(await confirmAction({ title: "Delete this document?", message: `“${item.title}” and every uploaded version are deleted. This cannot be undone.`, confirmLabel: "Delete document", tone: "danger" }))
     )
       return;
     try {
@@ -8571,9 +8567,7 @@ export default function App() {
       setUserNotice("You do not have authority to reset this account.");
       return;
     }
-    const confirmed = window.confirm(
-      `Send a secure password reset link to ${member.name} (${member.email})?\n\nThis will end all existing sessions. The link expires after 30 minutes and can only be used once.`,
-    );
+    const confirmed = (await confirmAction({ title: `Send a password reset link to ${member.name}?`, message: `The link goes to ${member.email}. It ends all of their current sessions, expires after 30 minutes and works once.`, confirmLabel: "Send reset link", tone: "normal" }));
     if (!confirmed) return;
     try {
       setUserNotice(`Sending a secure reset link to ${member.name}...`);
@@ -13980,7 +13974,7 @@ export default function App() {
                 <button
                   className="danger"
                   onClick={async () => {
-                    if (window.confirm("Archive this document?")) {
+                    if ((await confirmAction({ title: "Archive this document?", message: "It leaves the active repository and is kept under its retention date.", confirmLabel: "Archive document", tone: "normal" }))) {
                       await api.retainDocument(
                         token,
                         retentionDocument.id,
@@ -14462,7 +14456,7 @@ export default function App() {
                 await openAssignmentDetails(full);
               }}
               onUnlinkAssignment={async (assignment) => {
-                if (!window.confirm(`Remove the link to “${assignment.title}”? The assignment itself will not be deleted.`)) return;
+                if (!(await confirmAction({ title: "Remove this link?", message: `“${assignment.title}” is no longer linked to this research project. The assignment itself is not deleted.`, confirmLabel: "Remove link", tone: "normal" }))) return;
                 try {
                   await api.unlinkResearchAssignment(token, selectedResearch.id, assignment.id);
                   const projects = await api.research(token);
@@ -14879,9 +14873,7 @@ export default function App() {
                   );
                   if (
                     hasDraftContent &&
-                    !window.confirm(
-                      `Applying "${template.name}" will change the Report Outline. Matching section content is preserved where possible, but sections not in the new template will be removed. Continue?`,
-                    )
+                    !(await confirmAction({ title: `Apply the “${template.name}” outline?`, message: "Matching section content is kept where possible. Sections that are not in the new template are removed.", confirmLabel: "Apply outline", tone: "danger" }))
                   ) {
                     throw new Error("Template change cancelled.");
                   }

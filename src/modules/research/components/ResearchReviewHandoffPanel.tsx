@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import type { ResearchReportVersion } from "../../../api";
 import GovernedWorkflowStrip from "../../workflow/GovernedWorkflowStrip";
 import { researchGovernedStageIndex } from "../../workflow/governedWorkflowModel";
@@ -182,7 +183,7 @@ export default function ResearchReviewHandoffPanel({
       />
 
       <div className="research-report-review-actions">
-        <button type="button" onClick={onPreviewReport} disabled={!hasDraftContent}>
+        <button title={whyDisabled(!hasDraftContent, [!hasDraftContent, "Write some of the report first."])} type="button" onClick={onPreviewReport} disabled={!hasDraftContent}>
           Preview Report
         </button>
 
@@ -253,7 +254,7 @@ export default function ResearchReviewHandoffPanel({
                 )}
             </label>
 
-            <button
+            <button title={whyDisabled(submitting || !draftReviewerId || !hasDraftContent || !hasControlledEvidence, [submitting, "Please wait: submitting."], [!hasDraftContent, "Write some of the report first."], [!draftReviewerId, "Choose a reviewer first."], [!hasControlledEvidence, "Add at least one controlled source first."])}
               type="button"
               className="research-lock-submit-action"
               disabled={submitting || !draftReviewerId || !hasDraftContent || !hasControlledEvidence}
@@ -304,13 +305,13 @@ export default function ResearchReviewHandoffPanel({
             </label>
 
             <div>
-              <button type="button" className="approve" disabled={decisionSubmitting} onClick={() => onDecision("Approved")}>
+              <button title={whyDisabled(decisionSubmitting, [decisionSubmitting, "Please wait: recording your decision."])} type="button" className="approve" disabled={decisionSubmitting} onClick={() => onDecision("Approved")}>
                 Approve Report
               </button>
-              <button type="button" disabled={decisionSubmitting || !reviewComments.trim()} onClick={() => onDecision("Changes Requested")}>
+              <button title={whyDisabled(decisionSubmitting || !reviewComments.trim(), [decisionSubmitting, "Please wait: recording your decision."], [!reviewComments.trim(), "Write what needs to change first."])} type="button" disabled={decisionSubmitting || !reviewComments.trim()} onClick={() => onDecision("Changes Requested")}>
                 Request Changes
               </button>
-              <button type="button" className="reject" disabled={decisionSubmitting || !reviewComments.trim()} onClick={() => onDecision("Rejected")}>
+              <button title={whyDisabled(decisionSubmitting || !reviewComments.trim(), [decisionSubmitting, "Please wait: recording your decision."], [!reviewComments.trim(), "Write the reason for rejecting first."])} type="button" className="reject" disabled={decisionSubmitting || !reviewComments.trim()} onClick={() => onDecision("Rejected")}>
                 Reject Report
               </button>
             </div>

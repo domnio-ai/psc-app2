@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import ResearchInstrumentsPanel from "./ResearchInstrumentsPanel";
 import type { Dispatch, SetStateAction } from "react";
 import "../evidence/research-evidence-guided.css";
@@ -128,7 +129,7 @@ export default function ResearchEvidencePanel({
             </select>
             <small>Select only a document that genuinely supports this research.</small>
           </label>
-          <button type="button" disabled={!researchRepositoryLinkId} onClick={async () => {
+          <button title={whyDisabled(!researchRepositoryLinkId, [!researchRepositoryLinkId, "Choose a document to link first."])} type="button" disabled={!researchRepositoryLinkId} onClick={async () => {
             if (!researchRepositoryLinkId) return;
             try {
               await api.linkResearchRepositoryDocument(token, selectedResearch.id, researchRepositoryLinkId);

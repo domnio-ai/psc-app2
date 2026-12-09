@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import type { ApiHistory } from "../../../api";
 import "../assignment-activity-v5.css";
 
@@ -104,7 +105,7 @@ export default function AssignmentActivityPanel({
           placeholder="Add a short comment"
           rows={2}
         />
-        <button
+        <button title={whyDisabled(!comment.trim(), [!comment.trim(), "Write a comment first."])}
           type="button"
           disabled={!comment.trim()}
           onClick={() => void onAddComment()}

@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useState } from "react";
 import type {
   ApiAssignmentTask,
@@ -183,7 +184,7 @@ export default function TasksCommandCentre({
         <button type="button" onClick={() => openFocusPopup("For Review")}>
           <b>✓</b><span><strong>Reviews</strong><small>Submitted reports</small></span>
         </button>
-        <button type="button" onClick={onShowApprovals} disabled={!approvalsAvailable}>
+        <button title={whyDisabled(!approvalsAvailable, [!approvalsAvailable, "Only supervisors who approve task requests can open approvals."])} type="button" onClick={onShowApprovals} disabled={!approvalsAvailable}>
           <b>!</b><span><strong>Approvals</strong><small>Task Requests</small></span>
         </button>
       </nav>
@@ -204,7 +205,7 @@ export default function TasksCommandCentre({
         <button type="button" className="kpi-violet" onClick={() => openFocusPopup("For Review")}>
           <small>For My Review</small><strong>{review.length}</strong><span>Awaiting decision</span>
         </button>
-        <button
+        <button title={whyDisabled(!approvalsAvailable, [!approvalsAvailable, "Only supervisors who approve task requests can open approvals."])}
           type="button"
           className="kpi-green"
           onClick={onShowApprovals}

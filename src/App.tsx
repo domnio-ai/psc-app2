@@ -1,3 +1,4 @@
+import { whyDisabled } from "./components/whyDisabled";
 import type {PulseRow, PulseCalendar} from "./modules/dashboard/pulseTypes";
 import {
   ArrowRight, Bell, Bot, BriefcaseBusiness, CalendarDays, CalendarOff, ChartColumn, ClipboardCheck, Clock,
@@ -9178,7 +9179,7 @@ export default function App() {
                 {loginError}
               </div>
             )}
-            <button className="sign-in" type="submit" disabled={loggingIn}>
+            <button title={whyDisabled(loggingIn, [loggingIn, "Please wait: signing you in."])} className="sign-in" type="submit" disabled={loggingIn}>
               {loggingIn ? "Connecting securely..." : "Sign in securely"}{" "}
               {!loggingIn && <Icon name="arrow" />}
             </button>
@@ -9249,7 +9250,7 @@ export default function App() {
                   </div>
                 )}
                 {!resetToken ? (
-                  <button
+                  <button title={whyDisabled(savingPassword, [savingPassword, "Please wait: sending the link."])}
                     className="sign-in"
                     type="button"
                     disabled={savingPassword}
@@ -9260,7 +9261,7 @@ export default function App() {
                       : "Send password reset link"}
                   </button>
                 ) : (
-                  <button
+                  <button title={whyDisabled(savingPassword, [savingPassword, "Please wait: saving."])}
                     className="sign-in"
                     type="submit"
                     disabled={savingPassword}
@@ -9621,7 +9622,7 @@ export default function App() {
                               : "Configure an approved SMTP provider in the backend environment, then restart the backend. Credentials stay server-side."}
                           </span>
                         </div>
-                        <button
+                        <button title={whyDisabled(!emailDelivery?.ready || testingEmail, [testingEmail, "Please wait: sending the test email."], [!emailDelivery?.ready, "Email delivery is not set up yet. Complete the email settings first."])}
                           type="button"
                           disabled={!emailDelivery?.ready || testingEmail}
                           onClick={sendTestEmail}
@@ -9696,7 +9697,7 @@ export default function App() {
                               required
                             />
                           </label>
-                          <button
+                          <button title={whyDisabled(savingSettings, [savingSettings, "Please wait: saving."])}
                             className="settings-save"
                             disabled={savingSettings}
                           >
@@ -9805,7 +9806,7 @@ export default function App() {
                             <li>Urgent institutional notices and governed actions</li>
                           </ul>
                         </div>
-                        <button
+                        <button title={whyDisabled(savingSettings, [savingSettings, "Please wait: saving."])}
                           className="settings-save"
                           disabled={savingSettings}
                         >
@@ -9907,7 +9908,7 @@ export default function App() {
                               </small>
                             </span>
                           </label>
-                          <button
+                          <button title={whyDisabled(savingSettings, [savingSettings, "Please wait: saving."])}
                             className="settings-save"
                             disabled={savingSettings}
                           >
@@ -9968,7 +9969,7 @@ export default function App() {
                             </small>
                           </span>
                         </label>
-                        <button
+                        <button title={whyDisabled(savingSettings, [savingSettings, "Please wait: saving."])}
                           className="settings-save"
                           disabled={savingSettings}
                         >
@@ -10075,7 +10076,7 @@ export default function App() {
                           </small>
                         </span>
                       </label>
-                      <button
+                      <button title={whyDisabled(savingSettings, [savingSettings, "Please wait: saving."])}
                         className="settings-save"
                         disabled={savingSettings}
                       >
@@ -10221,7 +10222,7 @@ export default function App() {
                               />
                             </label>
                           </div>
-                          <button
+                          <button title={whyDisabled(savingSettings, [savingSettings, "Please wait: saving."])}
                             className="settings-save"
                             disabled={savingSettings}
                           >
@@ -10255,7 +10256,7 @@ export default function App() {
                               approval.
                             </span>
                           </div>
-                          <button
+                          <button title={whyDisabled(checkingUpdates, [checkingUpdates, "Please wait: checking for updates."])}
                             type="button"
                             onClick={checkUpdates}
                             disabled={checkingUpdates}
@@ -11634,7 +11635,7 @@ export default function App() {
                     </span>
                   </div>
                   <div className="repository-pagination-controls">
-                    <button
+                    <button title={whyDisabled(repositorySafePage <= 1, [repositorySafePage <= 1, "You are on the first page."])}
                       type="button"
                       disabled={repositorySafePage <= 1}
                       onClick={() =>
@@ -11644,7 +11645,7 @@ export default function App() {
                       ← Previous
                     </button>
                     <b>Page {repositorySafePage} / {repositoryTotalPages}</b>
-                    <button
+                    <button title={whyDisabled(repositorySafePage >= repositoryTotalPages, [repositorySafePage >= repositoryTotalPages, "You are on the last page."])}
                       type="button"
                       disabled={repositorySafePage >= repositoryTotalPages}
                       onClick={() =>
@@ -11860,7 +11861,7 @@ export default function App() {
                             </button>
                           )}
                           {!isPrivateRepositoryDraft(item) && (
-                            <button
+                            <button title={whyDisabled(item.felix_index_status !== "Completed", [item.felix_index_status !== "Completed", "Felix has not finished reading this document yet."])}
                               disabled={item.felix_index_status !== "Completed"}
                               onClick={() => openFelixDocumentReview(item)}
                             >
@@ -11921,7 +11922,7 @@ export default function App() {
 
               {filteredDocuments.length > repositoryPageSize && (
                 <nav className="repository-pagination" aria-label="Repository bottom page navigation">
-                  <button
+                  <button title={whyDisabled(repositorySafePage <= 1, [repositorySafePage <= 1, "You are on the first page."])}
                     type="button"
                     disabled={repositorySafePage <= 1}
                     onClick={() =>
@@ -11934,7 +11935,7 @@ export default function App() {
                     Page {repositorySafePage} of {repositoryTotalPages} ·{" "}
                     {filteredDocuments.length} records
                   </span>
-                  <button
+                  <button title={whyDisabled(repositorySafePage >= repositoryTotalPages, [repositorySafePage >= repositoryTotalPages, "You are on the last page."])}
                     type="button"
                     disabled={repositorySafePage >= repositoryTotalPages}
                     onClick={() =>
@@ -11965,7 +11966,7 @@ export default function App() {
                             {item.status} · {item.source_type || "App2 Upload"}
                           </small>
                         </span>
-                        <button
+                        <button title={whyDisabled(deletionRequests.some( (request) => request.knowledge_id === item.id && request.status === "Pending", ), [deletionRequests.some( (request) => request.knowledge_id === item.id && request.status === "Pending", ), "A deletion request for this record is already waiting for a manager."])}
                           disabled={deletionRequests.some(
                             (request) =>
                               request.knowledge_id === item.id &&
@@ -12416,7 +12417,7 @@ export default function App() {
                     {passwordMessage}
                   </div>
                 )}
-                <button
+                <button title={whyDisabled(savingPassword, [savingPassword, "Please wait: saving."])}
                   className="sign-in"
                   type="submit"
                   disabled={savingPassword}
@@ -12525,7 +12526,7 @@ export default function App() {
                   : "The account exists, but the setup email is not yet confirmed. Resend the link after checking email settings.")}
               </div>
               <div className="success-actions">
-                <button className="add-another" onClick={resendCreatedAccountSetup} disabled={savingSetupLink}>
+                <button title={whyDisabled(savingSetupLink, [savingSetupLink, "Please wait: sending the link."])} className="add-another" onClick={resendCreatedAccountSetup} disabled={savingSetupLink}>
                   {savingSetupLink ? "Sending link..." : "Send / resend setup link"}
                 </button>
                 <button onClick={() => {
@@ -12553,7 +12554,7 @@ export default function App() {
               className="assignment-editor user-editor"
               onClick={(event) => event.stopPropagation()}
             >
-              <button
+              <button title={whyDisabled(savingUser, [savingUser, "Please wait: saving the account."])}
                 className="close"
                 type="button"
                 aria-label="Close staff account editor"
@@ -12688,7 +12689,7 @@ export default function App() {
                     {userFormError}
                   </div>
                 )}
-                <button className="sign-in" disabled={savingUser}>
+                <button title={whyDisabled(savingUser, [savingUser, "Please wait: saving the account."])} className="sign-in" disabled={savingUser}>
                   {savingUser
                     ? userEditor === "new"
                       ? "Creating account..."
@@ -12738,7 +12739,7 @@ export default function App() {
                   [3, "Relationship"],
                   [4, "Governance"],
                 ].map(([step, label]) => (
-                  <button
+                  <button title={whyDisabled(knowledgeUploading, [knowledgeUploading, "Please wait: the record is uploading."])}
                     type="button"
                     key={String(step)}
                     disabled={knowledgeUploading}
@@ -13066,7 +13067,7 @@ export default function App() {
                 )}
 
                 <footer className="repository-add-record-actions">
-                  <button
+                  <button title={whyDisabled(knowledgeUploading || knowledgeUploadStep === 1, [knowledgeUploading, "Please wait: the record is uploading."], [knowledgeUploadStep === 1, "You are on the first step."])}
                     type="button"
                     disabled={knowledgeUploading || knowledgeUploadStep === 1}
                     onClick={() => setKnowledgeUploadStep((Math.max(1, knowledgeUploadStep - 1)) as 1 | 2 | 3 | 4)}
@@ -13075,7 +13076,7 @@ export default function App() {
                   </button>
                   <span>Step {knowledgeUploadStep} of 4</span>
                   {knowledgeUploadStep < 4 ? (
-                    <button
+                    <button title={whyDisabled(knowledgeUploading || (knowledgeUploadStep === 1 && (!knowledgeFile || !knowledgeForm.title.trim() || !knowledgeForm.documentType)) || (knowledgeUploadStep === 2 && !knowledgeForm.category) || (knowledgeUploadStep === 3 && ((knowledgeForm.sourceType === "Internet" && !knowledgeForm.sourceUrl) || (["Research","Assignment","Task","App2 Report"].includes(knowledgeForm.sourceType) && !knowledgeForm.originEntityId))), [knowledgeUploading, "Please wait: the record is uploading."], [knowledgeUploadStep === 1 && !knowledgeFile, "Choose a file first."], [knowledgeUploadStep === 1 && !knowledgeForm.title.trim(), "Enter a title first."], [knowledgeUploadStep === 1 && !knowledgeForm.documentType, "Choose a document type first."], [true, "Complete the required fields on this step first."])}
                       type="button"
                       className="primary"
                       disabled={
@@ -13091,7 +13092,7 @@ export default function App() {
                       Continue →
                     </button>
                   ) : (
-                    <button
+                    <button title={whyDisabled(knowledgeUploading || !knowledgeForm.reviewerId, [knowledgeUploading, "Please wait: the record is uploading."], [!knowledgeForm.reviewerId, "Choose a reviewer first."])}
                       className="sign-in"
                       disabled={knowledgeUploading || !knowledgeForm.reviewerId}
                     >
@@ -13197,7 +13198,7 @@ export default function App() {
 
               <div className="review-actions">
                 <button type="button" onClick={()=>setProtectionDocument(null)}>Cancel</button>
-                <button type="button" className="approve"
+                <button title={whyDisabled(protectionSaving || (protectionForm.readerScope==="NAMED_USERS" && protectionForm.userIds.length===0), [protectionSaving, "Please wait: saving."], [protectionForm.readerScope==="NAMED_USERS" && protectionForm.userIds.length===0, "Add at least one named reader first."])} type="button" className="approve"
                   disabled={protectionSaving || (protectionForm.readerScope==="NAMED_USERS" && protectionForm.userIds.length===0)}
                   onClick={()=>void saveDocumentProtection()}>
                   {protectionSaving?"Saving...":"Save protection"}
@@ -13260,7 +13261,7 @@ export default function App() {
                     placeholder="Why is this record relevant to the selected work?"
                     onChange={(event) => setRelationshipForm({...relationshipForm, notes: event.target.value})} />
                 </label>
-                <button type="button" className="approve" disabled={!relationshipForm.entityId || relationshipSaving}
+                <button title={whyDisabled(!relationshipForm.entityId || relationshipSaving, [relationshipSaving, "Please wait: linking."], [!relationshipForm.entityId, "Choose the record to link first."])} type="button" className="approve" disabled={!relationshipForm.entityId || relationshipSaving}
                   onClick={() => void saveDocumentRelationship()}>
                   {relationshipSaving ? "Linking..." : "Add relationship"}
                 </button>
@@ -13349,7 +13350,7 @@ export default function App() {
               </label>
               <div className="review-actions">
                 <button type="button" onClick={() => setImprovementDocument(null)}>Cancel</button>
-                <button type="button" className="approve" disabled={improvementSaving || !improvementForm.assigneeId || !improvementForm.reviewerId || improvementForm.reason.trim().length < 5}
+                <button title={whyDisabled(improvementSaving || !improvementForm.assigneeId || !improvementForm.reviewerId || improvementForm.reason.trim().length < 5, [improvementSaving, "Please wait: assigning."], [!improvementForm.assigneeId, "Choose who will make the improvement."], [!improvementForm.reviewerId, "Choose a reviewer."], [improvementForm.reason.trim().length < 5, "Give a reason of at least 5 characters."])} type="button" className="approve" disabled={improvementSaving || !improvementForm.assigneeId || !improvementForm.reviewerId || improvementForm.reason.trim().length < 5}
                   onClick={() => void saveDocumentImprovement()}>
                   {improvementSaving ? "Assigning..." : "Assign improvement"}
                 </button>
@@ -13410,7 +13411,7 @@ export default function App() {
                     >
                       Read
                     </button>
-                    <button
+                    <button title={whyDisabled(knowledgeVersionDownloadId === version.id, [knowledgeVersionDownloadId === version.id, "Please wait: preparing the PDF."])}
                       type="button"
                       disabled={knowledgeVersionDownloadId === version.id}
                       onClick={() => {
@@ -13743,7 +13744,7 @@ export default function App() {
                   placeholder="Explain why this record should be permanently removed."
                 />
               </label>
-              <button
+              <button title={whyDisabled(deletionRequestReason.trim().length < 5, [deletionRequestReason.trim().length < 5, "Give a reason of at least 5 characters."])}
                 className="danger"
                 disabled={deletionRequestReason.trim().length < 5}
                 onClick={submitDeletionRequest}
@@ -13983,7 +13984,7 @@ export default function App() {
                 <button className="approve" onClick={() => reviewNotice(true)}>
                   Approve & publish
                 </button>
-                <button
+                <button title={whyDisabled(!noticeReason.trim(), [!noticeReason.trim(), "Write the reason for rejecting first."])}
                   className="reject"
                   disabled={!noticeReason.trim()}
                   onClick={() => reviewNotice(false)}
@@ -15022,13 +15023,13 @@ export default function App() {
               <button onClick={() => setBuilderDocument(null)}>×</button>
             </header>
             <div className="builder-command-bar">
-              <button
+              <button title={whyDisabled(!builderSection || builderSaving, [builderSaving, "Please wait: saving."], [!builderSection, "Choose a section first."])}
                 onClick={() => saveBuilderSection(false)}
                 disabled={!builderSection || builderSaving}
               >
                 {builderSaving ? "Saving..." : "Save"}
               </button>
-              <button
+              <button title={whyDisabled(!builderSection || builderSaving, [builderSaving, "Please wait: saving."], [!builderSection, "Choose a section first."])}
                 onClick={() => saveBuilderSection(true)}
                 disabled={!builderSection || builderSaving}
               >
@@ -15091,7 +15092,7 @@ export default function App() {
                       placeholder={`Write ${builderSection.title}...`}
                     />
                     <footer>
-                      <button
+                      <button title={whyDisabled(builderSection.section_order === 1, [builderSection.section_order === 1, "This is the first section."])}
                         disabled={builderSection.section_order === 1}
                         onClick={() => {
                           const item =
@@ -15278,7 +15279,7 @@ export default function App() {
                     <button onClick={() => reviewBuilderDocument("Approved")}>
                       Approve
                     </button>
-                    <button
+                    <button title={whyDisabled(builderDocument.status !== "Approved", [builderDocument.status !== "Approved", "The document must be approved before it can be marked final."])}
                       disabled={builderDocument.status !== "Approved"}
                       onClick={() => reviewBuilderDocument("Final")}
                     >
@@ -15347,7 +15348,7 @@ export default function App() {
                   }
                   placeholder="DOI, ISBN or reference"
                 />
-                <button
+                <button title={whyDisabled(!builderReference.title.trim(), [!builderReference.title.trim(), "Enter the reference title first."])}
                   disabled={!builderReference.title.trim()}
                   onClick={addBuilderReference}
                 >
@@ -15371,7 +15372,7 @@ export default function App() {
                   onChange={(event) => setBuilderComment(event.target.value)}
                   placeholder="Comment on the selected section"
                 />
-                <button
+                <button title={whyDisabled(!builderComment.trim(), [!builderComment.trim(), "Write a comment first."])}
                   disabled={!builderComment.trim()}
                   onClick={async () => {
                     await api.addGeneratedDocumentComment(
@@ -15420,7 +15421,7 @@ export default function App() {
                     <option key={action}>{action}</option>
                   ))}
                 </select>
-                <button
+                <button title={whyDisabled(builderFelixLoading || !builderSection, [builderFelixLoading, "Please wait: Felix is preparing a suggestion."], [!builderSection, "Choose a section first."])}
                   disabled={builderFelixLoading || !builderSection}
                   onClick={askBuilderFelix}
                 >
@@ -15737,7 +15738,7 @@ export default function App() {
                               Sent to {assignmentLead?.supervisor_name || "the Assignment Lead's immediate supervisor"} for approval.
                             </p>
                           </div>
-                          <button
+                          <button title={whyDisabled(assignmentMemberRequestSaving, [assignmentMemberRequestSaving, "Please wait: sending the request."])}
                             type="button"
                             className="task-modal-close"
                             disabled={assignmentMemberRequestSaving}
@@ -15807,7 +15808,7 @@ export default function App() {
                           )}
                         </div>
                         <footer>
-                          <button
+                          <button title={whyDisabled(assignmentMemberRequestSaving, [assignmentMemberRequestSaving, "Please wait: sending the request."])}
                             type="button"
                             className="task-modal-secondary"
                             disabled={assignmentMemberRequestSaving}
@@ -15815,7 +15816,7 @@ export default function App() {
                           >
                             Cancel
                           </button>
-                          <button
+                          <button title={whyDisabled(!assignmentMemberRequestForm.userId || assignmentMemberRequestForm.reason.trim().length < 5 || assignmentMemberRequestSaving, [assignmentMemberRequestSaving, "Please wait: sending the request."], [!assignmentMemberRequestForm.userId, "Choose a team member first."], [assignmentMemberRequestForm.reason.trim().length < 5, "Give a reason of at least 5 characters."])}
                             type="submit"
                             className="task-modal-primary"
                             disabled={

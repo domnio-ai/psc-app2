@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import { useState } from "react";
 import type { ResearchReportVersion } from "../../../api";
 import "../styles/research-finalisation-action.css";
@@ -71,7 +72,7 @@ export default function ResearchFinalisationPanel({
             <strong className={`research-finalisation-state ${alreadyCompleted ? "complete" : ready ? "ready" : "blocked"}`}>
               {alreadyCompleted ? "COMPLETED" : ready ? "READY TO PUBLISH" : "ACTION REQUIRED"}
             </strong>
-            <button
+            <button title={whyDisabled(disabled, [generating || localBusy, "Please wait: generating the final report."], [alreadyCompleted, "The final report is already published."], [blockers.length > 0, blockers[0]])}
               type="button"
               className="research-finalisation-primary-action research-finalisation-primary-action-header"
               disabled={disabled}

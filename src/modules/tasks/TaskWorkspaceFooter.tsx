@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 type Props = {
   contributionStatus: string;
   canEdit: boolean;
@@ -27,7 +28,7 @@ export default function TaskWorkspaceFooter({
       {editableDraft && (
         <div>
           {taskStatus === "Not Started" && (
-            <button
+            <button title={whyDisabled(controlsBusy, [controlsBusy, "Please wait: the last action is still finishing."])}
               type="button"
               className="task-start-button"
               disabled={controlsBusy}
@@ -37,7 +38,7 @@ export default function TaskWorkspaceFooter({
             </button>
           )}
 
-          <button
+          <button title={whyDisabled(controlsBusy || !titleReady, [controlsBusy, "Please wait: the last action is still finishing."], [!titleReady, "Enter a task title first."])}
             type="button"
             className="task-save-button"
             disabled={controlsBusy || !titleReady}

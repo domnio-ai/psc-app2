@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import type { ResearchActivity, ResearchProject } from "../../../api";
 
@@ -112,7 +113,7 @@ export default function ResearchActivityPanel({
           <p>{latestActivity ? `Latest: ${activityActionLabel(latestActivity.action)} · ${latestActivity.user_name || "System"}` : "No recorded activity yet."}</p>
         </div>
 
-        <button
+        <button title={whyDisabled(!researchActivity.length, [!researchActivity.length, "There is no activity to export yet."])}
           type="button"
           disabled={!researchActivity.length}
           onClick={exportActivity}

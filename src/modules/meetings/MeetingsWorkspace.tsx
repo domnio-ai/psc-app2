@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { minutesContentToEditorHtml } from "./minutesContent";
 import WorkflowNextActionDialog from "../../components/WorkflowNextActionDialog";
 import "../../components/workflow-next-action.css";
@@ -1101,7 +1102,7 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
           <div className="meeting-detail-head meeting-detail-head-v23">
             <button className="meeting-back" onClick={() => setSelected(null)}>← All meetings</button>
             <div className="meeting-detail-title"><small>{selected.meeting_type.toUpperCase()} MEETING</small><h3>{selected.title}</h3><span>{fmtDate(selected.start_at)} · {selected.venue || selected.meeting_link || "Venue not set"}</span></div>
-            <div className="meeting-detail-live-actions">{selected.schedule_approval_status === "Returned" && selected.created_by === currentUser.id && <button type="button" onClick={() => editReturnedRequest(selected)}>Edit & resubmit request</button>}<button className="meetings-live-button" disabled={selected.schedule_approval_status !== "Approved"} onClick={() => setLiveOpen(true)}>{selected.status === "In Progress" ? "Join live meeting" : selected.can_manage ? "Start live meeting" : "Join live meeting"}</button><b className={`meeting-status ${String(selected.schedule_approval_status && selected.schedule_approval_status !== "Approved" ? selected.schedule_approval_status : selected.status).toLowerCase().replaceAll(" ", "-")}`}>{selected.schedule_approval_status && selected.schedule_approval_status !== "Approved" ? selected.schedule_approval_status : selected.status}</b></div>
+            <div className="meeting-detail-live-actions">{selected.schedule_approval_status === "Returned" && selected.created_by === currentUser.id && <button type="button" onClick={() => editReturnedRequest(selected)}>Edit & resubmit request</button>}<button title={whyDisabled(selected.schedule_approval_status !== "Approved", [selected.schedule_approval_status !== "Approved", "The meeting schedule has not been approved yet."])} className="meetings-live-button" disabled={selected.schedule_approval_status !== "Approved"} onClick={() => setLiveOpen(true)}>{selected.status === "In Progress" ? "Join live meeting" : selected.can_manage ? "Start live meeting" : "Join live meeting"}</button><b className={`meeting-status ${String(selected.schedule_approval_status && selected.schedule_approval_status !== "Approved" ? selected.schedule_approval_status : selected.status).toLowerCase().replaceAll(" ", "-")}`}>{selected.schedule_approval_status && selected.schedule_approval_status !== "Approved" ? selected.schedule_approval_status : selected.status}</b></div>
           </div>
           <div className="meeting-lifecycle-v25" aria-label="Meeting lifecycle">
             {[
@@ -1239,7 +1240,7 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
                   </div>
 
                   {selected.can_manage && <div className="meeting-participant-card-actions">
-                    <button className="meeting-danger-link" disabled={participantBusy} onClick={() => void removeParticipant(p.id)}>Remove</button>
+                    <button title={whyDisabled(participantBusy, [participantBusy, "Please wait: the last action is still finishing."])} className="meeting-danger-link" disabled={participantBusy} onClick={() => void removeParticipant(p.id)}>Remove</button>
                   </div>}
                 </article>;
               })}
@@ -1264,7 +1265,7 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
           {tab === "Minutes" && <div className="meeting-panel minutes-panel">
             <div className="minutes-toolbar minutes-workflow-toolbar" aria-label="Minutes workflow actions">
               <button type="button" onClick={() => void generateMinutes()}>Generate / regenerate draft</button>
-              <button type="button" className="meetings-primary" disabled={!canEditMinutes || minutesSaveState === "saving"} onClick={() => void saveMinutes()}>
+              <button title={whyDisabled(!canEditMinutes || minutesSaveState === "saving", [minutesSaveState === "saving", "Please wait: saving."], [!canEditMinutes, "Only the minute taker can edit these minutes."])} type="button" className="meetings-primary" disabled={!canEditMinutes || minutesSaveState === "saving"} onClick={() => void saveMinutes()}>
                 {minutesSaveState === "saving" ? "Saving…" : "Save draft"}
               </button>
               <button type="button" className="meetings-primary" onClick={openMinutesPreviewWindow} title="Open a formatted A4 report in a separate window">Preview A4 ↗</button>
@@ -1299,7 +1300,7 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
                   <small>{selected.minutes.status} · Repository category: Working Drafts · Not an official record.</small>
                   {selected.minutes.repository_draft_document_id && <small>Draft record ID: {selected.minutes.repository_draft_document_id}{selected.minutes.repository_draft_version ? ` · Repository v${selected.minutes.repository_draft_version}` : ""}</small>}
                 </div>
-                {selected.can_manage && <button type="button" disabled={repositoryDraftSyncBusy || ["unsaved", "saving", "error"].includes(minutesSaveState)} onClick={() => void syncMinutesDraftToRepository()}>{repositoryDraftSyncBusy ? "Syncing draft…" : selected.minutes.repository_draft_document_id ? "Refresh Repository draft" : "Make draft visible in Repository"}</button>}
+                {selected.can_manage && <button title={whyDisabled(repositoryDraftSyncBusy || ["unsaved", "saving", "error"].includes(minutesSaveState), [repositoryDraftSyncBusy, "Please wait: syncing the draft."], [["unsaved", "saving", "error"].includes(minutesSaveState), "Save the minutes first."])} type="button" disabled={repositoryDraftSyncBusy || ["unsaved", "saving", "error"].includes(minutesSaveState)} onClick={() => void syncMinutesDraftToRepository()}>{repositoryDraftSyncBusy ? "Syncing draft…" : selected.minutes.repository_draft_document_id ? "Refresh Repository draft" : "Make draft visible in Repository"}</button>}
               </section>
             )}
             {selected.minutes?.repository_document_id && selected.minutes.repository_document_status === "Published" && (
@@ -1319,7 +1320,7 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
                 </div>
                 <div className="meeting-minutes-repository-receipt-actions">
                   <button type="button" onClick={() => void copyRepositoryRecordId(selected.minutes!.repository_document_id!)}>Copy record ID</button>
-                  {canReconcileApprovedMinutes && <button type="button" disabled={repositoryPublishBusy} onClick={() => void reconcileApprovedMinutesPublication()}>{repositoryPublishBusy ? "Verifying…" : "Verify Repository listing"}</button>}
+                  {canReconcileApprovedMinutes && <button title={whyDisabled(repositoryPublishBusy, [repositoryPublishBusy, "Please wait: checking the Repository."])} type="button" disabled={repositoryPublishBusy} onClick={() => void reconcileApprovedMinutesPublication()}>{repositoryPublishBusy ? "Verifying…" : "Verify Repository listing"}</button>}
                 </div>
               </section>
             )}
@@ -1327,7 +1328,7 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
             {selected.minutes?.status === "Approved" && !selected.minutes.repository_document_id && canReconcileApprovedMinutes && (
               <section className="meeting-minutes-repository-repair" aria-live="polite">
                 <div><strong>Approval is recorded, but Repository publication is not linked.</strong><p>Retrying checks for an existing version first. It publishes only a version whose approval is already recorded and does not change the approval decision.</p></div>
-                <button type="button" disabled={repositoryPublishBusy} onClick={() => void reconcileApprovedMinutesPublication()}>{repositoryPublishBusy ? "Checking Repository…" : "Retry approved publication"}</button>
+                <button title={whyDisabled(repositoryPublishBusy, [repositoryPublishBusy, "Please wait: checking the Repository."])} type="button" disabled={repositoryPublishBusy} onClick={() => void reconcileApprovedMinutesPublication()}>{repositoryPublishBusy ? "Checking Repository…" : "Retry approved publication"}</button>
               </section>
             )}
 
@@ -1396,10 +1397,10 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
 
                 <div className="meeting-minutes-quick-tools" role="toolbar" aria-label="Insert minutes sections">
                   <span className="meeting-minutes-tools-label">Insert section</span>
-                  <button type="button" disabled={!canEditMinutes} onClick={() => appendMinutesSection("<h2>Discussion record</h2><p><br></p>")}>Discussion</button>
-                  <button type="button" disabled={!canEditMinutes} onClick={() => appendMinutesSection("<h2>Decisions</h2><p><br></p>")}>Decisions</button>
-                  <button type="button" disabled={!canEditMinutes} onClick={() => appendMinutesSection("<h2>Actions and follow-up</h2><table><thead><tr><th>Action</th><th>Owner</th><th>Due date</th><th>Status</th></tr></thead><tbody><tr><td><br></td><td><br></td><td><br></td><td>Open</td></tr></tbody></table>")}>Action table</button>
-                  <button type="button" disabled={!canEditMinutes} onClick={() => appendMinutesSection("<h2>Next meeting</h2><p>Date, time and venue to be confirmed.</p>")}>Next meeting</button>
+                  <button title={whyDisabled(!canEditMinutes, [!canEditMinutes, "Only the minute taker can edit these minutes."])} type="button" disabled={!canEditMinutes} onClick={() => appendMinutesSection("<h2>Discussion record</h2><p><br></p>")}>Discussion</button>
+                  <button title={whyDisabled(!canEditMinutes, [!canEditMinutes, "Only the minute taker can edit these minutes."])} type="button" disabled={!canEditMinutes} onClick={() => appendMinutesSection("<h2>Decisions</h2><p><br></p>")}>Decisions</button>
+                  <button title={whyDisabled(!canEditMinutes, [!canEditMinutes, "Only the minute taker can edit these minutes."])} type="button" disabled={!canEditMinutes} onClick={() => appendMinutesSection("<h2>Actions and follow-up</h2><table><thead><tr><th>Action</th><th>Owner</th><th>Due date</th><th>Status</th></tr></thead><tbody><tr><td><br></td><td><br></td><td><br></td><td>Open</td></tr></tbody></table>")}>Action table</button>
+                  <button title={whyDisabled(!canEditMinutes, [!canEditMinutes, "Only the minute taker can edit these minutes."])} type="button" disabled={!canEditMinutes} onClick={() => appendMinutesSection("<h2>Next meeting</h2><p>Date, time and venue to be confirmed.</p>")}>Next meeting</button>
                 </div>
 
                 <div className="meeting-minutes-editor-canvas">
@@ -1458,9 +1459,9 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
               {supportingDocumentNotice&&<div className="meeting-supporting-document-notice" role="status">{supportingDocumentNotice}</div>}
               {selected.can_manage&&<div className="meeting-supporting-document-upload">
                 <label>Add supporting documents<input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.rtf,.txt" disabled={supportingUploadBusy} onChange={event=>{const picked=Array.from(event.target.files||[]);if(selected.supporting_documents.length+picked.length>10){setSupportingDocumentNotice("A meeting can have up to 10 supporting documents.");event.currentTarget.value="";return;}if([...supportingFiles,...picked].reduce((sum,file)=>sum+file.size,selected.supporting_documents.reduce((sum,item)=>sum+Number(item.size_bytes||0),0))>18*1024*1024){setSupportingDocumentNotice("Supporting documents for a meeting are limited to 18 MB in total.");event.currentTarget.value="";return;}setSupportingFiles(current=>[...current,...picked]);setSupportingDocumentNotice("");event.currentTarget.value="";}}/><small>PDF, Word, Excel, PowerPoint, RTF or TXT · 10 files · 18 MB total</small></label>
-                {supportingFiles.length>0&&<button type="button" className="meetings-primary" disabled={supportingUploadBusy} onClick={()=>void uploadSupportingDocuments(selected.id,supportingFiles).then(()=>setSupportingFiles([])).catch(error=>setSupportingDocumentNotice(error instanceof Error?error.message:"Supporting documents could not be uploaded."))}>{supportingUploadBusy?"Uploading…":`Upload ${supportingFiles.length} document${supportingFiles.length===1?"":"s"}`}</button>}
+                {supportingFiles.length>0&&<button title={whyDisabled(supportingUploadBusy, [supportingUploadBusy, "Please wait: uploading."])} type="button" className="meetings-primary" disabled={supportingUploadBusy} onClick={()=>void uploadSupportingDocuments(selected.id,supportingFiles).then(()=>setSupportingFiles([])).catch(error=>setSupportingDocumentNotice(error instanceof Error?error.message:"Supporting documents could not be uploaded."))}>{supportingUploadBusy?"Uploading…":`Upload ${supportingFiles.length} document${supportingFiles.length===1?"":"s"}`}</button>}
               </div>}
-              {selected.supporting_documents.length>0?<div className="meeting-supporting-document-list">{selected.supporting_documents.map(attachment=><article key={attachment.id}><div><strong>{attachment.original_filename}</strong><small>{(Number(attachment.size_bytes)/1024/1024).toFixed(2)} MB · Added by {attachment.uploaded_by_name||"Meeting manager"} · {new Date(attachment.created_at).toLocaleDateString("en-KE")}</small></div><div><button type="button" onClick={()=>void meetingsApi.downloadAttachment(token,selected.id,attachment).catch(error=>setSupportingDocumentNotice(error instanceof Error?error.message:"Document download failed."))}>Download</button>{selected.can_manage&&<button type="button" disabled={supportingUploadBusy} onClick={async()=>{try{await meetingsApi.deleteAttachment(token,selected.id,attachment.id);setSelected(await meetingsApi.detail(token,selected.id));setSupportingDocumentNotice("Supporting document removed.");}catch(error){setSupportingDocumentNotice(error instanceof Error?error.message:"Supporting document could not be removed.");}}}>Remove</button>}</div></article>)}</div>:<div className="meeting-supporting-document-empty">No supporting documents attached yet. Add the memo or briefing papers before sending invitations.</div>}
+              {selected.supporting_documents.length>0?<div className="meeting-supporting-document-list">{selected.supporting_documents.map(attachment=><article key={attachment.id}><div><strong>{attachment.original_filename}</strong><small>{(Number(attachment.size_bytes)/1024/1024).toFixed(2)} MB · Added by {attachment.uploaded_by_name||"Meeting manager"} · {new Date(attachment.created_at).toLocaleDateString("en-KE")}</small></div><div><button type="button" onClick={()=>void meetingsApi.downloadAttachment(token,selected.id,attachment).catch(error=>setSupportingDocumentNotice(error instanceof Error?error.message:"Document download failed."))}>Download</button>{selected.can_manage&&<button title={whyDisabled(supportingUploadBusy, [supportingUploadBusy, "Please wait: uploading."])} type="button" disabled={supportingUploadBusy} onClick={async()=>{try{await meetingsApi.deleteAttachment(token,selected.id,attachment.id);setSelected(await meetingsApi.detail(token,selected.id));setSupportingDocumentNotice("Supporting document removed.");}catch(error){setSupportingDocumentNotice(error instanceof Error?error.message:"Supporting document could not be removed.");}}}>Remove</button>}</div></article>)}</div>:<div className="meeting-supporting-document-empty">No supporting documents attached yet. Add the memo or briefing papers before sending invitations.</div>}
             </section>
             {selected.minutes && ["Draft", "Returned", "Submitted"].includes(selected.minutes.status) && (
               <article className="meeting-minutes-repository-draft-document">
@@ -1469,7 +1470,7 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
                 <span>Workflow status: {selected.minutes.status}</span>
                 <span>{selected.minutes.repository_draft_document_id ? `Repository draft version: ${selected.minutes.repository_draft_version || "Not available"}` : "Not yet visible in Repository. Save the draft or use Sync to Repository below."}</span>
                 <p>This document is explicitly marked as a working draft. It is not the official record and cannot be treated as approved minutes.</p>
-                {selected.can_manage && <button type="button" disabled={repositoryDraftSyncBusy || ["unsaved", "saving", "error"].includes(minutesSaveState)} onClick={() => void syncMinutesDraftToRepository()}>{repositoryDraftSyncBusy ? "Syncing draft…" : selected.minutes.repository_draft_document_id ? "Refresh Repository draft" : "Sync draft to Repository"}</button>}
+                {selected.can_manage && <button title={whyDisabled(repositoryDraftSyncBusy || ["unsaved", "saving", "error"].includes(minutesSaveState), [repositoryDraftSyncBusy, "Please wait: syncing the draft."], [["unsaved", "saving", "error"].includes(minutesSaveState), "Save the minutes first."])} type="button" disabled={repositoryDraftSyncBusy || ["unsaved", "saving", "error"].includes(minutesSaveState)} onClick={() => void syncMinutesDraftToRepository()}>{repositoryDraftSyncBusy ? "Syncing draft…" : selected.minutes.repository_draft_document_id ? "Refresh Repository draft" : "Sync draft to Repository"}</button>}
               </article>
             )}
             {selected.minutes?.repository_document_id && selected.minutes.repository_document_status === "Published" ? (
@@ -1491,7 +1492,7 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
                     : selected.minutes?.status === "Approved"
                       ? "The approval is recorded, but the Repository receipt is missing. The recorded approver or an authorised meeting manager can reconcile publication from this screen."
                       : "Save the draft here to persist it in the meeting record. It will not appear in Repository as an official document until the authorised reviewer approves it."}</p>
-                {canReconcileApprovedMinutes && <button type="button" disabled={repositoryPublishBusy} onClick={() => void reconcileApprovedMinutesPublication()}>{repositoryPublishBusy ? "Checking Repository…" : "Retry approved publication"}</button>}
+                {canReconcileApprovedMinutes && <button title={whyDisabled(repositoryPublishBusy, [repositoryPublishBusy, "Please wait: checking the Repository."])} type="button" disabled={repositoryPublishBusy} onClick={() => void reconcileApprovedMinutesPublication()}>{repositoryPublishBusy ? "Checking Repository…" : "Retry approved publication"}</button>}
               </div>
             )}
           </div>}
@@ -1607,7 +1608,7 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
       <label className="meeting-schedule-field-wide"><span>Supporting links <em>(optional)</em></span><textarea className="meeting-schedule-links" value={form.resourceLinks} onChange={e=>setForm({...form,resourceLinks:e.target.value})} placeholder="One HTTPS URL per line"/><small>Use for agenda documents, briefs or reference material. Maximum 10 links.</small></label>
       <div className="meeting-schedule-field-wide meeting-supporting-document-picker">
         <label><span>Supporting documents <em>(optional)</em></span><input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.rtf,.txt" disabled={createBusy||supportingUploadBusy} onChange={event=>{const picked=Array.from(event.target.files||[]);const combined=[...supportingFiles,...picked];if(combined.length+(editingMeetingId?selected?.supporting_documents?.length||0:0)>10){setCreateError("A meeting can have up to 10 supporting documents.");event.currentTarget.value="";return;}if(combined.reduce((sum,file)=>sum+file.size,0)>18*1024*1024){setCreateError("Supporting documents for a meeting are limited to 18 MB in total.");event.currentTarget.value="";return;}setCreateError("");setSupportingFiles(combined);event.currentTarget.value="";}}/><small>Attach memos, briefs and agenda papers. PDF, Word, Excel, PowerPoint, RTF and TXT files are supported; up to 10 files and 18 MB total. Documents will be attached to invitation emails.</small></label>
-        {supportingFiles.length>0&&<ul>{supportingFiles.map((file,index)=><li key={`${file.name}-${file.lastModified}-${index}`}><span>{file.name} · {(file.size/1024/1024).toFixed(2)} MB</span><button type="button" disabled={createBusy||supportingUploadBusy} onClick={()=>setSupportingFiles(current=>current.filter((_,itemIndex)=>itemIndex!==index))}>Remove</button></li>)}</ul>}
+        {supportingFiles.length>0&&<ul>{supportingFiles.map((file,index)=><li key={`${file.name}-${file.lastModified}-${index}`}><span>{file.name} · {(file.size/1024/1024).toFixed(2)} MB</span><button title={whyDisabled(createBusy||supportingUploadBusy, [createBusy||supportingUploadBusy, "Please wait: the last action is still finishing."])} type="button" disabled={createBusy||supportingUploadBusy} onClick={()=>setSupportingFiles(current=>current.filter((_,itemIndex)=>itemIndex!==index))}>Remove</button></li>)}</ul>}
       </div>
     </div>
   </section>
@@ -1660,7 +1661,7 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
         <footer className="meeting-schedule-footer">
           <span>{createParticipantIds.length ? `${createParticipantIds.length} participant(s) selected` : "Participants can be added before scheduling."}</span>
           <div>
-            <button type="button" onClick={()=>setCreateOpen(false)} disabled={createBusy}>Cancel</button>
+            <button title={whyDisabled(createBusy, [createBusy, "Please wait: the last action is still finishing."])} type="button" onClick={()=>setCreateOpen(false)} disabled={createBusy}>Cancel</button>
             <button type="button" className="meetings-primary" title="Schedule & send invitations after approval" onClick={()=>void createMeeting()} disabled={createBusy}>{createBusy ? "Submitting…" : editingMeetingId ? "Resubmit for approval" : "Submit for approval"}</button>
           </div>
         </footer>

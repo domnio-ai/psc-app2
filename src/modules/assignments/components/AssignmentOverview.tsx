@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import BudgetPanel from "../../budgets/BudgetPanel";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -332,7 +333,7 @@ export default function AssignmentOverview({
                       />
 
                       <div>
-                        <button
+                        <button title={whyDisabled(assignmentMemberRequestSaving, [assignmentMemberRequestSaving, "Please wait: the last action is still finishing."])}
                           type="button"
                           disabled={assignmentMemberRequestSaving}
                           onClick={() =>
@@ -341,7 +342,7 @@ export default function AssignmentOverview({
                         >
                           Decline
                         </button>
-                        <button
+                        <button title={whyDisabled(assignmentMemberRequestSaving, [assignmentMemberRequestSaving, "Please wait: the last action is still finishing."])}
                           type="button"
                           disabled={assignmentMemberRequestSaving}
                           onClick={() =>

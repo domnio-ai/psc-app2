@@ -1,3 +1,4 @@
+import { whyDisabled } from "./components/whyDisabled";
 import { useEffect, useMemo, useState } from "react";
 import {api,type ApiNotification,type InternalSentEmail} from "./api";
 import InternalEmailComposer from "./modules/notifications/InternalEmailComposer";
@@ -294,9 +295,9 @@ export default function NotificationCenter({
         </div>
         <div className="notification-header-actions">
           <button type="button" className="notification-compose-button" onClick={()=>setComposeOpen(true)}>Compose email</button>
-          <button type="button" onClick={onRefresh} disabled={loading}>{loading ? "Refreshing…" : "Refresh"}</button>
-          <button type="button" onClick={onMarkAll} disabled={!unread || loading}>Mark all read</button>
-          <button type="button" onClick={onArchiveRead} disabled={loading}>Archive read</button>
+          <button title={whyDisabled(loading, [loading, "Please wait: refreshing."])} type="button" onClick={onRefresh} disabled={loading}>{loading ? "Refreshing…" : "Refresh"}</button>
+          <button title={whyDisabled(!unread || loading, [loading, "Please wait: refreshing."], [!unread, "There is nothing unread."])} type="button" onClick={onMarkAll} disabled={!unread || loading}>Mark all read</button>
+          <button title={whyDisabled(loading, [loading, "Please wait: refreshing."])} type="button" onClick={onArchiveRead} disabled={loading}>Archive read</button>
         </div>
       </header>
 

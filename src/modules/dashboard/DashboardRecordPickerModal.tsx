@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import "./dashboard-record-picker.css";
 
@@ -128,14 +129,14 @@ export default function DashboardRecordPickerModal({
             <p>{description}</p>
             <small>{items.length} {items.length === 1 ? "record" : "records"} available in your authorised scope</small>
           </div>
-          <button type="button" className="dashboard-record-picker-close" onClick={onClose} aria-label="Close record selection" disabled={opening}>×</button>
+          <button title={whyDisabled(opening, [opening, "Please wait: opening the record."])} type="button" className="dashboard-record-picker-close" onClick={onClose} aria-label="Close record selection" disabled={opening}>×</button>
         </header>
         {!!actions.length && (
           <section className="dashboard-picker-actions" aria-label="Available module actions">
             <h3>Choose an action</h3>
             <div className="dashboard-picker-action-grid">
               {actions.map((action) => (
-                <button key={action.key} type="button" className="dashboard-picker-action" onClick={() => void selectItem({key: action.key, title: action.label, detail: action.description, onSelect: action.onSelect})} disabled={opening}>
+                <button title={whyDisabled(opening, [opening, "Please wait: opening the record."])} key={action.key} type="button" className="dashboard-picker-action" onClick={() => void selectItem({key: action.key, title: action.label, detail: action.description, onSelect: action.onSelect})} disabled={opening}>
                   <strong>{action.label}</strong><span>{action.description}</span><b aria-hidden="true">→</b>
                 </button>
               ))}
@@ -156,7 +157,7 @@ export default function DashboardRecordPickerModal({
         </div>
         <div className="dashboard-record-picker-list" aria-label="Matching records">
           {visibleItems.map((item) => (
-            <button
+            <button title={whyDisabled(opening, [opening, "Please wait: opening the record."])}
               key={item.key}
               type="button"
               className="dashboard-record-picker-item"
@@ -183,7 +184,7 @@ export default function DashboardRecordPickerModal({
         </div>
         <footer className="dashboard-record-picker-footer">
           <span>Choose an action above or select a specific authorised record below.</span>
-          <button type="button" onClick={onClose} disabled={opening}>Cancel</button>
+          <button title={whyDisabled(opening, [opening, "Please wait: opening the record."])} type="button" onClick={onClose} disabled={opening}>Cancel</button>
         </footer>
       </section>
     </div>

@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import {useMemo,useState} from "react";
 import {api,type ApiUser} from "../../../api";
 type Props={token:string;reviewers:ApiUser[];onClose:()=>void;onComplete:()=>Promise<void>};
@@ -9,7 +10,7 @@ export default function RepositoryBulkIntake({token,reviewers,onClose,onComplete
   const successCount=results.filter(row=>row.ok).length;
 
   return <div className="modal-backdrop"><section className="assignment-editor repository-bulk-intake">
-    <button className="close" disabled={running} onClick={onClose}>×</button>
+    <button title={whyDisabled(running, [running, "Please wait: the upload is running."])} className="close" disabled={running} onClick={onClose}>×</button>
     <p>BULK DIGITISATION / INTAKE</p><h2>Add multiple records</h2><span>Apply one controlled intake profile to the batch, then refine individual records from their Record Workspace.</span>
     <label>Files<input type="file" multiple accept=".pdf,.docx,.txt,.md" disabled={running} onChange={e=>setFiles(Array.from(e.target.files||[]))}/><small>{files.length} file(s) · {Math.max(0.1,totalSize/1024/1024).toFixed(1)} MB selected</small>{!files.length&&<small role="alert">Select at least one file; an empty batch has no records to add.</small>}</label>
     <div className="form-pair"><label>Purpose<select disabled={running} value={documentType} onChange={e=>setDocumentType(e.target.value)}>{["Reference","Evidence","Source Material","Supporting Document","Policy / Guideline","Minutes","Correspondence","Report","Dataset","Other"].map(v=><option key={v}>{v}</option>)}</select></label><label>Record class<input disabled={running} value={category} onChange={e=>setCategory(e.target.value)}/></label></div>

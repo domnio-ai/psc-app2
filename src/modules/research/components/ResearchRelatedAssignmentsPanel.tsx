@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import type { ApiAssignment, AssignmentInput, ResearchProject } from "../../../api";
 import { ResearchAssignmentProgress } from "../ResearchAssignmentProgress";
 import { assignmentRef } from "../../assignments/utils/assignmentFormatting";
@@ -142,7 +143,7 @@ export default function ResearchRelatedAssignmentsPanel({
                   </label>
                 ))}
               </fieldset>
-              <button
+              <button title={whyDisabled(creating || !draft.title.trim() || !draft.division.trim(), [creating, "Please wait: saving."], [!draft.title.trim(), "Enter a title first."], [!draft.division.trim(), "Enter the division first."])}
                 className="research-primary-action wide"
                 type="button"
                 disabled={creating || !draft.title.trim() || !draft.division.trim()}

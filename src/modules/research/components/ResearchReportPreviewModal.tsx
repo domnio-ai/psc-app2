@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import "../styles/research-report-preview-modal.css";
@@ -128,7 +129,7 @@ export default function ResearchReportPreviewModal(props: Props) {
             {props.downloadMessage || "Controlled Research report · PSC branding and document control are included in the PDF."}
           </span>
           <div>
-            <button type="button" className="research-preview-download" onClick={() => void props.onDownloadPdf()} disabled={props.downloadingPdf || !populated.length || Boolean(props.previewWarning)}>
+            <button title={whyDisabled(props.downloadingPdf || !populated.length || Boolean(props.previewWarning), [props.downloadingPdf, "Please wait: preparing the PDF."], [!populated.length, "The report has no content yet."], [Boolean(props.previewWarning), "Save the report first."])} type="button" className="research-preview-download" onClick={() => void props.onDownloadPdf()} disabled={props.downloadingPdf || !populated.length || Boolean(props.previewWarning)}>
               {props.downloadingPdf ? "Preparing PDF…" : props.previewWarning ? "Save before PDF export" : "Download PDF"}
             </button>
           <button type="button" onClick={props.onClose}>Close Preview</button>

@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import type {
   ApiAssignmentTask,
   ApiAttachment,
@@ -98,7 +99,7 @@ export default function AssignmentTaskWorkspaceHeader({
   return (
     <>
       <header className="task-workspace-modal-header task-screen-header">
-        <button
+        <button title={whyDisabled(workspaceSaving || managementBusy, [workspaceSaving || managementBusy, "Please wait: the last action is still finishing."])}
           type="button"
           className="task-back-button"
           disabled={workspaceSaving || managementBusy}
@@ -125,7 +126,7 @@ export default function AssignmentTaskWorkspaceHeader({
 
         <div className="task-header-tools">
           {isSelectedTaskOwner && task.status !== "Blocked" && (
-            <button
+            <button title={whyDisabled(reportPreviewBusy, [reportPreviewBusy, "Please wait: opening the report."])}
               type="button"
               className="task-header-report-jump"
               disabled={reportPreviewBusy}
@@ -284,7 +285,7 @@ export default function AssignmentTaskWorkspaceHeader({
                   Archive preserves the institutional record. Delete is available only before formal reporting begins.
                 </small>
                 <div className="task-header-admin-actions">
-                  <button
+                  <button title={whyDisabled(managementBusy || workspaceSaving, [managementBusy || workspaceSaving, "Please wait: the last action is still finishing."])}
                     type="button"
                     className="task-archive-button"
                     disabled={managementBusy || workspaceSaving}
@@ -292,7 +293,7 @@ export default function AssignmentTaskWorkspaceHeader({
                   >
                     Archive
                   </button>
-                  <button
+                  <button title={whyDisabled(managementBusy || workspaceSaving || deleteLocked, [managementBusy || workspaceSaving, "Please wait: the last action is still finishing."], [deleteLocked, "Only draft tasks that are not completed can be deleted."])}
                     type="button"
                     className="task-delete-button"
                     disabled={managementBusy || workspaceSaving || deleteLocked}

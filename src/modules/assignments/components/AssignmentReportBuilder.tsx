@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   api,
@@ -428,7 +429,7 @@ function LegacyAssignmentReportBuilder({
                 Assignment Lead access — archive remains manager-controlled.
               </span>
             )}
-            <button type="button" disabled>
+            <button title={whyDisabled(true, [true, "Delete is locked because formal reporting has started."])} type="button" disabled>
               Delete Assignment
             </button>
             <span>

@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import {useEffect,useMemo,useState} from 'react'
 import {api,type ReportData,type ReportDefinition,type ReportView,type ReportsSummary} from '../../api'
 import InstitutionalReportsDashboard from './pages/InstitutionalReportsDashboard'
@@ -482,7 +483,7 @@ export default function ReportsModule({
                 ))}
               </select>
             </label>
-            <button onClick={saveView} disabled={savingView}>
+            <button title={whyDisabled(savingView, [savingView, "Please wait: saving."])} onClick={saveView} disabled={savingView}>
               {savingView ? "Saving…" : "Save view"}
             </button>
           </div>
@@ -580,7 +581,7 @@ export default function ReportsModule({
                     </small>
                   </div>
                   {item.status === "Open" && (
-                    <button
+                    <button title={whyDisabled(decisionBusy === item.id, [decisionBusy === item.id, "Please wait: saving."])}
                       disabled={decisionBusy === item.id}
                       onClick={() => resolveDecision(String(item.id))}
                     >
@@ -808,7 +809,7 @@ export default function ReportsModule({
                   <>
                     <div className="report-kpi-grid">
                       {data.kpis.map((item) => (
-                        <button
+                        <button title={whyDisabled(!item.available, [!item.available, "No data for this yet."])}
                           key={item.key}
                           className={item.status}
                           disabled={!item.available}

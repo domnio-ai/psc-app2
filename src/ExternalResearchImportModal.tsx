@@ -1,3 +1,4 @@
+import { whyDisabled } from "./components/whyDisabled";
 import { useMemo, useState } from "react";
 import { api, type ExternalResearchImport } from "./api";
 
@@ -49,7 +50,7 @@ export default function ExternalResearchImportModal({ token, users, onClose, onC
       </div>
       <section className="external-reviewer-picker"><div><strong>Final report reviewer(s) *</strong><span>The import cannot proceed without a reviewer. Approval is required before the file becomes the final institutional research report.</span></div><div>{reviewers.map((person) => <label key={person.id} className={form.reviewerIds.includes(person.id) ? "selected" : ""}><input type="checkbox" checked={form.reviewerIds.includes(person.id)} onChange={() => toggleReviewer(person.id)}/><span><strong>{person.name}</strong><small>{person.role} · {person.division}</small></span></label>)}</div></section>
       <label className="external-felix-toggle"><input type="checkbox" checked={form.felixEnabled} onChange={(event) => setForm({ ...form, felixEnabled: event.target.checked })}/><span><strong>Allow Felix after approval</strong><small>No draft, revision-requested or rejected version is indexed.</small></span></label>
-      <footer><button type="button" className="external-secondary" onClick={onClose}>Cancel</button><button type="submit" className="external-primary" disabled={busy || !file || !form.title.trim() || !form.reviewerIds.length}>{busy ? "Importing…" : "Import & send for review"}</button></footer>
+      <footer><button type="button" className="external-secondary" onClick={onClose}>Cancel</button><button title={whyDisabled(busy || !file || !form.title.trim() || !form.reviewerIds.length, [busy, "Please wait: importing."], [!file, "Choose a file first."], [!form.title.trim(), "Enter a title first."], [!form.reviewerIds.length, "Choose at least one reviewer."])} type="submit" className="external-primary" disabled={busy || !file || !form.title.trim() || !form.reviewerIds.length}>{busy ? "Importing…" : "Import & send for review"}</button></footer>
     </form>
   </div>;
 }

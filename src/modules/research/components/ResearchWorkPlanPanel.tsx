@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { api, type ResearchMilestoneTask, type ResearchProject } from "../../../api";
 import ResearchWorkSummary from "../work/ResearchWorkSummary";
@@ -175,7 +176,7 @@ export default function ResearchWorkPlanPanel({
                   {(taskRows[milestone.id]?.linked || []).map((task) => (
                     <div key={task.id} className="research-milestone-task-row">
                       <span><b>{task.title}</b><small>{task.assignment_title} · {task.owner_name || "Unassigned"} · {task.status}</small></span>
-                      {canManageTasks && <button type="button" disabled={Boolean(taskBusy[milestone.id])} onClick={() => void unlinkTask(milestone.id, task.id)}>Unlink</button>}
+                      {canManageTasks && <button title={whyDisabled(Boolean(taskBusy[milestone.id]), [Boolean(taskBusy[milestone.id]), "Please wait: the last action is still finishing."])} type="button" disabled={Boolean(taskBusy[milestone.id])} onClick={() => void unlinkTask(milestone.id, task.id)}>Unlink</button>}
                     </div>
                   ))}
                   {!taskRows[milestone.id] && <small>{taskNotice[milestone.id] || "Loading milestone tasks…"}</small>}
@@ -186,7 +187,7 @@ export default function ResearchWorkPlanPanel({
                         <option value="">Choose a task from a linked assignment</option>
                         {(taskRows[milestone.id]?.available || []).map((task) => <option key={task.id} value={task.id}>{task.title} — {task.assignment_title}</option>)}
                       </select>
-                      <button type="button" disabled={!taskSelections[milestone.id] || Boolean(taskBusy[milestone.id])} onClick={() => void linkTask(milestone.id)}>Link task</button>
+                      <button title={whyDisabled(!taskSelections[milestone.id] || Boolean(taskBusy[milestone.id]), [Boolean(taskBusy[milestone.id]), "Please wait: the last action is still finishing."], [!taskSelections[milestone.id], "Choose a task first."])} type="button" disabled={!taskSelections[milestone.id] || Boolean(taskBusy[milestone.id])} onClick={() => void linkTask(milestone.id)}>Link task</button>
                     </div>
                   )}
                   {taskNotice[milestone.id] && <small role="status">{taskNotice[milestone.id]}</small>}
@@ -277,7 +278,7 @@ export default function ResearchWorkPlanPanel({
 
             {milestoneNotice && <small role="alert">{milestoneNotice}</small>}
             <div className="research-milestone-form-actions">
-              <button
+              <button title={whyDisabled(!form.title.trim() || !form.ownerId || !form.dueDate, [!form.title.trim(), "Enter a title first."], [!form.ownerId, "Choose an owner first."], [!form.dueDate, "Choose a due date first."])}
                 className="research-milestone-save"
                 disabled={!form.title.trim() || !form.ownerId || !form.dueDate}
                 onClick={() => void (editingMilestoneId ? saveMilestoneDetails() : onAddMilestone())}

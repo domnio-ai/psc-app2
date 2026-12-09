@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import type { Dispatch, SetStateAction } from "react";
 import { api, type ResearchActivity, type ResearchProject } from "../../../api";
 
@@ -135,13 +136,13 @@ export default function ResearchBriefPanel(props: Props) {
               )}
             </div>
             {researchBriefRequestOpen && !isManager && (
-              <div className="research-brief-request-box"><strong>Request a brief change</strong><textarea value={researchBriefChangeReason} onChange={(event) => setResearchBriefChangeReason(event.target.value)} placeholder="Explain what should change and why." /><button type="button" className="primary" disabled={researchBriefRequesting || !researchBriefChangeReason.trim()} onClick={() => void requestChange()}>{researchBriefRequesting ? "Sending Request..." : "Send Change Request"}</button></div>
+              <div className="research-brief-request-box"><strong>Request a brief change</strong><textarea value={researchBriefChangeReason} onChange={(event) => setResearchBriefChangeReason(event.target.value)} placeholder="Explain what should change and why." /><button title={whyDisabled(researchBriefRequesting || !researchBriefChangeReason.trim(), [researchBriefRequesting, "Please wait: sending the request."], [!researchBriefChangeReason.trim(), "Give the reason for the change first."])} type="button" className="primary" disabled={researchBriefRequesting || !researchBriefChangeReason.trim()} onClick={() => void requestChange()}>{researchBriefRequesting ? "Sending Request..." : "Send Change Request"}</button></div>
             )}
             <div className="research-brief-actions">
               {isManager && selectedResearch.status === "Planning" && !researchBriefEditing && <button type="button" className="primary" onClick={() => void startResearch()}>Start Research</button>}
               {isManager && !researchBriefEditing && <button type="button" onClick={() => setResearchBriefEditing(true)}>Edit Research Brief</button>}
               {!isManager && selectedResearch.lead_id === userId && !researchBriefRequestOpen && <button type="button" onClick={() => setResearchBriefRequestOpen(true)}>Request Brief Change</button>}
-              {isManager && researchBriefEditing && <><button type="button" onClick={() => setResearchBriefEditing(false)}>Cancel</button><button type="button" className="primary" disabled={researchPlanSaving} onClick={() => void saveBrief()}>{researchPlanSaving ? "Saving..." : "Save Brief"}</button></>}
+              {isManager && researchBriefEditing && <><button type="button" onClick={() => setResearchBriefEditing(false)}>Cancel</button><button title={whyDisabled(researchPlanSaving, [researchPlanSaving, "Please wait: saving."])} type="button" className="primary" disabled={researchPlanSaving} onClick={() => void saveBrief()}>{researchPlanSaving ? "Saving..." : "Save Brief"}</button></>}
             </div>
           </div>
         </div>

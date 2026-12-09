@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { useCallback, useEffect, useState } from "react";
 import { meetingsApi } from "./meetingsApi";
 import type { MeetingApprovalAppointment, MeetingUser } from "./types";
@@ -80,7 +81,7 @@ export default function MeetingScheduleApprovalAppointments({ token, currentUser
         <label>Reason (optional)<input value={reason} maxLength={600} onChange={event => setReason(event.target.value)} placeholder="Acting supervisor, leave cover, temporary delegation" /></label>
         <button type="button" disabled={busy || !subjectId || !approverId || !expiresAt} title={!subjectId||!approverId||!expiresAt?"Choose a staff member, a different active approver and an expiry date.":undefined} onClick={() => void appoint()}>Appoint approver</button>
       </div>
-      <div className="meeting-approval-appointments-list"><strong>Existing appointments</strong>{appointments.filter(row => subjects.some(person => person.id === row.subject_user_id) && !row.revoked_at && new Date(row.expires_at).getTime() > Date.now()).map(row => <article key={row.id}><span><b>{row.subject_name}</b><small>Approver: {row.approver_name} · Expires {new Date(row.expires_at).toLocaleDateString()}</small></span><button type="button" disabled={busy} onClick={() => void revoke(row)}>Revoke</button></article>)}{appointments.filter(row => subjects.some(person => person.id === row.subject_user_id) && !row.revoked_at && new Date(row.expires_at).getTime() > Date.now()).length === 0 && <p>No active appointments in your scope.</p>}</div>
+      <div className="meeting-approval-appointments-list"><strong>Existing appointments</strong>{appointments.filter(row => subjects.some(person => person.id === row.subject_user_id) && !row.revoked_at && new Date(row.expires_at).getTime() > Date.now()).map(row => <article key={row.id}><span><b>{row.subject_name}</b><small>Approver: {row.approver_name} · Expires {new Date(row.expires_at).toLocaleDateString()}</small></span><button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" disabled={busy} onClick={() => void revoke(row)}>Revoke</button></article>)}{appointments.filter(row => subjects.some(person => person.id === row.subject_user_id) && !row.revoked_at && new Date(row.expires_at).getTime() > Date.now()).length === 0 && <p>No active appointments in your scope.</p>}</div>
     </section></div>}
   </>;
 }

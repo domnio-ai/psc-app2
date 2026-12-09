@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   api,
@@ -942,7 +943,7 @@ export default function TasksWorkspaceEntry({
               <label>Start date<input type="date" required min={today()} value={directAssignDraft.startDate} onChange={(event) => setDirectAssignDraft((current) => ({ ...current, startDate: event.target.value, dueDate: event.target.value && current.dueDate && current.dueDate < event.target.value ? "" : current.dueDate }))} /></label>
               <label>Due date<input type="date" required min={directAssignDraft.startDate || today()} value={directAssignDraft.dueDate} onChange={(event) => setDirectAssignDraft((current) => ({ ...current, dueDate: event.target.value }))} /></label>
             </div>
-            <footer><button type="button" onClick={() => { setDirectAssignError(""); setDirectAssignOpen(false); }}>Cancel</button><button type="submit" className="primary" disabled={requestBusy || !directAssignDraft.assignmentId || !directAssignDraft.title.trim() || !directAssignDraft.ownerId}>{requestBusy ? "Assigning..." : "Assign Task"}</button></footer>
+            <footer><button type="button" onClick={() => { setDirectAssignError(""); setDirectAssignOpen(false); }}>Cancel</button><button title={whyDisabled(requestBusy || !directAssignDraft.assignmentId || !directAssignDraft.title.trim() || !directAssignDraft.ownerId, [requestBusy, "Please wait: assigning."], [!directAssignDraft.assignmentId, "Choose an assignment first."], [!directAssignDraft.title.trim(), "Enter a task title first."], [!directAssignDraft.ownerId, "Choose who will own the task."])} type="submit" className="primary" disabled={requestBusy || !directAssignDraft.assignmentId || !directAssignDraft.title.trim() || !directAssignDraft.ownerId}>{requestBusy ? "Assigning..." : "Assign Task"}</button></footer>
           </form>
         </div>
       )}
@@ -1241,7 +1242,7 @@ export default function TasksWorkspaceEntry({
               >
                 Cancel
               </button>
-              <button type="submit" disabled={requestBusy || !requestDraft.assignmentId || !requestDraft.title.trim() || !requestDraft.reason.trim()}>
+              <button title={whyDisabled(requestBusy || !requestDraft.assignmentId || !requestDraft.title.trim() || !requestDraft.reason.trim(), [requestBusy, "Please wait: submitting."], [!requestDraft.assignmentId, "Choose an assignment first."], [!requestDraft.title.trim(), "Enter a task title first."], [!requestDraft.reason.trim(), "Give the reason for the request first."])} type="submit" disabled={requestBusy || !requestDraft.assignmentId || !requestDraft.title.trim() || !requestDraft.reason.trim()}>
                 {requestBusy ? "Submitting..." : "Submit for Approval"}
               </button>
             </footer>
@@ -1377,10 +1378,10 @@ export default function TasksWorkspaceEntry({
             </label>
 
             <footer>
-              <button type="button" disabled={requestBusy} onClick={() => void decide("Rejected")}>
+              <button title={whyDisabled(requestBusy, [requestBusy, "Please wait: the last action is still finishing."])} type="button" disabled={requestBusy} onClick={() => void decide("Rejected")}>
                 Reject
               </button>
-              <button type="submit" disabled={requestBusy || !approvalDraft.ownerId}>
+              <button title={whyDisabled(requestBusy || !approvalDraft.ownerId, [requestBusy, "Please wait: saving."], [!approvalDraft.ownerId, "Choose who will own the task."])} type="submit" disabled={requestBusy || !approvalDraft.ownerId}>
                 {requestBusy ? "Saving..." : "Approve and Create Task"}
               </button>
             </footer>

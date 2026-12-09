@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import type { ReactNode } from "react";
 
 type Props = {
@@ -95,7 +96,7 @@ export default function RepositoryHeaderPanel({
             </option>
           ))}
         </select>
-        <button
+        <button title={whyDisabled(!documentSearch && documentStatus === "All", [true, "There is no search or filter to clear."])}
           type="button"
           className="repository-clear-filter"
           disabled={!documentSearch && documentStatus === "All"}

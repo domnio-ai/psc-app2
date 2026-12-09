@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import {useEffect,useRef,useState} from "react";
 import type {MessageRealtimeEvent} from "./messageRealtime";
 import {api,type AppMessage} from "../../api";
@@ -86,7 +87,7 @@ export default function FloatingChatWindow({token,currentUserId,conversationId,n
       {typingName&&<div className="floating-chat-typing">{typingName} is typing…</div>}
       <form className="floating-chat-composer" onSubmit={send}>
         <textarea value={draft} onChange={e=>{setDraft(e.target.value);signalTyping(e.target.value)}} rows={2} maxLength={8000} placeholder="Message…"/>
-        <button type="submit" disabled={!draft.trim()||sending}>{sending?"…":"Send"}</button>
+        <button title={whyDisabled(!draft.trim()||sending, [sending, "Please wait: sending."], [!draft.trim(), "Type a message first."])} type="submit" disabled={!draft.trim()||sending}>{sending?"…":"Send"}</button>
       </form>
     </>}
   </aside>;

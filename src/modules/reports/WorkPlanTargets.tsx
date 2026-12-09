@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useMemo, useState } from "react";
 import { api, type WorkPlanLink, type WorkPlanTarget } from "../../api";
 
@@ -163,7 +164,7 @@ function TargetEditor({ year, directorates, onClose, onSaved }: { year: number; 
           </div>
           <label>Notes<textarea rows={2} value={form.description} onChange={set("description")} /></label>
           {error && <p className="report-error" role="alert">{error}</p>}
-          <footer><button type="button" onClick={onClose}>Cancel</button><button type="submit" className="rec-primary" disabled={!ready || saving}>{saving ? "Adding…" : "Add target"}</button></footer>
+          <footer><button type="button" onClick={onClose}>Cancel</button><button title={whyDisabled(!ready || saving, [saving, "Please wait: saving."], [!ready, "Fill in the required fields first."])} type="submit" className="rec-primary" disabled={!ready || saving}>{saving ? "Adding…" : "Add target"}</button></footer>
         </form>
       </section>
     </div>
@@ -207,7 +208,7 @@ function TargetDetail({ target, canEdit, canLink, onClose, onSaved }: { target: 
                 <span className="work-plan-kind">{link.entity_type === "assignment" ? "Assignment" : "Research"}</span>
                 <strong>{link.title}</strong>
                 <span className="rec-status" data-status={["Completed", "Archived"].includes(link.status) ? "implemented" : "in-progress"}>{link.status}</span>
-                {canLink && <button type="button" aria-label={`Unlink ${link.title}`} disabled={busy} onClick={() => void run(() => api.unlinkWorkPlan(target.id, link.id))}>Unlink</button>}
+                {canLink && <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" aria-label={`Unlink ${link.title}`} disabled={busy} onClick={() => void run(() => api.unlinkWorkPlan(target.id, link.id))}>Unlink</button>}
               </li>
             ))}</ul>
           )}
@@ -223,9 +224,9 @@ function TargetDetail({ target, canEdit, canLink, onClose, onSaved }: { target: 
               </select>
             </label>
             <footer>
-              {canEdit && target.status === "Active" && <button type="button" className="proposal-decline" disabled={busy} onClick={() => { if (window.confirm("Drop this target from the work plan? It stays visible as Dropped.")) void run(() => api.updateWorkPlanTarget(target.id, { status: "Dropped" })); }}>Drop target</button>}
-              {canEdit && target.status !== "Active" && <button type="button" disabled={busy} onClick={() => void run(() => api.updateWorkPlanTarget(target.id, { status: "Active" }))}>Make active again</button>}
-              <button type="submit" className="rec-primary" disabled={busy || !chosen}>Link</button>
+              {canEdit && target.status === "Active" && <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" className="proposal-decline" disabled={busy} onClick={() => { if (window.confirm("Drop this target from the work plan? It stays visible as Dropped.")) void run(() => api.updateWorkPlanTarget(target.id, { status: "Dropped" })); }}>Drop target</button>}
+              {canEdit && target.status !== "Active" && <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" disabled={busy} onClick={() => void run(() => api.updateWorkPlanTarget(target.id, { status: "Active" }))}>Make active again</button>}
+              <button title={whyDisabled(busy || !chosen, [busy, "Please wait: the last action is still finishing."], [!chosen, "Choose the work to link first."])} type="submit" className="rec-primary" disabled={busy || !chosen}>Link</button>
             </footer>
           </form>
         )}

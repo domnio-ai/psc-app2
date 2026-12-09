@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useState } from "react";
 import { api, type LibraryReference, type ReportCommentArea } from "../../api";
 
@@ -122,7 +123,7 @@ export default function ReferencesDialog({ area, id, editable, onInsertCitation,
                   <label>Link<input value={form.url} maxLength={600} placeholder="https://" onChange={set("url")} /></label>
                   <label>Reference no. / ISBN<input value={form.identifier} maxLength={200} onChange={set("identifier")} /></label>
                 </div>
-                <footer><button type="submit" className="rec-primary" disabled={busy || form.title.trim().length < 2}>Add to library</button></footer>
+                <footer><button title={whyDisabled(busy || form.title.trim().length < 2, [busy, "Please wait: the last action is still finishing."], [form.title.trim().length < 2, "Enter a title of at least 2 characters."])} type="submit" className="rec-primary" disabled={busy || form.title.trim().length < 2}>Add to library</button></footer>
               </form>
             )}
             <ul className="references-list">
@@ -133,7 +134,7 @@ export default function ReferencesDialog({ area, id, editable, onInsertCitation,
                     <strong>{ref.title}</strong>
                     <span>{[ref.author, ref.publication_year, ref.publisher].filter(Boolean).join(" · ") || ref.source_type}</span>
                   </div>
-                  <button type="button" className="rec-primary" disabled={busy || !editable} onMouseDown={(event) => event.preventDefault()} onClick={() => void cite(ref)}>Cite</button>
+                  <button title={whyDisabled(busy || !editable, [busy, "Please wait: the last action is still finishing."], [!editable, "This report is read-only."])} type="button" className="rec-primary" disabled={busy || !editable} onMouseDown={(event) => event.preventDefault()} onClick={() => void cite(ref)}>Cite</button>
                 </li>
               ))}
             </ul>
@@ -151,7 +152,7 @@ export default function ReferencesDialog({ area, id, editable, onInsertCitation,
             <label className="references-style">Style
               <select value={style} onChange={(event) => setStyle(event.target.value as CitationStyle)}><option>APA</option><option>Harvard</option><option>Chicago</option></select>
             </label>
-            <button type="button" className="rec-primary" disabled={!editable || !cited.length} onMouseDown={(event) => event.preventDefault()}
+            <button title={whyDisabled(!editable || !cited.length, [!editable, "This report is read-only."], [!cited.length, "Cite at least one source first."])} type="button" className="rec-primary" disabled={!editable || !cited.length} onMouseDown={(event) => event.preventDefault()}
               onClick={() => setMessage(onInsertBibliography(bibliographyHtml(cited, style)) ? "Bibliography inserted at the cursor." : "Click in the report where the bibliography should go, then try again.")}>
               Insert bibliography
             </button>

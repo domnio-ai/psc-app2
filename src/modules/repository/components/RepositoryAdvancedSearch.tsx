@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import {useEffect,useMemo,useState} from "react";
 import {api,type RepositorySavedView} from "../../../api";
 
@@ -45,7 +46,7 @@ export default function RepositoryAdvancedSearch({token,filters,onChange,onClear
         <label>Updated from<input type="date" value={filters.from} onChange={e=>onChange({...filters,from:e.target.value})}/></label>
         <label>Updated to<input type="date" value={filters.to} onChange={e=>onChange({...filters,to:e.target.value})}/></label>
       </div>
-      <div className="repository-saved-view-create"><span><b>Saved retrieval view</b><small>Save the current advanced filter set for repeat searches.</small></span><input value={name} onChange={e=>setName(e.target.value)} placeholder="View name"/><button type="button" disabled={!name.trim()} onClick={()=>void save()}>Save view</button></div>
+      <div className="repository-saved-view-create"><span><b>Saved retrieval view</b><small>Save the current advanced filter set for repeat searches.</small></span><input value={name} onChange={e=>setName(e.target.value)} placeholder="View name"/><button title={whyDisabled(!name.trim(), [!name.trim(), "Name the view first."])} type="button" disabled={!name.trim()} onClick={()=>void save()}>Save view</button></div>
       {views.length>0&&<div className="repository-saved-view-list" aria-label="Saved repository views">{views.map(view=><div key={view.id}><button type="button" onClick={()=>applyView(view)}>{view.name}</button><button type="button" aria-label={`Delete ${view.name}`} onClick={()=>void remove(view.id)}>×</button></div>)}</div>}
     </div>}
   </section>

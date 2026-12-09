@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import { useState } from "react";
 import type { ApiAssignmentTask, GeneratedDocumentSummary } from "../../../api";
 import WorkflowNextActionDialog from "../../../components/WorkflowNextActionDialog";
@@ -213,13 +214,13 @@ export default function AssignmentReviewPanel({
                   />
                 </label>
                 <div className="assignment-review-decision-actions">
-                  <button type="button" className="app-action-return" disabled={reviewSaving || !reviewComment.trim()} onClick={() => void decide("Changes Requested", true)}>
+                  <button title={whyDisabled(reviewSaving || !reviewComment.trim(), [reviewSaving, "Please wait: recording your decision."], [!reviewComment.trim(), "Write what needs to change first."])} type="button" className="app-action-return" disabled={reviewSaving || !reviewComment.trim()} onClick={() => void decide("Changes Requested", true)}>
                     Return for Changes
                   </button>
-                  <button type="button" className="app-action-danger" disabled={reviewSaving || !reviewComment.trim()} onClick={() => void decide("Rejected", true)}>
+                  <button title={whyDisabled(reviewSaving || !reviewComment.trim(), [reviewSaving, "Please wait: recording your decision."], [!reviewComment.trim(), "Write the reason for rejecting first."])} type="button" className="app-action-danger" disabled={reviewSaving || !reviewComment.trim()} onClick={() => void decide("Rejected", true)}>
                     Reject Report
                   </button>
-                  <button type="button" className="app-action-approve" disabled={reviewSaving} onClick={() => void decide("Approved", false)}>
+                  <button title={whyDisabled(reviewSaving, [reviewSaving, "Please wait: recording your decision."])} type="button" className="app-action-approve" disabled={reviewSaving} onClick={() => void decide("Approved", false)}>
                     Approve Report
                   </button>
                 </div>

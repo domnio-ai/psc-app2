@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 type Props = {
   taskTitle: string;
   reason: string;
@@ -39,7 +40,7 @@ export default function TaskDeleteDialog({
             </p>
           </div>
 
-          <button type="button" disabled={busy} onClick={onClose}>
+          <button title={whyDisabled(busy, [busy, "Please wait: deleting."])} type="button" disabled={busy} onClick={onClose}>
             Close
           </button>
         </header>
@@ -67,7 +68,7 @@ export default function TaskDeleteDialog({
         </label>
 
         <footer>
-          <button
+          <button title={whyDisabled(busy, [busy, "Please wait: deleting."])}
             type="button"
             className="task-modal-secondary"
             disabled={busy}
@@ -76,7 +77,7 @@ export default function TaskDeleteDialog({
             Cancel
           </button>
 
-          <button
+          <button title={whyDisabled(!canDelete, [busy, "Please wait: deleting."], [reason.trim().length < 10, "Give a reason of at least 10 characters."], [!confirmed, "Tick the confirmation box first."])}
             type="button"
             className="task-delete-button"
             disabled={!canDelete}

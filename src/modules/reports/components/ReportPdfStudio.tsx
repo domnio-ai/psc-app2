@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import { useEffect, useMemo, useState } from "react";
 import type { InstitutionalIntelligence, ReportDefinition } from "../../../api";
 import "../styles/report-pdf-studio.css";
@@ -138,7 +139,7 @@ export default function ReportPdfStudio({
             <small className="report-pdf-preview-footer">Preview summary · final PDF includes page numbers and governance notes</small>
           </div>
           <div className="report-pdf-generate">
-            <button type="button" disabled={!selected || exporting} onClick={() => onExport({ profile, title: documentTitle.trim(), paperSize })}>
+            <button title={whyDisabled(!selected || exporting, [exporting, "Please wait: preparing the PDF."], [!selected, "Choose a report first."])} type="button" disabled={!selected || exporting} onClick={() => onExport({ profile, title: documentTitle.trim(), paperSize })}>
               {exporting ? "Preparing PDF…" : "Generate and download PDF"}
             </button>
             <p>Your PDF uses the same backend-authorised records as APP2 Reports. The document will be downloaded for printing or sharing under your normal document controls.</p>

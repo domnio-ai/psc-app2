@@ -1,3 +1,4 @@
+import { whyDisabled } from "./components/whyDisabled";
 import { useEffect, useState } from 'react'
 import { api, type FelixAdminOverview } from './api'
 
@@ -17,7 +18,7 @@ export default function FelixAdmin({token}:{token:string}){
   if(!data)return <section className="felix-admin-loading error"><strong>Felix administration unavailable</strong><span>{error}</span><button onClick={load}>Try again</button></section>
   const citationRate=pct(data.quality.citations.supported,data.quality.citations.total)
   return <section className="felix-admin-dashboard">
-    <header className="felix-admin-head"><div><p>FELIX ADMINISTRATION</p><h2>AI assurance and operations</h2><span>Live health, evidence quality, repository controls, automated reviews, approvals and immutable audit activity. APP2 source refreshes automatically at Felix startup and after source changes.</span></div><div className="felix-admin-head-actions"><button onClick={refreshApp2Index} disabled={indexing || loading}>{indexing?'Indexing App2…':'Refresh App2 index'}</button><button onClick={load} disabled={loading || indexing}>{loading?'Refreshing…':'Refresh data'}</button></div></header>
+    <header className="felix-admin-head"><div><p>FELIX ADMINISTRATION</p><h2>AI assurance and operations</h2><span>Live health, evidence quality, repository controls, automated reviews, approvals and immutable audit activity. APP2 source refreshes automatically at Felix startup and after source changes.</span></div><div className="felix-admin-head-actions"><button title={whyDisabled(indexing || loading, [indexing, "Please wait: indexing."], [loading, "Please wait: refreshing."])} onClick={refreshApp2Index} disabled={indexing || loading}>{indexing?'Indexing App2…':'Refresh App2 index'}</button><button title={whyDisabled(loading || indexing, [loading, "Please wait: refreshing."], [indexing, "Please wait: indexing."])} onClick={load} disabled={loading || indexing}>{loading?'Refreshing…':'Refresh data'}</button></div></header>
     {error&&<div className="felix-admin-alert">{error}</div>}
     {indexNotice&&<div className="felix-admin-alert success">{indexNotice}</div>}
     <div className="felix-admin-kpis">

@@ -14,6 +14,7 @@ import { canAccessAssignment } from '../scope.js'
 import { flushLiveDocument } from './store-flush.js'
 import { sanitizeStoredReportHtml, sanitizeTaskReportHtml } from '../task-report-formatting.js'
 import { exportFileName, reportSectionsOfHtml } from './export.js'
+import { memoExportHeading, registerMemoRoutes } from './memo-routes.js'
 import { ASSET_MAX_BYTES, ASSET_TYPES, IMAGE_SIGNATURES, assetPath, assetUrl, writeAssetFile } from './assets.js'
 import {
   ASSIGNMENT_REPORT,
@@ -26,6 +27,7 @@ import {
   getOrCreateTaskReportDocument,
   isReportOwnerOrManager,
   MEETING_MINUTES,
+  MEMO,
   RESEARCH_REPORT,
 } from './document-service.js'
 
@@ -293,6 +295,10 @@ const exportHeading = async (document) => {
       }
     }
   }
+  if (document.kind === MEMO.kind) {
+    const heading = await memoExportHeading(document)
+    if (heading) return heading
+  }
   return { title: document.title || 'Report', metadata: { Date: new Date().toISOString().slice(0, 10) } }
 }
 
@@ -318,6 +324,8 @@ const assignmentOfDocument = async (document) => {
  * app's existing builders and returns its bytes.
  */
 export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
+  registerMemoRoutes(app, { exportReport, documentView, inlineImages: inlineLiveDocumentImages })
+
   app.post(
     '/api/assignments/:assignmentId/tasks/:taskId/report-document',
     authenticate,

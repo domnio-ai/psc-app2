@@ -156,6 +156,59 @@ export async function isMeetingMinutesLocked(meetingId, run = query) {
   return MEETING_MINUTES_LOCKED_STATUSES.includes(latest?.status)
 }
 
+export const MEMO = { kind: 'memo', entityType: 'memo' }
+// A memo in one of these is read-only (in review, or approved and published).
+export const MEMO_LOCKED_STATUSES = ['In Review', 'Approved']
+// A new memo's body: the "Memo" template's sections without Subject, which is a header field.
+export const MEMO_SECTIONS = [
+  { key: 'purpose', title: 'Purpose' },
+  { key: 'background', title: 'Background' },
+  { key: 'details', title: 'Details' },
+  { key: 'action', title: 'Action required' },
+]
+
+export const loadMemo = async (memoId, run = query) =>
+  (await run('SELECT * FROM memos WHERE id=$1', [memoId])).rows[0]
+
+/** The memo's author, or a manager authorised over the author: they edit the memo and hold its actions. */
+export const isMemoOwnerOrManager = async (user, memo) => {
+  if (!user?.id || !memo) return false
+  if (memo.author_id === user.id) return true
+  return isManagementRole(user.role) && canManageUser(user, memo.author_id)
+}
+
+/** Memo access, ignoring the lock: the author and an authorised manager edit; the approvers read. */
+export const memoAccess = async (user, memo) => {
+  if (!user?.id || !memo) return 'none'
+  if (await isMemoOwnerOrManager(user, memo)) return 'edit'
+  const approver = await query('SELECT 1 FROM memo_approvers WHERE memo_id=$1 AND approver_id=$2', [memo.id, user.id])
+  return approver.rowCount ? 'read' : 'none'
+}
+
+/**
+ * Inserts a memo's live document and its first state (the four starting sections), in the
+ * caller's transaction, right after the memo row. Returns the document.
+ */
+export async function insertMemoDocument(client, memo, { createdBy }) {
+  const state = jsonToYdocState(documentFromTemplate(MEMO_SECTIONS))
+  const inserted = (
+    await client.query(
+      `INSERT INTO documents(kind, entity_type, entity_id, title, template_id, status, locked, owner_id, created_by)
+       VALUES ($1, $2, $3, $4, NULL, $5, $6, $7, $8)
+       RETURNING *`,
+      [MEMO.kind, MEMO.entityType, memo.id, String(memo.subject).slice(0, 300), memo.status,
+        MEMO_LOCKED_STATUSES.includes(memo.status), memo.author_id, createdBy ?? memo.author_id],
+    )
+  ).rows[0]
+  await writeState(client, inserted.id, renderState(state), createdBy ?? memo.author_id)
+  return inserted
+}
+
+/** The memo's live document (every memo has one from creation). */
+export async function findMemoDocument(memoId, run = query) {
+  return (await run('SELECT * FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [MEMO.kind, MEMO.entityType, memoId])).rows[0]
+}
+
 const isTaskLocked = (task) => task.contribution_status !== 'Draft' || ['Completed', 'Blocked'].includes(task.status)
 
 /** An active template a task report may use (an Assignment template); throws 400 or 422. */
@@ -177,6 +230,7 @@ export async function findTaskReportTemplate(templateId) {
  */
 export async function findReportTemplate(document, templateId) {
   if (document?.kind === MEETING_MINUTES.kind) throw httpError(422, 'Meeting minutes do not use templates.')
+  if (document?.kind === MEMO.kind) throw httpError(422, 'Memos do not use templates.')
   if (document?.kind === RESEARCH_REPORT.kind) {
     const template = await loadActiveTemplate(templateId)
     if (template.context !== 'Research') throw httpError(422, 'Research reports can only use research templates.')
@@ -535,6 +589,8 @@ export async function documentAccess(user, documentId) {
     access = await researchReportAccess(user, await loadResearchProject(document.entity_id))
   } else if (document.kind === MEETING_MINUTES.kind && document.entity_type === MEETING_MINUTES.entityType) {
     access = await meetingMinutesAccess(user, await loadMeeting(document.entity_id))
+  } else if (document.kind === MEMO.kind && document.entity_type === MEMO.entityType) {
+    access = await memoAccess(user, await loadMemo(document.entity_id))
   }
   return access === 'edit' && document.locked ? 'read' : access
 }
@@ -551,6 +607,9 @@ export async function isReportOwnerOrManager(user, documentRow) {
   }
   if (documentRow.kind === MEETING_MINUTES.kind && documentRow.entity_type === MEETING_MINUTES.entityType) {
     return isMeetingMinutesOwnerOrManager(user, await loadMeeting(documentRow.entity_id))
+  }
+  if (documentRow.kind === MEMO.kind && documentRow.entity_type === MEMO.entityType) {
+    return isMemoOwnerOrManager(user, await loadMemo(documentRow.entity_id))
   }
   if (documentRow.kind !== TASK_REPORT.kind || documentRow.entity_type !== TASK_REPORT.entityType) return false
   const task = await loadTask(documentRow.entity_id)

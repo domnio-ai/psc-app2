@@ -9,7 +9,7 @@ import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
  * next page, with an empty spacer in front of it. View only: nothing is stored in the
  * document, so exports, collaborators and history are untouched.
  */
-export const PAGE_HEIGHT = 1056; // 11in at 96dpi, on an 8.5in (816px) sheet
+export const PAGE_HEIGHT = 1123; // A4: 297mm at 96dpi, on a 210mm (794px) sheet
 export const PAGE_GAP = 20;
 export const PAGE_MARGIN = 96; // 1in
 

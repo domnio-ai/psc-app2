@@ -500,17 +500,17 @@ html body .app2-report-builder .doc-shell .section-document-stage > main {
   background: #f0f2f4 !important;
 }
 
-/* Pages, as in Google Docs: 8.5 x 11in sheets with 1in margins and a grey gap between them.
+/* Pages, as in Google Docs: A4 sheets with 1in margins and a grey gap between them.
    The sheet's background draws the pages; pageBreaks.ts moves text off each page's bottom
    margin and sets the sheet's height to whole pages. Keep these numbers in step with it. */
 html body .app2-report-builder .doc-shell .section-document-stage > main > .a4-document-page {
-  --page-h: 1056px;
+  --page-h: 1123px;
   --page-gap: 20px;
   --page-edge: #d3d6da;
   --canvas: #f0f2f4;
-  /* The page takes about 80% of the screen; never narrower than a letter sheet. */
-  width: min(100%, max(816px, 80vw)) !important;
-  max-width: none !important;
+  /* A4: 210 x 297mm at 96dpi. */
+  width: min(794px, 100%) !important;
+  max-width: 794px !important;
   min-height: var(--page-h) !important;
   margin: 0 auto !important;
   padding: 0 !important;
@@ -530,7 +530,7 @@ html body .app2-report-builder .doc-shell .section-document-stage > main > .a4-d
 html body .app2-report-builder .doc-shell .a4-document-page:has(.live-document) { outline: 0; }
 html body .app2-report-builder .doc-shell .a4-document-page .live-document__content {
   min-height: calc(var(--page-h) - 192px) !important;
-  padding: 96px 80px !important;
+  padding: 96px 96px !important;
 }
 .doc-shell .doc-page-break { display: block; pointer-events: none; user-select: none; }
 

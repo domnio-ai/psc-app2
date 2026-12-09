@@ -665,3 +665,39 @@ html[data-theme="psc-uwazi"] .pulse-inbox-list>button span:not(#uw){display:-web
 html[data-theme="psc-uwazi"] .pulse-inbox-list>p:not(#uw){margin:0;padding:22px 14px;text-align:center;color:var(--text-secondary)}
 html[data-theme="psc-uwazi"] .pulse-inbox>.pulse-inbox-footer:not(#uw):not(#uw2){flex:0 0 auto;width:calc(100% - 24px);margin:10px 12px 12px!important;padding:8px 12px!important;border:1px solid var(--border-strong)!important;border-radius:var(--uw-btn-radius)!important;background:#ffffff!important;color:var(--text-primary)!important;box-shadow:none!important}
 html[data-theme="psc-uwazi"] .pulse-inbox>.pulse-inbox-footer:hover:not(#uw):not(#uw2){border-color:var(--psc-gold)!important;background:var(--psc-gold-soft)!important}
+
+/* ---------- Task header: every control readable on the dark band ----------
+   The Work, Documents and Task Admin wrappers painted a white card behind white text;
+   they are now see-through, and every control on the band is light text on a
+   see-through face. Pop-overs that open from the band go back to dark text on white. */
+html[data-theme="psc-uwazi"] .task-workspace-screen>.task-workspace-modal-header:not(#uw):not(#uw2){
+  background:var(--uw-band)!important;background-image:var(--uw-band)!important;border:0!important;border-radius:0!important;
+  padding-bottom:calc(9px + 4px)!important;color:var(--uw-band-text)!important;box-shadow:none!important;
+}
+html[data-theme="psc-uwazi"] .task-workspace-screen>.task-workspace-modal-header:not(#uw):not(#uw2)::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--uw-stripe);pointer-events:none}
+html[data-theme="psc-uwazi"] .task-workspace-screen>.task-workspace-modal-header h2:not(#uw):not(#uw2){font-family:var(--uw-font-heading)!important;color:var(--uw-band-text)!important;-webkit-text-fill-color:var(--uw-band-text)!important}
+html[data-theme="psc-uwazi"] .task-workspace-screen>.task-workspace-modal-header .task-screen-title>p:not(#uw):not(#uw2){color:var(--uw-band-muted)!important;-webkit-text-fill-color:var(--uw-band-muted)!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header :is(.task-header-work-update,.task-header-documents,.task-header-admin):not(#uw):not(#uw2){background:none!important;background-image:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header :is(.task-next-responsibility,.task-header-operational-gate,.task-header-work-update>summary,.task-header-documents>summary,.task-header-admin>summary,.task-header-attach,.task-header-report-jump):not(#uw):not(#uw2){
+  background:rgba(255,255,255,.08)!important;background-image:none!important;
+  border:1px solid rgba(255,255,255,.45)!important;border-radius:8px!important;box-shadow:none!important;
+  color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;opacity:1!important;
+}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header :is(.task-next-responsibility,.task-header-operational-gate,.task-header-work-update>summary,.task-header-documents>summary,.task-header-admin>summary,.task-header-attach,.task-header-report-jump) *:not(#uw):not(#uw2){color:inherit!important;-webkit-text-fill-color:inherit!important;opacity:1!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header :is(.task-header-work-update,.task-header-documents)>summary b:not(#uw):not(#uw2){background:var(--psc-gold)!important;color:#1c2421!important;-webkit-text-fill-color:#1c2421!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header :is(.task-next-responsibility,.task-header-operational-gate,.task-header-work-update>summary,.task-header-documents>summary,.task-header-admin>summary,.task-header-attach,.task-header-report-jump):hover:not(#uw):not(#uw2){border-color:var(--psc-gold)!important;background:rgba(255,255,255,.16)!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-breadcrumb:not(#uw):not(#uw2){color:var(--psc-gold)!important;-webkit-text-fill-color:var(--psc-gold)!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-breadcrumb *:not(#uw):not(#uw2){color:inherit!important;-webkit-text-fill-color:inherit!important;background:none!important;border:0!important;box-shadow:none!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-header-popover:not(#uw):not(#uw2){background:#ffffff!important;background-image:none!important;color:#13201a!important;-webkit-text-fill-color:#13201a!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-header-popover :is(strong,b,label,p,h3,h4):not(#uw):not(#uw2){color:#13201a!important;-webkit-text-fill-color:#13201a!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-header-popover :is(small,span:not(.workspace-eyebrow),dd,time):not(#uw):not(#uw2){color:#3e4f47!important;-webkit-text-fill-color:#3e4f47!important;opacity:1!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-header-popover .workspace-eyebrow:not(#uw):not(#uw2){color:var(--psc-gold-text)!important;-webkit-text-fill-color:var(--psc-gold-text)!important;opacity:1!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-header-popover :is(button,summary):not(#uw):not(#uw2){background:#ffffff!important;background-image:none!important;border:1px solid #e7e4da!important;color:#13201a!important;-webkit-text-fill-color:#13201a!important;opacity:1!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-header-popover .task-header-document-list>button:not(#uw):not(#uw2){border-width:0 0 1px!important;border-radius:0!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-header-popover .task-header-document-list>button:hover:not(#uw):not(#uw2){background:#fbf7e8!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-header-popover .task-header-document-list em:not(#uw):not(#uw2){color:#173b66!important;-webkit-text-fill-color:#173b66!important;font-style:normal;text-decoration:underline}
+
+/* Start Task Report: an ordinary primary button, not a wide glossy bar */
+html[data-theme="psc-uwazi"] .task-report-next-action-button:not(#uw):not(#uw2){width:auto!important;min-width:0!important;padding:8px 18px!important;background:var(--psc-gold)!important;background-image:none!important;border:1px solid var(--psc-gold)!important;border-radius:8px!important;box-shadow:none!important;color:#1c2421!important;-webkit-text-fill-color:#1c2421!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-header-popover .task-delete-button:not(:disabled):not(#uw):not(#uw2){border-color:#b3261e!important;color:#8c1d18!important;-webkit-text-fill-color:#8c1d18!important;background:#fbe9e7!important}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-header-popover :is(button,summary):disabled:not(#uw):not(#uw2){background:#eef0ee!important;border:1px dashed #8a948f!important;color:#46504b!important;-webkit-text-fill-color:#46504b!important;cursor:not-allowed!important}

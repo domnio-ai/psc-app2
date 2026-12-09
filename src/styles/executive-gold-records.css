@@ -341,3 +341,32 @@ html[data-theme="executive-gold"] :is(.assignment-report-reader, [class*="report
 html[data-theme="executive-gold"] :is(.assignment-report-reader, [class*="report-reader"]:not([class*="backdrop"])) > header :is(small, p):first-child:not(#eg) { color: #f5b544 !important; }
 html[data-theme="executive-gold"] :is(.assignment-report-reader, [class*="report-reader"]:not([class*="backdrop"])) > header button:not(#eg) { border: 1px solid rgba(255, 255, 255, .3) !important; background: rgba(255, 255, 255, .08) !important; box-shadow: none !important; color: #ffffff !important; }
 html[data-theme="executive-gold"] [class*="report-reader-backdrop"]:not(#eg) { background: rgba(20, 28, 25, .6) !important; -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); }
+
+/* ---------- Task header: every control readable on the dark band ----------
+   The Work, Documents and Task Admin wrappers painted a white card behind white text;
+   they are now see-through, and every control on the band is light text on a
+   see-through face. Pop-overs that open from the band go back to dark text on white. */
+html[data-theme="executive-gold"] .task-workspace-modal-header :is(.task-header-work-update,.task-header-documents,.task-header-admin):not(#eg):not(#eg2){background:none!important;background-image:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+html[data-theme="executive-gold"] .task-workspace-modal-header :is(.task-next-responsibility,.task-header-operational-gate,.task-header-work-update>summary,.task-header-documents>summary,.task-header-admin>summary,.task-header-attach,.task-header-report-jump):not(#eg):not(#eg2){
+  background:rgba(255,255,255,.08)!important;background-image:none!important;
+  border:1px solid rgba(255,255,255,.45)!important;border-radius:8px!important;box-shadow:none!important;
+  color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;opacity:1!important;
+}
+html[data-theme="executive-gold"] .task-workspace-modal-header :is(.task-next-responsibility,.task-header-operational-gate,.task-header-work-update>summary,.task-header-documents>summary,.task-header-admin>summary,.task-header-attach,.task-header-report-jump) *:not(#eg):not(#eg2){color:inherit!important;-webkit-text-fill-color:inherit!important;opacity:1!important}
+html[data-theme="executive-gold"] .task-workspace-modal-header :is(.task-header-work-update,.task-header-documents)>summary b:not(#eg):not(#eg2){background:#f5b544!important;color:#1c2421!important;-webkit-text-fill-color:#1c2421!important}
+html[data-theme="executive-gold"] .task-workspace-modal-header :is(.task-next-responsibility,.task-header-operational-gate,.task-header-work-update>summary,.task-header-documents>summary,.task-header-admin>summary,.task-header-attach,.task-header-report-jump):hover:not(#eg):not(#eg2){border-color:#f5b544!important;background:rgba(255,255,255,.16)!important}
+html[data-theme="executive-gold"] .task-workspace-modal-header .task-breadcrumb:not(#eg):not(#eg2){color:#f5b544!important;-webkit-text-fill-color:#f5b544!important}
+html[data-theme="executive-gold"] .task-workspace-modal-header .task-breadcrumb *:not(#eg):not(#eg2){color:inherit!important;-webkit-text-fill-color:inherit!important;background:none!important;border:0!important;box-shadow:none!important}
+html[data-theme="executive-gold"] .task-workspace-modal-header .task-header-popover:not(#eg):not(#eg2){background:#ffffff!important;background-image:none!important;color:#13201a!important;-webkit-text-fill-color:#13201a!important}
+html[data-theme="executive-gold"] .task-workspace-modal-header .task-header-popover :is(strong,b,label,p,h3,h4):not(#eg):not(#eg2){color:#13201a!important;-webkit-text-fill-color:#13201a!important}
+html[data-theme="executive-gold"] .task-workspace-modal-header .task-header-popover :is(small,span:not(.workspace-eyebrow),dd,time):not(#eg):not(#eg2){color:#3e4f47!important;-webkit-text-fill-color:#3e4f47!important;opacity:1!important}
+html[data-theme="executive-gold"] .task-workspace-modal-header .task-header-popover .workspace-eyebrow:not(#eg):not(#eg2){color:#8a5600!important;-webkit-text-fill-color:#8a5600!important;opacity:1!important}
+html[data-theme="executive-gold"] .task-workspace-modal-header .task-header-popover :is(button,summary):not(#eg):not(#eg2){background:#ffffff!important;background-image:none!important;border:1px solid #e7e4da!important;color:#13201a!important;-webkit-text-fill-color:#13201a!important;opacity:1!important}
+html[data-theme="executive-gold"] .task-workspace-modal-header .task-header-popover .task-header-document-list>button:not(#eg):not(#eg2){border-width:0 0 1px!important;border-radius:0!important}
+html[data-theme="executive-gold"] .task-workspace-modal-header .task-header-popover .task-header-document-list>button:hover:not(#eg):not(#eg2){background:#fbf7e8!important}
+html[data-theme="executive-gold"] .task-workspace-modal-header .task-header-popover .task-header-document-list em:not(#eg):not(#eg2){color:#173b66!important;-webkit-text-fill-color:#173b66!important;font-style:normal;text-decoration:underline}
+
+/* Start Task Report: an ordinary primary button, not a wide glossy bar */
+html[data-theme="executive-gold"] .task-report-next-action-button:not(#eg):not(#eg2){width:auto!important;min-width:0!important;padding:8px 18px!important;background:#f5b544!important;background-image:none!important;border:1px solid #f5b544!important;border-radius:8px!important;box-shadow:none!important;color:#1c2421!important;-webkit-text-fill-color:#1c2421!important}
+html[data-theme="executive-gold"] .task-workspace-modal-header .task-header-popover .task-delete-button:not(:disabled):not(#eg):not(#eg2){border-color:#b3261e!important;color:#8c1d18!important;-webkit-text-fill-color:#8c1d18!important;background:#fbe9e7!important}
+html[data-theme="executive-gold"] .task-workspace-modal-header .task-header-popover :is(button,summary):disabled:not(#eg):not(#eg2){background:#eef0ee!important;border:1px dashed #8a948f!important;color:#46504b!important;-webkit-text-fill-color:#46504b!important;cursor:not-allowed!important}

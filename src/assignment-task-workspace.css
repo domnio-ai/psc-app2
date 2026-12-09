@@ -247,10 +247,10 @@
 .task-status-chip.in-progress { background:#2168b7; color:var(--text-primary); }
 .task-status-chip.blocked { background:#a84429; color:var(--text-primary); }
 .task-status-chip.completed { background:#247546; color:var(--text-primary); }
-.task-priority-chip.low { background:#45505a; color:var(--text-primary); }
-.task-priority-chip.normal { background:#8b681d; color:#fff1bd; }
-.task-priority-chip.high { background:#9a4b18; color:#ffe0c6; }
-.task-priority-chip.critical { background:#8e2f36; color:var(--text-primary); }
+.task-priority-chip.low { background:#eef0ee; color:#3e4f47; }
+.task-priority-chip.normal { background:#fdf1db; color:#7a4a00; }
+.task-priority-chip.high { background:#fde6d6; color:#8a3c0f; }
+.task-priority-chip.critical { background:#fbe9e7; color:#8c1d18; }
 .task-date-overdue { color:#ff7777 !important; }
 .task-date-today,
 .task-date-soon { color:#ffd06a !important; }
@@ -483,10 +483,11 @@
 .task-status-chip.blocked { background:#8d4932 !important; color:var(--text-primary)0e9 !important; }
 .task-status-chip.completed { background:#2f6f49 !important; color:var(--text-primary) !important; }
 
-.task-priority-chip.low { background:#424a52 !important; color:var(--text-primary) !important; }
-.task-priority-chip.normal { background:#8a681d !important; color:var(--text-primary)0b8 !important; }
-.task-priority-chip.high { background:#8d4b1f !important; color:#ffe0c4 !important; }
-.task-priority-chip.critical { background:#7a3036 !important; color:var(--text-primary) !important; }
+/* Priority chips: soft tone with dark ink, readable in every theme (>= 6.5:1) */
+.task-priority-chip.low { background:#eef0ee !important; color:#3e4f47 !important; }
+.task-priority-chip.normal { background:#fdf1db !important; color:#7a4a00 !important; }
+.task-priority-chip.high { background:#fde6d6 !important; color:#8a3c0f !important; }
+.task-priority-chip.critical { background:#fbe9e7 !important; color:#8c1d18 !important; }
 
 .task-date-overdue { color:#f07f86 !important; }
 .task-date-today,

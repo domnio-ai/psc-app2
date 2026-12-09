@@ -25,3 +25,19 @@ User: "doesn't look right and well planned".
 - "Save Task Details" sticky footer button is cut off at the bottom.
 - "Start Task Report" is a large glossy orange button unlike the other buttons.
 - (Data, not style) Purpose reads "task test v2task test v2task test v2": check whether the form duplicates on save.
+
+## Status (9 Dec 2026)
+Both themes (Executive Gold, the user's account theme, and PSC Uwazi), user's choice.
+
+**(2) Task workspace — done** (commit after this note):
+- Back button replaced by a breadcrumb "Tasks / Task workspace".
+- Work, Documents, Task Admin, Attach evidence and the Responsible box read as light text on the band in both themes; PSC Uwazi's task header is now a green band (it was white, which made the earlier band-text fix invisible).
+- Supporting documents, Work and Task Admin dropdowns: dark text on white; Delete stays red.
+- Status shown once (band subtitle): the stage line in the Responsible box and the Task Overview pill are gone.
+- Save Task Details is pinned to the bottom of the screen.
+- Start Task Report is an ordinary primary button.
+- Also found: the Priority chip was dark text on a dark chip (and had an invalid colour); now soft tones in every theme.
+- "TASK OVERVIEW" clipped under the band: that is the sticky band over scrolled content, not a bug; left as is.
+- Purpose "task test v2task test v2task test v2": no code path found that repeats it; it looks like the text entered on the task. Not changed.
+
+**(1) Task Report editor — not started.** The live documents branch replaces this editor; confirm with the user before spending work on the old one.

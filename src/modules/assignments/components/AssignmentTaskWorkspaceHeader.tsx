@@ -99,17 +99,19 @@ export default function AssignmentTaskWorkspaceHeader({
   return (
     <>
       <header className="task-workspace-modal-header task-screen-header">
-        <button title={whyDisabled(workspaceSaving || managementBusy, [workspaceSaving || managementBusy, "Please wait: the last action is still finishing."])}
-          type="button"
-          className="task-back-button"
-          disabled={workspaceSaving || managementBusy}
-          onClick={onClose}
-        >
-          ← Tasks
-        </button>
-
         <div className="task-screen-title">
-          <span className="workspace-eyebrow">TASK WORKSPACE</span>
+          <nav className="workspace-eyebrow task-breadcrumb" aria-label="Breadcrumb">
+            <button title={whyDisabled(workspaceSaving || managementBusy, [workspaceSaving || managementBusy, "Please wait: the last action is still finishing."])}
+              type="button"
+              className="task-breadcrumb-link"
+              disabled={workspaceSaving || managementBusy}
+              onClick={onClose}
+            >
+              Tasks
+            </button>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Task workspace</span>
+          </nav>
           <h2>{task.title}</h2>
           <p>
             {operationalStage} · {task.owner_name || "Unassigned"} · Due{" "}
@@ -120,7 +122,6 @@ export default function AssignmentTaskWorkspaceHeader({
             role="status"
           >
             <strong>Responsible now: {operationalResponsible}</strong>
-            <span>{operationalStage}</span>
           </div>
         </div>
 
@@ -338,7 +339,6 @@ export default function AssignmentTaskWorkspaceHeader({
             <span className="workspace-eyebrow">TASK OVERVIEW</span>
             <h3>What this task requires</h3>
           </div>
-          <span className={`task-overview-details__status${ownerMissing ? " is-blocked" : reviewerMissing ? " is-warning" : ""}`}>{operationalStage}</span>
         </header>
 
         <div className="task-overview-details__grid">

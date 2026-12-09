@@ -9,7 +9,7 @@ const status=fs.readFileSync("src/modules/research/researchStatus.ts","utf8");
 const css=fs.readFileSync("src/modules/research/research-control-centre.css","utf8");
 
 test("Research sidebar badge uses authoritative Pulse data rather than stale local rows",()=>{
-  assert.match(app,/const navigationBadge =\s*Number\(pulse\.data\?\.badges\[label\] \|\| 0\)/);
+  assert.match(app,/const navigationBadge =\s*Number\((?:pulse\.data|scopedPulseData)\?\.badges\[label\] \|\| 0\)/);
   assert.doesNotMatch(app,/label === "Research Repository"\s*\?\s*researchRows\.filter/);
 });
 

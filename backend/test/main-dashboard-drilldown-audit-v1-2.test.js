@@ -42,8 +42,8 @@ test("Notifications primary population is total records while unread remains a s
   assert.equal(pulse.modules.Notifications.counts.All,2);
   assert.equal(pulse.modules.Notifications.counts.Unread,1);
   assert.equal(pulse.unread.length,1);
-  assert.match(app,/label === "Notifications"[\s\S]*pulse\.data\?\.unread\.length/);
-  assert.match(app,/pulse\.data\?\.modules\[label\]\?\.counts\?\.All/);
+  assert.match(app,/label === "Notifications"[\s\S]*(?:pulse\.data|scopedPulseData)\?\.unread\.length/);
+  assert.match(app,/(?:pulse\.data|scopedPulseData)\?\.modules\[label\]\?\.counts\?\.All/);
   assert.match(app,/const navigationCount =[\s\S]*modules\[label\]\?\.counts\?\.All/);
   assert.match(dashboard,/m==='Notifications'\?\`\$\{data\.unread\.length\} unread update/);
 });
@@ -65,7 +65,7 @@ test("Needs My Attention remains one governed deduplicated personal-action popul
   assert.equal(pulse.attention.length,1);
   assert.ok(pulse.attention[0].buckets.includes("Returned to Me"));
   assert.ok(pulse.attention[0].buckets.includes("My Reviews"));
-  assert.match(app,/label === "Needs My Attention"[\s\S]*pulse\.data\?\.attention\.length/);
+  assert.match(app,/label === "Needs My Attention"[\s\S]*(?:pulse\.data|scopedPulseData)\?\.attention\.length/);
 });
 
 test("dashboard child-card drilldowns remain row-backed and select records directly",()=>{

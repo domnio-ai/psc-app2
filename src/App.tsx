@@ -8,9 +8,11 @@ import {
 import ProgressiveDashboard, {PulseBell} from "./modules/dashboard/ProgressiveDashboard";
 import DashboardRecordPickerModal from "./modules/dashboard/DashboardRecordPickerModal";
 import {usePulse} from "./modules/dashboard/usePulse";
+import {WORK_SCOPE_STORAGE_KEY, navGroupsForScope, scopeNavLabel, scopePulse, type WorkScope} from "./modules/dashboard/workScope";
 import {useDashboardLiveSync} from "./modules/dashboard/useDashboardLiveSync";
 import "./modules/dashboard/dashboard-task-requests.css";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import "./modules/dashboard/nav-scope-tabs.css";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { NoticeFormState } from "./NoticeComposer";
 import {startMessageRealtime,stopMessageRealtime,type MessageRealtimeEvent} from "./modules/messages/messageRealtime";
 import AppLiveClock from "./components/runtime/AppLiveClock";
@@ -1874,6 +1876,12 @@ export default function App() {
   const [savingSettings, setSavingSettings] = useState(false);
   const isManager =
     Boolean(user && ["System Admin", "Director", "Deputy Director", "Assistant Director"].includes(user.role));
+  // Managers and supervisors get two tabs in the left pane: their own work and the team they manage.
+  const [workScopeChoice, setWorkScopeChoice] = useState<WorkScope>(() => {
+    try { return window.localStorage.getItem(WORK_SCOPE_STORAGE_KEY) === "team" ? "team" : "mine"; } catch { return "mine"; }
+  });
+  const workScope: WorkScope = isManager ? workScopeChoice : "team";
+  const scopedPulseData = useMemo(() => scopePulse(pulse.data, isManager ? workScopeChoice : "team"), [pulse.data, isManager, workScopeChoice]);
   const hasAssignmentLeadResponsibility = Boolean(
     user?.id &&
       assignmentRows.some((assignment) =>
@@ -2593,6 +2601,13 @@ export default function App() {
       setActive('Dashboard');
       setMenuOpen(false);
     }else navigateTo(destination);
+  };
+  const changeWorkScope = (scope: WorkScope) => {
+    setWorkScopeChoice(scope);
+    try { window.localStorage.setItem(WORK_SCOPE_STORAGE_KEY, scope); } catch { /* storage unavailable */ }
+    // Stay on the current screen when the new tab lists it; otherwise open that tab's dashboard.
+    const current = active === "Dashboard" ? dashboardModule || "Dashboard" : active;
+    if (!navGroupsForScope(scope).some((group) => group.items.includes(current)) && current !== "Leave") navigateSidebar("Dashboard");
   };
 
   // ---- Record workspaces and the address bar follow the active screen ----------------
@@ -9315,7 +9330,29 @@ export default function App() {
             </div>
           </div>
           <nav aria-label="Main navigation">
-            {navGroups.map((group) => {
+            {isManager && (
+              <div className="nav-scope-tabs" role="tablist" aria-label="Left pane view">
+                {([["mine", "My work"], ["team", "Manage team"]] as const).map(([scope, label]) => {
+                  const waiting = scope === "team" ? Number(pulse.data?.cardCounts?.["Reviews & Approvals"] || 0) : 0;
+                  return (
+                    <button
+                      key={scope}
+                      type="button"
+                      role="tab"
+                      data-scope={scope}
+                      aria-selected={workScope === scope}
+                      className={workScope === scope ? "active" : ""}
+                      title={scope === "mine" ? "Your own assignments, tasks, research and messages." : "Your team's work, reviews and approvals, reports and people."}
+                      onClick={() => changeWorkScope(scope)}
+                    >
+                      <span>{label}</span>
+                      {!!waiting && <b className="nav-scope-count" title={`${waiting} items waiting for your review or approval`}>{waiting}</b>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {(isManager ? navGroupsForScope(workScope) : navGroups).map((group) => {
               const visible = group.items
                 .map((label) => navItems.find(([, item]) => item === label))
                 .filter((item): item is [IconName, string] =>
@@ -9325,32 +9362,32 @@ export default function App() {
                 <section
                   className="nav-section"
                   key={group.label}
-                  aria-labelledby={`nav-${group.label.toLowerCase()}`}
+                  aria-labelledby={`nav-${group.label.toLowerCase().replaceAll(" ", "-")}`}
                 >
                   <span
                     className="nav-section-title"
-                    id={`nav-${group.label.toLowerCase()}`}
+                    id={`nav-${group.label.toLowerCase().replaceAll(" ", "-")}`}
                   >
                     {group.label}
                   </span>
                   {visible.map(([icon, label]) => {
                     const navigationCount =
                       Number(
-                        pulse.data?.cardCounts?.[label] ??
+                        scopedPulseData?.cardCounts?.[label] ??
                           (label === "Needs My Attention"
-                            ? pulse.data?.attention.length
+                            ? scopedPulseData?.attention.length
                             : label === "Notifications"
-                              ? pulse.data?.unread.length
+                              ? scopedPulseData?.unread.length
                               : label === "Calendar"
-                                ? pulse.data?.calendar.length
-                                : pulse.data?.modules[label]?.counts?.All) ??
+                                ? scopedPulseData?.calendar.length
+                                : scopedPulseData?.modules[label]?.counts?.All) ??
                           0
                       );
                     const navigationBadge =
-                      Number(pulse.data?.badges[label] || 0);
+                      Number(scopedPulseData?.badges[label] || 0);
                     const navigationUnread =
                       label === "Notifications"
-                        ? Number(pulse.data?.unread.length || 0)
+                        ? Number(scopedPulseData?.unread.length || 0)
                         : label === "Messages"
                           ? Number(messageUnreadCount || 0)
                           : navigationBadge;
@@ -9369,7 +9406,7 @@ export default function App() {
                         onClick={() => { detachRecordsForSidebar(); navigateSidebar(label); }}
                       >
                         <Icon name={icon} />
-                        <span>{navigationDisplayLabel(label)}</span>
+                        <span>{(isManager && scopeNavLabel(workScope, label)) || navigationDisplayLabel(label)}</span>
                         {!!navigationCount && <b className="pulse-nav-badge" title={`${navigationCount} items in the dashboard card`}>{navigationCount}</b>}
                       </button>
                     );
@@ -12225,7 +12262,7 @@ export default function App() {
               <ProgressiveDashboard
                 initialModule={dashboardModule}
                 onModuleChange={setDashboardModule}
-                data={pulse.data}
+                data={scopedPulseData}
                 error={pulse.error}
                 onRefresh={pulse.refresh}
                 onOpen={openPulseWork}

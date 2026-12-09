@@ -1,0 +1,54 @@
+/* My work / Manage team switch at the top of the left pane (managers and supervisors only). */
+.sidebar nav .nav-scope-tabs{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:4px;
+  margin:6px 0 4px;
+  padding:4px;
+  border:1px solid var(--border-default);
+  border-radius:12px;
+  background:var(--surface-secondary, rgba(0,0,0,.04));
+}
+.sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-height:34px;
+  margin:0!important;
+  padding:6px 8px!important;
+  border:0!important;
+  border-radius:9px!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  font-size:13px;
+  font-weight:500!important;
+  text-align:center;
+  white-space:nowrap;
+}
+.sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button.active{
+  background:var(--accent-primary)!important;
+  color:var(--button-primary-text, #fff)!important;
+}
+html[data-theme="psc-uwazi"] .sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs{
+  border-color:var(--sidebar-control-border);
+  background:var(--sidebar-control-bg);
+}
+html[data-theme="psc-uwazi"] .sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button{color:var(--sidebar-text)!important}
+html[data-theme="psc-uwazi"] .sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button:hover{background:var(--sidebar-hover-bg)!important}
+html[data-theme="psc-uwazi"] .sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button.active{
+  background:var(--sidebar-active-bg)!important;
+  color:var(--sidebar-active-text)!important;
+}
+.sidebar nav .nav-scope-tabs .nav-scope-count{
+  min-width:18px;
+  padding:1px 6px;
+  border-radius:999px;
+  font-size:11px;
+  font-weight:500;
+  line-height:16px;
+}
+/* Collapsed rail: stack the two tabs and keep their names readable. */
+.sidebar-collapsed .sidebar nav .nav-scope-tabs{grid-template-columns:1fr;padding:3px}
+.sidebar-collapsed .sidebar nav .nav-scope-tabs span{display:inline!important;font-size:10px;white-space:normal;line-height:1.1}
+.sidebar-collapsed .sidebar nav .nav-scope-tabs .nav-scope-count{display:none}

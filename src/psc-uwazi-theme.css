@@ -585,3 +585,23 @@ html[data-theme="psc-uwazi"] body :is(h1,h2,h3,.workspace-heading h1,.doc-title)
 }
 /* The Bold button shows what it does */
 html[data-theme="psc-uwazi"] body button[aria-label="Bold"]:not(#uw):not(#uw2):not(#uw3),html[data-theme="psc-uwazi"] body button[aria-label="Bold"] *:not(#uw):not(#uw2):not(#uw3){font-weight:700!important}
+/* Task header (dark band): its status box and Work / Documents menus are light text on a
+   see-through face, so their labels never sit white on white. */
+html[data-theme="psc-uwazi"] .task-workspace-modal-header :is(.task-next-responsibility,.task-header-operational-gate,.task-header-work-update > summary,.task-header-documents > summary):not(#uw):not(#uw2){
+  background:rgba(255,255,255,.08)!important;
+  border:1px solid rgba(255,255,255,.45)!important;
+  color:#fff!important;
+  -webkit-text-fill-color:#fff!important;
+  opacity:1!important;
+  box-shadow:none!important;
+}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header :is(.task-next-responsibility,.task-header-operational-gate,.task-header-work-update > summary,.task-header-documents > summary) *:not(#uw):not(#uw2){
+  color:inherit!important;
+  -webkit-text-fill-color:inherit!important;
+  opacity:1!important;
+}
+html[data-theme="psc-uwazi"] .task-workspace-modal-header :is(.task-header-work-update,.task-header-documents) > summary b:not(#uw):not(#uw2){
+  background:var(--psc-gold)!important;
+  color:var(--psc-black)!important;
+  -webkit-text-fill-color:var(--psc-black)!important;
+}

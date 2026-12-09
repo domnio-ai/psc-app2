@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 // Changing a live report's template: a preview of where each current section goes (preset by
 // proposeTemplateMapping, editable per row), then one change applied in the editor. Text that
 // goes nowhere lands in a final "Not placed" section, so nothing is ever dropped. The server
@@ -132,10 +133,10 @@ export default function TemplateChangeDialog({ documentId, token, templates, cur
     return (
       <div className="live-document__toast" role="status">
         <span>Template changed.</span>
-        <button type="button" onClick={() => void undo()} disabled={busy}>
+        <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" onClick={() => void undo()} disabled={busy}>
           Undo
         </button>
-        <button type="button" className="live-document__toast-close" aria-label="Close" onClick={() => onDone({ changed: true, undone: false })} disabled={busy}>
+        <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" className="live-document__toast-close" aria-label="Close" onClick={() => onDone({ changed: true, undone: false })} disabled={busy}>
           ×
         </button>
         {error && <span className="live-document__toast-error" role="alert">{error}</span>}
@@ -213,10 +214,10 @@ export default function TemplateChangeDialog({ documentId, token, templates, cur
           {error && <p className="live-document__notice" role="alert">{error}</p>}
         </div>
         <footer>
-          <button type="button" onClick={() => onDone({ changed: false, undone: false })} disabled={busy}>
+          <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" onClick={() => onDone({ changed: false, undone: false })} disabled={busy}>
             Cancel
           </button>
-          <button type="button" className="primary" onClick={() => void confirm()} disabled={busy || !target}>
+          <button title={whyDisabled(busy || !target, [busy, "Please wait: changing the template."], [!target, "Choose a template first."])} type="button" className="primary" onClick={() => void confirm()} disabled={busy || !target}>
             {busy ? "Changing…" : "Change template"}
           </button>
         </footer>

@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 // Saved versions of a live report: list, read-only preview, "Save a version" (any editor) and
 // "Restore" (report owner or manager, not locked). Restoring keeps the text it replaces as a
 // version first, then applies the saved content in the editor as one change everyone sees.
@@ -112,11 +113,11 @@ export default function VersionHistoryPanel({ documentId, token, editorRef, canR
       <header className="live-document__history-head">
         <h3 id={headingId}>Version history</h3>
         <div>
-          <button type="button" onClick={() => void load()} disabled={busy}>
+          <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" onClick={() => void load()} disabled={busy}>
             Refresh
           </button>
           {canSave && (
-            <button type="button" className="primary" onClick={() => void save()} disabled={busy}>
+            <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" className="primary" onClick={() => void save()} disabled={busy}>
               Save a version
             </button>
           )}
@@ -145,15 +146,15 @@ export default function VersionHistoryPanel({ documentId, token, editorRef, canR
               {confirming ? (
                 <>
                   <span>The current text is kept as a version first.</span>
-                  <button type="button" onClick={() => setConfirming(false)} disabled={busy}>
+                  <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" onClick={() => setConfirming(false)} disabled={busy}>
                     Cancel
                   </button>
-                  <button type="button" className="primary" onClick={() => void restore(selected)} disabled={busy}>
+                  <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" className="primary" onClick={() => void restore(selected)} disabled={busy}>
                     {`Yes, restore version ${selected.number}`}
                   </button>
                 </>
               ) : (
-                <button type="button" onClick={() => setConfirming(true)} disabled={busy}>
+                <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" onClick={() => setConfirming(true)} disabled={busy}>
                   {`Restore version ${selected.number}`}
                 </button>
               )}

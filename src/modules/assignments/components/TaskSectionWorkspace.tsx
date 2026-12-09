@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import { api } from "../../../api";
 import ReportVersionCompare from "../../report-editor/ReportVersionCompare";
 import ReportCommentsPanel from "../../report-editor/ReportCommentsPanel";
@@ -1581,7 +1582,7 @@ export default function TaskSectionWorkspace(props: Props) {
                   {props.reviewerOptionsError && (
                     <p className="doc-field-error" role="alert">
                       Reviewers could not be loaded: {props.reviewerOptionsError}{" "}
-                      <button type="button" disabled={props.reviewerOptionsLoading} onClick={props.onRetryReviewerOptions}>
+                      <button title={whyDisabled(props.reviewerOptionsLoading, [props.reviewerOptionsLoading, "Please wait: loading reviewers."])} type="button" disabled={props.reviewerOptionsLoading} onClick={props.onRetryReviewerOptions}>
                         {props.reviewerOptionsLoading ? "Retrying…" : "Retry"}
                       </button>
                     </p>
@@ -1592,16 +1593,16 @@ export default function TaskSectionWorkspace(props: Props) {
           )}
           <div className="doc-topbar-actions">
             {props.externalReport && props.onOpenExternalReport && (
-              <button type="button" disabled={busy || workflowBusy} onClick={() => void props.onOpenExternalReport?.()}>
+              <button title={whyDisabled(busy || workflowBusy, [busy || workflowBusy, "Please wait: the last action is still finishing."])} type="button" disabled={busy || workflowBusy} onClick={() => void props.onOpenExternalReport?.()}>
                 Open Imported Report
               </button>
             )}
             {editMode && !live && !isTaskReport && (
-              <button type="button" className="report-action-save" disabled={busy || workflowBusy} onClick={handleSaveDraft}>
+              <button title={whyDisabled(busy || workflowBusy, [busy || workflowBusy, "Please wait: the last action is still finishing."])} type="button" className="report-action-save" disabled={busy || workflowBusy} onClick={handleSaveDraft}>
                 Save Draft
               </button>
             )}
-            <button
+            <button title={whyDisabled(busy || workflowBusy, [busy || workflowBusy, "Please wait: the last action is still finishing."])}
               type="button"
               className="doc-preview-button"
               disabled={busy || workflowBusy}
@@ -1804,17 +1805,17 @@ export default function TaskSectionWorkspace(props: Props) {
                     </>
                   )}
                   {props.onDownloadFullReportWord && (
-                    <button type="button" role="menuitem" disabled={busy || workflowBusy} onClick={() => { setOpenMenu(null); void downloadFullReportWord(); }}>
+                    <button title={whyDisabled(busy || workflowBusy, [busy || workflowBusy, "Please wait: the last action is still finishing."])} type="button" role="menuitem" disabled={busy || workflowBusy} onClick={() => { setOpenMenu(null); void downloadFullReportWord(); }}>
                       Full report to Word
                     </button>
                   )}
                   <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); printSection(); }}>Print</button>
                   <hr />
-                  <button type="button" role="menuitem" disabled={importingReport} onClick={() => { setOpenMenu(null); reportImportInputRef.current?.click(); }}>
+                  <button title={whyDisabled(importingReport, [importingReport, "Please wait: importing."])} type="button" role="menuitem" disabled={importingReport} onClick={() => { setOpenMenu(null); reportImportInputRef.current?.click(); }}>
                     {importingReport ? "Importing…" : "Import a file into the report"}
                   </button>
                   {props.canImportExternalReport && (
-                    <button type="button" role="menuitem" disabled={busy || workflowBusy} onClick={() => { setOpenMenu(null); externalReportInputRef.current?.click(); }}>
+                    <button title={whyDisabled(busy || workflowBusy, [busy || workflowBusy, "Please wait: the last action is still finishing."])} type="button" role="menuitem" disabled={busy || workflowBusy} onClick={() => { setOpenMenu(null); externalReportInputRef.current?.click(); }}>
                       Import an external report for review
                     </button>
                   )}
@@ -1887,8 +1888,8 @@ export default function TaskSectionWorkspace(props: Props) {
                 }
               }}
             />
-            <button type="button" onMouseDown={keepSelection} onClick={replaceCurrent} disabled={!find.trim()}>Replace</button>
-            <button type="button" onMouseDown={keepSelection} onClick={replaceEvery} disabled={!find.trim()}>Replace all</button>
+            <button title={whyDisabled(!find.trim(), [!find.trim(), "Type the text to find first."])} type="button" onMouseDown={keepSelection} onClick={replaceCurrent} disabled={!find.trim()}>Replace</button>
+            <button title={whyDisabled(!find.trim(), [!find.trim(), "Type the text to find first."])} type="button" onMouseDown={keepSelection} onClick={replaceEvery} disabled={!find.trim()}>Replace all</button>
             {findStatus && <small role="status">{findStatus}</small>}
             <button type="button" className="doc-icon-button" aria-label="Close find" onClick={() => setFindOpen(false)}>×</button>
           </div>
@@ -2037,7 +2038,7 @@ export default function TaskSectionWorkspace(props: Props) {
                       ))}
                     </select>
                   </label>
-                  <button
+                  <button title={whyDisabled(!reportTemplateKey || reportTemplateBusy, [reportTemplateBusy, "Please wait: applying."], [!reportTemplateKey, "Choose a report structure first."])}
                     type="button"
                     className="doc-link-button"
                     disabled={!reportTemplateKey || reportTemplateBusy}
@@ -2323,7 +2324,7 @@ export default function TaskSectionWorkspace(props: Props) {
                 >
                   Back to Editing
                 </button>
-                <button
+                <button title={whyDisabled(busy || workflowBusy, [busy || workflowBusy, "Please wait: the last action is still finishing."])}
                   type="button"
                   className="research-preview-proceed"
                   disabled={busy || workflowBusy}
@@ -2380,7 +2381,7 @@ export default function TaskSectionWorkspace(props: Props) {
               </button>
             )}
             {props.onOpenFinalDocument && (
-              <button
+              <button title={whyDisabled(busy || workflowBusy, [busy || workflowBusy, "Please wait: the last action is still finishing."])}
                 type="button"
                 className="secondary final-document-link"
                 disabled={busy || workflowBusy}
@@ -2415,7 +2416,7 @@ export default function TaskSectionWorkspace(props: Props) {
               </button>
             )}
             {mode === "review" && props.canSendReview && props.onSendReview && (
-              <button
+              <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])}
                 type="button"
                 disabled={busy}
                 onClick={props.onSendReview}
@@ -2424,7 +2425,7 @@ export default function TaskSectionWorkspace(props: Props) {
               </button>
             )}
             {mode === "review" && props.canMarkFinal && props.onMarkFinal && (
-              <button
+              <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])}
                 type="button"
                 className="final"
                 disabled={busy}

@@ -54,7 +54,8 @@ import {registerLeaveManagementRoutes} from './users/leave-management.js'
 
 import {registerMeetingsRoutes} from './meetings/meetings-routes.js'
 import {ASSET_MAX_BYTES,ASSET_TYPES,inlineLiveDocumentImages,registerLiveDocumentAssetAccess,registerLiveDocumentRoutes} from './live-documents/routes.js'
-import {createSnapshot,findTaskReportDocumentId} from './live-documents/document-service.js'
+import {createSnapshot,findAssignmentReportDocumentId,findTaskReportDocumentId} from './live-documents/document-service.js'
+import {writeLiveSectionsBack} from './live-documents/assignment-report-migration.js'
 import {flushLiveDocument} from './live-documents/store-flush.js'
 
 const escapeHtml=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -4685,6 +4686,7 @@ app.patch('/api/generated-documents/:id/sections/:sectionId',authenticate,valida
   if(!allowed)return res.status(403).json({error:'You cannot edit this report.'})
   if(['Submitted','Under Review','Approved','Final'].includes(document.status))return lockedWorkspaceResponse(res,{domain:'Assignment report',status:document.status,version:document.version,reviewer:document.reviewer_name||null})
   const role=document.context==='Assignment'?await assignmentDocumentRole(req.user,document):null
+  if(document.context==='Assignment'&&await findAssignmentReportDocumentId(document.id))return res.status(409).json({error:'This report is edited in the live editor. Reload it to keep editing.',code:'LIVE_DOCUMENT'})
   const section=(await query('SELECT * FROM generated_document_sections WHERE id=$1::uuid AND document_id=$2::uuid',[req.params.sectionId,document.id])).rows[0]
   if(!section)return res.status(404).json({error:'Report section not found.'})
   if(document.context==='Assignment'&&!['Lead','Manager'].includes(role)&&document.created_by!==req.user.id&&section.owner_id!==req.user.id)return res.status(403).json({error:'Only the section owner, report author, Assignment Lead or manager can edit this section.'})
@@ -4877,8 +4879,20 @@ app.post('/api/assignment-reports/:id/submit',authenticate,validate(z.object({re
   if(reviewer.id===req.user.id)return res.status(409).json({error:'The report author/submitting officer cannot review their own report.'})
   const assignmentLead=await resolvedAssignmentLead(document.context_id)
   if(!assignmentLead||!await isEligibleAssignmentTaskReviewer(document.context_id,assignmentLead.id,reviewer.id))return res.status(409).json({error:"Choose an assignment member, the Assignment Lead's immediate supervisor, or another active member of that supervisor's team."})
+  // A live report: the reviewer must see exactly what was submitted, including edits not yet stored.
+  const liveDocumentId=await findAssignmentReportDocumentId(document.id)
+  if(liveDocumentId)await flushLiveDocument(liveDocumentId)
   const result=await transaction(async client=>{
+    const current=(await client.query('SELECT status FROM generated_documents WHERE id=$1::uuid FOR UPDATE',[document.id])).rows[0]
+    if(!current||!['Draft','Revised','Changes Requested','Rejected'].includes(current.status))throw Object.assign(new Error('This report was submitted or changed in another session. Reload it before continuing.'),{status:409})
     await assertNoOpenReportComments(client,'assignment',document.id)
+    if(liveDocumentId){
+      // Held until commit: no store can land between this copy and the lock the status change sets.
+      const state=(await client.query('SELECT html FROM document_state WHERE document_id=$1 FOR UPDATE',[liveDocumentId])).rows[0]
+      // Images are copied in: the reviewer, the version record and the exports read it outside the editor.
+      const html=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''),(sql,params)=>client.query(sql,params))
+      await writeLiveSectionsBack(client,document.id,html,req.user.id)
+    }
     const sections=(await client.query('SELECT section_key,title,section_order,content,completion,section_status,owner_id FROM generated_document_sections WHERE document_id=$1::uuid ORDER BY section_order',[document.id])).rows
     const imported=(await client.query(`SELECT id,version_number,original_name,mime_type,size_bytes,sha256_hash,status
       FROM assignment_report_imports WHERE document_id=$1::uuid AND is_current=TRUE ORDER BY version_number DESC LIMIT 1`,[document.id])).rows[0]||null
@@ -4897,6 +4911,8 @@ app.post('/api/assignment-reports/:id/submit',authenticate,validate(z.object({re
       submitted_by=$3::uuid,submitted_at=NOW(),updated_at=NOW() WHERE id=$4::uuid RETURNING *`,
       [reviewer.id,req.validated.reviewDueDate||null,req.user.id,document.id])).rows[0]
     if(imported)await client.query("UPDATE assignment_report_imports SET status='Submitted' WHERE id=$1::uuid",[imported.id])
+    // The trigger has locked the live document in this transaction: no edit can land after this copy.
+    if(liveDocumentId)await createSnapshot(liveDocumentId,'submit',req.user.id,{client})
     await client.query(`INSERT INTO generated_document_reviews(document_id,version_number,reviewer_id,decision,comments)
       VALUES($1::uuid,$2::integer,$3::uuid,'Submitted',$4::text)`,[document.id,document.version,reviewer.id,req.validated.comments])
     await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
@@ -4914,6 +4930,7 @@ app.post('/api/assignment-reports/:id/apply-template',authenticate,validate(z.ob
   const role=await assignmentDocumentRole(req.user,document)
   if(!allowed||!['Lead','Manager'].includes(role))return res.status(403).json({error:'Only the Assignment Lead or an authorised manager can change the report template.'})
   if(!['Draft','Revised','Changes Requested','Rejected'].includes(document.status))return res.status(409).json({error:'The report template can only be changed while the report is editable.'})
+  if(await findAssignmentReportDocumentId(document.id))return res.status(409).json({error:'This report is edited in the live editor: change its template there.',code:'LIVE_DOCUMENT'})
   const template=(await query("SELECT * FROM document_templates WHERE id=$1 AND context='Assignment' AND active=TRUE AND governance_status IN('Standard','Approved') AND template_key NOT LIKE 'task-%'",[req.validated.templateId])).rows[0]
   if(!template)return res.status(404).json({error:'Approved Assignment template not found.'})
   const current=(await query('SELECT section_key,content FROM generated_document_sections WHERE document_id=$1',[document.id])).rows
@@ -5006,6 +5023,7 @@ app.post('/api/assignment-reports/:id/sections/:sectionId/tasks/:taskId',authent
   const role=await assignmentDocumentRole(req.user,document)
   if(!allowed||!['Lead','Manager'].includes(role))return res.status(403).json({error:'Only the Assignment Team Lead or a manager can add task reports.'})
   if(['Submitted','Under Review','Approved','Final'].includes(document.status))return res.status(409).json({error:'This assignment report is not editable.'})
+  if(await findAssignmentReportDocumentId(document.id))return res.status(409).json({error:'This report is edited in the live editor: copy the task report into it there.',code:'LIVE_DOCUMENT'})
   const result=await transaction(async client=>{
     const section=(await client.query('SELECT * FROM generated_document_sections WHERE id=$1 AND document_id=$2 FOR UPDATE',[req.params.sectionId,document.id])).rows[0]
     if(!section)throw Object.assign(new Error('Report section not found.'),{status:404})

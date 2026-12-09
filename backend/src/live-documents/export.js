@@ -11,8 +11,8 @@ const HAPPY_DOM_SETTINGS = {
 }
 
 /**
- * The document's sections, in order, as `{ title, content }` (content is the section's HTML
- * without its title). HTML outside any section (none in a well-formed document) becomes an
+ * The document's sections, in order, as `{ title, content, sectionId, templateKey }` (content is
+ * the section's HTML without its title). HTML outside any section (none in a well-formed document) becomes an
  * untitled section, so nothing is left out of the export.
  */
 export const reportSectionsOfHtml = (html) => {
@@ -32,7 +32,13 @@ export const reportSectionsOfHtml = (html) => {
         const titleElement = Array.from(node.children).find((child) => child.hasAttribute('data-section-title'))
         const title = (titleElement?.textContent ?? '').replace(/\s+/g, ' ').trim()
         titleElement?.remove()
-        sections.push({ title, content: node.innerHTML, heading: Boolean(title) })
+        sections.push({
+          title,
+          content: node.innerHTML,
+          heading: Boolean(title),
+          sectionId: node.getAttribute('data-section-id') || null,
+          templateKey: node.getAttribute('data-template-key') || null,
+        })
       } else {
         loose += node.nodeType === 1 ? node.outerHTML : node.nodeType === 3 ? node.textContent : ''
       }

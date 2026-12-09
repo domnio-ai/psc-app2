@@ -1,6 +1,7 @@
 // Live report documents on the server: who may edit or read them, creating them, storing
 // the state the collab server sends, section sync, edit log and snapshots.
 import * as Y from 'yjs'
+import { assignmentDocumentRole } from '../assignment-report-role.js'
 import { isManagementRole } from '../auth.js'
 import { query, transaction } from '../db.js'
 import { canAccessAssignment, canManageUser } from '../scope.js'
@@ -8,6 +9,9 @@ import { YDOC_FIELD, jsonToHtml, jsonToText, jsonToYdocState, listSections, ydoc
 import { documentFromTemplate } from './schema/template-mapping.js'
 
 const TASK_REPORT = { kind: 'task_report', entityType: 'assignment_task' }
+export const ASSIGNMENT_REPORT = { kind: 'assignment_report', entityType: 'generated_document' }
+// An assignment report in one of these stages is read-only (the generated-documents rule).
+export const ASSIGNMENT_REPORT_LOCKED_STATUSES = ['Submitted', 'Under Review', 'Approved', 'Final']
 const SNAPSHOT_INTERVAL = "interval '30 minutes'"
 // A user's edits belong to one edit-log session until they pause for this long.
 const EDIT_SESSION_GAP = "interval '30 minutes'"
@@ -36,13 +40,69 @@ const taskReportAccess = async (user, task) => {
   return (await canAccessAssignment(user, task.assignment_id)) ? 'read' : 'none'
 }
 
+const loadAssignmentReport = async (reportId, run = query) =>
+  (
+    await run(
+      `SELECT id, context, context_id, created_by, reviewer_id, status, title, template_id
+         FROM generated_documents WHERE id=$1`,
+      [reportId],
+    )
+  ).rows[0]
+
+/**
+ * Access to an assignment report, ignoring the document lock (spec 7.4). Readers are whoever may
+ * open the report today (System Admin, its author, its reviewer, anyone who may open the
+ * assignment). Editors are the union of today's per-section rules: the author, the Assignment
+ * Lead, an authorised manager and every section owner.
+ */
+const assignmentReportAccess = async (user, report) => {
+  if (!user?.id || !report || report.context !== 'Assignment') return 'none'
+  if (report.created_by === user.id) return 'edit'
+  const readable =
+    user.role === 'System Admin' || report.reviewer_id === user.id || (await canAccessAssignment(user, report.context_id))
+  if (!readable) return 'none'
+  if (['Lead', 'Manager'].includes(await assignmentDocumentRole(user, report))) return 'edit'
+  // A section owner of the stored report, or of a section of its live document.
+  const ownsSection = await query(
+    `SELECT 1 FROM generated_document_sections WHERE document_id=$1 AND owner_id=$2
+     UNION ALL
+     SELECT 1 FROM document_sections s JOIN documents d ON d.id=s.document_id
+      WHERE d.kind='assignment_report' AND d.entity_type='generated_document' AND d.entity_id=$1
+        AND s.owner_id=$2 AND s.removed_at IS NULL
+     LIMIT 1`,
+    [report.id, user.id],
+  )
+  return ownsSection.rowCount ? 'edit' : 'read'
+}
+
+/** The author, the Assignment Lead or an authorised manager: they hold the report-level actions (7.4a). */
+const isAssignmentReportOwnerOrManager = async (user, report) =>
+  Boolean(user?.id && report && report.context === 'Assignment') &&
+  (report.created_by === user.id || ['Lead', 'Manager'].includes(await assignmentDocumentRole(user, report)))
+
+export const isAssignmentReportLocked = (report) => ASSIGNMENT_REPORT_LOCKED_STATUSES.includes(report.status)
+
 const isTaskLocked = (task) => task.contribution_status !== 'Draft' || ['Completed', 'Blocked'].includes(task.status)
 
 /** An active template a task report may use (an Assignment template); throws 400 or 422. */
 export async function findTaskReportTemplate(templateId) {
-  const template = (await query('SELECT id, context, sections FROM document_templates WHERE id=$1 AND active=TRUE', [templateId])).rows[0]
+  const template = (await query('SELECT id, context, sections, template_key, version, governance_status FROM document_templates WHERE id=$1 AND active=TRUE', [templateId])).rows[0]
   if (!template) throw httpError(400, 'Template not found.')
   if (template.context !== 'Assignment') throw httpError(422, 'Task reports can only use assignment templates.')
+  return template
+}
+
+/**
+ * An active template the report may change to; throws 400 or 422. An assignment report takes an
+ * approved Assignment template that is not a task-report template (as `apply-template` does).
+ */
+export async function findReportTemplate(document, templateId) {
+  const template = await findTaskReportTemplate(templateId)
+  if (document?.kind === ASSIGNMENT_REPORT.kind) {
+    if (String(template.template_key ?? '').startsWith('task-') || !['Standard', 'Approved'].includes(template.governance_status)) {
+      throw httpError(422, 'Assignment reports can only use approved assignment report templates.')
+    }
+  }
   return template
 }
 
@@ -199,11 +259,82 @@ export async function findTaskReportDocumentId(taskId, client) {
   return row?.id ?? null
 }
 
+/** The id of an assignment report's live document, or null when it has none yet. */
+export async function findAssignmentReportDocumentId(reportId, client) {
+  const run = client ? (sql, params) => client.query(sql, params) : query
+  const row = (
+    await run('SELECT id FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [ASSIGNMENT_REPORT.kind, ASSIGNMENT_REPORT.entityType, reportId])
+  ).rows[0]
+  return row?.id ?? null
+}
+
+/**
+ * Returns the assignment report's live document, creating it from the report's stored sections
+ * (each keeps its id as the section id, so owners, comments and the submit write-back follow it).
+ * Anyone who may read the report may create it: the content is the stored report, converted
+ * as it is, and a report submitted before live documents must open for its reviewer too.
+ */
+export async function getOrCreateAssignmentReportDocument(user, reportId) {
+  const report = await loadAssignmentReport(reportId)
+  if (!report || report.context !== 'Assignment') throw httpError(404, 'Assignment report not found.')
+  const access = await assignmentReportAccess(user, report)
+  if (access === 'none') throw httpError(403, 'You cannot open this assignment report.')
+  const existing = await findDocument(ASSIGNMENT_REPORT.kind, ASSIGNMENT_REPORT.entityType, report.id)
+  if (existing) return existing
+  // Imported here: the migration module imports this one.
+  const { migrateAssignmentReport } = await import('./assignment-report-migration.js')
+  return (await migrateAssignmentReport(report.id, { createdBy: user.id })).document
+}
+
+/**
+ * Inserts an assignment report's live document and its first state, in the caller's transaction,
+ * and copies each stored section's owner and status onto its live section. Returns
+ * `{ document, created }`; when the report already has one, that one stands.
+ */
+export async function insertAssignmentReportDocument(client, reportId, { id = null, createdBy = null, state }) {
+  // Lock and re-read the report: a submit committed before this point is seen here, and one
+  // after it waits for this commit, so the lock trigger then finds the new document.
+  const report = (
+    await client.query('SELECT id, created_by, status, template_id, title FROM generated_documents WHERE id=$1 FOR SHARE', [reportId])
+  ).rows[0]
+  if (!report) throw httpError(404, 'Assignment report not found.')
+  const author = createdBy ?? report.created_by
+  const inserted = (
+    await client.query(
+      `INSERT INTO documents(id, kind, entity_type, entity_id, title, template_id, locked, owner_id, created_by)
+       VALUES (COALESCE($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (kind, entity_type, entity_id) DO NOTHING
+       RETURNING *`,
+      [id, ASSIGNMENT_REPORT.kind, ASSIGNMENT_REPORT.entityType, report.id, String(report.title ?? '').slice(0, 300), report.template_id ?? null,
+        isAssignmentReportLocked(report), report.created_by, author],
+    )
+  ).rows[0]
+  if (!inserted) {
+    const document = (
+      await client.query('SELECT * FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [ASSIGNMENT_REPORT.kind, ASSIGNMENT_REPORT.entityType, report.id])
+    ).rows[0]
+    return { document, created: false }
+  }
+  await writeState(client, inserted.id, renderState(state), author)
+  await client.query(
+    `UPDATE document_sections live SET owner_id=stored.owner_id, status=stored.section_status
+       FROM generated_document_sections stored
+      WHERE live.document_id=$1 AND stored.document_id=$2 AND live.id=stored.id`,
+    [inserted.id, report.id],
+  )
+  return { document: inserted, created: true }
+}
+
 /** 'edit', 'read' or 'none'. A locked document is never editable. */
 export async function documentAccess(user, documentId) {
   const document = (await query('SELECT id, kind, entity_type, entity_id, locked FROM documents WHERE id=$1', [documentId])).rows[0]
-  if (!document || document.kind !== TASK_REPORT.kind || document.entity_type !== TASK_REPORT.entityType) return 'none'
-  const access = await taskReportAccess(user, await loadTask(document.entity_id))
+  if (!document) return 'none'
+  let access = 'none'
+  if (document.kind === TASK_REPORT.kind && document.entity_type === TASK_REPORT.entityType) {
+    access = await taskReportAccess(user, await loadTask(document.entity_id))
+  } else if (document.kind === ASSIGNMENT_REPORT.kind && document.entity_type === ASSIGNMENT_REPORT.entityType) {
+    access = await assignmentReportAccess(user, await loadAssignmentReport(document.entity_id))
+  }
   return access === 'edit' && document.locked ? 'read' : access
 }
 
@@ -211,6 +342,9 @@ export async function documentAccess(user, documentId) {
 export async function isReportOwnerOrManager(user, documentRow) {
   if (!user?.id || !documentRow) return false
   if (documentRow.owner_id === user.id) return true
+  if (documentRow.kind === ASSIGNMENT_REPORT.kind && documentRow.entity_type === ASSIGNMENT_REPORT.entityType) {
+    return isAssignmentReportOwnerOrManager(user, await loadAssignmentReport(documentRow.entity_id))
+  }
   if (documentRow.kind !== TASK_REPORT.kind || documentRow.entity_type !== TASK_REPORT.entityType) return false
   const task = await loadTask(documentRow.entity_id)
   return Boolean(task) && isAuthorisedManager(user, task.assignment_id, documentRow.owner_id)

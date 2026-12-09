@@ -79,6 +79,10 @@ export const openTaskReportDocument = (assignmentId: string, taskId: string, tok
     jsonBody({}),
   );
 
+/** Opens an assignment report's live document, creating it from the report's stored sections on first use. */
+export const openAssignmentReportDocument = (reportId: string, token: string) =>
+  request<DocumentView>(`/assignment-reports/${encodeURIComponent(reportId)}/report-document`, token, jsonBody({}));
+
 /** Uploads an image as the raw request body; returns the token-free asset URL to store. */
 export const uploadDocumentImage = (documentId: string, token: string, image: Blob) =>
   request<UploadedAsset>(`/documents/${encodeURIComponent(documentId)}/assets`, token, {

@@ -16,9 +16,11 @@ import { sanitizeStoredReportHtml, sanitizeTaskReportHtml } from '../task-report
 import { exportFileName, reportSectionsOfHtml } from './export.js'
 import { ASSET_MAX_BYTES, ASSET_TYPES, IMAGE_SIGNATURES, assetPath, assetUrl, writeAssetFile } from './assets.js'
 import {
+  ASSIGNMENT_REPORT,
   createSnapshot,
   documentAccess,
-  findTaskReportTemplate,
+  findReportTemplate,
+  getOrCreateAssignmentReportDocument,
   getOrCreateTaskReportDocument,
   isReportOwnerOrManager,
 } from './document-service.js'
@@ -217,7 +219,39 @@ const exportHeading = async (document) => {
       }
     }
   }
+  if (document.kind === ASSIGNMENT_REPORT.kind) {
+    const report = (
+      await query(
+        `SELECT d.title, d.reference, d.version, d.status, d.classification, a.id AS assignment_id, a.title AS assignment_title, a.division
+           FROM generated_documents d LEFT JOIN assignments a ON a.id=d.context_id
+          WHERE d.id=$1`,
+        [document.entity_id],
+      )
+    ).rows[0]
+    if (report) {
+      return {
+        title: String(report.title || 'Assignment Report').slice(0, 300),
+        metadata: {
+          Reference: report.reference,
+          'Assignment Title': report.assignment_title,
+          Division: report.division,
+          Version: report.version == null ? null : String(report.version),
+          Status: report.status,
+          Classification: report.classification,
+          Date: new Date().toISOString().slice(0, 10),
+        },
+      }
+    }
+  }
   return { title: document.title || 'Report', metadata: { Date: new Date().toISOString().slice(0, 10) } }
+}
+
+/** The assignment a document belongs to (a section owner must be able to open it). */
+const assignmentOfDocument = async (document) => {
+  if (document.kind === ASSIGNMENT_REPORT.kind) {
+    return (await query("SELECT context_id FROM generated_documents WHERE id=$1 AND context='Assignment'", [document.entity_id])).rows[0]?.context_id ?? null
+  }
+  return (await query('SELECT assignment_id FROM assignment_tasks WHERE id=$1', [document.entity_id])).rows[0]?.assignment_id ?? null
 }
 
 /**
@@ -235,6 +269,20 @@ export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
       const existed = (await query("SELECT 1 FROM documents WHERE kind='task_report' AND entity_type='assignment_task' AND entity_id=$1", [taskId]))
         .rowCount
       const document = await getOrCreateTaskReportDocument(req.user, req.params.assignmentId, taskId, req.validated)
+      const access = await documentAccess(req.user, document.id)
+      res.status(existed ? 200 : 201).json(await documentView(req.user, document, access))
+    }),
+  )
+
+  app.post(
+    '/api/assignment-reports/:id/report-document',
+    authenticate,
+    uuidParams,
+    route(async (req, res) => {
+      const existed = (
+        await query('SELECT 1 FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [ASSIGNMENT_REPORT.kind, ASSIGNMENT_REPORT.entityType, req.params.id])
+      ).rowCount
+      const document = await getOrCreateAssignmentReportDocument(req.user, req.params.id)
       const access = await documentAccess(req.user, document.id)
       res.status(existed ? 200 : 201).json(await documentView(req.user, document, access))
     }),
@@ -265,8 +313,8 @@ export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
       if (ownerId) {
         const owner = (await query('SELECT id, role, division, supervisor_id FROM users WHERE id=$1 AND active=TRUE', [ownerId])).rows[0]
         if (!owner) throw httpError(400, 'Choose an active user as the section owner.')
-        const task = (await query('SELECT assignment_id FROM assignment_tasks WHERE id=$1', [document.entity_id])).rows[0]
-        if (!task || !(await canAccessAssignment(owner, task.assignment_id))) {
+        const assignmentId = await assignmentOfDocument(document)
+        if (!assignmentId || !(await canAccessAssignment(owner, assignmentId))) {
           throw httpError(422, 'The section owner must be able to open this assignment.')
         }
       }
@@ -278,6 +326,16 @@ export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
         [req.params.sectionId, document.id, ownerId !== undefined, ownerId ?? null, status ?? null],
       )
       if (!updated.rowCount) throw httpError(404, 'Section not found.')
+      // An assignment report keeps its stored section's owner and status in step (they decide
+      // who may edit it, and the report workspace shows them).
+      if (document.kind === ASSIGNMENT_REPORT.kind) {
+        await query(
+          `UPDATE generated_document_sections
+              SET owner_id=CASE WHEN $3 THEN $4::uuid ELSE owner_id END, section_status=COALESCE($5, section_status), updated_by=$6, updated_at=NOW()
+            WHERE id=$1 AND document_id=$2`,
+          [req.params.sectionId, document.entity_id, ownerId !== undefined, ownerId ?? null, status ?? null, req.user.id],
+        )
+      }
       res.json(sectionView(updated.rows[0]))
     }),
   )
@@ -289,7 +347,7 @@ export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
     validate(templateChangeSchema),
     route(async (req, res) => {
       const { document } = await requireDocument(req.user, req.params.id, 'owner')
-      const template = await findTaskReportTemplate(req.validated.templateId)
+      const template = await findReportTemplate(document, req.validated.templateId)
       // The snapshot is the undo point: it must hold everything the editors see as saved.
       await flushLiveDocument(document.id)
       // Under the document row lock: a submit that locks the document cannot land in between.
@@ -299,6 +357,12 @@ export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
         if (current.locked) throw httpError(409, 'This report is locked: it has been submitted for review.')
         const taken = await createSnapshot(document.id, 'template_change', req.user.id, { client })
         await client.query('UPDATE documents SET template_id=$2, updated_at=NOW() WHERE id=$1', [document.id, template.id])
+        if (document.kind === ASSIGNMENT_REPORT.kind) {
+          await client.query(
+            'UPDATE generated_documents SET template_id=$2, template_version=$3, last_updated_by=$4, updated_at=NOW() WHERE id=$1',
+            [document.entity_id, template.id, template.version, req.user.id],
+          )
+        }
         return taken
       })
       const sections = Array.isArray(template.sections) ? template.sections : []
@@ -406,6 +470,13 @@ export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
         if (current.locked) throw httpError(409, 'This report is locked: it has been submitted for review.')
         await createSnapshot(document.id, 'restore', req.user.id, { client })
         await client.query('UPDATE documents SET template_id=$2, updated_at=NOW() WHERE id=$1', [document.id, source.template_id])
+        if (document.kind === ASSIGNMENT_REPORT.kind && source.template_id) {
+          await client.query(
+            `UPDATE generated_documents d SET template_id=t.id, template_version=t.version, last_updated_by=$3, updated_at=NOW()
+               FROM document_templates t WHERE d.id=$1 AND t.id=$2`,
+            [document.entity_id, source.template_id, req.user.id],
+          )
+        }
       })
       res.json({ contentJson: source.content_json, templateId: source.template_id })
     }),

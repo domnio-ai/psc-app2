@@ -40,7 +40,7 @@ const HAPPY_DOM_SETTINGS = {
 const MARKUP = /<\/?(?:p|br|h[1-6]|strong|b|em|i|u|s|ul|ol|li|blockquote|table|thead|tbody|tr|th|td|colgroup|col|a|img|span|div|hr)\b|&(?:amp;)*lt;\s*\/?\s*(?:p|br|h[1-6]|strong|b|em|i|u|s|ul|ol|li|blockquote|table|thead|tbody|tr|th|td|colgroup|col|a|img|span|div|hr)\b/i
 const DATA_IMAGE = /^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/=\s]+)$/i
 
-const escapeHtml = (value) =>
+export const escapeHtml = (value) =>
   String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
 
 /** Runs `use` on a parsed HTML body; the window is always closed. */
@@ -58,8 +58,8 @@ const withBody = (html, use) => {
 const plainParagraphs = (text) =>
   String(text).split(/\r?\n/).filter((line) => line.trim()).map((line) => `<p>${escapeHtml(line)}</p>`).join('')
 
-/** A fixed column as the report shows it today. */
-const columnHtml = (value) => {
+/** A fixed column as the report shows it today (also an assignment report section). */
+export const columnHtml = (value) => {
   const raw = String(value ?? '').trim()
   return MARKUP.test(raw) ? sanitizeTaskReportHtml(raw) : plainParagraphs(raw)
 }
@@ -75,8 +75,8 @@ const filledColumns = (task) => FIXED_SECTIONS.filter(([column]) => String(task[
 /** Whether the task has report content written before live documents. */
 export const hasLegacyContent = (task) => usesBlankContent(task) || filledColumns(task).length > 0
 
-const sectionHtml = (title, body) =>
-  `<section data-report-section><h2 data-section-title>${escapeHtml(title)}</h2>${body.trim() ? body : '<p></p>'}</section>`
+export const sectionHtml = (title, body, sectionId = null) =>
+  `<section data-report-section${sectionId ? ` data-section-id="${escapeHtml(sectionId)}"` : ''}><h2 data-section-title>${escapeHtml(title)}</h2>${body.trim() ? body : '<p></p>'}</section>`
 
 /** The blank document split at its top-level h1/h2 headings. */
 const blankSections = (html) =>
@@ -127,7 +127,7 @@ export const legacyReport = (task) => {
  * Moves base64 images into assets of `documentId` (one per distinct image). Returns the HTML with
  * their asset links, the assets to store, and how many images it held.
  */
-const takeImages = (html, documentId) =>
+export const takeImages = (html, documentId) =>
   withBody(html, (body) => {
     const assets = new Map()
     const images = Array.from(body.querySelectorAll('img'))
@@ -144,7 +144,7 @@ const takeImages = (html, documentId) =>
     return { html: body.innerHTML, assets: [...assets.values()], imageCount: images.length }
   })
 
-const countImages = (json) => (json.type === 'image' ? 1 : 0) + (json.content ?? []).reduce((total, child) => total + countImages(child), 0)
+export const countImages = (json) => (json.type === 'image' ? 1 : 0) + (json.content ?? []).reduce((total, child) => total + countImages(child), 0)
 const squash = (text) => String(text).replace(/\s+/g, '')
 
 /**
@@ -180,7 +180,7 @@ export const convertLegacyTaskReport = (task, documentId) => {
   return { original, json, state: jsonToYdocState(json), assets, problems, sectionCount: sections.length }
 }
 
-const problemNote = (problems) =>
+export const problemNote = (problems) =>
   problems.length
     ? `migration_flag: ${problems
         .map((problem) => (problem.kind === 'text' ? 'the converted text differs from the original' : `${problem.lost} image(s) could not be kept`))

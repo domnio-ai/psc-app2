@@ -31,15 +31,19 @@
   color:var(--button-primary-text, #fff)!important;
 }
 html[data-theme="psc-uwazi"] .sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs{
-  border-color:var(--sidebar-control-border);
-  background:var(--sidebar-control-bg);
+  border-color:rgba(255,255,255,.35);
+  background:rgba(255,255,255,.06);
 }
-html[data-theme="psc-uwazi"] .sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button{color:var(--sidebar-text)!important}
+html[data-theme="psc-uwazi"] .sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button,
+html[data-theme="psc-uwazi"] .sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button *{color:#fff!important;-webkit-text-fill-color:#fff!important;opacity:1!important}
 html[data-theme="psc-uwazi"] .sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button:hover{background:var(--sidebar-hover-bg)!important}
-html[data-theme="psc-uwazi"] .sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button.active{
+html[data-theme="psc-uwazi"] .sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button.active,
+html[data-theme="psc-uwazi"] .sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button.active *{
   background:var(--sidebar-active-bg)!important;
   color:var(--sidebar-active-text)!important;
+  -webkit-text-fill-color:var(--sidebar-active-text)!important;
 }
+html[data-theme="psc-uwazi"] .sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button.active *{background:transparent!important}
 .sidebar nav .nav-scope-tabs .nav-scope-count{
   min-width:18px;
   padding:1px 6px;

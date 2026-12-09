@@ -249,9 +249,9 @@ test.describe.serial("acceptance: live task reports", () => {
     await page.keyboard.type(analysisText);
     await expect(status).toHaveText(STATUS.saved);
 
-    // Export is in the toolbar's More menu.
+    // Export is in the menu bar's File menu.
     const download = async (name: string) => {
-      await page.getByRole("button", { name: "More", exact: true }).click();
+      await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "File", exact: true }).click();
       const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name, exact: true }).click()]);
       return { name: file.suggestedFilename(), bytes: readFileSync((await file.path())!) };
     };
@@ -272,10 +272,15 @@ test.describe.serial("acceptance: live task reports", () => {
     const report = await reportTask(owner.page, "Frame");
     const { status } = await openTaskReport(owner.page, report.title);
     const page = owner.page;
-    // No ribbon tabs: the formatting tools are one toolbar.
-    await expect(page.getByRole("navigation", { name: "Formatting" })).toBeVisible();
+    // No ribbon tabs: the formatting tools are one toolbar row, under a menu bar like Google Docs.
+    const toolbar = page.getByRole("navigation", { name: "Formatting" });
+    await expect(toolbar).toBeVisible();
     for (const tab of ["Home", "Insert", "Layout", "References", "Review", "View", "Templates"]) {
-      await expect(page.getByRole("button", { name: tab, exact: true })).toHaveCount(0);
+      await expect(toolbar.getByRole("button", { name: tab, exact: true })).toHaveCount(0);
+    }
+    const menuBar = page.getByRole("navigation", { name: "Menu" });
+    for (const menu of ["File", "Edit", "View", "Insert", "Format", "Tools"]) {
+      await expect(menuBar.getByRole("button", { name: menu, exact: true })).toHaveCount(1);
     }
     // The template is chosen in the outline.
     await expect(page.getByRole("complementary", { name: "Task report outline" }).getByRole("combobox", { name: "Document template" })).toBeVisible();

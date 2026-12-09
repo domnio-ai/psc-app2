@@ -44,6 +44,7 @@ export const migrationSources = [
   ['20261208_02_snapshot_note.sql', '627B53C0DD7474B84084F148D9674B930F5ABAA4AA73A50C0368BF8556639A26'],
   ['20261209_01_assignment_report_documents.sql', '209541ED4AFAA7F94D5F6A34A6B3FCC4D5ECE0CB30A8ED470E8E880A3F3A0851'],
   ['20261209_02_research_report_documents.sql', 'C0C1A3ED34D6D531572103CDE6A11A191F8F7F2C06F9E4F45451DB2B06547B2A'],
+  ['20261209_03_meeting_minutes_documents.sql', 'E034167C88CF4F2724E8F9F37F1D0694DC1E7FAC4141FA2FB7AAAC15C3BB977B'],
 ].map(([file, sha256]) => ({ id: `migration:${file}`, file: `migrations/${file}`, sha256 }))
 
 export const embeddedMeetingMigration = {

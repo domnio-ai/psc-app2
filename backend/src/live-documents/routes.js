@@ -21,9 +21,11 @@ import {
   documentAccess,
   findReportTemplate,
   getOrCreateAssignmentReportDocument,
+  getOrCreateMeetingMinutesDocument,
   getOrCreateResearchReportDocument,
   getOrCreateTaskReportDocument,
   isReportOwnerOrManager,
+  MEETING_MINUTES,
   RESEARCH_REPORT,
 } from './document-service.js'
 
@@ -267,6 +269,30 @@ const exportHeading = async (document) => {
       }
     }
   }
+  if (document.kind === MEETING_MINUTES.kind) {
+    const meeting = (
+      await query(
+        `SELECT m.title, m.start_at, organiser.name AS organiser_name, chair.name AS chair_name,
+                (SELECT MAX(version_no) FROM meeting_minutes mm WHERE mm.meeting_id=m.id) AS version
+           FROM meetings m LEFT JOIN users organiser ON organiser.id=m.created_by LEFT JOIN users chair ON chair.id=m.chair_id
+          WHERE m.id=$1`,
+        [document.entity_id],
+      )
+    ).rows[0]
+    if (meeting) {
+      return {
+        title: `${meeting.title} — Minutes`.slice(0, 300),
+        metadata: {
+          Meeting: meeting.title,
+          'Meeting date': meeting.start_at ? new Date(meeting.start_at).toISOString().slice(0, 10) : null,
+          Chair: meeting.chair_name || meeting.organiser_name,
+          Version: meeting.version == null ? null : String(meeting.version),
+          Status: document.locked ? 'Submitted for review' : 'Draft',
+          Date: new Date().toISOString().slice(0, 10),
+        },
+      }
+    }
+  }
   return { title: document.title || 'Report', metadata: { Date: new Date().toISOString().slice(0, 10) } }
 }
 
@@ -335,6 +361,20 @@ export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
     }),
   )
 
+  app.post(
+    '/api/meetings/:id/minutes-document',
+    authenticate,
+    uuidParams,
+    route(async (req, res) => {
+      const existed = (
+        await query('SELECT 1 FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [MEETING_MINUTES.kind, MEETING_MINUTES.entityType, req.params.id])
+      ).rowCount
+      const document = await getOrCreateMeetingMinutesDocument(req.user, req.params.id)
+      const access = await documentAccess(req.user, document.id)
+      res.status(existed ? 200 : 201).json(await documentView(req.user, document, access))
+    }),
+  )
+
   // Ids that are not live documents fall through to the knowledge-document route of the same path.
   app.get(
     '/api/documents/:id',
@@ -360,7 +400,12 @@ export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
       if (ownerId) {
         const owner = (await query('SELECT id, role, division, supervisor_id FROM users WHERE id=$1 AND active=TRUE', [ownerId])).rows[0]
         if (!owner) throw httpError(400, 'Choose an active user as the section owner.')
-        if (document.kind === RESEARCH_REPORT.kind) {
+        if (document.kind === MEETING_MINUTES.kind) {
+          const { meetingAccess } = await import('../meetings/meetings-routes.js')
+          if (!(await meetingAccess(owner, document.entity_id))) {
+            throw httpError(422, 'The section owner must be able to open this meeting.')
+          }
+        } else if (document.kind === RESEARCH_REPORT.kind) {
           if (!(await isResearchMember(owner, document.entity_id))) {
             throw httpError(422, 'The section owner must be the research lead or a collaborator.')
           }

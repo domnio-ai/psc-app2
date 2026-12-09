@@ -15,6 +15,9 @@ export const ASSIGNMENT_REPORT_LOCKED_STATUSES = ['Submitted', 'Under Review', '
 export const RESEARCH_REPORT = { kind: 'research_report', entityType: 'research_project' }
 // A research report whose latest version is in one of these is read-only (the research rule).
 export const RESEARCH_REPORT_LOCKED_STATUSES = ['Submitted', 'Approved']
+export const MEETING_MINUTES = { kind: 'meeting_minutes', entityType: 'meeting' }
+// Minutes whose latest version is in one of these are read-only (the meetings rule).
+export const MEETING_MINUTES_LOCKED_STATUSES = ['Submitted', 'Approved']
 const SNAPSHOT_INTERVAL = "interval '30 minutes'"
 // A user's edits belong to one edit-log session until they pause for this long.
 const EDIT_SESSION_GAP = "interval '30 minutes'"
@@ -125,6 +128,34 @@ export async function isResearchReportLocked(projectId, run = query) {
   return RESEARCH_REPORT_LOCKED_STATUSES.includes(latest?.status)
 }
 
+const loadMeeting = async (meetingId, run = query) =>
+  (await run('SELECT id, title, created_by FROM meetings WHERE id=$1', [meetingId])).rows[0]
+
+// The meetings module owns its access rules; loaded on use, as it imports this module's users.
+const meetingRules = () => import('../meetings/meetings-routes.js')
+
+/** Whoever may manage the meeting (organiser, chair, secretary or an authorised manager): the report-level actions (7.4a). */
+const isMeetingMinutesOwnerOrManager = async (user, meeting) => {
+  if (!user?.id || !meeting) return false
+  return (await meetingRules()).meetingManage(user, meeting.id)
+}
+
+/** Minutes access, ignoring the lock (spec 7.4): meeting managers edit; anyone else who may open the meeting reads. */
+const meetingMinutesAccess = async (user, meeting) => {
+  if (!user?.id || !meeting) return 'none'
+  const rules = await meetingRules()
+  if (await rules.meetingManage(user, meeting.id)) return 'edit'
+  return (await rules.meetingAccess(user, meeting.id)) ? 'read' : 'none'
+}
+
+/** Whether the meeting's latest minutes version is held for review or approved. */
+export async function isMeetingMinutesLocked(meetingId, run = query) {
+  const latest = (
+    await run('SELECT status FROM meeting_minutes WHERE meeting_id=$1 ORDER BY version_no DESC LIMIT 1', [meetingId])
+  ).rows[0]
+  return MEETING_MINUTES_LOCKED_STATUSES.includes(latest?.status)
+}
+
 const isTaskLocked = (task) => task.contribution_status !== 'Draft' || ['Completed', 'Blocked'].includes(task.status)
 
 /** An active template a task report may use (an Assignment template); throws 400 or 422. */
@@ -145,6 +176,7 @@ export async function findTaskReportTemplate(templateId) {
  * approved Assignment template that is not a task-report template (as `apply-template` does).
  */
 export async function findReportTemplate(document, templateId) {
+  if (document?.kind === MEETING_MINUTES.kind) throw httpError(422, 'Meeting minutes do not use templates.')
   if (document?.kind === RESEARCH_REPORT.kind) {
     const template = await loadActiveTemplate(templateId)
     if (template.context !== 'Research') throw httpError(422, 'Research reports can only use research templates.')
@@ -438,6 +470,58 @@ export async function insertResearchReportDocument(client, projectId, { id = nul
   return { document: inserted, created: true }
 }
 
+/** The id of a meeting's live minutes document, or null when it has none yet. */
+export async function findMeetingMinutesDocumentId(meetingId, client) {
+  const run = client ? (sql, params) => client.query(sql, params) : query
+  const row = (
+    await run('SELECT id FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [MEETING_MINUTES.kind, MEETING_MINUTES.entityType, meetingId])
+  ).rows[0]
+  return row?.id ?? null
+}
+
+/**
+ * Returns the meeting's live minutes document, creating it from the latest stored minutes version
+ * (generate the minutes first). Anyone who may read the minutes may create it, as for reports.
+ */
+export async function getOrCreateMeetingMinutesDocument(user, meetingId) {
+  const meeting = await loadMeeting(meetingId)
+  if (!meeting) throw httpError(404, 'Meeting not found.')
+  const access = await meetingMinutesAccess(user, meeting)
+  if (access === 'none') throw httpError(403, 'You cannot open these minutes.')
+  const existing = await findDocument(MEETING_MINUTES.kind, MEETING_MINUTES.entityType, meeting.id)
+  if (existing) return existing
+  const { migrateMeetingMinutes } = await import('./minutes-migration.js')
+  const outcome = await migrateMeetingMinutes(meeting.id, { createdBy: user.id })
+  if (outcome.status === 'none') throw httpError(409, 'Generate the minutes before opening them.')
+  return outcome.document
+}
+
+/** Inserts a meeting's live minutes document and its first state, in the caller's transaction. Returns `{ document, created }`. */
+export async function insertMeetingMinutesDocument(client, meetingId, { id = null, createdBy = null, state }) {
+  // Lock the meeting: a submit (which locks its minutes row) is then either seen here or sees this document.
+  const meeting = (await client.query('SELECT id, title, created_by FROM meetings WHERE id=$1 FOR UPDATE', [meetingId])).rows[0]
+  if (!meeting) throw httpError(404, 'Meeting not found.')
+  const author = createdBy ?? meeting.created_by
+  const inserted = (
+    await client.query(
+      `INSERT INTO documents(id, kind, entity_type, entity_id, title, template_id, locked, owner_id, created_by)
+       VALUES (COALESCE($1::uuid, gen_random_uuid()), $2, $3, $4, $5, NULL, $6, $7, $8)
+       ON CONFLICT (kind, entity_type, entity_id) DO NOTHING
+       RETURNING *`,
+      [id, MEETING_MINUTES.kind, MEETING_MINUTES.entityType, meeting.id, `${meeting.title} — Minutes`.slice(0, 300),
+        await isMeetingMinutesLocked(meeting.id, (sql, params) => client.query(sql, params)), meeting.created_by, author],
+    )
+  ).rows[0]
+  if (!inserted) {
+    const document = (
+      await client.query('SELECT * FROM documents WHERE kind=$1 AND entity_type=$2 AND entity_id=$3', [MEETING_MINUTES.kind, MEETING_MINUTES.entityType, meeting.id])
+    ).rows[0]
+    return { document, created: false }
+  }
+  await writeState(client, inserted.id, renderState(state), author)
+  return { document: inserted, created: true }
+}
+
 /** 'edit', 'read' or 'none'. A locked document is never editable. */
 export async function documentAccess(user, documentId) {
   const document = (await query('SELECT id, kind, entity_type, entity_id, locked FROM documents WHERE id=$1', [documentId])).rows[0]
@@ -449,6 +533,8 @@ export async function documentAccess(user, documentId) {
     access = await assignmentReportAccess(user, await loadAssignmentReport(document.entity_id))
   } else if (document.kind === RESEARCH_REPORT.kind && document.entity_type === RESEARCH_REPORT.entityType) {
     access = await researchReportAccess(user, await loadResearchProject(document.entity_id))
+  } else if (document.kind === MEETING_MINUTES.kind && document.entity_type === MEETING_MINUTES.entityType) {
+    access = await meetingMinutesAccess(user, await loadMeeting(document.entity_id))
   }
   return access === 'edit' && document.locked ? 'read' : access
 }
@@ -462,6 +548,9 @@ export async function isReportOwnerOrManager(user, documentRow) {
   }
   if (documentRow.kind === RESEARCH_REPORT.kind && documentRow.entity_type === RESEARCH_REPORT.entityType) {
     return isResearchReportOwnerOrManager(user, await loadResearchProject(documentRow.entity_id))
+  }
+  if (documentRow.kind === MEETING_MINUTES.kind && documentRow.entity_type === MEETING_MINUTES.entityType) {
+    return isMeetingMinutesOwnerOrManager(user, await loadMeeting(documentRow.entity_id))
   }
   if (documentRow.kind !== TASK_REPORT.kind || documentRow.entity_type !== TASK_REPORT.entityType) return false
   const task = await loadTask(documentRow.entity_id)

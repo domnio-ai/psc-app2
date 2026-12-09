@@ -1,6 +1,6 @@
 // Opens a report's live document (created from its stored sections on first use).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { openAssignmentReportDocument, openResearchReportDocument, type DocumentView } from "./liveDocumentApi";
+import { openAssignmentReportDocument, openMeetingMinutesDocument, openResearchReportDocument, type DocumentView } from "./liveDocumentApi";
 
 function useOpenedReportDocument(id: string | undefined, token: string, open: (id: string, token: string) => Promise<DocumentView>) {
   const [view, setView] = useState<DocumentView | null>(null);
@@ -37,3 +37,6 @@ export const useAssignmentReportDocument = (reportId: string | undefined, token:
 
 export const useResearchReportDocument = (projectId: string | undefined, token: string) =>
   useOpenedReportDocument(projectId, token, openResearchReportDocument);
+
+export const useMeetingMinutesDocument = (meetingId: string | undefined, token: string) =>
+  useOpenedReportDocument(meetingId, token, openMeetingMinutesDocument);

@@ -87,6 +87,10 @@ export const openAssignmentReportDocument = (reportId: string, token: string) =>
 export const openResearchReportDocument = (projectId: string, token: string) =>
   request<DocumentView>(`/research/${encodeURIComponent(projectId)}/report-document`, token, jsonBody({}));
 
+/** Opens a meeting's live minutes, creating them from the latest stored minutes version. */
+export const openMeetingMinutesDocument = (meetingId: string, token: string) =>
+  request<DocumentView>(`/meetings/${encodeURIComponent(meetingId)}/minutes-document`, token, jsonBody({}));
+
 /** Uploads an image as the raw request body; returns the token-free asset URL to store. */
 export const uploadDocumentImage = (documentId: string, token: string, image: Blob) =>
   request<UploadedAsset>(`/documents/${encodeURIComponent(documentId)}/assets`, token, {

@@ -44,6 +44,7 @@ import {registerStaffTrainingRoutes} from './staff-training-routes.js'
 import {registerReportImportRoutes} from './report-import.js'
 import {registerReportVersionRoutes} from './report-versions.js'
 import {registerReportCommentRoutes,assertNoOpenReportComments} from './report-comments.js'
+import {registerReportRecallRoutes} from './report-recall.js'
 import {buildResearchDraftArtifact,saveResearchDraftRepositoryVersion} from './research-draft-repository.js'
 import {RESEARCH_PROJECT_STATUSES,researchCurrentSql,researchDueSoonSql,researchLifecycleStatusSql,researchOverdueSql,researchReadyToPublishSql} from './research-status.js'
 import {buildAssignmentDraftSnapshot,buildTaskDraftSnapshot,buildTaskReportDraftSnapshot,buildGeneratedReportDraftSnapshot,savePrivateDraftRepositoryVersion,promotePrivateDraftToPublished,archivePrivateOperationalDrafts} from './private-draft-repository.js'
@@ -8900,6 +8901,7 @@ app.patch('/api/settings/preferences',authenticate,validate(preferenceSchema),as
 registerMeetingsRoutes(app)
 registerReportVersionRoutes(app,{authenticate,loadGeneratedDocumentAccess,canAccessResearch})
 registerReportCommentRoutes(app,{authenticate,validate,loadGeneratedDocumentAccess,canAccessResearch})
+registerReportRecallRoutes(app,{authenticate,loadGeneratedDocumentAccess})
 registerReferenceLibraryRoutes(app,{validate,loadGeneratedDocumentAccess,canAccessResearch})
 registerResearchInstrumentRoutes(app,{validate,canAccessResearch,canEditResearch,canManageResearch})
 registerBudgetRoutes(app,{validate,canAccessAssignment,canAccessResearch})

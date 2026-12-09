@@ -255,12 +255,12 @@ test.describe.serial("acceptance: live task reports", () => {
       const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name, exact: true }).click()]);
       return { name: file.suggestedFilename(), bytes: readFileSync((await file.path())!) };
     };
-    const word = await download("Export to Word");
+    const word = await download("Download as Word (.docx)");
     expect(word.name).toMatch(/\.docx$/);
     const wordText = String((await mammoth.extractRawText({ buffer: word.bytes })).value).replace(/\s+/g, " ");
     expect(wordText).toContain(`Context ${contextText} Analysis ${analysisText}`);
 
-    const pdf = await download("Export to PDF");
+    const pdf = await download("Download as PDF");
     expect(pdf.name).toMatch(/\.pdf$/);
     const pdfText = await pdfPlainText(pdf.bytes);
     expect(pdfText).toMatch(new RegExp(`Context\\s*${contextText}\\s*Analysis\\s*${analysisText}`));

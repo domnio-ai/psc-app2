@@ -17,7 +17,7 @@ const app=[
 ].join('\n')
 const assignmentBuilder=fs.readFileSync(new URL('../../src/modules/assignments/components/AssignmentReportBuilder.tsx',import.meta.url),'utf8')
 const assignmentReports=fs.readFileSync(new URL('../../src/modules/assignments/components/AssignmentReportsPanel.tsx',import.meta.url),'utf8')
-const backend=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8')
+const backend=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8')+fs.readFileSync(new URL('../src/assignment-report-role.js',import.meta.url),'utf8')
 const appShell=fs.readFileSync(new URL('../../src/components/AppShell.tsx',import.meta.url),'utf8')
 const compactLayout=fs.readFileSync(new URL('../../src/app2-compact-layout.css',import.meta.url),'utf8')
 const interactiveVisuals=fs.readFileSync(new URL('../../src/app2-interactive-visuals.css',import.meta.url),'utf8')

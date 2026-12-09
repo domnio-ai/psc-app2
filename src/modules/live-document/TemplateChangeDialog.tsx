@@ -49,9 +49,11 @@ type Props = {
   initialTemplateId?: string;
   /** The flow is over: cancelled, or the change made and its Undo notice closed or used. */
   onDone: (result: { changed: boolean; undone: boolean }) => void;
+  /** The template was changed on the server: refresh what shows it. */
+  onChanged?: () => void;
 };
 
-export default function TemplateChangeDialog({ documentId, token, templates, currentTemplateId, editorRef, initialTemplateId, onDone }: Props) {
+export default function TemplateChangeDialog({ documentId, token, templates, currentTemplateId, editorRef, initialTemplateId, onDone, onChanged }: Props) {
   const titleId = useId();
   const templateSelectId = useId();
   const choices = useMemo(() => templates.filter((template) => template.id !== currentTemplateId), [templates, currentTemplateId]);
@@ -105,6 +107,7 @@ export default function TemplateChangeDialog({ documentId, token, templates, cur
       const next = applyTemplateMapping(editor.getDocument(), mapping, templateSections);
       if (!editor.applyDocument(next, "template")) throw new Error("The report could not be changed: it is no longer editable.");
       setChanged({ snapshotId });
+      onChanged?.();
     } catch (caught) {
       setError(errorText(caught, "The template could not be changed."));
     } finally {

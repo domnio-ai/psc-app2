@@ -292,7 +292,19 @@
   transform: translateX(-50%);
   box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.5);
 }
-.live-document__toast button { color: inherit; }
+/* Light text on the dark notice: themes paint buttons white, which hid their labels. */
+html body .live-document__toast button:not(#ld):not(#ld2) {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.55) !important;
+  border-radius: 8px;
+  background: transparent !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  box-shadow: none !important;
+}
+html body .live-document__toast button:not(#ld):not(#ld2):hover { background: rgba(255, 255, 255, 0.14) !important; }
+html body .live-document__toast button:not(#ld):not(#ld2):disabled { opacity: 0.6; }
 .live-document__toast-error { flex-basis: 100%; color: #fecaca; font-size: 13px; }
 
 /* ---------- Version history ---------- */

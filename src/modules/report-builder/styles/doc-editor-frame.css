@@ -611,3 +611,24 @@ html body .app2-report-builder .doc-shell .live-document__surface:is(:focus, :fo
   box-shadow: none !important;
   border-color: transparent !important;
 }
+
+/* Menu bar under the title: File, Edit, View, Insert, Format, Tools */
+.doc-shell .doc-menubar { display: flex; flex-wrap: wrap; gap: 0; margin: 2px 0 0 -6px; }
+html body .app2-report-builder .doc-shell .doc-menubar-button:not(#doc):not(#doc2) {
+  min-height: 26px;
+  padding: 2px 8px !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--doc-ink, #202124) !important;
+  -webkit-text-fill-color: var(--doc-ink, #202124) !important;
+  font-size: 14px !important;
+  font-weight: 400 !important;
+}
+html body .app2-report-builder .doc-shell .doc-menubar-button:not(#doc):not(#doc2):hover,
+html body .app2-report-builder .doc-shell .doc-menubar-button[aria-expanded="true"]:not(#doc):not(#doc2) { background: #e8eaed !important; }
+.doc-shell .doc-menubar .doc-menu { left: 0; right: auto; top: calc(100% + 2px); min-width: 250px; }
+.doc-shell .doc-menubar .doc-menu button[role="menuitem"] { display: flex; justify-content: space-between; gap: 18px; }
+.doc-shell .doc-menubar .doc-menu kbd { color: var(--doc-muted, #5f6368); font: inherit; font-size: 12px; }
+.doc-shell .doc-menubar .doc-menu button[aria-pressed="true"]::before { content: "✓ "; }

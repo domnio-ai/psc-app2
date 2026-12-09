@@ -45,12 +45,17 @@ test("the outline shows who is in each section and holds the template", () => {
   assert.match(read("src/modules/live-document/LiveDocumentEditor.tsx"), /function peerSections\(/);
 });
 
-test("the toolbar keeps the editor's commands in one row and a More menu", () => {
-  for (const label of ["Undo", "Redo", "Text style", "Bold", "Italic", "Underline", "Link", "Bulleted list", "Numbered list", "Insert image", "Table", "Find and replace", "More"]) {
+test("the toolbar keeps the editor's commands in one row; a menu bar holds the rest", () => {
+  for (const label of ["Undo", "Redo", "Text style", "Bold", "Italic", "Underline", "Link", "Bulleted list", "Numbered list", "Insert image", "Table", "Find and replace"]) {
     assert.match(workspace, new RegExp(`aria-label="${label}"`));
   }
-  for (const item of ["Export to Word", "Export to PDF", "Print", "Cite a source", "Full screen"]) {
-    assert.match(workspace, new RegExp(item));
+  assert.doesNotMatch(workspace, /aria-label="More"/);
+  assert.match(workspace, /<nav className="doc-menubar" aria-label="Menu">/);
+  for (const menu of ['"file", "File"', '"edit", "Edit"', '"view", "View"', '"insert", "Insert"', '"format", "Format"', '"tools", "Tools"']) {
+    assert.ok(workspace.includes(`[${menu}, [`), menu);
+  }
+  for (const item of ["Download as Word (.docx)", "Download as PDF", "Print", "Version history", "Find and replace", "Citation", "Full screen"]) {
+    assert.ok(workspace.includes(`"${item}"`), item);
   }
 });
 

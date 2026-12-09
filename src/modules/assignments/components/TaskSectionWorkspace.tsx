@@ -46,6 +46,10 @@ const cleanKnownMojibake = (value: string) =>
 
 
 /** Someone on a report: its owner, their manager, the reviewer, an assignment member. */
+/** The editor's menus: the menu bar under the title, and the toolbar's table menu. */
+type DocMenu = "table" | "file" | "edit" | "view" | "insert" | "format" | "tools";
+type DocMenuItem = { label: string; hint?: string; disabled?: string | false; pressed?: boolean; run: () => void } | "divider";
+
 export type ReportPerson = { id: string; name: string; role: string };
 
 const initialsOf = (name: string) =>
@@ -219,7 +223,7 @@ export default function TaskSectionWorkspace(props: Props) {
   const [outlineOpen, setOutlineOpen] = useState(true);
   const [peopleOpen, setPeopleOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
-  const [openMenu, setOpenMenu] = useState<"table" | "more" | null>(null);
+  const [openMenu, setOpenMenu] = useState<DocMenu | null>(null);
   const [dismissedStatus, setDismissedStatus] = useState("");
   const cleanTaskText = (input: string) =>
     props.workspaceVariant === "task-report" ? cleanKnownMojibake(input) : input;
@@ -1261,7 +1265,7 @@ export default function TaskSectionWorkspace(props: Props) {
   // ── The editor frame (the same for task, assignment and research reports) ──
   const isTaskReport = props.workspaceVariant === "task-report";
   const keepSelection = (event: { preventDefault: () => void }) => event.preventDefault();
-  const toggleMenu = (menu: "table" | "more") => setOpenMenu((current) => (current === menu ? null : menu));
+  const toggleMenu = (menu: DocMenu) => setOpenMenu((current) => (current === menu ? null : menu));
   const documentTitle = isTaskReport ? reportTitle || title : reportTitle || title;
   const documentSubtitle = isTaskReport
     ? contextTitle && contextTitle !== documentTitle ? contextTitle : ""
@@ -1451,6 +1455,79 @@ export default function TaskSectionWorkspace(props: Props) {
       setInsertingLinkedWork(false);
     }
   };
+  // The menu bar, as in Google Docs. Every item runs an action the toolbar or panels already have.
+  const busyReason: string | false = busy || workflowBusy ? "Please wait: the last action is still finishing." : false;
+  const canWrite = editMode && !preview;
+  const menuBar: [DocMenu, string, DocMenuItem[]][] = [
+    ["file", "File", [
+      ...(live
+        ? [
+            { label: "Download as Word (.docx)", run: () => void exportLive("docx") },
+            { label: "Download as PDF", run: () => void exportLive("pdf") },
+          ]
+        : [{ label: "Download this section as Word", run: () => downloadWord() }]),
+      ...(props.onDownloadFullReportWord ? [{ label: "Download the full report as Word", disabled: busyReason, run: () => void downloadFullReportWord() }] : []),
+      { label: "Print", hint: "Ctrl+P", run: () => printSection() },
+      "divider",
+      ...(canWrite
+        ? [{ label: importingReport ? "Importing…" : "Import a file into the report", disabled: importingReport ? "Please wait: importing." : (false as const), run: () => reportImportInputRef.current?.click() }]
+        : []),
+      ...(canWrite && props.canImportExternalReport
+        ? [{ label: "Import an external report for review", disabled: busyReason, run: () => externalReportInputRef.current?.click() }]
+        : []),
+      ...(live
+        ? [{ label: "Version history", run: () => setVersionsOpen(true) }]
+        : props.versionCompare
+          ? [{ label: "Compare versions", run: () => setCompareOpen(true) }]
+          : []),
+    ]],
+    ...(canWrite
+      ? ([
+          ["edit", "Edit", [
+            { label: "Undo", hint: "Ctrl+Z", run: () => command("undo") },
+            { label: "Redo", hint: "Ctrl+Y", run: () => command("redo") },
+            "divider",
+            { label: "Find and replace", hint: "Ctrl+F", run: () => setFindOpen(true) },
+          ]],
+        ] as [DocMenu, string, DocMenuItem[]][])
+      : []),
+    ["view", "View", [
+      { label: outlineOpen ? "Hide outline" : "Show outline", run: () => setOutlineOpen((open) => !open) },
+      { label: isFullscreen ? "Exit full screen" : "Full screen", run: () => toggleFullscreen() },
+    ]],
+    ...(canWrite
+      ? ([
+          ["insert", "Insert", [
+            { label: "Image", run: () => imageInputRef.current?.click() },
+            { label: "Table", run: () => command("insertTable") },
+            { label: "Link", run: () => createEditorLink() },
+            ...(props.versionCompare
+              ? ["divider" as const, { label: "Citation", run: () => setReferencesOpen(true) }, { label: "Bibliography", run: () => setReferencesOpen(true) }]
+              : []),
+          ]],
+          ["format", "Format", [
+            { label: "Normal text", run: () => command("formatBlock", "p") },
+            { label: "Heading", run: () => command("formatBlock", "h2") },
+            { label: "Subheading", run: () => command("formatBlock", "h3") },
+            { label: "Quote", run: () => command("formatBlock", "blockquote") },
+            "divider",
+            { label: "Bold", hint: "Ctrl+B", run: () => command("bold") },
+            { label: "Italic", hint: "Ctrl+I", run: () => command("italic") },
+            { label: "Underline", hint: "Ctrl+U", run: () => command("underline") },
+            { label: "Strikethrough", run: () => command("strikeThrough") },
+            "divider",
+            { label: "Bulleted list", run: () => command("insertUnorderedList") },
+            { label: "Numbered list", run: () => command("insertOrderedList") },
+            { label: "Clear formatting", run: () => command("removeFormat") },
+          ]],
+        ] as [DocMenu, string, DocMenuItem[]][])
+      : []),
+    ["tools", "Tools", [
+      ...(props.versionCompare ? [{ label: "Comments", pressed: commentsOpen, run: () => setCommentsOpen((open) => !open) }] : []),
+      { label: "People on this report", run: () => setPeopleOpen(true) },
+    ]],
+  ];
+
   return createPortal(
     <div
       className="section-workspace-backdrop app2-report-builder"
@@ -1501,6 +1578,41 @@ export default function TaskSectionWorkspace(props: Props) {
               )}
               {documentSubtitle && <span className="doc-context" title={documentSubtitle}>{documentSubtitle}</span>}
             </p>
+            <nav className="doc-menubar" aria-label="Menu">
+              {menuBar.map(([key, label, items]) => (
+                <span key={key} className="doc-menu-anchor">
+                  <button type="button" className="doc-menubar-button" aria-haspopup="menu" aria-expanded={openMenu === key} onMouseDown={keepSelection} onClick={() => toggleMenu(key)}>
+                    {label}
+                  </button>
+                  {openMenu === key && (
+                    <div className="doc-popover doc-menu" role="menu" aria-label={label}>
+                      {items.map((item, index) =>
+                        item === "divider" ? (
+                          <hr key={`divider-${index}`} />
+                        ) : (
+                          <button
+                            key={item.label}
+                            type="button"
+                            role="menuitem"
+                            aria-pressed={item.pressed}
+                            disabled={Boolean(item.disabled)}
+                            title={item.disabled || undefined}
+                            onMouseDown={keepSelection}
+                            onClick={() => {
+                              setOpenMenu(null);
+                              item.run();
+                            }}
+                          >
+                            <span>{item.label}</span>
+                            {item.hint && <kbd>{item.hint}</kbd>}
+                          </button>
+                        ),
+                      )}
+                    </div>
+                  )}
+                </span>
+              ))}
+            </nav>
           </div>
           {!!reportPeople.length && (
             <div className="doc-people">
@@ -1790,48 +1902,6 @@ export default function TaskSectionWorkspace(props: Props) {
                 </button>
               )
             )}
-            <span className="doc-menu-anchor">
-              <button type="button" aria-label="More" title="More" aria-expanded={openMenu === "more"} onClick={() => toggleMenu("more")}>⋯</button>
-              {openMenu === "more" && (
-                <div className="doc-popover doc-menu doc-menu-end" role="menu" aria-label="More">
-                  {live ? (
-                    <>
-                      <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); void exportLive("docx"); }}>Export to Word</button>
-                      <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); void exportLive("pdf"); }}>Export to PDF</button>
-                    </>
-                  ) : (
-                    <>
-                      <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); downloadWord(); }}>Section to Word</button>
-                    </>
-                  )}
-                  {props.onDownloadFullReportWord && (
-                    <button title={whyDisabled(busy || workflowBusy, [busy || workflowBusy, "Please wait: the last action is still finishing."])} type="button" role="menuitem" disabled={busy || workflowBusy} onClick={() => { setOpenMenu(null); void downloadFullReportWord(); }}>
-                      Full report to Word
-                    </button>
-                  )}
-                  <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); printSection(); }}>Print</button>
-                  <hr />
-                  <button title={whyDisabled(importingReport, [importingReport, "Please wait: importing."])} type="button" role="menuitem" disabled={importingReport} onClick={() => { setOpenMenu(null); reportImportInputRef.current?.click(); }}>
-                    {importingReport ? "Importing…" : "Import a file into the report"}
-                  </button>
-                  {props.canImportExternalReport && (
-                    <button title={whyDisabled(busy || workflowBusy, [busy || workflowBusy, "Please wait: the last action is still finishing."])} type="button" role="menuitem" disabled={busy || workflowBusy} onClick={() => { setOpenMenu(null); externalReportInputRef.current?.click(); }}>
-                      Import an external report for review
-                    </button>
-                  )}
-                  {props.versionCompare && (
-                    <>
-                      <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); setReferencesOpen(true); }}>Cite a source</button>
-                      <button type="button" role="menuitem" onClick={() => { setOpenMenu(null); setReferencesOpen(true); }}>Insert bibliography</button>
-                    </>
-                  )}
-                  <hr />
-                  <button type="button" role="menuitem" aria-pressed={isFullscreen} onClick={() => { setOpenMenu(null); toggleFullscreen(); }}>
-                    {isFullscreen ? "Exit full screen" : "Full screen"}
-                  </button>
-                </div>
-              )}
-            </span>
             <input
               ref={reportImportInputRef}
               hidden
@@ -1969,6 +2039,7 @@ export default function TaskSectionWorkspace(props: Props) {
               currentTemplateId={live.templateId}
               editorRef={liveHandleRef}
               initialTemplateId={liveTemplateChoice}
+              onChanged={live.onDocumentChanged}
               onDone={({ changed }) => {
                 setLiveTemplateChoice(null);
                 if (changed) live.onDocumentChanged();

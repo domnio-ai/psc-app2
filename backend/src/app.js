@@ -16,6 +16,7 @@ import {z} from 'zod'
 import {config} from './config.js'
 import {authenticate,authorize,createToken,isManagementRole,roles} from './auth.js'
 import {assignmentTaskScope,canAccessAssignment,canManageAssignment,canManageKnowledge as canManageKnowledgeScope,canManageResearch,canManageUser,canOverseeUser,immediateOversightReviewers,immediateSupervisorForUser,isImmediateSupervisorOf,isOperationalOversightRole,isOrganisationScopeRole,isTeamScopeRole,managedUserIds,reportingOversightManagerIds,userApprovedLeaveConflict} from './scope.js'
+import {assignmentDocumentRole,resolvedAssignmentLead} from './assignment-report-role.js'
 import {audit} from './audit.js'
 import {query,transaction} from './db.js'
 import {mailStatus,sendMail} from './mailer.js'
@@ -4591,29 +4592,6 @@ app.get('/api/research-document-templates/:id/download',authenticate,async(req,r
 app.get('/api/document-templates/:id/download',authenticate,async(req,res,next)=>{try{const assignmentId=z.string().uuid().parse(String(req.query.assignmentId||''));if(!await canAccessAssignment(req.user,assignmentId))return res.status(403).json({error:'You cannot download a template for this assignment.'});const [template,assignment]=await Promise.all([query("SELECT * FROM document_templates WHERE id=$1 AND context='Assignment' AND active=TRUE AND governance_status IN('Standard','Approved')",[req.params.id]),query(`SELECT a.*,lead.name lead_name FROM assignments a LEFT JOIN assignment_members am ON am.assignment_id=a.id AND am.member_role='Lead' LEFT JOIN users lead ON lead.id=am.user_id WHERE a.id=$1 LIMIT 1`,[assignmentId])]);const t=template.rows[0],a=assignment.rows[0];if(!t||!a)return res.status(404).json({error:'Approved template or assignment not found.'});const html=wordDocument(t.name,{Organization:'Public Service Commission','Report Type':t.template_key==='assignment-final-report'?'Final Assignment Report':t.name,'Assignment Reference':`ASG-${a.id.replace(/[^a-f0-9]/gi,'').slice(0,6).toUpperCase()}`,'Assignment Title':a.title,Division:a.division||'Not specified','Assignment Lead':a.lead_name||'Unassigned','Reporting Period':`${new Date(a.created_at).toISOString().slice(0,10)} to ${a.due_date||'Open'}`,Classification:'INTERNAL',Status:'DRAFT',Date:new Date().toISOString().slice(0,10),'Template Version':String(t.version)},t.sections.map(section=>({...section,content:''})));res.setHeader('Content-Type','application/msword; charset=utf-8');res.setHeader('Content-Disposition',`attachment; filename="${t.template_key}-v${t.version}.doc"`);res.send(html)}catch(error){next(error)}})
 
 /* APP2_GENERATED_DOCUMENT_CORE_API_V1 */
-const resolvedAssignmentLead=async(assignmentId)=>(await query(`SELECT u.id,u.name,u.email,am.member_role
-  FROM assignment_members am JOIN users u ON u.id=am.user_id
-  WHERE am.assignment_id=$1::uuid
-  ORDER BY CASE WHEN LOWER(TRIM(am.member_role))='lead' THEN 0 ELSE 1 END,am.assigned_at,am.user_id
-  LIMIT 1`,[assignmentId])).rows[0]||null
-const assignmentDocumentRole=async(user,document)=>{
-  if(document?.context==='Assignment'&&document?.context_id&&await canManageAssignment(user,document.context_id))return 'Manager'
-  if(document?.context!=='Assignment'||!document?.context_id||!user?.id)return null
-  const membership=(await query(`SELECT member_role FROM assignment_members WHERE assignment_id=$1::uuid AND user_id=$2::uuid LIMIT 1`,[document.context_id,user.id])).rows[0]
-  const memberRole=String(membership?.member_role||'').trim().toLowerCase()
-  if(memberRole==='lead')return 'Lead'
-  if(memberRole==='reviewer')return 'Reviewer'
-  const namedLead=await resolvedAssignmentLead(document.context_id)
-  const normalizeIdentity=value=>String(value||'').trim().replace(/\s+/g,' ').toLowerCase()
-  if(namedLead&&(namedLead.id===user.id||(normalizeIdentity(namedLead.name)===normalizeIdentity(user.name)&&await canAccessAssignment(user,document.context_id))))return 'Lead'
-  const legacy=(await query(`SELECT a.created_by,
-    (SELECT COUNT(*)::int FROM assignment_members am WHERE am.assignment_id=a.id AND am.member_role='Lead') lead_count,
-    (SELECT am.user_id FROM assignment_members am WHERE am.assignment_id=a.id ORDER BY am.assigned_at,am.user_id LIMIT 1) fallback_lead_id
-    FROM assignments a WHERE a.id=$1::uuid`,[document.context_id])).rows[0]
-  if(legacy&&Number(legacy.lead_count||0)===0&&(legacy.fallback_lead_id===user.id||(!legacy.fallback_lead_id&&legacy.created_by===user.id)))return 'Lead'
-  if(memberRole)return 'Contributor'
-  return null
-}
 const loadGeneratedDocumentAccess=async(user,id)=>{
   const document=(await query(`SELECT d.*,t.name template_name,t.template_key,t.governance_status template_status,a.title assignment_title,
     creator.name created_by_name,reviewer.name reviewer_name,submitter.name submitted_by_name,approver.name approved_by_name

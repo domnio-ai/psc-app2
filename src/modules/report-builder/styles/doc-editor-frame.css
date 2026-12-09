@@ -402,10 +402,10 @@ html body .app2-report-builder .doc-shell > .section-document-stage {
 html body .app2-report-builder .doc-shell .doc-toc {
   display: flex;
   flex-direction: column;
-  flex: 0 0 260px;
+  flex: 0 0 224px;
   gap: 4px;
-  width: 260px;
-  padding: 14px 10px 14px 16px;
+  width: 224px;
+  padding: 10px 8px 14px 12px;
   overflow-y: auto;
   background: transparent;
   border: 0;
@@ -571,4 +571,42 @@ html body .app2-report-builder .doc-shell .live-document__content:focus-visible 
   .doc-shell .doc-toc,
   .doc-shell .doc-subbar,
   .doc-shell .doc-notice { display: none !important; }
+}
+
+/* Template and structure pickers: one compact row each, not a form block */
+html body .app2-report-builder .doc-shell .doc-toc-template:not(#doc) {
+  gap: 4px;
+  padding: 0 4px 8px;
+}
+html body .app2-report-builder .doc-shell .doc-toc-template .doc-field:not(#doc) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+html body .app2-report-builder .doc-shell .doc-toc-template .doc-field > span:not(#doc) {
+  color: var(--doc-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+html body .app2-report-builder .doc-shell .doc-toc-template select:not(#doc):not(#doc2) {
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 24px 0 8px !important;
+  border: 1px solid var(--doc-line) !important;
+  border-radius: 6px !important;
+  font-size: 12.5px !important;
+  box-shadow: none !important;
+}
+html body .app2-report-builder .doc-shell .doc-toc-template .doc-link-button:not(#doc) { justify-self: start; font-size: 12px; }
+html body .app2-report-builder .doc-shell .doc-toc h3:not(#doc) { margin: 8px 4px 2px; font-size: 12px; font-weight: 500; color: var(--doc-muted); text-transform: none; }
+
+/* The page shows no focus ring: the caret shows where you are. */
+html body .app2-report-builder .doc-shell .live-document__content:is(:focus, :focus-visible, :focus-within):not(#doc):not(#doc2),
+html body .app2-report-builder .doc-shell .live-document:is(:focus, :focus-within):not(#doc):not(#doc2),
+html body .app2-report-builder .doc-shell .live-document__surface:is(:focus, :focus-within):not(#doc):not(#doc2) {
+  outline: 0 !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
 }

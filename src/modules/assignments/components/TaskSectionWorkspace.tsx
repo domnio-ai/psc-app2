@@ -2091,7 +2091,7 @@ export default function TaskSectionWorkspace(props: Props) {
               {!!props.reportTemplateOptions?.length && editMode && (
                 <section className="doc-toc-template" aria-label="Report structure">
                   <label className="doc-field">
-                    <span>Report structure</span>
+                    <span>Structure</span>
                     <select
                       aria-label="Report structure template"
                       value={reportTemplateKey}
@@ -2277,7 +2277,6 @@ export default function TaskSectionWorkspace(props: Props) {
                 </section>
               ) : !blankDocumentMode && !live ? (
                 <header className="a4-document-header">
-                  <small>{reportTitle}</small>
                   <h1>{title}</h1>
                 </header>
               ) : null}

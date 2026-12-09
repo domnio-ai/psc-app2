@@ -701,3 +701,17 @@ html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-header-popover .
 html[data-theme="psc-uwazi"] .task-report-next-action-button:not(#uw):not(#uw2){width:auto!important;min-width:0!important;padding:8px 18px!important;background:var(--psc-gold)!important;background-image:none!important;border:1px solid var(--psc-gold)!important;border-radius:8px!important;box-shadow:none!important;color:#1c2421!important;-webkit-text-fill-color:#1c2421!important}
 html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-header-popover .task-delete-button:not(:disabled):not(#uw):not(#uw2){border-color:#b3261e!important;color:#8c1d18!important;-webkit-text-fill-color:#8c1d18!important;background:#fbe9e7!important}
 html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-header-popover :is(button,summary):disabled:not(#uw):not(#uw2){background:#eef0ee!important;border:1px dashed #8a948f!important;color:#46504b!important;-webkit-text-fill-color:#46504b!important;cursor:not-allowed!important}
+
+/* ---------- Old Task Report editor: one title, one message, one way out ----------
+   Styles only: the live documents branch rewrites this component, so no markup changes
+   here. The band shows the report's name (the section label "Output title" is hidden),
+   the "You are completing ..." note shows once (in the row under the band), the x that
+   did the same as Return to Task is hidden, the status note wraps instead of being cut
+   off, and undo / redo use a font that draws their arrows. */
+html[data-theme="psc-uwazi"] .section-workspace-shell[data-workspace-variant="task-report"]>header h2:not(#uw):not(#uw2){display:none!important}
+html[data-theme="psc-uwazi"] .section-workspace-shell[data-workspace-variant="task-report"]>header>div>p:not(#uw):not(#uw2){margin:0!important;font-family:var(--uw-font-heading)!important;font-size:18px!important;line-height:1.25;color:var(--uw-band-text)!important;-webkit-text-fill-color:var(--uw-band-text)!important}
+html[data-theme="psc-uwazi"] .section-workspace-shell[data-workspace-variant="task-report"]:has(>.task-report-governance-bar)>header .section-workspace-feedback:not(#uw):not(#uw2){display:none!important}
+html[data-theme="psc-uwazi"] .section-window-actions:has(>.section-return-button)>button[aria-label="Close section workspace"]:not(#uw):not(#uw2){display:none!important}
+html[data-theme="psc-uwazi"] .section-workspace-shell[data-workspace-variant="task-report"] .task-report-review-meta strong:not(#uw):not(#uw2){white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+html[data-theme="psc-uwazi"] .section-workspace-shell[data-workspace-variant="task-report"] .task-report-governance-bar select:not(#uw):not(#uw2){font-size:13px!important}
+html[data-theme="psc-uwazi"] .section-workspace-shell[data-workspace-variant="task-report"] .history-tools>button:not(#uw):not(#uw2){font-family:"Segoe UI Symbol","Segoe UI","Noto Sans Symbols 2","Apple Symbols",sans-serif!important;font-size:16px!important;line-height:1}

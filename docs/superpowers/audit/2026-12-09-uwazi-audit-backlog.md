@@ -40,4 +40,11 @@ Both themes (Executive Gold, the user's account theme, and PSC Uwazi), user's ch
 - "TASK OVERVIEW" clipped under the band: that is the sticky band over scrolled content, not a bug; left as is.
 - Purpose "task test v2task test v2task test v2": no code path found that repeats it; it looks like the text entered on the task. Not changed.
 
-**(1) Task Report editor — not started.** The live documents branch replaces this editor; confirm with the user before spending work on the old one.
+**(1) Task Report editor — done in PSC Uwazi** (the user chose PSC Uwazi as the target). Styles only, in `psc-uwazi-theme.css`, because the live documents branch rewrites `TaskSectionWorkspace.tsx`:
+- Band shows the report's name; the "Output title" section label is hidden.
+- "You are completing ..." shows once, in the row under the band.
+- The x (same as Return to Task) is hidden.
+- STATUS note wraps instead of being cut off; reviewer picker at 13px like its row.
+- Undo / redo use a symbol font that draws the arrows.
+- Already fine in PSC Uwazi: green band, readable ribbon tabs, Download button in the footer (the empty box was Executive Gold).
+- Not done: Executive Gold versions of these, and giving Undo / Redo proper accessible names (needs a markup change in the file the live documents branch rewrites).

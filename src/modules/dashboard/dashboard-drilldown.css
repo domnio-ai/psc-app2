@@ -39,6 +39,36 @@
 }
 .dashboard-drilldown-head h1 { margin: 2px 0; font-size: clamp(22px, 2vw, 29px); }
 .dashboard-drilldown-head p { margin: 0; color: var(--drill-muted); font-size: 12px; }
+/* One header per overview: breadcrumb, title, description, scope and actions together. */
+.dashboard-drilldown-head .pulse-module-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--drill-muted);
+}
+.dashboard-drilldown-head .pulse-module-breadcrumb button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.dashboard-drilldown-head .pulse-module-breadcrumb i { font-style: normal; }
+.dashboard-drilldown-head .pulse-module-breadcrumb b { font-weight: inherit; color: var(--drill-text); }
+.dashboard-drilldown-head .pulse-module-scope {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--drill-muted);
+  font-size: 11px;
+}
+.dashboard-drilldown-head .pulse-module-actions { align-self: center; }
 .dashboard-drilldown-home .pulse-module-actions {
   display: flex;
   flex-wrap: wrap;
@@ -111,4 +141,9 @@
 }
 @media (max-width: 520px) {
   .dashboard-drilldown-home .dashboard-drilldown-kpis { grid-template-columns: 1fr; }
+}
+
+/* Status cards share the whole row, however many there are. */
+.pulse-dashboard-module .dashboard-drilldown-home > .dashboard-drilldown-kpis:not(#pulse-fill) {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) !important;
 }

@@ -145,18 +145,6 @@ export default function ProgressiveDashboard({
  const visibleCounts=resolvedCounts&&attentionFilterLabels?Object.fromEntries(attentionFilterLabels.map(label=>[label,resolvedCounts[label]||0])):resolvedCounts;
  return <section className={`pulse-dashboard ${!module?'pulse-dashboard-home':'pulse-dashboard-module'}`} aria-label="Progressive dashboard">
   <a className="pulse-skip-link" href="#pulse-dashboard-content">Skip to dashboard content</a>
-  {module&&<nav className="pulse-breadcrumb pulse-command-bar" aria-label="Dashboard breadcrumb">
-    <div className="pulse-command-path">
-      <button onClick={()=>choose('')}>Dashboard</button>
-      {module&&<><span>›</span><span>{module}</span></>}
-    </div>
-    <div className="pulse-command-status">
-      <span className="pulse-live-dot" aria-hidden="true"/>
-      <small>{data.scope} · Updated {new Date(data.generatedAt).toLocaleTimeString()}</small>
-      <DashboardCommandPalette workspaces={authorisedWorkspaces} records={commandRecords} labelForWorkspace={commandWorkspaceLabel} onInspectWorkspace={choose} onOpenWorkspace={openFullWorkspace} onOpenRecord={openCommandRecord}/>
-      <button onClick={onRefresh}>Refresh</button>
-    </div>
-  </nav>}
 
   {error&&<p className="pulse-refresh-warning" role="alert">Refresh failed. Showing the last successful snapshot. {repairDisplayText(error)}</p>}
 
@@ -257,11 +245,19 @@ export default function ProgressiveDashboard({
     <div className="pulse-module-overview dashboard-task-subtree dashboard-drilldown-home">
       <header className="pulse-module-hero module-command-centre-head dashboard-task-subtree-head dashboard-drilldown-head">
         <div>
+          <nav className="pulse-module-breadcrumb" aria-label="Dashboard breadcrumb">
+            <button type="button" onClick={()=>choose('')}>Dashboard</button>
+            <i aria-hidden="true">›</i>
+            <b aria-current="page">{module==='Research Repository'?'Research Workspace':module}</b>
+          </nav>
           <span>{moduleMeta[module]?.eyebrow||'Workspace'}</span>
           <h1>{module==='Research Repository'?'Research Workspace':module}</h1>
-          <p>{moduleMeta[module]?.description||'Explore this workspace by status or category.'} <strong>{data.scope}</strong> scope.</p>
+          <p>{moduleMeta[module]?.description||'Explore this workspace by status or category'}.</p>
+          <div className="pulse-module-scope"><i className="pulse-live-dot" aria-hidden="true"/>Scope: {data.scope} · Updated {new Date(data.generatedAt).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit'})}</div>
         </div>
         <div className="pulse-module-actions">
+          <DashboardCommandPalette workspaces={authorisedWorkspaces} records={commandRecords} labelForWorkspace={commandWorkspaceLabel} onInspectWorkspace={choose} onOpenWorkspace={openFullWorkspace} onOpenRecord={openCommandRecord}/>
+          <button type="button" onClick={onRefresh}>Refresh</button>
           <button className="pulse-pin-workspace" type="button" onClick={()=>toggleWorkspacePin(module)} aria-pressed={navigationMemory.pinnedWorkspaces.includes(module)}>{navigationMemory.pinnedWorkspaces.includes(module)?'Unpin workspace':'Pin workspace'}</button>
           <button className="pulse-full-workspace" onClick={()=>onNavigate(module==='Needs My Attention'?'Reviews & Approvals':module)}>Open full workspace <span aria-hidden="true">→</span></button>
         </div>

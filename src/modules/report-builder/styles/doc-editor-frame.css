@@ -1,0 +1,673 @@
+/*
+ * The report editor's frame, the same for task, assignment and research reports: one slim top
+ * bar (title, status, the people on the report), one toolbar row, an outline beside a centred
+ * page. Older report-builder sheets style the same shell with `html body …!important` rules, so
+ * the frame's layout rules repeat that weight.
+ */
+html body .app2-report-builder .section-workspace-shell.doc-shell {
+  --doc-line: #dfe3e8;
+  --doc-ink: #1f2933;
+  --doc-muted: #5f6b7a;
+  --doc-hover: #eef1f4;
+  --doc-accent: var(--uw-green, #146c43);
+  --doc-canvas: #f1f3f4;
+  display: flex !important;
+  flex-direction: column !important;
+  background: var(--doc-canvas) !important;
+  color: var(--doc-ink);
+}
+
+/* ── Top bar ─────────────────────────────────────────────────────────────── */
+html body .app2-report-builder .doc-shell > header.doc-topbar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  min-height: 56px !important;
+  /* The title, status line and menu bar stack: the bar grows to hold them (an older rule fixed it at 38px). */
+  flex: 0 0 auto !important;
+  height: auto !important;
+  padding: 8px 14px !important;
+  background: #ffffff !important;
+  color: var(--doc-ink) !important;
+  border-bottom: 1px solid var(--doc-line) !important;
+  box-shadow: none !important;
+  position: relative;
+  z-index: 3;
+  /* The people panel opens below the bar. */
+  overflow: visible !important;
+  contain: none !important;
+}
+
+html body .app2-report-builder .doc-shell > header.doc-topbar > .doc-topbar-title {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--doc-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+  font-weight: 400 !important;
+}
+
+html body .app2-report-builder .doc-shell .doc-topbar-title h2 {
+  margin: 0 !important;
+  overflow: hidden;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  color: var(--doc-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html body .app2-report-builder .doc-shell .doc-topbar-title p {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 0 !important;
+  overflow: hidden;
+  font-size: 12.5px !important;
+  color: var(--doc-muted) !important;
+  -webkit-text-fill-color: currentColor !important;
+  white-space: nowrap;
+}
+
+.doc-shell .doc-state {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e8f0fe;
+  color: #1a4fa0;
+  font-weight: 600;
+}
+
+.doc-shell .doc-state-in-review { background: #fff4e5; color: #8a4b00; }
+.doc-shell .doc-state-final { background: #e6f4ea; color: #1e6b34; }
+
+.doc-shell .doc-topbar .live-document__status { font-size: 12.5px; font-weight: 500; }
+.doc-shell .doc-save-state-error,
+.doc-shell .doc-save-state-conflict { color: #b42318; font-weight: 600; }
+
+.doc-shell .doc-context {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.doc-shell .doc-icon-button,
+html body .app2-report-builder .doc-shell .doc-tools > button,
+html body .app2-report-builder .doc-shell .doc-menu-anchor > button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: var(--doc-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+  font-size: 15px;
+  line-height: 1;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+
+.doc-shell .doc-icon-button:hover,
+.doc-shell .doc-tools > button:hover,
+.doc-shell .doc-menu-anchor > button:hover,
+.doc-shell .doc-tools > button[aria-pressed="true"],
+.doc-shell .doc-menu-anchor > button[aria-expanded="true"],
+.doc-shell .doc-tools > button[aria-expanded="true"] {
+  background: var(--doc-hover) !important;
+}
+
+.doc-shell .doc-close-button { font-size: 22px; }
+
+/* People: overlapping avatars, a dot for who is online. */
+.doc-shell .doc-people {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.doc-shell .doc-people > ul {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.doc-shell .doc-avatar {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: -6px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.doc-shell .doc-people > ul > .doc-avatar:first-child { margin-left: 0; }
+.doc-shell .doc-avatar[data-presence="offline"] { filter: grayscale(0.85); opacity: 0.55; }
+
+.doc-shell .doc-avatar[data-presence="online"]::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: #1e8e3e;
+}
+
+html body .app2-report-builder .doc-shell .doc-people-button {
+  height: 32px;
+  padding: 0 12px !important;
+  border: 1px solid var(--doc-line) !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  color: var(--doc-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: none !important;
+}
+
+.doc-shell .doc-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.doc-shell .doc-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 20;
+  padding: 8px;
+  border: 1px solid var(--doc-line);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
+  color: var(--doc-ink);
+  -webkit-text-fill-color: currentColor;
+}
+
+.doc-shell .doc-people-panel {
+  right: 0;
+  width: 320px;
+}
+
+.doc-shell .doc-people-panel > ul {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.doc-shell .doc-people-panel li { display: flex; align-items: center; gap: 10px; }
+.doc-shell .doc-people-panel li .doc-avatar { margin-left: 0; flex: none; }
+.doc-shell .doc-people-panel li > span { display: grid; min-width: 0; }
+.doc-shell .doc-people-panel li strong { font-size: 13.5px; font-weight: 600; }
+.doc-shell .doc-people-panel li small { color: var(--doc-muted); font-size: 12px; letter-spacing: normal !important; text-transform: none !important; }
+.doc-shell .doc-people-panel .task-report-reviewer-picker { margin-top: 6px; }
+
+.doc-shell .doc-field { display: grid; gap: 4px; margin-top: 8px; font-size: 12.5px; }
+.doc-shell .doc-field > span { color: var(--doc-muted); font-weight: 600; }
+.doc-shell .doc-field select,
+.doc-shell .doc-field input {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--doc-line);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--doc-ink);
+}
+
+.doc-shell .doc-field-error { margin: 8px 0 0; color: #b42318; font-size: 12.5px; }
+
+.doc-shell .doc-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+html body .app2-report-builder .doc-shell .doc-topbar-actions > button:not(.doc-icon-button) {
+  height: 34px;
+  padding: 0 14px !important;
+  border: 1px solid var(--doc-line) !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  color: var(--doc-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: none !important;
+}
+
+html body .app2-report-builder .doc-shell .doc-topbar-actions > button.primary {
+  border-color: var(--doc-accent) !important;
+  background: var(--doc-accent) !important;
+  color: #ffffff !important;
+}
+
+/* A blocked action stays readable; its title says why. */
+html body .app2-report-builder .doc-shell .doc-topbar-actions > button[aria-disabled="true"] {
+  opacity: 0.75;
+  cursor: help;
+}
+
+html body .app2-report-builder .doc-shell button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ── Toolbar: one row ────────────────────────────────────────────────────── */
+html body .app2-report-builder .doc-shell > nav.doc-tools {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 2px !important;
+  margin: 8px 14px 0 !important;
+  padding: 3px 8px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: #edf2fa !important;
+  overflow-x: auto;
+  position: relative;
+  z-index: 2;
+}
+
+.doc-shell .doc-tools select {
+  height: 30px;
+  margin: 0 2px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--doc-ink);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.doc-shell .doc-tools select:hover { background: var(--doc-hover); }
+
+.doc-shell .doc-tools-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: #c7cdd4;
+  flex: none;
+}
+
+.doc-shell .doc-tools-spacer { flex: 1 1 auto; }
+.doc-shell .doc-tools .inline-link-editor { display: inline-flex; gap: 4px; align-items: center; }
+.doc-shell .doc-tools .inline-link-editor input { height: 28px; width: 220px; padding: 0 8px; border: 1px solid var(--doc-line); border-radius: 6px; }
+.doc-shell .doc-menu-anchor { position: relative; flex: none; }
+.doc-shell .doc-menu { left: 0; display: grid; min-width: 220px; padding: 6px; }
+.doc-shell .doc-menu-end { right: 0; left: auto; }
+
+html body .app2-report-builder .doc-shell .doc-menu > button {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: var(--doc-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+  font-size: 13.5px;
+  font-weight: 400;
+  text-align: left;
+  box-shadow: none !important;
+}
+
+.doc-shell .doc-menu > button:hover:not(:disabled) { background: var(--doc-hover) !important; }
+.doc-shell .doc-menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--doc-line); }
+
+.doc-shell .doc-count {
+  margin-left: 2px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--doc-accent);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+/* Find, image tools, notices: thin rows under the toolbar, only while needed. */
+.doc-shell > .doc-subbar,
+.doc-shell > .doc-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 14px 0;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid var(--doc-line);
+  font-size: 13px;
+}
+
+.doc-shell > .doc-subbar input {
+  height: 28px;
+  min-width: 180px;
+  padding: 0 8px;
+  border: 1px solid var(--doc-line);
+  border-radius: 6px;
+}
+
+html body .app2-report-builder .doc-shell > .doc-subbar > button:not(.doc-icon-button) {
+  height: 28px;
+  padding: 0 10px !important;
+  border: 1px solid var(--doc-line) !important;
+  border-radius: 6px !important;
+  background: #ffffff !important;
+  color: var(--doc-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+  font-size: 12.5px;
+  box-shadow: none !important;
+}
+
+.doc-shell > .doc-notice > span { flex: 1 1 auto; }
+.doc-shell > .doc-notice.success { border-color: #b7e1c1; background: #f0faf3; }
+.doc-shell > .doc-notice.error { border-color: #f3c0bb; background: #fdf3f2; color: #8a1c12; }
+
+/* ── Outline and page ───────────────────────────────────────────────────── */
+html body .app2-report-builder .doc-shell > .section-document-stage {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  gap: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  overflow: hidden !important;
+}
+
+html body .app2-report-builder .doc-shell .doc-toc {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 200px;
+  gap: 4px;
+  width: 200px;
+  padding: 10px 8px 14px 12px;
+  overflow-y: auto;
+  background: transparent;
+  border: 0;
+}
+
+.doc-shell .doc-toc h3 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 10px 6px 4px;
+  color: var(--doc-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.doc-shell .doc-toc h3 small { color: var(--doc-muted); font-weight: 400; }
+.doc-shell .doc-toc ol { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+
+html body .app2-report-builder .doc-shell .doc-toc ol button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 8px !important;
+  border: 0 !important;
+  border-radius: 0 999px 999px 0 !important;
+  background: transparent !important;
+  color: var(--doc-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  box-shadow: none !important;
+}
+
+.doc-shell .doc-toc ol button:hover { background: var(--doc-hover) !important; }
+html body .app2-report-builder .doc-shell .doc-toc ol button.active { background: #d3e3fd !important; font-weight: 600; }
+.doc-shell .doc-toc ol button b { min-width: 18px; color: var(--doc-muted); font-size: 11.5px; font-weight: 600; }
+.doc-shell .doc-toc ol button > span { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-shell .doc-toc ol button small { color: var(--doc-muted); font-size: 11px; }
+.doc-shell .doc-toc-presence { display: inline-flex; flex: none; }
+
+.doc-shell .doc-toc-presence > i {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: -4px;
+  border: 1.5px solid #ffffff;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 8.5px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.doc-shell .doc-toc-empty { margin: 4px 6px; color: var(--doc-muted); font-size: 12.5px; }
+
+.doc-shell .doc-toc-template,
+.doc-shell .doc-toc-linked {
+  display: grid;
+  gap: 6px;
+  padding: 2px 6px 10px;
+  border-bottom: 1px solid var(--doc-line);
+}
+
+.doc-shell .doc-toc-linked { border-top: 1px solid var(--doc-line); border-bottom: 0; padding-top: 10px; }
+.doc-shell .doc-toc-linked select { min-height: 30px; border: 1px solid var(--doc-line); border-radius: 6px; }
+
+html body .app2-report-builder .doc-shell .doc-link-button {
+  justify-self: start;
+  padding: 2px 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: #1a5fb4 !important;
+  -webkit-text-fill-color: currentColor !important;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: none !important;
+}
+
+html body .app2-report-builder .doc-shell .section-document-stage > main {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  padding: 16px 16px 48px !important;
+  overflow-y: auto !important;
+  background: transparent !important;
+}
+
+html body .app2-report-builder .doc-shell .section-document-stage > main {
+  background: #f0f2f4 !important;
+}
+
+/* Pages, as in Google Docs: A4 sheets with 1in margins and a grey gap between them.
+   The sheet's background draws the pages; pageBreaks.ts moves text off each page's bottom
+   margin and sets the sheet's height to whole pages. Keep these numbers in step with it. */
+html body .app2-report-builder .doc-shell .section-document-stage > main > .a4-document-page {
+  --page-h: 1123px;
+  --page-gap: 20px;
+  --page-edge: #d3d6da;
+  --canvas: #f0f2f4;
+  /* A4: 210 x 297mm at 96dpi. */
+  width: min(794px, 100%) !important;
+  max-width: 794px !important;
+  min-height: var(--page-h) !important;
+  margin: 0 auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--page-edge) 0 1px,
+    #fff 1px calc(var(--page-h) - 1px),
+    var(--page-edge) calc(var(--page-h) - 1px) var(--page-h),
+    var(--canvas) var(--page-h) calc(var(--page-h) + var(--page-gap))
+  ) !important;
+  outline: 1px solid var(--page-edge);
+  outline-offset: -1px;
+}
+html body .app2-report-builder .doc-shell .a4-document-page:has(.live-document) { outline: 0; }
+html body .app2-report-builder .doc-shell .a4-document-page .live-document__content {
+  min-height: calc(var(--page-h) - 192px) !important;
+  padding: 96px 96px !important;
+}
+.doc-shell .doc-page-break { display: block; pointer-events: none; user-select: none; }
+
+/* A report reads as one plain document: sections run on without rules between them. */
+html body .app2-report-builder .doc-shell .live-document__content section[data-report-section] + section[data-report-section] {
+  margin-top: 8px !important;
+  padding-top: 0 !important;
+  border-top: 0 !important;
+}
+
+/* The page is the paper: the live editor draws no box or focus ring of its own inside it. */
+html body .app2-report-builder .doc-shell .live-document__surface {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+html body .app2-report-builder .doc-shell .live-document__content:focus-visible {
+  box-shadow: none !important;
+}
+
+/* The page numbers belong to print, not to the live page. */
+.doc-shell .live-document ~ .a4-page-number,
+.doc-shell .a4-document-page:has(.live-document) .a4-page-number { display: none; }
+
+@media (max-width: 1100px) {
+  html body .app2-report-builder .doc-shell .doc-toc { flex-basis: 180px; width: 180px; }
+  .doc-shell .doc-context { display: none; }
+}
+
+@media (max-width: 760px) {
+  html body .app2-report-builder .doc-shell > header.doc-topbar { flex-wrap: wrap !important; }
+  html body .app2-report-builder .doc-shell .doc-toc { display: none; }
+}
+
+@media print {
+  .doc-shell .doc-topbar,
+  .doc-shell .doc-tools,
+  .doc-shell .doc-toc,
+  .doc-shell .doc-subbar,
+  .doc-shell .doc-notice { display: none !important; }
+}
+
+/* Template and structure pickers: one compact row each, not a form block */
+html body .app2-report-builder .doc-shell .doc-toc-template:not(#doc) {
+  gap: 4px;
+  padding: 0 4px 8px;
+}
+html body .app2-report-builder .doc-shell .doc-toc-template .doc-field:not(#doc) {
+  /* Label above a full-width picker: side by side, the outline is too narrow for template names. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+html body .app2-report-builder .doc-shell .doc-toc-template .doc-field > span:not(#doc) {
+  color: var(--doc-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+html body .app2-report-builder .doc-shell .doc-toc-template select:not(#doc):not(#doc2) {
+  height: 28px !important;
+  min-height: 28px !important;
+  width: 100% !important;
+  padding: 0 24px 0 8px !important;
+  border: 1px solid var(--doc-line) !important;
+  border-radius: 6px !important;
+  font-size: 12.5px !important;
+  box-shadow: none !important;
+}
+html body .app2-report-builder .doc-shell .doc-toc-template .doc-link-button:not(#doc) { justify-self: start; font-size: 12px; }
+html body .app2-report-builder .doc-shell .doc-toc h3:not(#doc) { margin: 8px 4px 2px; font-size: 12px; font-weight: 500; color: var(--doc-muted); text-transform: none; }
+
+/* The page shows no focus ring: the caret shows where you are. */
+html body .app2-report-builder .doc-shell .live-document__content:is(:focus, :focus-visible, :focus-within):not(#doc):not(#doc2),
+html body .app2-report-builder .doc-shell .live-document:is(:focus, :focus-within):not(#doc):not(#doc2),
+html body .app2-report-builder .doc-shell .live-document__surface:is(:focus, :focus-within):not(#doc):not(#doc2) {
+  outline: 0 !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+
+/* Menu bar under the title: File, Edit, View, Insert, Format, Tools */
+.doc-shell .doc-menubar { display: flex; flex-wrap: wrap; gap: 0; margin: 2px 0 0 -6px; }
+html body .app2-report-builder .doc-shell .doc-menubar-button:not(#doc):not(#doc2) {
+  min-height: 26px;
+  padding: 2px 8px !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--doc-ink, #202124) !important;
+  -webkit-text-fill-color: var(--doc-ink, #202124) !important;
+  font-size: 14px !important;
+  font-weight: 400 !important;
+}
+html body .app2-report-builder .doc-shell .doc-menubar-button:not(#doc):not(#doc2):hover,
+html body .app2-report-builder .doc-shell .doc-menubar-button[aria-expanded="true"]:not(#doc):not(#doc2) { background: #e8eaed !important; }
+.doc-shell .doc-menubar .doc-menu { left: 0; right: auto; top: calc(100% + 2px); min-width: 250px; }
+.doc-shell .doc-menubar .doc-menu button[role="menuitem"] { display: flex; justify-content: space-between; gap: 18px; }
+.doc-shell .doc-menubar .doc-menu kbd { color: var(--doc-muted, #5f6368); font: inherit; font-size: 12px; }
+.doc-shell .doc-menubar .doc-menu button[aria-pressed="true"]::before { content: "✓ "; }
+
+/* ── Space: the page and the outline get the room, chrome stays slim ── */
+html body .app2-report-builder .doc-shell .doc-toc:not(#doc) { overflow-x: hidden !important; }
+html body .app2-report-builder .doc-shell .doc-toc ol button:not(#doc) { width: 100%; min-width: 0; }
+html body .app2-report-builder .doc-shell .doc-toc-template .doc-link-button:not(#doc):not(#doc2) {
+  min-height: 0 !important; padding: 0 !important; border: 0 !important; background: none !important;
+  color: #1a4fa0 !important; -webkit-text-fill-color: #1a4fa0 !important; font-size: 12px !important; box-shadow: none !important;
+}
+html body .app2-report-builder .doc-shell .doc-toc-template .doc-link-button:disabled:not(#doc):not(#doc2) { color: var(--doc-muted) !important; -webkit-text-fill-color: var(--doc-muted) !important; }
+
+/* Section-by-section reports (not live yet): the same A4 sheet, written on with 1in margins.
+   They are not paginated, so the sheet is one white page that grows. */
+html body .app2-report-builder .doc-shell .section-document-stage > main > .a4-document-page:not(:has(.live-document)):not(#doc) {
+  padding: 72px 96px 96px !important;
+  background: #fff !important;
+  outline: 1px solid var(--page-edge);
+}
+html body .app2-report-builder .doc-shell .a4-document-page > .a4-document-header:not(#doc) {
+  margin: 0 0 12px !important; padding: 0 !important; border: 0 !important;
+}
+html body .app2-report-builder .doc-shell .a4-document-page > .a4-document-header h1:not(#doc) {
+  margin: 0 !important; font-size: 22px !important; font-weight: 500 !important;
+}
+html body .app2-report-builder .doc-shell .a4-document-page :is(.app2-lexical-editor-engine, .report-lexical-host, [contenteditable="true"]):not(#doc) {
+  min-height: 900px !important; border: 0 !important; box-shadow: none !important; outline: 0 !important; padding: 0 !important;
+}
+
+/* The footer of section-by-section reports: one slim line. */
+html body .app2-report-builder .doc-shell > footer:not(#doc) {
+  min-height: 0 !important; padding: 4px 16px !important; gap: 8px !important;
+  border-top: 1px solid var(--doc-line) !important; background: #fff !important;
+}
+html body .app2-report-builder .doc-shell > footer > span:not(#doc) { color: var(--doc-muted) !important; font-size: 11.5px !important; }
+html body .app2-report-builder .doc-shell > footer button:not(#doc):not(#doc2) { min-height: 28px !important; padding: 2px 10px !important; font-size: 12.5px !important; }

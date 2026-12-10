@@ -51,6 +51,18 @@ if not "%API_CHECK_RESULT%"=="0" if not "%API_CHECK_RESULT%"=="10" if not "%API_
 )
 if defined API_NEEDS_START start "App2 - API" /D "%APP_ROOT%\backend" cmd /k "npm start"
 
+echo Checking App2 collab service on port 8010...
+set "COLLAB_NEEDS_START="
+set "COLLAB_WARNING="
+powershell -NoProfile -Command "$listeners=Get-NetTCPConnection -LocalPort 8010 -State Listen -ErrorAction SilentlyContinue; if(-not $listeners){exit 10}; Write-Host 'Port 8010 already has a listener; assuming the App2 collab service.'; exit 0"
+set "COLLAB_CHECK_RESULT=%ERRORLEVEL%"
+if "%COLLAB_CHECK_RESULT%"=="10" set "COLLAB_NEEDS_START=1"
+if not "%COLLAB_CHECK_RESULT%"=="0" if not "%COLLAB_CHECK_RESULT%"=="10" (
+    echo WARNING: The App2 collab check failed with code %COLLAB_CHECK_RESULT%. No existing process was stopped.
+    set "COLLAB_WARNING=1"
+)
+if defined COLLAB_NEEDS_START start "App2 - Collab" /D "%APP_ROOT%\backend" cmd /k "npm.cmd run collab"
+
 echo Felix is intentionally disabled; it will not be started by this launcher.
 echo [2/3] Checking React frontend on port 5173...
 powershell -NoProfile -Command "$listeners=Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue; if(-not $listeners){exit 10}; $appRoot=[IO.Path]::GetFullPath($env:APP_ROOT).TrimEnd([IO.Path]::DirectorySeparatorChar); $viteEntry=[IO.Path]::GetFullPath((Join-Path $appRoot 'node_modules/vite/bin/vite.js')); $quote=[char]34; $vitePattern='(?i)(?:^|\s|'+[regex]::Escape([string]$quote)+')'+[regex]::Escape($viteEntry)+'(?:'+[regex]::Escape([string]$quote)+'|\s|$)'; $cimAvailable=$true; $identified=$false; try{foreach($listener in $listeners){$p=Get-CimInstance Win32_Process -Filter ('ProcessId = '+$listener.OwningProcess) -ErrorAction Stop; if($p -and $p.Name -match '^node(\.exe)?$' -and ($p.CommandLine -replace '\\\.bin\\+\.\.\\','\') -match $vitePattern){$identified=$true; break}}}catch{$cimAvailable=$false}; if($cimAvailable -and -not $identified){Write-Host 'Port 5173 is occupied, but its listener is not the App2 Vite executable.'; exit 12}; try{$page=Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:5173/' -TimeoutSec 2; $vite=Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:5173/@vite/client' -TimeoutSec 2; if($page.StatusCode -eq 200 -and $page.Content -match '<title>(REDESY \| PSC Research & Knowledge Management|APP2 \| Public Service Commission Workspace)</title>' -and $page.Content -match '/src/main\.tsx' -and $vite.StatusCode -eq 200){exit 0}}catch{}; Write-Host 'Port 5173 is occupied, but App2 Vite identity could not be confirmed.'; exit 12"
@@ -126,15 +138,41 @@ if not defined API_OK (
     echo App2 API health check passed.
 )
 
+echo Waiting for App2 collab service...
+set "COLLAB_OK="
+for /L %%G in (1,1,30) do (
+    powershell -NoProfile -Command "if(Get-NetTCPConnection -LocalPort 8010 -State Listen -ErrorAction SilentlyContinue){exit 0}else{exit 1}"
+    if not errorlevel 1 (
+        set "COLLAB_OK=1"
+        set "COLLAB_WARNING="
+        goto :collab_ready
+    )
+    timeout /t 1 /nobreak >nul
+)
+
+:collab_ready
+if not defined COLLAB_OK (
+    echo.
+    echo WARNING: The App2 collab service is not listening on port 8010.
+    echo Live report editing will not work. Review the "App2 - Collab" console for details.
+    set "COLLAB_WARNING=1"
+    echo.
+) else (
+    echo App2 collab service is listening.
+)
+
 echo.
 echo ==========================================
 if defined API_HEALTH_WARNING (
     echo [3/3] Frontend opened; API needs attention.
+) else if defined COLLAB_WARNING (
+    echo [3/3] Frontend opened; collab service needs attention.
 ) else (
     echo [3/3] Startup checks complete.
 )
 echo Frontend: http://127.0.0.1:5173
 echo API:      http://127.0.0.1:8000
+echo Collab:   ws://127.0.0.1:8010 ^(via /collab on the frontend^)
 echo Felix:    intentionally disabled
 echo ==========================================
 echo.

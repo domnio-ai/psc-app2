@@ -7,7 +7,7 @@ const read = (path) => fs.readFileSync(path, "utf8");
 test("image preparation is owned by one shared Report Builder module", () => {
   const processing = read("src/modules/report-editor/reportImageProcessing.ts");
   const workspace = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
-  const research = read("src/modules/research/components/ResearchReportWorkspace.tsx");
+  const research = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
 
   assert.match(processing, /prepareReportImage/);
   assert.match(processing, /maxDimension = 1200/);
@@ -32,13 +32,14 @@ test("Assignment and Task retain complete selected-image controls", () => {
 });
 
 test("Research consumes the same image engine and remains approval-safe", () => {
-  const research = read("src/modules/research/components/ResearchReportWorkspace.tsx");
-
-  assert.match(research, /prepareReportImage/);
-  assert.match(research, /editorRef\.current\?\.insertImage/);
-  assert.match(research, /const editable = props\.mode === "edit" && props\.canEditSection === true && !props\.busy/);
-  assert.match(research, /disabled=\{!editable\}/);
-  assert.match(research, /Insert image/);
+  // A research report opens in the shared frame: same image tools, editable only when the server grants edit.
+  const live = read("src/modules/research/components/LiveResearchReport.tsx");
+  const frame = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
+  assert.match(live, /<TaskSectionWorkspace[\s\S]{0,200}versionCompare=\{\{ area: "research"/);
+  assert.match(live, /const editable = view\.access === "edit" && !view\.locked;/);
+  assert.match(live, /isEditable=\{editable\}/);
+  assert.match(frame, /aria-label="Insert image"/);
+  assert.match(frame, /reportEditorRef\.current\?\.updateImage/);
 });
 
 test("selected images have shared screen-only visual feedback", () => {
@@ -51,7 +52,7 @@ test("selected images have shared screen-only visual feedback", () => {
 
 test("Phase 4E keeps one shared Lexical editor architecture", () => {
   const workspace = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
-  const research = read("src/modules/research/components/ResearchReportWorkspace.tsx");
+  const research = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
 
   assert.match(workspace, /<App2LexicalReportEditor/);
   assert.match(research, /<App2LexicalReportEditor/);

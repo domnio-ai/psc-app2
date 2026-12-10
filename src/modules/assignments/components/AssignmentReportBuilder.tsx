@@ -5,7 +5,10 @@ import {
   type GeneratedDocument,
   type GeneratedDocumentSection,
 } from "../../../api";
-import TaskSectionWorkspace from "./TaskSectionWorkspace";
+import { createPortal } from "react-dom";
+import TaskSectionWorkspace, { type WorkspaceLiveDocument } from "./TaskSectionWorkspace";
+import { useAssignmentReportDocument } from "../../live-document/useAssignmentReportDocument";
+import { userColour } from "../../live-document/userColour";
 import {
   assignmentReportTemplates,
   normalizeReviewerOptions,
@@ -522,7 +525,6 @@ function LegacyAssignmentReportBuilder({
         }
       }}
       finalDocumentLabel={editable ? "Download Draft PDF" : "Download Reviewed PDF"}
-      saveLabel="Save Draft"
       reviewerOptions={availableReviewers}
       canSubmitForReview={canSubmit}
       submissionReady={submissionReady}
@@ -589,6 +591,159 @@ function LegacyAssignmentReportBuilder({
 }
 
 
+/**
+ * An editable assignment report on the live editor: everyone who may edit it works in one A4
+ * document at the same time, and every edit is stored as it is typed. Submitting writes the
+ * live sections back into the report (the reader, the version record and the exports use them).
+ */
+function LiveAssignmentReportBuilder({
+  token,
+  document: report,
+  templates,
+  assignmentTitle,
+  currentUserId,
+  currentUserName,
+  reviewers = [],
+  onClose,
+  onRefresh,
+  onSubmitForReview,
+}: Props) {
+  const opened = useAssignmentReportDocument(report.id, token);
+  const view = opened.view;
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [tone, setTone] = useState<"info" | "success" | "error">("info");
+  const reviewerOptions = useMemo(
+    () => reviewers.filter((reviewer) => reviewer.id !== currentUserId),
+    [reviewers, currentUserId],
+  );
+  const templateOptions = useMemo(
+    () =>
+      assignmentReportTemplates(templates).map((item) => ({
+        id: item.id,
+        name: item.name,
+        description: item.description,
+        sections: item.sections,
+      })),
+    [templates],
+  );
+
+  if (!view || !currentUserId) {
+    return createPortal(
+      <div className="section-workspace-backdrop app2-report-builder" role="dialog" aria-modal="true" aria-label="Assignment Report">
+        <div className="report-loading" role={opened.error ? "alert" : "status"}>
+          {opened.error ? opened.error.message : "Opening the Assignment Report…"}
+          {opened.error && (
+            <>
+              {" "}
+              <button type="button" onClick={() => void opened.reload()}>
+                Try again
+              </button>{" "}
+              <button type="button" onClick={onClose}>
+                Close
+              </button>
+            </>
+          )}
+        </div>
+      </div>,
+      globalThis.document.body,
+    );
+  }
+
+  const editable = view.access === "edit" && !view.locked;
+  const liveDocument: WorkspaceLiveDocument = {
+    documentId: view.id,
+    token,
+    user: { id: currentUserId, name: currentUserName, colour: userColour(currentUserId) },
+    templateId: view.templateId,
+    canManage: editable && Boolean(report.can_submit_report ?? report.can_edit_report),
+    onDocumentChanged: () => void opened.reload(),
+  };
+
+  const run = async (work: () => Promise<void>, success: string, failure: string) => {
+    setBusy(true);
+    setMessage("");
+    try {
+      await work();
+      setTone("success");
+      setMessage(success);
+    } catch (error) {
+      setTone("error");
+      setMessage(error instanceof Error ? error.message : failure);
+      throw error;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <TaskSectionWorkspace
+      liveDocument={liveDocument}
+      workspaceVariant="assignment-report"
+      versionCompare={{ area: "assignment", id: report.id }}
+      title={normalizeReportMarkup(report.title)}
+      reportTitle={normalizeReportMarkup(report.title)}
+      contextTitle={assignmentTitle ? `${assignmentTitle} — Assignment Report` : normalizeReportMarkup(report.title)}
+      reportDocumentMode="blank"
+      documentFrameMeta={{
+        reference: report.reference,
+        assignment: assignmentTitle || normalizeReportMarkup(report.title),
+        preparedBy: report.created_by_name,
+        reviewer: report.reviewer_name || "Not assigned",
+        status: report.status,
+        version: `v${report.version}`,
+        classification: report.classification || "Official",
+      }}
+      mode={editable ? "edit" : "review"}
+      isEditable={editable}
+      status={view.locked ? "In Review" : "Draft"}
+      value=""
+      busy={busy}
+      statusMessage={message}
+      statusTone={tone}
+      templateOptions={templateOptions}
+      currentTemplateId={view.templateId || report.template_id}
+      reviewerOptions={reviewerOptions}
+      canSubmitForReview={Boolean(onSubmitForReview && report.can_submit_report !== false)}
+      submissionReady
+      readySectionCount={view.sections.length}
+      totalSectionCount={view.sections.length}
+      sectionCount={view.sections.length}
+      externalReport={report.external_import || undefined}
+      canImportExternalReport={editable}
+      onImportExternalReport={(file: File) =>
+        run(
+          async () => {
+            await api.importAssignmentReport(token, report.id, file);
+            await onRefresh(report.id);
+          },
+          `${file.name} imported as the external report for formal review. The original file is preserved unchanged.`,
+          "The external report could not be imported.",
+        )
+      }
+      onOpenExternalReport={() =>
+        report.external_import
+          ? api.openImportedAssignmentReport(token, report.id, report.external_import.original_name, report.external_import.mime_type)
+          : Promise.resolve()
+      }
+      onSubmitForReview={(reviewerId: string, comments: string) =>
+        run(
+          async () => {
+            await onSubmitForReview?.(report.id, reviewerId, comments);
+            await opened.reload();
+            await onRefresh(report.id);
+          },
+          "Report submitted to the assigned reviewer.",
+          "The report could not be submitted.",
+        )
+      }
+      onChange={() => {}}
+      onClose={onClose}
+      onSave={async () => true}
+    />
+  );
+}
+
 export default function AssignmentReportBuilder(props: Props) {
   if (props.document.context === "Assignment") {
     const lockedForReview = ["Submitted", "Under Review", "Approved", "Final"].includes(
@@ -608,8 +763,12 @@ export default function AssignmentReportBuilder(props: Props) {
         </Suspense>
       );
     }
+    // A section owner may edit their part of the live report too (the server decides finally).
+    const ownsSection = Boolean(
+      props.currentUserId && props.document.sections.some((item) => item.owner_id === props.currentUserId),
+    );
     const canEdit = Boolean(
-      props.document.can_edit_report ?? props.canEditAssignmentReport,
+      (props.document.can_edit_report ?? props.canEditAssignmentReport) || ownsSection,
     );
     if (!canEdit) {
       return (
@@ -636,7 +795,7 @@ export default function AssignmentReportBuilder(props: Props) {
         </div>
       );
     }
-    return <LegacyAssignmentReportBuilder {...props} />;
+    return <LiveAssignmentReportBuilder {...props} />;
   }
   return <LegacyAssignmentReportBuilder {...props} />;
 }

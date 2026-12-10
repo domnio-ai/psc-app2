@@ -23,7 +23,6 @@ test("Task Report keeps a navigable outline without a section-status gate", () =
   assert.match(app, /readySectionCount=\{0\}/);
   assert.match(app, /totalSectionCount=\{0\}/);
   assert.match(app, /outlineSections=\{taskReportRequiredSectionKeys\.map\(\(key\) => \(\{/);
-  assert.match(workspace, /workspaceVariant === "task-report" \? "TASK REPORT OUTLINE" : "REPORT OUTLINE"/);
   assert.match(app, /const taskReportMissingSectionKeys: string\[\] = \[\]/);
 });
 

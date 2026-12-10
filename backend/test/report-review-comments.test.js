@@ -41,7 +41,8 @@ test('open comments block submission in all three areas', async () => {
 
 test('the comments panel is available in the three editors and the assignment reader',()=>{
   assert.match(read('src/modules/assignments/components/TaskSectionWorkspace.tsx'),/<ReportCommentsPanel[\s\S]{0,80}area=\{props\.versionCompare\.area\}/);
-  assert.match(read('src/modules/research/components/ResearchReportWorkspace.tsx'),/<ReportCommentsPanel[\s\S]{0,40}area="research"/);
+  // Research reports use the shared frame, which passes the report's own area to the panel.
+  assert.match(read('src/App.tsx'),/versionCompare=\{\{ area: "research", id: selectedResearch\.id \}\}/);
   assert.match(read('src/modules/assignments/components/AssignmentReportReader.tsx'),/<ReportCommentsPanel[\s\S]{0,40}area="assignment"/);
   const panel=read('src/modules/report-editor/ReportCommentsPanel.tsx');
   assert.match(panel,/Use selected text/);

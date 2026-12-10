@@ -109,7 +109,7 @@ staging acceptance are complete. API health alone does not prove schema
 readiness. Once those gates are satisfied, start and check services:
 
 ```sh
-docker compose --env-file .env.production -f docker-compose.production.yml up -d api web
+docker compose --env-file .env.production -f docker-compose.production.yml up -d api collab web
 docker compose --env-file .env.production -f docker-compose.production.yml ps
 curl --fail http://127.0.0.1:8080/api/health
 ```
@@ -119,6 +119,23 @@ Preserve the original host and forwarded protocol headers. Verify the public
 HTTPS page, `/api/health`, login, uploads, and role boundaries before opening
 access. Apply firewall rules for HTTPS at the proxy; do not publish database
 port 5432. The app does not configure host TLS.
+
+## Collab service (live report documents)
+
+Live report documents are served by a separate process, the `collab` service
+(`node src/collab-server.js`, started in development with
+`npm run collab` in `backend/`). It listens on port 8010, which is internal to
+the Compose network: do not publish it on a host port.
+
+- The reverse proxy must forward `/collab` (and `/collab/`) to `collab:8010`
+  as a WebSocket, with `Upgrade`/`Connection` headers and a long read timeout.
+  The bundled `nginx.conf` does this. Any proxy in front of it (TLS terminator,
+  load balancer) must also allow WebSocket upgrades on `/collab`.
+- It uses the same `DATABASE_URL` and `JWT_SECRET` as the API (and
+  `FRONTEND_ORIGIN`), so both services must be given identical values; a
+  mismatched `JWT_SECRET` makes every editor connection fail.
+- Start or restart it together with the API: `up -d api collab web`. It stores
+  open documents on SIGTERM, so allow a normal stop.
 
 ## Release and rollback
 

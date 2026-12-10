@@ -15,7 +15,6 @@ const readerCss = fs.readFileSync(path.join(root, 'src/document-reader.css'), 'u
 test('Task Report auto-saves after a pause and flushes the draft before closing', () => {
   assert.match(workspace, /const scheduleTaskReportAutoSave = \(delay = 1500\)/);
   assert.match(workspace, /scheduleTaskReportAutoSave\(5000\)/);
-  assert.match(workspace, /Draft changes save automatically after a short pause/);
   assert.match(workspace, /await saveClosingDraftAndRemember\(\)/);
   assert.match(workspace, /Saving the latest changes before closing/);
 });

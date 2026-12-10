@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 
 export type ResearchFormState = {
@@ -114,7 +115,7 @@ export default function ResearchCreationWizard({
               },
             ] as const
           ).map((item) => (
-            <button
+            <button title={whyDisabled((item.step > 1 && !researchBriefComplete) || (item.step > 2 && !researchForm.leadId), [item.step > 1 && !researchBriefComplete, "Complete the brief first."], [item.step > 2 && !researchForm.leadId, "Choose a lead researcher first."])}
               key={item.step}
               type="button"
               className={
@@ -457,7 +458,7 @@ export default function ResearchCreationWizard({
             </section>
           )}
           <footer>
-            <button
+            <button title={whyDisabled(researchFormStep === 1, [researchFormStep === 1, "You are on the first step."])}
               type="button"
               disabled={researchFormStep === 1}
               onClick={() =>
@@ -493,7 +494,7 @@ export default function ResearchCreationWizard({
                 Continue
               </button>
             ) : (
-              <button
+              <button title={whyDisabled(researchCreating || !researchBriefComplete || !researchForm.leadId || !researchTimelineComplete, [researchCreating, "Please wait: creating the project."], [!researchBriefComplete, "Complete the brief first."], [!researchForm.leadId, "Choose a lead researcher first."], [!researchTimelineComplete, "Complete the timeline first."])}
                 className="primary"
                 type="submit"
                 disabled={

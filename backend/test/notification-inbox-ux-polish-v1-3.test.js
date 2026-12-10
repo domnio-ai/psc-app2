@@ -5,9 +5,9 @@ import {readFileSync} from 'node:fs'
 const inbox=readFileSync('src/NotificationCenter.tsx','utf8')
 const css=readFileSync('src/notifications.css','utf8')
 
-test('mailbox header reflects active folder and summary shortcuts are present',()=>{
-  assert.match(inbox,/<h2>\{folder\}<\/h2>/)
-  assert.match(inbox,/notification-status-strip/)
+test('folder line reflects active folder; the folder list carries the counts',()=>{
+  assert.match(inbox,/notification-folder-line/)
+  assert.match(inbox,/folderCounts\[key\]/)
   assert.match(inbox,/Need action/)
   assert.match(inbox,/Reviews/)
   assert.match(inbox,/Reminders/)

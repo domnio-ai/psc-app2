@@ -1,7 +1,9 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import ResearchInstrumentsPanel from "./ResearchInstrumentsPanel";
 import type { Dispatch, SetStateAction } from "react";
 import "../evidence/research-evidence-guided.css";
 import ResearchReferencePanel from "./ResearchReferencePanel";
+import { confirmAction } from "../../../components/ConfirmAction";
 import {
   api,
   type KnowledgeItem,
@@ -128,7 +130,7 @@ export default function ResearchEvidencePanel({
             </select>
             <small>Select only a document that genuinely supports this research.</small>
           </label>
-          <button type="button" disabled={!researchRepositoryLinkId} onClick={async () => {
+          <button title={whyDisabled(!researchRepositoryLinkId, [!researchRepositoryLinkId, "Choose a document to link first."])} type="button" disabled={!researchRepositoryLinkId} onClick={async () => {
             if (!researchRepositoryLinkId) return;
             try {
               await api.linkResearchRepositoryDocument(token, selectedResearch.id, researchRepositoryLinkId);
@@ -159,7 +161,7 @@ export default function ResearchEvidencePanel({
                   Preview
                 </button>
                 <button type="button" onClick={async () => {
-                  if (!window.confirm(`Unlink “${item.title}” from this research project? The Repository document itself will not be deleted.`)) return;
+                  if (!(await confirmAction({ title: "Unlink this document?", message: `“${item.title}” is no longer linked to this project. The repository document itself is not deleted.`, confirmLabel: "Unlink", tone: "normal" }))) return;
                   try {
                     await api.unlinkResearchRepositoryDocument(token, selectedResearch.id, item.id);
                     setResearchRepositoryDocuments(await api.researchRepositoryDocuments(token, selectedResearch.id));
@@ -595,9 +597,7 @@ export default function ResearchEvidencePanel({
                     type="button"
                     onClick={async () => {
                       if (
-                        !window.confirm(
-                          `Remove “${source.title}” from this research project?`,
-                        )
+                        !(await confirmAction({ title: "Remove this source?", message: `“${source.title}” is removed from this research project.`, confirmLabel: "Remove source", tone: "danger" }))
                       )
                         return;
                       try {

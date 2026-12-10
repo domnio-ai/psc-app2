@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import type { Dispatch, FormEventHandler, MouseEvent, SetStateAction } from "react";
 import type { ApiAssignment, ApiUser, AssignmentInput } from "../../../api";
 
@@ -268,7 +269,7 @@ export default function AssignmentEditorModal({
             </div>
           )}
 
-          <button type="submit" className="sign-in" disabled={saving}>
+          <button title={whyDisabled(saving, [saving, "Please wait: saving."])} type="submit" className="sign-in" disabled={saving}>
             {saving
               ? "Processing external report..."
               : isExternalNew

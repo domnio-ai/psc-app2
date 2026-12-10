@@ -1,0 +1,60 @@
+/* My work / Manage team switch at the top of the left pane (managers and supervisors only).
+   The unselected tab takes the sidebar's own text colour, so it reads on light and dark
+   sidebars alike; the selected tab uses the theme's active-item colours. */
+.sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:4px;
+  margin:6px 0 4px;
+  padding:4px;
+  border:1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius:12px;
+  background:color-mix(in srgb, currentColor 6%, transparent)!important;
+}
+.sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-height:34px;
+  margin:0!important;
+  padding:6px 8px!important;
+  border:0!important;
+  border-radius:9px!important;
+  background:transparent!important;
+  background-image:none!important;
+  box-shadow:none!important;
+  color:inherit!important;
+  -webkit-text-fill-color:currentColor!important;
+  opacity:1!important;
+  font-size:13px;
+  font-weight:500!important;
+  text-align:center;
+  white-space:nowrap;
+}
+.sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button *{color:inherit!important;-webkit-text-fill-color:currentColor!important;background:transparent!important}
+.sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button:not(.active):hover{background:color-mix(in srgb, currentColor 12%, transparent)!important}
+.sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button.active{
+  background:var(--accent-primary)!important;
+  color:var(--button-primary-text, #fff)!important;
+}
+html[data-theme="psc-uwazi"] .sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs{color:var(--sidebar-text)}
+html[data-theme="psc-uwazi"] .sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs button.active{
+  background:var(--sidebar-active-bg)!important;
+  color:var(--sidebar-active-text)!important;
+}
+.sidebar:not(#ns):not(#ns2) nav .nav-scope-tabs .nav-scope-count{
+  min-width:18px;
+  padding:1px 6px;
+  border-radius:999px;
+  background:var(--psc-gold, #e0a100)!important;
+  color:#111!important;
+  -webkit-text-fill-color:#111!important;
+  font-size:11px;
+  font-weight:500;
+  line-height:16px;
+}
+/* Collapsed rail: stack the two tabs and keep their names readable. */
+.sidebar-collapsed .sidebar nav .nav-scope-tabs{grid-template-columns:1fr;padding:3px}
+.sidebar-collapsed .sidebar nav .nav-scope-tabs span{display:inline!important;font-size:10px;white-space:normal;line-height:1.1}
+.sidebar-collapsed .sidebar nav .nav-scope-tabs .nav-scope-count{display:none}

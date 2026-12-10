@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import {useEffect,useMemo,useState} from 'react'
 import {api,type InstitutionalIntelligence} from '../../../api'
 
@@ -120,7 +121,7 @@ export default function TargetManagement({token,data,onOpen}:{token:string;data:
       <label>Research approval %<input type="number" min="0" max="100" value={targets.approvalRate} onChange={event=>setTargets({...targets,approvalRate:Number(event.target.value)})}/></label>
       <label>Review turnaround days<input type="number" min="0" max="365" step="0.5" value={targets.reviewTurnaroundDays} onChange={event=>setTargets({...targets,reviewTurnaroundDays:Number(event.target.value)})}/></label>
       <label>Overdue tolerance<input type="number" min="0" max="100000" value={targets.overdueTolerance} onChange={event=>setTargets({...targets,overdueTolerance:Number(event.target.value)})}/></label>
-      <button type="button" disabled={saving} onClick={()=>void saveTargets()}>{saving?'Saving…':'Save management targets'}</button>
+      <button title={whyDisabled(saving, [saving, "Please wait: saving."])} type="button" disabled={saving} onClick={()=>void saveTargets()}>{saving?'Saving…':'Save management targets'}</button>
     </div>}
     {message&&<p className="target-message" role="status">{message}</p>}
     <div className="target-grid">

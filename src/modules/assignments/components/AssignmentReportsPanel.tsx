@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import { useMemo, useState } from "react";
 import type { ApiAssignmentTask, GeneratedDocumentSummary, KnowledgeItem } from "../../../api";
 
@@ -164,7 +165,7 @@ export default function AssignmentReportsPanel({
           <header><div><small>FINAL REPORT</small><h3>No Final Assignment Report draft yet</h3></div></header>
           <p>{directAssignment ? "No tasks are required. Create the assignment draft and complete the work directly in the report builder." : allSourcesReady ? "All task reports are final. Create the assignment draft and start writing." : "The Final Assignment Report becomes available when every required task has a published final report."}</p>
           <div className="assignment-primary-report-actions">
-            <button
+            <button title={whyDisabled(!(isCurrentUserLead || canOverrideAsManager) || !allSourcesReady || busy === "compile-final", [busy === "compile-final", "Please wait: creating the report."], [!(isCurrentUserLead || canOverrideAsManager), "Only the assignment lead or a manager can create the final report."], [!allSourcesReady, "Every task report must be approved first."])}
               type="button"
               className="primary"
               disabled={!(isCurrentUserLead || canOverrideAsManager) || !allSourcesReady || busy === "compile-final"}
@@ -218,8 +219,8 @@ export default function AssignmentReportsPanel({
                 </select>
                         {!reviewers.some((reviewer) => reviewer.id !== currentUserId) && <small>Ask an authorised assignment manager to add a reviewer to the assignment team or correct the reporting line. The author cannot review their own report.</small>}
                 <input value={reportNote} onChange={(event) => setNoteByReport((current) => ({ ...current, [primaryReport.id]: event.target.value }))} placeholder="Submission note (optional)" />
-                <button type="button" className="primary" disabled={!reportReviewer || busy === "submit-import"} onClick={() => run("submit-import", () => onSubmit(primaryReport.id, reportReviewer, reportNote))}>Submit for Review</button>
-                <button type="button" className="danger" disabled={busy === "discard-import"} onClick={() => run("discard-import", () => onDiscardImport ? onDiscardImport(primaryReport.id) : Promise.resolve())}>Discard Import</button>
+                <button title={whyDisabled(!reportReviewer || busy === "submit-import", [busy === "submit-import", "Please wait: submitting."], [!reportReviewer, "Choose a reviewer first."])} type="button" className="primary" disabled={!reportReviewer || busy === "submit-import"} onClick={() => run("submit-import", () => onSubmit(primaryReport.id, reportReviewer, reportNote))}>Submit for Review</button>
+                <button title={whyDisabled(busy === "discard-import", [busy === "discard-import", "Please wait: discarding."])} type="button" className="danger" disabled={busy === "discard-import"} onClick={() => run("discard-import", () => onDiscardImport ? onDiscardImport(primaryReport.id) : Promise.resolve())}>Discard Import</button>
               </div>
             </div>
           ) : (
@@ -236,7 +237,7 @@ export default function AssignmentReportsPanel({
                   </select>
                   {!reviewers.some((reviewer) => reviewer.id !== currentUserId) && <small>Ask an authorised assignment manager to add a reviewer to the assignment team or correct the reporting line. The author cannot review their own report.</small>}
                   <input value={reportNote} onChange={(event) => setNoteByReport((current) => ({ ...current, [primaryReport.id]: event.target.value }))} placeholder="Submission note (optional)" />
-                  <button type="button" className="primary" disabled={!reportReviewer || busy === "submit"} onClick={() => run("submit", () => onSubmit(primaryReport.id, reportReviewer, reportNote))}>Submit for Review</button>
+                  <button title={whyDisabled(!reportReviewer || busy === "submit", [busy === "submit", "Please wait: submitting."], [!reportReviewer, "Choose a reviewer first."])} type="button" className="primary" disabled={!reportReviewer || busy === "submit"} onClick={() => run("submit", () => onSubmit(primaryReport.id, reportReviewer, reportNote))}>Submit for Review</button>
                 </>
               )}
               {["Submitted", "Under Review"].includes(primaryReport.status) && (
@@ -255,7 +256,7 @@ export default function AssignmentReportsPanel({
                         />
                       </label>
                       <div className="assignment-reviewer-decision-actions">
-                        <button
+                        <button title={whyDisabled(Boolean(busy), [Boolean(busy), "Please wait: the last action is still finishing."])}
                           type="button"
                           className="primary"
                           disabled={Boolean(busy)}

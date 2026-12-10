@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import {useMemo,useState} from 'react'
 
 type Row=Record<string,unknown>
@@ -36,7 +37,7 @@ export default function TeamMemberCoverageModule({people,contributions,onOpen}:{
         <header><div><strong>{text(person.name)||'Unnamed team member'}</strong><small>{text(person.team)||'Unassigned team'}</small></div><span className={rows.length?'coverage-recorded':'coverage-zero'}>{rows.length?'Recorded contribution':'No recorded contribution this period'}</span></header>
         <div className="team-contribution-counts"><span><b>{counts.Assignment}</b>Assignments</span><span><b>{counts.Task}</b>Tasks</span><span><b>{counts.Research}</b>Research</span><span><b>{counts.Review}</b>Reviews</span></div>
         <p>{rows.length?`${rows.length} attributable contribution record${rows.length===1?'':'s'} available for evidence drill-down.`:'The member remains visible so absence of activity is explicit rather than an omission from manager reporting.'}</p>
-        <button type="button" disabled={!rows.length} onClick={()=>onOpen(`${text(person.name)} · contribution evidence`,rows)}>Open contribution evidence</button>
+        <button title={whyDisabled(!rows.length, [!rows.length, "No contribution evidence yet."])} type="button" disabled={!rows.length} onClick={()=>onOpen(`${text(person.name)} · contribution evidence`,rows)}>Open contribution evidence</button>
       </article>
     })}</div>
     {!filtered.length&&<p className="team-coverage-empty">No team members match the current coverage filter.</p>}

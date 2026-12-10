@@ -91,11 +91,31 @@
 }
 
 /* ── Editors: toolbar state, find and replace, inline link box ───────────── */
-html[data-theme="executive-gold"] [data-format-host] [data-format-button][aria-pressed="true"]:not(#eg) {
+/* Two ids: must outrank the ribbon .active rule in executive-gold-records.css,
+   which otherwise paints pressed buttons black and leaves the text black (black on black). */
+html[data-theme="executive-gold"] [data-format-host] [data-format-button][aria-pressed="true"]:not(#eg):not(#eg-pressed) {
   border-color: #e0a316 !important;
   background: var(--psc-gold-soft, #fdf1dc) !important;
   box-shadow: inset 0 0 0 1px rgba(230, 140, 0, 0.35) !important;
   color: var(--psc-black, #1c2421) !important;
+  -webkit-text-fill-color: var(--psc-black, #1c2421) !important;
+}
+/* Ribbon tabs sit on the navy command row: the records rule gave them black text (1.2:1). */
+html[data-theme="executive-gold"] .app2-report-builder .report-command-row .ribbon-tabs:not(#eg):not(#eg-tabs) {
+  border-color: transparent !important;
+  background: transparent !important;
+}
+html[data-theme="executive-gold"] .app2-report-builder .report-command-row .ribbon-tabs button:not(.active):not([aria-selected="true"]):not(#eg):not(#eg-tabs) {
+  border-color: transparent !important;
+  background: transparent !important;
+  color: #e8edf4 !important;
+  -webkit-text-fill-color: #e8edf4 !important;
+}
+html[data-theme="executive-gold"] .app2-report-builder .report-command-row .ribbon-tabs button:not(.active):not([aria-selected="true"]):not(#eg):not(#eg-tabs):hover {
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
 }
 html[data-theme="executive-gold"] .find-replace-tools {
   display: flex;

@@ -1,3 +1,4 @@
+import { whyDisabled } from "./components/whyDisabled";
 import { useMemo, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react'
 import type { ApiUser, NoticeAudienceRule } from './api'
 
@@ -99,7 +100,7 @@ export default function NoticeComposer({form,setForm,onSubmit,users,canTargetSpe
       </select>
       {(audienceType==='DIRECTORATE'||audienceType==='USER')&&!choices.length&&<small>Account directory is not loaded. Open the Users workspace first or contact an administrator.</small>}
     </label>}
-    <button type="button" className="notice-audience-add" onClick={addAudience} disabled={audienceType!=='ORGANISATION'&&!audienceValue}>Add audience</button>
+    <button title={whyDisabled(audienceType!=='ORGANISATION'&&!audienceValue, [true, "Choose who the audience is first."])} type="button" className="notice-audience-add" onClick={addAudience} disabled={audienceType!=='ORGANISATION'&&!audienceValue}>Add audience</button>
     <div className="notice-audience-list" aria-label="Selected notice audiences">
       {selectedRules.map(rule=><span key={rule.type+':'+rule.value}>{labelFor(rule)}{selectedRules.length>1&&<button type="button" aria-label={'Remove '+labelFor(rule)} onClick={()=>removeAudience(rule)}>×</button>}</span>)}
     </div>

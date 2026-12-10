@@ -5,6 +5,8 @@ export type App2TabItem<T extends string> = {
   label: ReactNode;
   panelId?: string;
   disabled?: boolean;
+  /** Why the tab cannot be opened; required in practice whenever disabled is set. */
+  disabledReason?: string;
 };
 
 type Props<T extends string> = {
@@ -64,6 +66,7 @@ export default function App2Tabs<T extends string>({
             aria-controls={item.panelId}
             tabIndex={selected ? 0 : -1}
             disabled={item.disabled}
+            title={item.disabled ? item.disabledReason ?? "This tab is not available yet." : undefined}
             className={selected ? "active" : ""}
             key={item.id}
             onClick={() => onChange(item.id)}

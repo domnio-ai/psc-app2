@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import type { ApiAttachment, KnowledgeItem } from "../../../api";
 import "../assignment-evidence-v5.css";
 
@@ -118,7 +119,7 @@ export default function AssignmentEvidencePanel({
             ))}
           </select>
 
-          <button
+          <button title={whyDisabled(!repositoryLinkId || !selectedAssignmentId, [!selectedAssignmentId, "Open an assignment first."], [!repositoryLinkId, "Choose a document to attach first."])}
             type="button"
             disabled={!repositoryLinkId || !selectedAssignmentId}
             onClick={() => void onAttachRepositoryDocument()}
@@ -134,7 +135,7 @@ export default function AssignmentEvidencePanel({
               onChange={(event) => onCommentChange(event.target.value)}
               placeholder="Write a short research note"
             />
-            <button
+            <button title={whyDisabled(!comment.trim() || !selectedAssignmentId, [!selectedAssignmentId, "Open an assignment first."], [!comment.trim(), "Write a note first."])}
               type="button"
               disabled={!comment.trim() || !selectedAssignmentId}
               onClick={() => void onAddResearchNote()}

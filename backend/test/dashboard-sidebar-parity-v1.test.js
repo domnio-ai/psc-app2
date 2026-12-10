@@ -27,17 +27,17 @@ test("Team Chat is a dedicated collaboration workspace outside dashboard module 
 });
 
 test("sidebar numeric population uses the same authoritative card-count contract as dashboard",()=>{
-  assert.match(app,/pulse\.data\?\.cardCounts\?\.\[label\]/);
+  assert.match(app,/(?:pulse\.data|scopedPulseData)\?\.cardCounts\?\.\[label\]/);
   assert.match(dashboard,/m==='Needs My Attention'\?data\.attention\.length/);
-  assert.match(app,/label === "Notifications"[\s\S]*pulse\.data\?\.unread\.length/);
-  assert.match(app,/label === "Calendar"[\s\S]*pulse\.data\?\.calendar\.length/);
-  assert.match(app,/pulse\.data\?\.modules\[label\]\?\.counts\?\.All/);
+  assert.match(app,/label === "Notifications"[\s\S]*(?:pulse\.data|scopedPulseData)\?\.unread\.length/);
+  assert.match(app,/label === "Calendar"[\s\S]*(?:pulse\.data|scopedPulseData)\?\.calendar\.length/);
+  assert.match(app,/(?:pulse\.data|scopedPulseData)\?\.modules\[label\]\?\.counts\?\.All/);
   assert.match(dashboard,/data\.cardCounts\?\.\[m\]/);
 });
 
 test("unread activity highlights remain separate from population totals",()=>{
-  assert.match(app,/const navigationBadge =\s*Number\(pulse\.data\?\.badges\[label\] \|\| 0\)/);
-  assert.match(app,/const navigationUnread =[\s\S]*label === "Notifications"[\s\S]*pulse\.data\?\.unread\.length[\s\S]*navigationBadge/);
+  assert.match(app,/const navigationBadge =\s*Number\((?:pulse\.data|scopedPulseData)\?\.badges\[label\] \|\| 0\)/);
+  assert.match(app,/const navigationUnread =[\s\S]*label === "Notifications"[\s\S]*(?:pulse\.data|scopedPulseData)\?\.unread\.length[\s\S]*navigationBadge/);
   assert.match(app,/navigationHighlighted[\s\S]*navigationUnread > 0/);
   assert.match(app,/navigationCount[\s\S]*pulse-nav-badge/);
 });

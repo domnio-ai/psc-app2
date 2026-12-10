@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 export type ResearchDiscussionCategory = "Update" | "Question" | "Decision" | "Review Note";
 
 export type ResearchDiscussionComment = {
@@ -135,7 +136,7 @@ export default function ResearchDiscussionPanel({
           />
 
           <div className="research-comment-actions">
-            <button type="button" disabled={!comment.trim()} onClick={onPost}>
+            <button title={whyDisabled(!comment.trim(), [!comment.trim(), "Write something first."])} type="button" disabled={!comment.trim()} onClick={onPost}>
               Post {category.toLowerCase()}
             </button>
             <button type="button" className="research-comment-next research-comment-next-legacy" onClick={onNext}>

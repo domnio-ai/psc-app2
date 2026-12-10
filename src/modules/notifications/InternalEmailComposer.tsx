@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import {useEffect,useMemo,useState} from "react";
 import {api,type InternalEmailRecipient} from "../../api";
 
@@ -65,7 +66,7 @@ export default function InternalEmailComposer({token,open,onClose,onSent}:Props)
       </div>
       <footer className="internal-email-footer">
         <button type="button" onClick={onClose}>Cancel</button>
-        <button className="primary" type="submit" disabled={sending||loading}>{sending?"Sending…":"Send email"}</button>
+        <button title={whyDisabled(sending||loading, [sending, "Please wait: sending."], [loading, "Please wait: loading."])} className="primary" type="submit" disabled={sending||loading}>{sending?"Sending…":"Send email"}</button>
       </footer>
     </form>
   </div>;

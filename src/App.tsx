@@ -1,3 +1,4 @@
+import { whyDisabled } from "./components/whyDisabled";
 import type {PulseRow, PulseCalendar} from "./modules/dashboard/pulseTypes";
 import {
   ArrowRight, Bell, Bot, BriefcaseBusiness, CalendarDays, CalendarOff, ChartColumn, ClipboardCheck, Clock,
@@ -7,13 +8,16 @@ import {
 import ProgressiveDashboard, {PulseBell} from "./modules/dashboard/ProgressiveDashboard";
 import DashboardRecordPickerModal from "./modules/dashboard/DashboardRecordPickerModal";
 import {usePulse} from "./modules/dashboard/usePulse";
+import {WORK_SCOPE_STORAGE_KEY, navGroupsForScope, scopeNavLabel, scopePulse, type WorkScope} from "./modules/dashboard/workScope";
 import {useDashboardLiveSync} from "./modules/dashboard/useDashboardLiveSync";
 import "./modules/dashboard/dashboard-task-requests.css";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import "./modules/dashboard/nav-scope-tabs.css";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { NoticeFormState } from "./NoticeComposer";
 import {startMessageRealtime,stopMessageRealtime,type MessageRealtimeEvent} from "./modules/messages/messageRealtime";
 import AppLiveClock from "./components/runtime/AppLiveClock";
 import WorkflowNextActionDialog from "./components/WorkflowNextActionDialog";
+import { ConfirmActionHost, LockedNotice, confirmAction, submitConsequences } from "./components/ConfirmAction";
 import "./components/workflow-next-action.css";
 import { useVisiblePolling } from "./hooks/useVisiblePolling";
 import {
@@ -123,7 +127,7 @@ import FelixAssistant from "./FelixAssistant";
 const FelixAdmin = lazy(() => import("./FelixAdmin"));
 import AppShell from "./components/AppShell";
 import ThemeProvider from "./components/ThemeProvider";
-import { readDeviceThemePreferences, writeDeviceThemePreferences, type ThemeMode, type AccentColor } from "./theme-preferences";
+import { readDeviceThemePreferences, writeDeviceThemePreferences, themeLabel, type ThemeMode, type AccentColor } from "./theme-preferences";
 import DateInputPolicy from "./DateInputPolicy";
 import WorkspaceHeader from "./components/WorkspaceHeader";
 import ResearchReportLockedPanel from "./modules/research/components/ResearchReportLockedPanel";
@@ -297,7 +301,7 @@ const defaultPreferences: PreferenceForm = {
   importantEmailNotifications: true,
   deadlineReminders: true,
   compactLayout: false,
-  themeMode: "Executive Gold",
+  themeMode: "PSC Uwazi",
   accentColor: "Gold",
 };
 
@@ -1876,6 +1880,12 @@ export default function App() {
   const [savingSettings, setSavingSettings] = useState(false);
   const isManager =
     Boolean(user && ["System Admin", "Director", "Deputy Director", "Assistant Director"].includes(user.role));
+  // Managers and supervisors get two tabs in the left pane: their own work and the team they manage.
+  const [workScopeChoice, setWorkScopeChoice] = useState<WorkScope>(() => {
+    try { return window.localStorage.getItem(WORK_SCOPE_STORAGE_KEY) === "team" ? "team" : "mine"; } catch { return "mine"; }
+  });
+  const workScope: WorkScope = isManager ? workScopeChoice : "team";
+  const scopedPulseData = useMemo(() => scopePulse(pulse.data, isManager ? workScopeChoice : "team"), [pulse.data, isManager, workScopeChoice]);
   const hasAssignmentLeadResponsibility = Boolean(
     user?.id &&
       assignmentRows.some((assignment) =>
@@ -2416,7 +2426,7 @@ export default function App() {
             important_email_notifications: true,
             deadline_reminders: true,
             compact_layout: false,
-            theme_mode: "Executive Gold" as const,
+            theme_mode: "PSC Uwazi" as const,
             accent_color: "Gold" as const,
           };
           setSettingsData({ ...result, system, preferences });
@@ -2437,7 +2447,7 @@ export default function App() {
             importantEmailNotifications: preferences.important_email_notifications ?? true,
             deadlineReminders: preferences.deadline_reminders ?? true,
             compactLayout: preferences.compact_layout,
-            themeMode: preferences.theme_mode || "Executive Gold",
+            themeMode: preferences.theme_mode || "PSC Uwazi",
             accentColor: preferences.accent_color || "Gold",
           };
 
@@ -2595,6 +2605,13 @@ export default function App() {
       setActive('Dashboard');
       setMenuOpen(false);
     }else navigateTo(destination);
+  };
+  const changeWorkScope = (scope: WorkScope) => {
+    setWorkScopeChoice(scope);
+    try { window.localStorage.setItem(WORK_SCOPE_STORAGE_KEY, scope); } catch { /* storage unavailable */ }
+    // Stay on the current screen when the new tab lists it; otherwise open that tab's dashboard.
+    const current = active === "Dashboard" ? dashboardModule || "Dashboard" : active;
+    if (!navGroupsForScope(scope).some((group) => group.items.includes(current)) && current !== "Leave") navigateSidebar("Dashboard");
   };
 
   // ---- Record workspaces and the address bar follow the active screen ----------------
@@ -3459,7 +3476,7 @@ export default function App() {
     }
   };
   const deleteNotice = async (item: NoticeItem) => {
-    if (!window.confirm(`Delete notice "${item.title}"?`)) return;
+    if (!(await confirmAction({ title: "Delete this notice?", message: `“${item.title}” is removed from the notice board and the calendar.`, confirmLabel: "Delete notice", tone: "danger" }))) return;
     try {
       await api.deleteNotice(token, item.id);
       setNoticeRows(await api.alerts(token));
@@ -3740,7 +3757,7 @@ export default function App() {
   const removeAssignment = async (assignment: ApiAssignment) => {
     if (
       !token ||
-      !window.confirm(`Delete "${assignment.title}"? This cannot be undone.`)
+      !(await confirmAction({ title: "Delete this assignment?", message: `“${assignment.title}” and its tasks are deleted. This cannot be undone.`, confirmLabel: "Delete assignment", tone: "danger" }))
     )
       return;
     try {
@@ -3758,7 +3775,7 @@ export default function App() {
 
   const archiveSelectedResearch = async () => {
     if (!token || !selectedResearch || !isManager) return;
-    if (!window.confirm(`Archive "${selectedResearch.title}"? It will leave active research views but retain its institutional record.`)) return;
+    if (!(await confirmAction({ title: "Archive this research project?", message: `“${selectedResearch.title}” leaves the active research views. Its institutional record is kept.`, confirmLabel: "Archive project", tone: "normal" }))) return;
     try {
       await api.updateResearchStatus(token, selectedResearch.id, "Archived");
       const refreshed = await api.research(token);
@@ -3781,7 +3798,7 @@ export default function App() {
       setResearchWorkspaceNotice("A deletion reason of at least 5 characters is required.");
       return;
     }
-    if (!window.confirm(`Permanently delete "${selectedResearch.title}" and its related research records? This cannot be undone.`)) return;
+    if (!(await confirmAction({ title: "Permanently delete this research project?", message: `“${selectedResearch.title}” and its related research records are deleted. This cannot be undone.`, confirmLabel: "Delete permanently", tone: "danger" }))) return;
     try {
       await api.deleteResearch(token, selectedResearch.id, reason);
       setSelectedResearch(null);
@@ -4667,6 +4684,17 @@ export default function App() {
       if (options?.throwOnError) throw new Error(message);
       return false;
     }
+    if (statusOverride === "Ready for Integration" && !options?.autoSave) {
+      const reviewerName = selectedAssignmentTask.reviewer_name || null;
+      const confirmed = await confirmAction({
+        title: "Submit this task report for review?",
+        message: `“${selectedAssignmentTask.contribution_title || selectedAssignmentTask.title}” goes to ${reviewerName || "the reviewer"} for review.`,
+        consequences: submitConsequences(reviewerName),
+        acknowledge: "I understand the report locks once submitted.",
+        confirmLabel: "Submit to reviewer",
+      });
+      if (!confirmed) return false;
+    }
     // Explicit Task Report writes are serialized and revision-checked.
     const taskAssignmentId =
       selectedAssignmentTask.assignment_id || selectedAssignmentId;
@@ -4944,6 +4972,47 @@ export default function App() {
       );
     } finally {
       setAssignmentTaskReviewSaving(false);
+    }
+  };
+
+  // Recall: the owner takes the submitted report back while the reviewer has not acted on it.
+  const [taskReportRecallBusy, setTaskReportRecallBusy] = useState(false);
+  const recallSelectedTaskReport = async () => {
+    if (!selectedAssignmentTask || taskReportRecallBusy) return;
+    const taskAssignmentId = selectedAssignmentTask.assignment_id || selectedAssignmentId;
+    if (!taskAssignmentId) return;
+    const reviewerName = selectedAssignmentTask.reviewer_name || "the reviewer";
+    if (!(await confirmAction({
+      title: "Recall this task report?",
+      message: `The report comes back to you as a draft, and ${reviewerName} is told that nothing is needed until you submit it again.`,
+      consequences: ["You and your co-authors can edit it again.", "Submit it again when it is ready; the reviewer sees the new version."],
+      confirmLabel: "Recall report",
+    }))) return;
+    setTaskReportRecallBusy(true);
+    setAssignmentNotice("");
+    try {
+      await api.recallTaskReport(token, taskAssignmentId, selectedAssignmentTask.id);
+      const [tasks, history] = await Promise.all([
+        api.assignmentTasks(token, taskAssignmentId),
+        api.history(token, taskAssignmentId),
+      ]);
+      setAssignmentTasks(tasks);
+      setAssignmentHistory(history);
+      const refreshed = tasks.find((task) => task.id === selectedAssignmentTask.id);
+      if (refreshed) {
+        setSelectedAssignmentTask(refreshed);
+        applySavedTaskContribution(refreshed);
+        setAssignmentTaskWorkspaceForm((current) => ({ ...current, contributionStatus: refreshed.contribution_status }));
+      }
+      setWorkflowDecision({
+        title: "Report recalled",
+        outcome: `The task report is a draft again. ${reviewerName} has been told it was recalled.`,
+        nextAction: "Make your changes, then submit it to the reviewer again.",
+      });
+    } catch (error) {
+      setAssignmentNotice(error instanceof Error ? error.message : "The report could not be recalled.");
+    } finally {
+      setTaskReportRecallBusy(false);
     }
   };
 
@@ -5660,9 +5729,7 @@ export default function App() {
     )
       return;
     if (
-      !window.confirm(
-        `Archive "${selectedAssignmentTask.title}"? It will leave the active task list but remain in the audit trail.`,
-      )
+      !(await confirmAction({ title: "Archive this task?", message: `“${selectedAssignmentTask.title}” leaves the active task list. It stays in the audit trail.`, confirmLabel: "Archive task", tone: "normal" }))
     )
       return;
     setAssignmentTaskManagementBusy(true);
@@ -5883,6 +5950,13 @@ export default function App() {
     const reviewerName =
       assignmentReportReviewerOptions.find((candidate) => candidate.id === reviewerId)?.name ||
       "the assigned reviewer";
+    if (!(await confirmAction({
+      title: "Submit this assignment report for review?",
+      message: `The report goes to ${reviewerName} for review.`,
+      consequences: submitConsequences(reviewerName),
+      acknowledge: "I understand the report locks once submitted.",
+      confirmLabel: "Submit for review",
+    }))) throw Object.assign(new Error("Submission cancelled."), { cancelled: true });
     await api.submitAssignmentReport(token, documentId, {
       reviewerId,
       reviewDueDate: null,
@@ -7175,9 +7249,7 @@ export default function App() {
 
   const removeKnowledge = async (item: KnowledgeItem) => {
     if (
-      !window.confirm(
-        `Delete "${item.title}" and every uploaded version? This cannot be undone.`,
-      )
+      !(await confirmAction({ title: "Delete this document?", message: `“${item.title}” and every uploaded version are deleted. This cannot be undone.`, confirmLabel: "Delete document", tone: "danger" }))
     )
       return;
     try {
@@ -8515,9 +8587,7 @@ export default function App() {
       setUserNotice("You do not have authority to reset this account.");
       return;
     }
-    const confirmed = window.confirm(
-      `Send a secure password reset link to ${member.name} (${member.email})?\n\nThis will end all existing sessions. The link expires after 30 minutes and can only be used once.`,
-    );
+    const confirmed = (await confirmAction({ title: `Send a password reset link to ${member.name}?`, message: `The link goes to ${member.email}. It ends all of their current sessions, expires after 30 minutes and works once.`, confirmLabel: "Send reset link", tone: "normal" }));
     if (!confirmed) return;
     try {
       setUserNotice(`Sending a secure reset link to ${member.name}...`);
@@ -8620,11 +8690,11 @@ export default function App() {
     try {
       await api.updatePreferences(token, requestedPreferences);
       setSettingsNotice(
-        `Theme saved: ${requestedPreferences.themeMode}. It will remain active across logout, login and refresh.`,
+        `Theme saved: ${themeLabel(requestedPreferences.themeMode)}. It will remain active across logout, login and refresh.`,
       );
     } catch {
       setSettingsNotice(
-        `Theme saved on this device as ${requestedPreferences.themeMode}. Server synchronization can retry later.`,
+        `Theme saved on this device as ${themeLabel(requestedPreferences.themeMode)}. Server synchronization can retry later.`,
       );
     } finally {
       setSavingSettings(false);
@@ -8837,12 +8907,19 @@ export default function App() {
       setResearchWorkspaceNotice("Before submission, add a controlled research source or link a published Repository document. Your report remains an editable draft.");
       return;
     }
+    const assignedReviewerName =
+      eligibleResearchReviewers.find((reviewer) => reviewer.id === researchDraftReviewerId)?.name ||
+      selectedResearch.reviewers?.find((reviewer) => reviewer.reviewer_id === researchDraftReviewerId)?.name ||
+      "the assigned reviewer";
+    if (!(await confirmAction({
+      title: "Submit this research report for review?",
+      message: `“${selectedResearch.title}” goes to ${assignedReviewerName} for review.`,
+      consequences: submitConsequences(assignedReviewerName),
+      acknowledge: "I understand the report locks once submitted.",
+      confirmLabel: "Submit for review",
+    }))) return;
     try {
       setResearchReportSubmitting(true);
-      const assignedReviewerName =
-        eligibleResearchReviewers.find((reviewer) => reviewer.id === researchDraftReviewerId)?.name ||
-        selectedResearch.reviewers?.find((reviewer) => reviewer.reviewer_id === researchDraftReviewerId)?.name ||
-        "the assigned reviewer";
 
       if (
         canChooseResearchReviewer &&
@@ -8888,6 +8965,39 @@ export default function App() {
       setResearchWorkspaceNotice(error instanceof Error ? error.message : "Research report could not be submitted.");
     } finally {
       setResearchReportSubmitting(false);
+    }
+  };
+
+  const [researchReportRecallBusy, setResearchReportRecallBusy] = useState(false);
+  const recallCompleteResearchReport = async () => {
+    const version = researchReportVersions[0];
+    if (!selectedResearch || !version || version.status !== "Submitted" || researchReportRecallBusy) return;
+    const reviewerName = researchReportLockReviewerName || "the reviewer";
+    if (!(await confirmAction({
+      title: "Recall this research report?",
+      message: `The report comes back to the team as a draft, and ${reviewerName} is told that nothing is needed until it is submitted again.`,
+      consequences: ["The team can edit the sections again.", "Submit it again when it is ready; the reviewer sees the new version."],
+      confirmLabel: "Recall report",
+    }))) return;
+    setResearchReportRecallBusy(true);
+    try {
+      await api.recallResearchReport(token, selectedResearch.id, version.id);
+      setResearchReportVersions(await api.researchReportVersions(token, selectedResearch.id));
+      setResearchReport(await api.researchReport(token, selectedResearch.id));
+      const projects = await api.research(token);
+      setResearchRows(projects);
+      setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
+      setResearchTab("Report");
+      window.history.replaceState({}, "", `/research/${selectedResearch.id}/report`);
+      setWorkflowDecision({
+        title: "Report recalled",
+        outcome: `The research report is a draft again. ${reviewerName} has been told it was recalled.`,
+        nextAction: "Make your changes, then submit it to the reviewer again.",
+      });
+    } catch (error) {
+      setResearchWorkspaceNotice(error instanceof Error ? error.message : "The report could not be recalled.");
+    } finally {
+      setResearchReportRecallBusy(false);
     }
   };
 
@@ -9198,7 +9308,7 @@ export default function App() {
                 {loginError}
               </div>
             )}
-            <button className="sign-in" type="submit" disabled={loggingIn}>
+            <button title={whyDisabled(loggingIn, [loggingIn, "Please wait: signing you in."])} className="sign-in" type="submit" disabled={loggingIn}>
               {loggingIn ? "Connecting securely..." : "Sign in securely"}{" "}
               {!loggingIn && <Icon name="arrow" />}
             </button>
@@ -9269,7 +9379,7 @@ export default function App() {
                   </div>
                 )}
                 {!resetToken ? (
-                  <button
+                  <button title={whyDisabled(savingPassword, [savingPassword, "Please wait: sending the link."])}
                     className="sign-in"
                     type="button"
                     disabled={savingPassword}
@@ -9280,7 +9390,7 @@ export default function App() {
                       : "Send password reset link"}
                   </button>
                 ) : (
-                  <button
+                  <button title={whyDisabled(savingPassword, [savingPassword, "Please wait: saving."])}
                     className="sign-in"
                     type="submit"
                     disabled={savingPassword}
@@ -9334,7 +9444,29 @@ export default function App() {
             </div>
           </div>
           <nav aria-label="Main navigation">
-            {navGroups.map((group) => {
+            {isManager && (
+              <div className="nav-scope-tabs" role="tablist" aria-label="Left pane view">
+                {([["mine", "My work"], ["team", "Manage team"]] as const).map(([scope, label]) => {
+                  const waiting = scope === "team" ? Number(pulse.data?.cardCounts?.["Reviews & Approvals"] || 0) : 0;
+                  return (
+                    <button
+                      key={scope}
+                      type="button"
+                      role="tab"
+                      data-scope={scope}
+                      aria-selected={workScope === scope}
+                      className={workScope === scope ? "active" : ""}
+                      title={scope === "mine" ? "Your own assignments, tasks, research and messages." : "Your team's work, reviews and approvals, reports and people."}
+                      onClick={() => changeWorkScope(scope)}
+                    >
+                      <span>{label}</span>
+                      {!!waiting && <b className="nav-scope-count" title={`${waiting} items waiting for your review or approval`}>{waiting}</b>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            {(isManager ? navGroupsForScope(workScope) : navGroups).map((group) => {
               const visible = group.items
                 .map((label) => navItems.find(([, item]) => item === label))
                 .filter((item): item is [IconName, string] =>
@@ -9344,32 +9476,32 @@ export default function App() {
                 <section
                   className="nav-section"
                   key={group.label}
-                  aria-labelledby={`nav-${group.label.toLowerCase()}`}
+                  aria-labelledby={`nav-${group.label.toLowerCase().replaceAll(" ", "-")}`}
                 >
                   <span
                     className="nav-section-title"
-                    id={`nav-${group.label.toLowerCase()}`}
+                    id={`nav-${group.label.toLowerCase().replaceAll(" ", "-")}`}
                   >
                     {group.label}
                   </span>
                   {visible.map(([icon, label]) => {
                     const navigationCount =
                       Number(
-                        pulse.data?.cardCounts?.[label] ??
+                        scopedPulseData?.cardCounts?.[label] ??
                           (label === "Needs My Attention"
-                            ? pulse.data?.attention.length
+                            ? scopedPulseData?.attention.length
                             : label === "Notifications"
-                              ? pulse.data?.unread.length
+                              ? scopedPulseData?.unread.length
                               : label === "Calendar"
-                                ? pulse.data?.calendar.length
-                                : pulse.data?.modules[label]?.counts?.All) ??
+                                ? scopedPulseData?.calendar.length
+                                : scopedPulseData?.modules[label]?.counts?.All) ??
                           0
                       );
                     const navigationBadge =
-                      Number(pulse.data?.badges[label] || 0);
+                      Number(scopedPulseData?.badges[label] || 0);
                     const navigationUnread =
                       label === "Notifications"
-                        ? Number(pulse.data?.unread.length || 0)
+                        ? Number(scopedPulseData?.unread.length || 0)
                         : label === "Messages"
                           ? Number(messageUnreadCount || 0)
                           : navigationBadge;
@@ -9388,7 +9520,7 @@ export default function App() {
                         onClick={() => { detachRecordsForSidebar(); navigateSidebar(label); }}
                       >
                         <Icon name={icon} />
-                        <span>{navigationDisplayLabel(label)}</span>
+                        <span>{(isManager && scopeNavLabel(workScope, label)) || navigationDisplayLabel(label)}</span>
                         {!!navigationCount && <b className="pulse-nav-badge" title={`${navigationCount} items in the dashboard card`}>{navigationCount}</b>}
                       </button>
                     );
@@ -9495,8 +9627,8 @@ export default function App() {
                 <h1>Good {now.getHours() < 12 ? "morning" : now.getHours() < 17 ? "afternoon" : "evening"}, {user.name.split(" ")[0]}</h1>
                 <p>{now.toLocaleDateString("en-KE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · {user.role}</p>
               </> : <>
-                <h1>{currentWorkspace.title}</h1>
-                <p>Research Department · Public Service Commission</p>
+                <strong className="topbar-brand">Research Department</strong>
+                <p>Public Service Commission</p>
               </>}
             </div>
             <div className="header-actions">
@@ -9554,7 +9686,6 @@ export default function App() {
           >
             {active !== "Profile" && active !== "Dashboard" && active !== "Messages" && active !== "Meetings" && (
               <WorkspaceHeader
-                eyebrow={active === "Dashboard" ? "APP2" : "WORKSPACE"}
                 title={currentWorkspace.title}
                 subtitle={currentWorkspace.subtitle}
                 icon={<Icon name={currentWorkspace.icon} />}
@@ -9568,21 +9699,6 @@ export default function App() {
                         },
                         { label: currentWorkspace.title },
                       ]
-                }
-                onBack={
-                  active === "Dashboard"
-                    ? undefined
-                    : () => navigateTo("Dashboard")
-                }
-                onDashboard={
-                  active === "Dashboard"
-                    ? undefined
-                    : () => navigateTo("Dashboard")
-                }
-                onClose={
-                  active === "Dashboard"
-                    ? undefined
-                    : () => navigateTo("Dashboard")
                 }
               />
             )}
@@ -9606,16 +9722,6 @@ export default function App() {
             )}
 
             <section className="settings-management-view">
-              <div className="assignment-page-head">
-                <div>
-                  <p>SETTINGS</p>
-                  <h2>System configuration and preferences</h2>
-                  <span>
-                    Administrator controls are separated from your personal
-                    notification and display preferences.
-                  </span>
-                </div>
-              </div>
               {settingsNotice && (
                 <div className="session-message">{settingsNotice}</div>
               )}
@@ -9667,7 +9773,7 @@ export default function App() {
                               : "Configure an approved SMTP provider in the backend environment, then restart the backend. Credentials stay server-side."}
                           </span>
                         </div>
-                        <button
+                        <button title={whyDisabled(!emailDelivery?.ready || testingEmail, [testingEmail, "Please wait: sending the test email."], [!emailDelivery?.ready, "Email delivery is not set up yet. Complete the email settings first."])}
                           type="button"
                           disabled={!emailDelivery?.ready || testingEmail}
                           onClick={sendTestEmail}
@@ -9742,7 +9848,7 @@ export default function App() {
                               required
                             />
                           </label>
-                          <button
+                          <button title={whyDisabled(savingSettings, [savingSettings, "Please wait: saving."])}
                             className="settings-save"
                             disabled={savingSettings}
                           >
@@ -9851,7 +9957,7 @@ export default function App() {
                             <li>Urgent institutional notices and governed actions</li>
                           </ul>
                         </div>
-                        <button
+                        <button title={whyDisabled(savingSettings, [savingSettings, "Please wait: saving."])}
                           className="settings-save"
                           disabled={savingSettings}
                         >
@@ -9953,7 +10059,7 @@ export default function App() {
                               </small>
                             </span>
                           </label>
-                          <button
+                          <button title={whyDisabled(savingSettings, [savingSettings, "Please wait: saving."])}
                             className="settings-save"
                             disabled={savingSettings}
                           >
@@ -10014,7 +10120,7 @@ export default function App() {
                             </small>
                           </span>
                         </label>
-                        <button
+                        <button title={whyDisabled(savingSettings, [savingSettings, "Please wait: saving."])}
                           className="settings-save"
                           disabled={savingSettings}
                         >
@@ -10053,7 +10159,7 @@ export default function App() {
                       <h4>Colour theme</h4>
                       <div className="theme-options">
                         {(
-                          ["Dark", "Light", "System", "Gold Grey", "Navy Blue", "PSC Slate", "Low-Contrast Navy", "Executive Gold", "Sage Ivory"] as const
+                          ["PSC Uwazi", "Dark", "Light", "System", "Gold Grey", "Navy Blue", "PSC Slate", "Low-Contrast Navy", "Executive Gold", "Sage Ivory"] as const
                         ).map((theme) => (
                           <button
                             type="button"
@@ -10068,7 +10174,7 @@ export default function App() {
                             <i
                               className={`theme-preview ${theme.toLowerCase().replaceAll(" ", "-")}`}
                             />
-                            <strong>{theme === "Executive Gold" ? "PSC Executive" : theme}</strong>
+                            <strong>{themeLabel(theme)}</strong>
                             <small>
                               {theme === "Navy Blue"
                                 ? "Low-contrast, eye-friendly navy"
@@ -10080,6 +10186,8 @@ export default function App() {
                                   ? "Warm light workspace with refined gold accents"
                                 : theme === "Sage Ivory"
                                   ? "Calm ivory workspace with comfortable sage accents"
+                                : theme === "PSC Uwazi"
+                                  ? "Default · green header bands, sand sidebar, navy tables, PSC gold"
                                 : theme === "System"
                                   ? "Follow this device"
                                   : `${theme} dashboard`}
@@ -10119,7 +10227,7 @@ export default function App() {
                           </small>
                         </span>
                       </label>
-                      <button
+                      <button title={whyDisabled(savingSettings, [savingSettings, "Please wait: saving."])}
                         className="settings-save"
                         disabled={savingSettings}
                       >
@@ -10265,7 +10373,7 @@ export default function App() {
                               />
                             </label>
                           </div>
-                          <button
+                          <button title={whyDisabled(savingSettings, [savingSettings, "Please wait: saving."])}
                             className="settings-save"
                             disabled={savingSettings}
                           >
@@ -10299,7 +10407,7 @@ export default function App() {
                               approval.
                             </span>
                           </div>
-                          <button
+                          <button title={whyDisabled(checkingUpdates, [checkingUpdates, "Please wait: checking for updates."])}
                             type="button"
                             onClick={checkUpdates}
                             disabled={checkingUpdates}
@@ -10368,15 +10476,7 @@ export default function App() {
               )}
             </section>
             <section className="audit-management-view">
-              <div className="assignment-page-head">
-                <div>
-                  <p>AUDIT LOGS</p>
-                  <h2>System accountability record</h2>
-                  <span>
-                    Read-only evidence of security events and changes across
-                    every module.
-                  </span>
-                </div>
+              <div className="assignment-page-head workspace-subhead">
                 <div className="audit-export">
                   <button
                     data-tooltip="Download the currently filtered audit records as a CSV file."
@@ -10554,15 +10654,7 @@ export default function App() {
             </section>
             {active === "Team & Users" && (
             <section className="user-management-view" data-user-tab={userWorkspaceTab}>
-              <div className="assignment-page-head">
-                <div>
-                  <p>USER & ROLE MANAGEMENT</p>
-                  <h2>People, access and workload</h2>
-                  <span>
-                    Manage active accounts, organizational roles, divisions and
-                    secure access.
-                  </span>
-                </div>
+              <div className="assignment-page-head workspace-subhead">
                 {canAdministerUsers && userWorkspaceTab === "Administration" ? (
                   <button onClick={() => openUserEditor()}>
                     + Create account
@@ -11012,16 +11104,6 @@ export default function App() {
               </>
             )}
             <section className="notice-board-view">
-              <div className="assignment-page-head">
-                <div>
-                  <p>NOTICE BOARD</p>
-                  <h2>Approved public information</h2>
-                  <span>
-                    Every member may submit information. Administrators and
-                    Research Managers review it before publication.
-                  </span>
-                </div>
-              </div>
               {active === "Notice Board" && <Suspense fallback={<div className="report-loading">Loading notice board...</div>}><NoticeBoardWorkspace
                 rows={noticeRows}
                 form={noticeForm}
@@ -11045,16 +11127,6 @@ export default function App() {
               )}
             </section>
             <section className="calendar-management-view">
-              <div className="assignment-page-head">
-                <div>
-                  <p>CALENDAR</p>
-                  <h2>Deadlines and approved events</h2>
-                  <span>
-                    Live assignment due dates and dated Notice Board posts
-                    visible to your role.
-                  </span>
-                </div>
-              </div>
                 {active === "Calendar" && <Suspense fallback={<div className="report-loading">Loading calendar...</div>}><CalendarView
                   items={[
                     ...calendarRows,
@@ -11098,19 +11170,6 @@ export default function App() {
               )}
             </section>
             <section className="notification-management-view">
-              <div className="assignment-page-head">
-                <div>
-                  <p>NOTIFICATIONS</p>
-                  <h2>My activity inbox</h2>
-                  <span>
-                    Review assignments, approval decisions and required
-                    corrections appear here.
-                  </span>
-                </div>
-                <b>
-                  {myActivityNotifications.filter((item) => !item.read_at).length} unread
-                </b>
-              </div>
               {active === "Notifications" && <Suspense fallback={<div className="report-loading">Loading notifications...</div>}><NotificationCenter
                 token={token}
                 items={myActivityNotifications}
@@ -11728,7 +11787,7 @@ export default function App() {
                     </span>
                   </div>
                   <div className="repository-pagination-controls">
-                    <button
+                    <button title={whyDisabled(repositorySafePage <= 1, [repositorySafePage <= 1, "You are on the first page."])}
                       type="button"
                       disabled={repositorySafePage <= 1}
                       onClick={() =>
@@ -11738,7 +11797,7 @@ export default function App() {
                       ← Previous
                     </button>
                     <b>Page {repositorySafePage} / {repositoryTotalPages}</b>
-                    <button
+                    <button title={whyDisabled(repositorySafePage >= repositoryTotalPages, [repositorySafePage >= repositoryTotalPages, "You are on the last page."])}
                       type="button"
                       disabled={repositorySafePage >= repositoryTotalPages}
                       onClick={() =>
@@ -11954,7 +12013,7 @@ export default function App() {
                             </button>
                           )}
                           {!isPrivateRepositoryDraft(item) && (
-                            <button
+                            <button title={whyDisabled(item.felix_index_status !== "Completed", [item.felix_index_status !== "Completed", "Felix has not finished reading this document yet."])}
                               disabled={item.felix_index_status !== "Completed"}
                               onClick={() => openFelixDocumentReview(item)}
                             >
@@ -12015,7 +12074,7 @@ export default function App() {
 
               {filteredDocuments.length > repositoryPageSize && (
                 <nav className="repository-pagination" aria-label="Repository bottom page navigation">
-                  <button
+                  <button title={whyDisabled(repositorySafePage <= 1, [repositorySafePage <= 1, "You are on the first page."])}
                     type="button"
                     disabled={repositorySafePage <= 1}
                     onClick={() =>
@@ -12028,7 +12087,7 @@ export default function App() {
                     Page {repositorySafePage} of {repositoryTotalPages} ·{" "}
                     {filteredDocuments.length} records
                   </span>
-                  <button
+                  <button title={whyDisabled(repositorySafePage >= repositoryTotalPages, [repositorySafePage >= repositoryTotalPages, "You are on the last page."])}
                     type="button"
                     disabled={repositorySafePage >= repositoryTotalPages}
                     onClick={() =>
@@ -12059,7 +12118,7 @@ export default function App() {
                             {item.status} · {item.source_type || "App2 Upload"}
                           </small>
                         </span>
-                        <button
+                        <button title={whyDisabled(deletionRequests.some( (request) => request.knowledge_id === item.id && request.status === "Pending", ), [deletionRequests.some( (request) => request.knowledge_id === item.id && request.status === "Pending", ), "A deletion request for this record is already waiting for a manager."])}
                           disabled={deletionRequests.some(
                             (request) =>
                               request.knowledge_id === item.id &&
@@ -12133,15 +12192,7 @@ export default function App() {
               />
             </Suspense>
             <section className="ai-research-management-view">
-              <div className="assignment-page-head">
-                <div>
-                  <p>AI RESEARCHER</p>
-                  <h2>Evidence-led research workspace</h2>
-                  <span>
-                    Research approved APP2 documents and live local records while
-                    keeping every result offline and under human review.
-                  </span>
-                </div>
+              <div className="assignment-page-head workspace-subhead">
                 <button onClick={() => setAiResearchOpen(true)}>
                   + Plan research
                 </button>
@@ -12326,7 +12377,7 @@ export default function App() {
               <ProgressiveDashboard
                 initialModule={dashboardModule}
                 onModuleChange={setDashboardModule}
-                data={pulse.data}
+                data={scopedPulseData}
                 error={pulse.error}
                 onRefresh={pulse.refresh}
                 onOpen={openPulseWork}
@@ -12518,7 +12569,7 @@ export default function App() {
                     {passwordMessage}
                   </div>
                 )}
-                <button
+                <button title={whyDisabled(savingPassword, [savingPassword, "Please wait: saving."])}
                   className="sign-in"
                   type="submit"
                   disabled={savingPassword}
@@ -12627,7 +12678,7 @@ export default function App() {
                   : "The account exists, but the setup email is not yet confirmed. Resend the link after checking email settings.")}
               </div>
               <div className="success-actions">
-                <button className="add-another" onClick={resendCreatedAccountSetup} disabled={savingSetupLink}>
+                <button title={whyDisabled(savingSetupLink, [savingSetupLink, "Please wait: sending the link."])} className="add-another" onClick={resendCreatedAccountSetup} disabled={savingSetupLink}>
                   {savingSetupLink ? "Sending link..." : "Send / resend setup link"}
                 </button>
                 <button onClick={() => {
@@ -12655,7 +12706,7 @@ export default function App() {
               className="assignment-editor user-editor"
               onClick={(event) => event.stopPropagation()}
             >
-              <button
+              <button title={whyDisabled(savingUser, [savingUser, "Please wait: saving the account."])}
                 className="close"
                 type="button"
                 aria-label="Close staff account editor"
@@ -12790,7 +12841,7 @@ export default function App() {
                     {userFormError}
                   </div>
                 )}
-                <button className="sign-in" disabled={savingUser}>
+                <button title={whyDisabled(savingUser, [savingUser, "Please wait: saving the account."])} className="sign-in" disabled={savingUser}>
                   {savingUser
                     ? userEditor === "new"
                       ? "Creating account..."
@@ -12840,7 +12891,7 @@ export default function App() {
                   [3, "Relationship"],
                   [4, "Governance"],
                 ].map(([step, label]) => (
-                  <button
+                  <button title={whyDisabled(knowledgeUploading, [knowledgeUploading, "Please wait: the record is uploading."])}
                     type="button"
                     key={String(step)}
                     disabled={knowledgeUploading}
@@ -13168,7 +13219,7 @@ export default function App() {
                 )}
 
                 <footer className="repository-add-record-actions">
-                  <button
+                  <button title={whyDisabled(knowledgeUploading || knowledgeUploadStep === 1, [knowledgeUploading, "Please wait: the record is uploading."], [knowledgeUploadStep === 1, "You are on the first step."])}
                     type="button"
                     disabled={knowledgeUploading || knowledgeUploadStep === 1}
                     onClick={() => setKnowledgeUploadStep((Math.max(1, knowledgeUploadStep - 1)) as 1 | 2 | 3 | 4)}
@@ -13177,7 +13228,7 @@ export default function App() {
                   </button>
                   <span>Step {knowledgeUploadStep} of 4</span>
                   {knowledgeUploadStep < 4 ? (
-                    <button
+                    <button title={whyDisabled(knowledgeUploading || (knowledgeUploadStep === 1 && (!knowledgeFile || !knowledgeForm.title.trim() || !knowledgeForm.documentType)) || (knowledgeUploadStep === 2 && !knowledgeForm.category) || (knowledgeUploadStep === 3 && ((knowledgeForm.sourceType === "Internet" && !knowledgeForm.sourceUrl) || (["Research","Assignment","Task","App2 Report"].includes(knowledgeForm.sourceType) && !knowledgeForm.originEntityId))), [knowledgeUploading, "Please wait: the record is uploading."], [knowledgeUploadStep === 1 && !knowledgeFile, "Choose a file first."], [knowledgeUploadStep === 1 && !knowledgeForm.title.trim(), "Enter a title first."], [knowledgeUploadStep === 1 && !knowledgeForm.documentType, "Choose a document type first."], [true, "Complete the required fields on this step first."])}
                       type="button"
                       className="primary"
                       disabled={
@@ -13193,7 +13244,7 @@ export default function App() {
                       Continue →
                     </button>
                   ) : (
-                    <button
+                    <button title={whyDisabled(knowledgeUploading || !knowledgeForm.reviewerId, [knowledgeUploading, "Please wait: the record is uploading."], [!knowledgeForm.reviewerId, "Choose a reviewer first."])}
                       className="sign-in"
                       disabled={knowledgeUploading || !knowledgeForm.reviewerId}
                     >
@@ -13299,7 +13350,7 @@ export default function App() {
 
               <div className="review-actions">
                 <button type="button" onClick={()=>setProtectionDocument(null)}>Cancel</button>
-                <button type="button" className="approve"
+                <button title={whyDisabled(protectionSaving || (protectionForm.readerScope==="NAMED_USERS" && protectionForm.userIds.length===0), [protectionSaving, "Please wait: saving."], [protectionForm.readerScope==="NAMED_USERS" && protectionForm.userIds.length===0, "Add at least one named reader first."])} type="button" className="approve"
                   disabled={protectionSaving || (protectionForm.readerScope==="NAMED_USERS" && protectionForm.userIds.length===0)}
                   onClick={()=>void saveDocumentProtection()}>
                   {protectionSaving?"Saving...":"Save protection"}
@@ -13362,7 +13413,7 @@ export default function App() {
                     placeholder="Why is this record relevant to the selected work?"
                     onChange={(event) => setRelationshipForm({...relationshipForm, notes: event.target.value})} />
                 </label>
-                <button type="button" className="approve" disabled={!relationshipForm.entityId || relationshipSaving}
+                <button title={whyDisabled(!relationshipForm.entityId || relationshipSaving, [relationshipSaving, "Please wait: linking."], [!relationshipForm.entityId, "Choose the record to link first."])} type="button" className="approve" disabled={!relationshipForm.entityId || relationshipSaving}
                   onClick={() => void saveDocumentRelationship()}>
                   {relationshipSaving ? "Linking..." : "Add relationship"}
                 </button>
@@ -13451,7 +13502,7 @@ export default function App() {
               </label>
               <div className="review-actions">
                 <button type="button" onClick={() => setImprovementDocument(null)}>Cancel</button>
-                <button type="button" className="approve" disabled={improvementSaving || !improvementForm.assigneeId || !improvementForm.reviewerId || improvementForm.reason.trim().length < 5}
+                <button title={whyDisabled(improvementSaving || !improvementForm.assigneeId || !improvementForm.reviewerId || improvementForm.reason.trim().length < 5, [improvementSaving, "Please wait: assigning."], [!improvementForm.assigneeId, "Choose who will make the improvement."], [!improvementForm.reviewerId, "Choose a reviewer."], [improvementForm.reason.trim().length < 5, "Give a reason of at least 5 characters."])} type="button" className="approve" disabled={improvementSaving || !improvementForm.assigneeId || !improvementForm.reviewerId || improvementForm.reason.trim().length < 5}
                   onClick={() => void saveDocumentImprovement()}>
                   {improvementSaving ? "Assigning..." : "Assign improvement"}
                 </button>
@@ -13512,7 +13563,7 @@ export default function App() {
                     >
                       Read
                     </button>
-                    <button
+                    <button title={whyDisabled(knowledgeVersionDownloadId === version.id, [knowledgeVersionDownloadId === version.id, "Please wait: preparing the PDF."])}
                       type="button"
                       disabled={knowledgeVersionDownloadId === version.id}
                       onClick={() => {
@@ -13845,7 +13896,7 @@ export default function App() {
                   placeholder="Explain why this record should be permanently removed."
                 />
               </label>
-              <button
+              <button title={whyDisabled(deletionRequestReason.trim().length < 5, [deletionRequestReason.trim().length < 5, "Give a reason of at least 5 characters."])}
                 className="danger"
                 disabled={deletionRequestReason.trim().length < 5}
                 onClick={submitDeletionRequest}
@@ -13944,7 +13995,7 @@ export default function App() {
                 <button
                   className="danger"
                   onClick={async () => {
-                    if (window.confirm("Archive this document?")) {
+                    if ((await confirmAction({ title: "Archive this document?", message: "It leaves the active repository and is kept under its retention date.", confirmLabel: "Archive document", tone: "normal" }))) {
                       await api.retainDocument(
                         token,
                         retentionDocument.id,
@@ -14085,7 +14136,7 @@ export default function App() {
                 <button className="approve" onClick={() => reviewNotice(true)}>
                   Approve & publish
                 </button>
-                <button
+                <button title={whyDisabled(!noticeReason.trim(), [!noticeReason.trim(), "Write the reason for rejecting first."])}
                   className="reject"
                   disabled={!noticeReason.trim()}
                   onClick={() => reviewNotice(false)}
@@ -14426,7 +14477,7 @@ export default function App() {
                 await openAssignmentDetails(full);
               }}
               onUnlinkAssignment={async (assignment) => {
-                if (!window.confirm(`Remove the link to “${assignment.title}”? The assignment itself will not be deleted.`)) return;
+                if (!(await confirmAction({ title: "Remove this link?", message: `“${assignment.title}” is no longer linked to this research project. The assignment itself is not deleted.`, confirmLabel: "Remove link", tone: "normal" }))) return;
                 try {
                   await api.unlinkResearchAssignment(token, selectedResearch.id, assignment.id);
                   const projects = await api.research(token);
@@ -14623,6 +14674,19 @@ export default function App() {
               onGenerate={generateApprovedResearchFinalReport}
             />
 
+            {researchTab === "Report" && researchReportIsLocked && latestResearchReportVersion?.status === "Submitted" && (
+              <LockedNotice
+                reason={`version ${latestResearchReportVersion.version_number || ""} was submitted for review`.replace("  ", " ")}
+                actor={researchReportLockReviewerName || "the reviewer"}
+                opensFor="returns it for changes"
+                onRecall={
+                  user?.id && (latestResearchReportVersion.submitted_by === user.id || selectedResearch.lead_id === user.id)
+                    ? recallCompleteResearchReport
+                    : undefined
+                }
+                recallBusy={researchReportRecallBusy}
+              />
+            )}
             {researchTab === "Report" && researchReportIsLocked && (
               <ResearchReportLockedPanel
                 status={
@@ -14742,6 +14806,15 @@ export default function App() {
                     void api.researchReport(token, selectedResearch.id).then(setResearchReport).catch(() => {});
                   }}
                   onSubmit={async (reviewerId) => {
+                    const reviewerName =
+                      researchReportReviewerOptions.find((candidate) => candidate.id === reviewerId)?.name || "the assigned reviewer";
+                    if (!(await confirmAction({
+                      title: "Submit this research report for review?",
+                      message: `“${selectedResearch.title}” goes to ${reviewerName} for review.`,
+                      consequences: submitConsequences(reviewerName),
+                      acknowledge: "I understand the report locks once submitted.",
+                      confirmLabel: "Submit for review",
+                    }))) throw Object.assign(new Error("Submission cancelled."), { cancelled: true });
                     const assigned = (selectedResearch.reviewers || []).map((reviewer) => reviewer.reviewer_id);
                     if (!assigned.includes(reviewerId)) {
                       await api.updateResearchReviewers(token, selectedResearch.id, [...new Set([...assigned, reviewerId])]);
@@ -14835,13 +14908,13 @@ export default function App() {
               <button onClick={() => setBuilderDocument(null)}>×</button>
             </header>
             <div className="builder-command-bar">
-              <button
+              <button title={whyDisabled(!builderSection || builderSaving, [builderSaving, "Please wait: saving."], [!builderSection, "Choose a section first."])}
                 onClick={() => saveBuilderSection(false)}
                 disabled={!builderSection || builderSaving}
               >
                 {builderSaving ? "Saving..." : "Save"}
               </button>
-              <button
+              <button title={whyDisabled(!builderSection || builderSaving, [builderSaving, "Please wait: saving."], [!builderSection, "Choose a section first."])}
                 onClick={() => saveBuilderSection(true)}
                 disabled={!builderSection || builderSaving}
               >
@@ -14904,7 +14977,7 @@ export default function App() {
                       placeholder={`Write ${builderSection.title}...`}
                     />
                     <footer>
-                      <button
+                      <button title={whyDisabled(builderSection.section_order === 1, [builderSection.section_order === 1, "This is the first section."])}
                         disabled={builderSection.section_order === 1}
                         onClick={() => {
                           const item =
@@ -15091,7 +15164,7 @@ export default function App() {
                     <button onClick={() => reviewBuilderDocument("Approved")}>
                       Approve
                     </button>
-                    <button
+                    <button title={whyDisabled(builderDocument.status !== "Approved", [builderDocument.status !== "Approved", "The document must be approved before it can be marked final."])}
                       disabled={builderDocument.status !== "Approved"}
                       onClick={() => reviewBuilderDocument("Final")}
                     >
@@ -15160,7 +15233,7 @@ export default function App() {
                   }
                   placeholder="DOI, ISBN or reference"
                 />
-                <button
+                <button title={whyDisabled(!builderReference.title.trim(), [!builderReference.title.trim(), "Enter the reference title first."])}
                   disabled={!builderReference.title.trim()}
                   onClick={addBuilderReference}
                 >
@@ -15184,7 +15257,7 @@ export default function App() {
                   onChange={(event) => setBuilderComment(event.target.value)}
                   placeholder="Comment on the selected section"
                 />
-                <button
+                <button title={whyDisabled(!builderComment.trim(), [!builderComment.trim(), "Write a comment first."])}
                   disabled={!builderComment.trim()}
                   onClick={async () => {
                     await api.addGeneratedDocumentComment(
@@ -15233,7 +15306,7 @@ export default function App() {
                     <option key={action}>{action}</option>
                   ))}
                 </select>
-                <button
+                <button title={whyDisabled(builderFelixLoading || !builderSection, [builderFelixLoading, "Please wait: Felix is preparing a suggestion."], [!builderSection, "Choose a section first."])}
                   disabled={builderFelixLoading || !builderSection}
                   onClick={askBuilderFelix}
                 >
@@ -15550,7 +15623,7 @@ export default function App() {
                               Sent to {assignmentLead?.supervisor_name || "the Assignment Lead's immediate supervisor"} for approval.
                             </p>
                           </div>
-                          <button
+                          <button title={whyDisabled(assignmentMemberRequestSaving, [assignmentMemberRequestSaving, "Please wait: sending the request."])}
                             type="button"
                             className="task-modal-close"
                             disabled={assignmentMemberRequestSaving}
@@ -15620,7 +15693,7 @@ export default function App() {
                           )}
                         </div>
                         <footer>
-                          <button
+                          <button title={whyDisabled(assignmentMemberRequestSaving, [assignmentMemberRequestSaving, "Please wait: sending the request."])}
                             type="button"
                             className="task-modal-secondary"
                             disabled={assignmentMemberRequestSaving}
@@ -15628,7 +15701,7 @@ export default function App() {
                           >
                             Cancel
                           </button>
-                          <button
+                          <button title={whyDisabled(!assignmentMemberRequestForm.userId || assignmentMemberRequestForm.reason.trim().length < 5 || assignmentMemberRequestSaving, [assignmentMemberRequestSaving, "Please wait: sending the request."], [!assignmentMemberRequestForm.userId, "Choose a team member first."], [assignmentMemberRequestForm.reason.trim().length < 5, "Give a reason of at least 5 characters."])}
                             type="submit"
                             className="task-modal-primary"
                             disabled={
@@ -15814,6 +15887,15 @@ export default function App() {
 
                         {isManager || isSelectedTaskOwner || isSelectedTaskReviewer ? (
                           <div className="task-workspace-body task-screen-body">
+                            {selectedAssignmentTask.contribution_status === "Ready for Integration" && (
+                              <LockedNotice
+                                reason={`it was submitted to ${selectedAssignmentTask.reviewer_name || "the reviewer"} for review`}
+                                actor={selectedAssignmentTask.reviewer_name || "the reviewer"}
+                                opensFor="returns it for changes"
+                                onRecall={isSelectedTaskOwner ? () => void recallSelectedTaskReport() : undefined}
+                                recallBusy={taskReportRecallBusy}
+                              />
+                            )}
                             <Suspense fallback={<div className="report-loading">Loading task status...</div>}>
                               <TaskWorkflowStatusPanel
                                 taskStatus={selectedAssignmentTask.status}
@@ -16338,6 +16420,7 @@ export default function App() {
           />
         </Suspense>
         {workflowDecision && <WorkflowNextActionDialog {...workflowDecision} onClose={() => setWorkflowDecision(null)} />}
+        <ConfirmActionHost />
       </AppShell>
     </ThemeProvider>
   );

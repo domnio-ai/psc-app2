@@ -24,6 +24,7 @@ import { statusTone, type LiveDocumentStatus } from "../../live-document/Connect
 import { userColour } from "../../live-document/userColour";
 import { reportEditorAdapter } from "../../live-document/reportEditorAdapter";
 import { exportDocument } from "../../live-document/liveDocumentApi";
+import { LockedNotice, confirmAction } from "../../../components/ConfirmAction";
 
 const App2LexicalReportEditor = lazy(
   () => import("../../report-editor/App2LexicalReportEditor"),
@@ -114,6 +115,8 @@ type Props = {
   linkedWorkActionLabel?: string;
   mode: "edit" | "review";
   isEditable?: boolean;
+  /** Why the report is locked and what opens it; onRecall while the submitter may still recall it. */
+  lockNotice?: { reason: string; opensFor: string; actor: string; onRecall?: () => void; recallBusy?: boolean };
   initialPreview?: boolean;
   status: "Draft" | "In Review" | "Final";
   value: string;
@@ -592,9 +595,7 @@ export default function TaskSectionWorkspace(props: Props) {
     }
     /* APP2_TASK_REPORT_CLOSE_SAVE_V1 */
     if (props.workspaceVariant === "task-report" && saveState === "conflict") {
-      const discard = window.confirm(
-        "A newer Task Report draft exists on the server. Copy any unsaved text first. Close without saving and reopen the task to load the latest version? Your unsaved editor changes will be lost.",
-      );
+      const discard = (await confirmAction({ title: "Close without saving?", message: "A newer Task Report draft exists on the server. Copy any unsaved text first. Close without saving and reopen the task to load the latest version; your unsaved changes here are lost.", confirmLabel: "Close without saving", tone: "danger" }));
       if (discard) props.onClose();
       return;
     }
@@ -880,7 +881,7 @@ export default function TaskSectionWorkspace(props: Props) {
         return;
       }
       const existingText = String(currentEditorValue() || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").trim();
-      if (existingText && !window.confirm("Replace the text of this section with the imported file? You can undo this with Undo.")) return;
+      if (existingText && !(await confirmAction({ title: "Replace this section's text?", message: "The imported file replaces the current text. You can undo this with Undo.", confirmLabel: "Replace text", tone: "normal" }))) return;
       setSelectedTemplateId("__blank__");
       latestValueRef.current = html;
       reportEditorRef.current?.setHTML(html);
@@ -1166,7 +1167,7 @@ export default function TaskSectionWorkspace(props: Props) {
       return;
     }
     if (props.onApplyDocumentTemplate && selection !== props.currentTemplateId) {
-      if (!window.confirm(`Change the report outline to “${template.name}”? Matching section content will be preserved, but drafted sections absent from the new template will be removed.`)) return;
+      if (!(await confirmAction({ title: `Change the report outline to “${template.name}”?`, message: "Matching section content is kept. Drafted sections that are not in the new template are removed.", confirmLabel: "Change outline", tone: "danger" }))) return;
       await props.onApplyDocumentTemplate(selection);
       return;
     }
@@ -1385,6 +1386,8 @@ export default function TaskSectionWorkspace(props: Props) {
         setWorkflowMessage("Report submitted to reviewer.");
       })
       .catch((error) => {
+        // Cancel in the confirm dialog: nothing happened, so nothing to report.
+        if ((error as { cancelled?: boolean })?.cancelled) { setWorkflowMessage(""); return; }
         setWorkflowTone("error");
         setWorkflowMessage(error instanceof Error ? error.message : "The report could not be submitted.");
       })
@@ -2008,6 +2011,7 @@ export default function TaskSectionWorkspace(props: Props) {
             </button>
           </div>
         )}
+        {props.lockNotice && <LockedNotice {...props.lockNotice} />}
         {noticeText && (
           <div className={`doc-notice ${noticeTone}`} role={noticeTone === "error" ? "alert" : "status"} aria-live="polite">
             <span>{noticeText}</span>

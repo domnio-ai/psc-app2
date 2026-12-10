@@ -78,6 +78,7 @@ export const meetingsApi = {
   },
   generateMinutes: (token: string, id: string) => request<MeetingMinute>(token, `/meetings/${id}/minutes/generate`, { method: "POST" }),
   saveMinutes: (token: string, id: string, content: string) => request<MeetingMinute>(token, `/meetings/${id}/minutes`, { method: "PATCH", body: JSON.stringify({ content }) }),
+  recallMinutes: (token: string, id: string) => request<MeetingMinute>(token, `/meetings/${id}/minutes/recall`, { method: "POST" }),
   submitMinutes: (token: string, id: string, reviewerId: string) => request<MeetingMinute>(token, `/meetings/${id}/minutes/submit`, { method: "POST", body: JSON.stringify({ reviewerId }) }),
   reviewMinutes: (token: string, id: string, decision: "Approved" | "Returned", comments: string) => request<MeetingMinute & { repository_document_id?: string; repository_document_title?: string; repository_record_number?: string; repository_version?: number }>(token, `/meetings/${id}/minutes/review`, { method: "POST", body: JSON.stringify({ decision, comments }) }),
   publishApprovedMinutesToRepository: (token: string, id: string) => request<MeetingMinute & { repository_document_id?: string; repository_document_title?: string; repository_record_number?: string; repository_version?: number }>(token, `/meetings/${id}/minutes/publish-approved`, { method: "POST" }),

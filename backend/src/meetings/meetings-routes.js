@@ -1186,6 +1186,27 @@ export function registerMeetingsRoutes(app){
     } catch(error) { next(error); }
   })
 
+  // Recall: the person who submitted the minutes takes them back until the reviewer decides.
+  app.post('/api/meetings/:id/minutes/recall',authenticate,async(req,res,next)=>{
+    try {
+      await requireManage(req,req.params.id);
+      const meeting=(await query('SELECT id,title FROM meetings WHERE id=$1',[req.params.id])).rows[0];
+      if(!meeting)throw httpError(404,'Meeting not found.');
+      const row=await transaction(async client=>{
+        const latest=(await client.query('SELECT * FROM meeting_minutes WHERE meeting_id=$1 ORDER BY version_no DESC LIMIT 1 FOR UPDATE',[req.params.id])).rows[0];
+        if(!latest||latest.status!=='Submitted')throw httpError(409,latest&&['Approved','Returned'].includes(latest.status)?'The reviewer has already decided on these minutes, so they can no longer be recalled.':'Only minutes waiting for their reviewer can be recalled.');
+        const updated=(await client.query("UPDATE meeting_minutes SET status='Draft',updated_at=NOW() WHERE id=$1 RETURNING *",[latest.id])).rows[0];
+        if(latest.reviewer_id){
+          await client.query("UPDATE notifications SET read_at=COALESCE(read_at,NOW()),archived_at=COALESCE(archived_at,NOW()) WHERE user_id=$1 AND entity_id=$2 AND title='Meeting minutes awaiting review'",[latest.reviewer_id,req.params.id]);
+          await notify(client,latest.reviewer_id,'Meeting minutes recalled',`${req.user.name||'The organiser'} recalled the minutes for “${meeting.title}” before review. Nothing is needed from you until they are submitted again.`,req.params.id);
+        }
+        await audit(client,req.user.id,'MEETING_MINUTES_RECALLED',req.params.id,{minutesId:latest.id,version:latest.version_no,reviewerId:latest.reviewer_id});
+        return updated;
+      });
+      res.json(row);
+    } catch(error) { next(error); }
+  })
+
   app.post('/api/meetings/:id/minutes/review',authenticate,async(req,res,next)=>{
     let prepared = null;
     try {

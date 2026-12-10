@@ -119,6 +119,7 @@ export default function LiveResearchReport({
           setTone("success");
           setMessage("Report submitted to the assigned reviewer.");
         } catch (error) {
+          if ((error as { cancelled?: boolean })?.cancelled) throw error;
           setTone("error");
           setMessage(error instanceof Error ? error.message : "The report could not be submitted.");
           throw error;

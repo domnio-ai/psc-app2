@@ -1,5 +1,7 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useMemo, useState } from "react";
 import { api, type ProposalApproverInfo, type ResearchProposal, type ResearchProposalEvent, type ResearchProposalInput } from "../../api";
+import { confirmAction } from "../../components/ConfirmAction";
 
 type View = "decide" | "mine" | "all";
 type Props = { token: string; userId: string | null; userRole: string; onOpenProject: (projectId: string) => void; onCount?: (pending: number) => void };
@@ -161,9 +163,9 @@ function ProposalDetail({ token, row, info, onClose, onSaved, onEdit, onDeleted,
           <form className="rec-form" onSubmit={event => event.preventDefault()}>
             <label><span>Note to the proposer <em>(required to return or decline)</em></span><textarea rows={3} value={note} onChange={event => setNote(event.target.value)} placeholder="What should change, or why it cannot go ahead" /></label>
             <footer>
-              <button type="button" className="proposal-decline" disabled={!!busy} onClick={() => void run("reject", () => api.decideResearchProposal(token, row.id, "Reject", note))}>{busy === "reject" ? "Declining…" : "Decline"}</button>
-              <button type="button" disabled={!!busy} onClick={() => void run("return", () => api.decideResearchProposal(token, row.id, "Return", note))}>{busy === "return" ? "Returning…" : "Return for changes"}</button>
-              <button type="button" className="rec-primary" disabled={!!busy} onClick={() => void run("approve", () => api.decideResearchProposal(token, row.id, "Approve", note))}>{busy === "approve" ? "Approving…" : "Approve and create project"}</button>
+              <button title={whyDisabled(!!busy, [!!busy, "Please wait: the last action is still finishing."])} type="button" className="proposal-decline" disabled={!!busy} onClick={() => void run("reject", () => api.decideResearchProposal(token, row.id, "Reject", note))}>{busy === "reject" ? "Declining…" : "Decline"}</button>
+              <button title={whyDisabled(!!busy, [!!busy, "Please wait: the last action is still finishing."])} type="button" disabled={!!busy} onClick={() => void run("return", () => api.decideResearchProposal(token, row.id, "Return", note))}>{busy === "return" ? "Returning…" : "Return for changes"}</button>
+              <button title={whyDisabled(!!busy, [!!busy, "Please wait: the last action is still finishing."])} type="button" className="rec-primary" disabled={!!busy} onClick={() => void run("approve", () => api.decideResearchProposal(token, row.id, "Approve", note))}>{busy === "approve" ? "Approving…" : "Approve and create project"}</button>
             </footer>
           </form>
         )}
@@ -178,9 +180,9 @@ function ProposalDetail({ token, row, info, onClose, onSaved, onEdit, onDeleted,
               </label>
             )}
             <footer>
-              {row.status === "Draft" && <button type="button" className="proposal-decline" disabled={!!busy} onClick={() => { if (window.confirm("Delete this draft proposal? This cannot be undone.")) void run("delete", async () => { await api.deleteResearchProposal(token, row.id); onDeleted(); }); }}>Delete draft</button>}
-              <button type="button" disabled={!!busy} onClick={onEdit}>Edit</button>
-              <button type="submit" className="rec-primary" disabled={!!busy || (needsChoice && !approverId)}>{busy === "submit" ? "Submitting…" : row.status === "Returned" ? "Resubmit for approval" : "Submit for approval"}</button>
+              {row.status === "Draft" && <button title={whyDisabled(!!busy, [!!busy, "Please wait: the last action is still finishing."])} type="button" className="proposal-decline" disabled={!!busy} onClick={async () => { if ((await confirmAction({ title: "Delete this draft proposal?", message: "This cannot be undone.", confirmLabel: "Delete proposal", tone: "danger" }))) void run("delete", async () => { await api.deleteResearchProposal(token, row.id); onDeleted(); }); }}>Delete draft</button>}
+              <button title={whyDisabled(!!busy, [!!busy, "Please wait: the last action is still finishing."])} type="button" disabled={!!busy} onClick={onEdit}>Edit</button>
+              <button title={whyDisabled(!!busy || (needsChoice && !approverId), [!!busy, "Please wait: the last action is still finishing."], [needsChoice && !approverId, "Choose who will approve it first."])} type="submit" className="rec-primary" disabled={!!busy || (needsChoice && !approverId)}>{busy === "submit" ? "Submitting…" : row.status === "Returned" ? "Resubmit for approval" : "Submit for approval"}</button>
             </footer>
           </form>
         )}
@@ -231,7 +233,7 @@ function ProposalEditor({ token, row, onClose, onSaved }: { token: string; row: 
             <label>Expected finish<input type="date" value={form.expectedEnd || ""} min={form.expectedStart || undefined} onChange={set("expectedEnd")} /></label>
           </div>
           {error && <p className="report-error" role="alert">{error}</p>}
-          <footer><button type="button" onClick={onClose}>Cancel</button><button type="submit" className="rec-primary" disabled={saving || form.title.trim().length < 4}>{saving ? "Saving…" : "Save proposal"}</button></footer>
+          <footer><button type="button" onClick={onClose}>Cancel</button><button title={whyDisabled(saving || form.title.trim().length < 4, [saving, "Please wait: saving."], [form.title.trim().length < 4, "Enter a title of at least 4 characters."])} type="submit" className="rec-primary" disabled={saving || form.title.trim().length < 4}>{saving ? "Saving…" : "Save proposal"}</button></footer>
         </form>
       </section>
     </div>

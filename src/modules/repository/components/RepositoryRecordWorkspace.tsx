@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import { useEffect, useMemo, useState } from "react";
 import WorkflowNextActionDialog from "../../../components/WorkflowNextActionDialog";
 import "../../../components/workflow-next-action.css";
@@ -222,22 +223,22 @@ export default function RepositoryRecordWorkspace({token,document,isManager,docu
               <label>Next review date<input type="date" disabled={reviewOutcome!=="Confirm Current"} value={reviewNextDate} onChange={e=>setReviewNextDate(e.target.value)}/></label>
             </div>
             <label>Review comments<textarea rows={3} value={reviewComments} onChange={e=>setReviewComments(e.target.value)} placeholder="Evidence considered, changes required, or reason record remains current…"/></label>
-            <button type="button" disabled={saving} onClick={()=>void completeGovernanceReview()}>{saving?"Saving…":"Record governance review"}</button>
+            <button title={whyDisabled(saving, [saving, "Please wait: saving."])} type="button" disabled={saving} onClick={()=>void completeGovernanceReview()}>{saving?"Saving…":"Record governance review"}</button>
           </section>
 
           <section className="repository-governance-action-panel">
             <header><small>LEGAL / AUDIT HOLD</small><strong>{detail.record.legal_hold?"Hold active":"No hold"}</strong><span>A hold blocks normal disposition decisions until released.</span></header>
-            {detail.record.legal_hold?<div className="repository-hold-active"><p>{detail.record.legal_hold_reason||"No hold reason recorded."}</p><button type="button" disabled={saving} onClick={()=>void updateLegalHold(false)}>Release hold</button></div>:<><label>Hold reason<textarea rows={2} value={holdReason} onChange={e=>setHoldReason(e.target.value)} placeholder="Legal matter, audit, investigation or preservation reason…"/></label><button type="button" disabled={saving} onClick={()=>void updateLegalHold(true)}>Place legal / audit hold</button></>}
+            {detail.record.legal_hold?<div className="repository-hold-active"><p>{detail.record.legal_hold_reason||"No hold reason recorded."}</p><button title={whyDisabled(saving, [saving, "Please wait: saving."])} type="button" disabled={saving} onClick={()=>void updateLegalHold(false)}>Release hold</button></div>:<><label>Hold reason<textarea rows={2} value={holdReason} onChange={e=>setHoldReason(e.target.value)} placeholder="Legal matter, audit, investigation or preservation reason…"/></label><button title={whyDisabled(saving, [saving, "Please wait: saving."])} type="button" disabled={saving} onClick={()=>void updateLegalHold(true)}>Place legal / audit hold</button></>}
           </section>
 
           <section className="repository-governance-action-panel">
             <header><small>DISPOSITION DECISION</small><strong>{detail.record.disposition_action||"Review"}</strong><span>Destroy always enters APP2's existing independent deletion approval workflow.</span></header>
             <label>Decision reason<textarea rows={2} value={dispositionReason} onChange={e=>setDispositionReason(e.target.value)} placeholder="Why this retention/disposition decision is appropriate…"/></label>
             <div className="repository-disposition-actions">
-              <button type="button" disabled={saving} onClick={()=>void setDisposition("Review")}>Keep under review</button>
-              <button type="button" disabled={saving} onClick={()=>void setDisposition("Transfer")}>Transfer</button>
-              <button type="button" disabled={saving} onClick={()=>void setDisposition("Permanent")}>Permanent</button>
-              <button type="button" disabled={saving||Boolean(detail.record.legal_hold)} onClick={()=>void setDisposition("Destroy")}>Request destruction</button>
+              <button title={whyDisabled(saving, [saving, "Please wait: saving."])} type="button" disabled={saving} onClick={()=>void setDisposition("Review")}>Keep under review</button>
+              <button title={whyDisabled(saving, [saving, "Please wait: saving."])} type="button" disabled={saving} onClick={()=>void setDisposition("Transfer")}>Transfer</button>
+              <button title={whyDisabled(saving, [saving, "Please wait: saving."])} type="button" disabled={saving} onClick={()=>void setDisposition("Permanent")}>Permanent</button>
+              <button title={whyDisabled(saving||Boolean(detail.record.legal_hold), [saving, "Please wait: saving."], [Boolean(detail.record.legal_hold), "This record is on legal or audit hold. Release the hold first."])} type="button" disabled={saving||Boolean(detail.record.legal_hold)} onClick={()=>void setDisposition("Destroy")}>Request destruction</button>
             </div>
             {detail.record.legal_hold&&<small className="repository-disposition-blocked">Destruction is blocked while legal/audit hold is active.</small>}
           </section>
@@ -248,12 +249,12 @@ export default function RepositoryRecordWorkspace({token,document,isManager,docu
               <label>Record class<input value={governance.recordClass} onChange={e=>setGovernance({...governance,recordClass:e.target.value})}/></label>
               <label>Retention schedule<select value={governance.retentionScheduleId} onChange={e=>setGovernance({...governance,retentionScheduleId:e.target.value})}><option value="">No schedule</option>{schedules.map(s=><option key={s.id} value={s.id}>{s.record_class} · {s.name}</option>)}</select></label>
               <label>Next review date<input type="date" value={governance.nextReviewAt} onChange={e=>setGovernance({...governance,nextReviewAt:e.target.value})}/></label>
-              <button type="button" disabled={saving} onClick={()=>void saveGovernance()}>{saving?"Saving…":"Save governance"}</button>
+              <button title={whyDisabled(saving, [saving, "Please wait: saving."])} type="button" disabled={saving} onClick={()=>void saveGovernance()}>{saving?"Saving…":"Save governance"}</button>
             </div>
           </details>
         </>:<div className="repository-manager-only-note"><strong>Manager-controlled governance</strong><span>You can read the lifecycle, review and retention decisions, but cannot change them.</span></div>}
 
-        {isManager&&detail.record.status!=="Archived"&&!recordIsSuperseded&&<div className="repository-supersession-editor"><h3>Supersede this record</h3><p>Use only when a newer approved record replaces this one. The old record remains searchable, auditable and linked to its replacement.</p><select value={replacementId} onChange={e=>setReplacementId(e.target.value)}><option value="">Choose approved replacement</option>{replacements.map(item=><option key={item.id} value={item.id}>{item.record_number||item.title} · {item.title}</option>)}</select><button type="button" disabled={!replacementId||saving} onClick={()=>void supersede()}>Mark as superseded</button></div>}
+        {isManager&&detail.record.status!=="Archived"&&!recordIsSuperseded&&<div className="repository-supersession-editor"><h3>Supersede this record</h3><p>Use only when a newer approved record replaces this one. The old record remains searchable, auditable and linked to its replacement.</p><select value={replacementId} onChange={e=>setReplacementId(e.target.value)}><option value="">Choose approved replacement</option>{replacements.map(item=><option key={item.id} value={item.id}>{item.record_number||item.title} · {item.title}</option>)}</select><button title={whyDisabled(!replacementId||saving, [saving, "Please wait: saving."], [!replacementId, "Choose the replacement record first."])} type="button" disabled={!replacementId||saving} onClick={()=>void supersede()}>Mark as superseded</button></div>}
       </div>}
 
       {tab==="Audit"&&<div className="repository-workspace-list repository-audit-list">{detail.activity.length===0?<div className="repository-empty-state"><strong>No activity recorded</strong><span>New governed actions will appear here automatically.</span></div>:detail.activity.map(row=><article key={row.id}><div><strong>{row.action.replaceAll("_"," ")}</strong><span>{row.user_name}</span><small>{new Date(row.created_at).toLocaleString("en-KE")}</small></div></article>)}</div>}

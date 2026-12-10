@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import type { Dispatch, SetStateAction } from "react";
 import { api, type ApiUser, type PermanentAccountRole, type ResearchActivity, type ResearchProject } from "../../../api";
 
@@ -162,7 +163,7 @@ export default function ResearchTeamPanel({
           </div>
         </div>
         <footer>
-          <button type="button" disabled={!canManageResearchTeam || !researchTeamDraft.leadId || researchTeamSaving || (!isManager && !hasNewRequestedMember)} onClick={() => void saveTeam()}>
+          <button title={whyDisabled(!canManageResearchTeam || !researchTeamDraft.leadId || researchTeamSaving || (!isManager && !hasNewRequestedMember), [researchTeamSaving, "Please wait: saving."], [!canManageResearchTeam, "Only the research lead or a manager can change the team."], [!researchTeamDraft.leadId, "Choose a lead researcher first."], [!isManager && !hasNewRequestedMember, "Add a new member to request first."])} type="button" disabled={!canManageResearchTeam || !researchTeamDraft.leadId || researchTeamSaving || (!isManager && !hasNewRequestedMember)} onClick={() => void saveTeam()}>
             {researchTeamSaving ? "Saving..." : isManager ? "Save Team" : "Send Request"}
           </button>
         </footer>

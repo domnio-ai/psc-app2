@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import TaskReportReviewerPicker, { type TaskReportReviewerOption } from "./TaskReportReviewerPicker";
@@ -193,7 +194,7 @@ export default function TaskReportPreviewPanel({
               </label>
 
               <div className="task-preview-review-actions">
-                <button
+                <button title={whyDisabled(reviewSaving || !reviewComment.trim(), [reviewSaving, "Please wait: recording your decision."], [!reviewComment.trim(), "Write what needs to change first."])}
                   type="button"
                   className="task-review-changes"
                   disabled={reviewSaving || !reviewComment.trim()}
@@ -202,7 +203,7 @@ export default function TaskReportPreviewPanel({
                   {reviewSaving ? "Recording..." : "Request Changes"}
                 </button>
 
-                <button
+                <button title={whyDisabled(reviewSaving || !reviewComment.trim(), [reviewSaving, "Please wait: recording your decision."], [!reviewComment.trim(), "Write the reason for rejecting first."])}
                   type="button"
                   className="task-review-reject"
                   disabled={reviewSaving || !reviewComment.trim()}
@@ -211,7 +212,7 @@ export default function TaskReportPreviewPanel({
                   {reviewSaving ? "Recording..." : "Reject"}
                 </button>
 
-                <button
+                <button title={whyDisabled(reviewSaving, [reviewSaving, "Please wait: recording your decision."])}
                   type="button"
                   className="task-review-accept"
                   disabled={reviewSaving}
@@ -277,7 +278,7 @@ export default function TaskReportPreviewPanel({
                       }: ${missingSectionNames.join(", ")}.`}
               </div>
 
-              <button
+              <button title={whyDisabled(contributionSaving || reviewerSaving, [contributionSaving || reviewerSaving, "Please wait: saving."])}
                 type="button"
                 className="task-contribution-ready"
                 disabled={contributionSaving || reviewerSaving}

@@ -25,7 +25,7 @@ test('Research operational summary exposes eight governed clickable states',()=>
 })
 
 test('Research sidebar badge uses authoritative live Pulse data',()=>{
-  assert.match(app,/const navigationBadge =\s*Number\(pulse\.data\?\.badges\[label\] \|\| 0\)/)
+  assert.match(app,/const navigationBadge =\s*Number\((?:pulse\.data|scopedPulseData)\?\.badges\[label\] \|\| 0\)/)
   assert.match(app,/navigationBadge/)
   assert.doesNotMatch(app,/label === "Research Repository"\s*\?\s*researchRows\.filter/)
 })

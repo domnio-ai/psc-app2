@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { ApiAssignmentTask } from "../../api";
 
@@ -69,7 +70,7 @@ export default function TaskReadOnlyPanel({
       )}
 
       {canOpenSubmittedReport && (
-        <button
+        <button title={whyDisabled(previewBusy, [previewBusy, "Please wait: opening the report."])}
           type="button"
           className="task-review-open-report"
           disabled={previewBusy}

@@ -7,6 +7,8 @@
   --app2-report-navy-soft: #233b57;
   --app2-report-gold: #b28a2e;
   --app2-report-gold-soft: #f4ead0;
+  /* Behind white text: #8a6a1f gives 5.0:1 (the lighter #b28a2e gave only 3.2:1). */
+  --app2-report-gold-strong: #8a6a1f;
   --app2-report-ink: #182536;
   --app2-report-muted: #64748b;
   --app2-report-border: #d8e0e9;
@@ -216,8 +218,8 @@ html body .app2-report-builder .report-command-row .ribbon-tabs button:focus-vis
 
 html body .app2-report-builder .report-command-row .ribbon-tabs button.active,
 html body .app2-report-builder .report-command-row .ribbon-tabs button[aria-selected="true"] {
-  background: var(--app2-report-gold) !important;
-  border-color: var(--app2-report-gold) !important;
+  background: var(--app2-report-gold-strong) !important;
+  border-color: var(--app2-report-gold-strong) !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
   box-shadow: none !important;
@@ -458,4 +460,14 @@ html body .app2-report-builder .app2-lexical-document table {
     max-width: 100%;
     white-space: normal;
   }
+}
+
+/* Pressed formatting buttons (Bold, Left, Paragraph...) show their state in every theme:
+   a soft gold fill with dark ink (13:1) instead of looking like an unpressed button. */
+html body .app2-report-builder [data-format-host] .ribbon-group button[data-format-button][aria-pressed="true"] {
+  border-color: var(--app2-report-gold) !important;
+  background: var(--app2-report-gold-soft) !important;
+  color: var(--app2-report-ink) !important;
+  -webkit-text-fill-color: var(--app2-report-ink) !important;
+  box-shadow: inset 0 0 0 1px var(--app2-report-gold) !important;
 }

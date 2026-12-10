@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import type { AssignmentWorkspaceTab } from "./AssignmentWorkspaceShell";
 
 type Props = {
@@ -86,7 +87,7 @@ export default function AssignmentWorkspaceContext({
               />
             </label>
 
-            <button
+            <button title={whyDisabled(!felixQuestion.trim() || felixBusy, [felixBusy, "Please wait: Felix is thinking."], [!felixQuestion.trim(), "Type a question first."])}
               type="button"
               disabled={!felixQuestion.trim() || felixBusy}
               onClick={() => void onAskFelix()}

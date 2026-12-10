@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import {useEffect,useMemo,useState} from 'react'
 import {api,type InstitutionalIntelligence} from '../../../api'
 
@@ -103,11 +104,11 @@ export default function ManagerActionTrackingModule({token,data,onOpen}:{token:s
         <label>Management action<select value={action} onChange={event=>setAction(event.target.value as ActionKind)}>{ACTIONS.map(value=><option key={value}>{value}</option>)}</select></label>
         {action==='Schedule review'&&<label>Review date<input type="date" value={reviewDate} onChange={event=>setReviewDate(event.target.value)}/></label>}
         <label className="manager-action-note">Action note<textarea value={note} onChange={event=>setNote(event.target.value)} placeholder="State the intervention, expected follow-up, blocker or decision." rows={3}/></label>
-        <div className="manager-action-form-actions"><button type="submit" disabled={saving||!records.length}>{saving?'Saving…':'Record management action'}</button>{selected&&<button type="button" className="secondary" onClick={()=>onOpen(`Management action evidence · ${text(selected.title)}`,[selected])}>Open evidence</button>}</div>
+        <div className="manager-action-form-actions"><button title={whyDisabled(saving||!records.length, [saving, "Please wait: saving."], [!records.length, "There are no records to act on."])} type="submit" disabled={saving||!records.length}>{saving?'Saving…':'Record management action'}</button>{selected&&<button type="button" className="secondary" onClick={()=>onOpen(`Management action evidence · ${text(selected.title)}`,[selected])}>Open evidence</button>}</div>
         {!records.length&&<p>No current authorised attention item is available for action tracking.</p>}
         {message&&<p className="manager-action-message" role="status">{message}</p>}
       </form>
-      <div className="manager-action-history"><header><div><small>ACTION HISTORY</small><h4>Recent interventions</h4></div><b>{actions.length} recorded</b></header>{recent.map(item=><article key={item.id} className={item.resolved?'resolved':''}><div><span><strong>{item.action}</strong>{item.resolved&&<em>Resolved</em>}</span><h5>{item.title}</h5><p>{item.note}</p><small>{item.recordType} · {new Date(item.createdAt).toLocaleString('en-KE')}{item.reviewDate?` · review ${new Date(`${item.reviewDate}T00:00:00`).toLocaleDateString('en-KE')}`:''}</small></div>{!item.resolved&&<button type="button" disabled={saving} onClick={()=>void markResolved(item.id)}>Mark resolved</button>}</article>)}{!recent.length&&<p>No management actions recorded yet.</p>}</div>
+      <div className="manager-action-history"><header><div><small>ACTION HISTORY</small><h4>Recent interventions</h4></div><b>{actions.length} recorded</b></header>{recent.map(item=><article key={item.id} className={item.resolved?'resolved':''}><div><span><strong>{item.action}</strong>{item.resolved&&<em>Resolved</em>}</span><h5>{item.title}</h5><p>{item.note}</p><small>{item.recordType} · {new Date(item.createdAt).toLocaleString('en-KE')}{item.reviewDate?` · review ${new Date(`${item.reviewDate}T00:00:00`).toLocaleDateString('en-KE')}`:''}</small></div>{!item.resolved&&<button title={whyDisabled(saving, [saving, "Please wait: saving."])} type="button" disabled={saving} onClick={()=>void markResolved(item.id)}>Mark resolved</button>}</article>)}{!recent.length&&<p>No management actions recorded yet.</p>}</div>
     </div>
     <footer><strong>Governance:</strong> V19 records management follow-up context only. “Management resolved” closes the action-log item; it does not change the source record’s APP2 workflow status, reviewer authority, ownership or RBAC.</footer>
   </section>

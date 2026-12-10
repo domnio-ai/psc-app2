@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import {useEffect,useMemo,useRef,useState} from "react";
 import type {MessageRealtimeEvent} from "./messageRealtime";
 import {api,type AppMessage,type MessageConversation,type MessageConversationEvent,type MessageConversationInfo,type MessagePresence,type MessageUser} from "../../api";
@@ -371,7 +372,7 @@ export default function MessagesWorkspace({token,currentUserId,onUnreadCountChan
                 aria-label="Write a message"
                 title="Enter to send · Shift+Enter for new line"
               />
-              <button className="messages-send-button" type="submit" disabled={!draft.trim()||sending} aria-label="Send message">{sending?"…":"Send"}</button>
+              <button title={whyDisabled(!draft.trim()||sending, [sending, "Please wait: sending."], [!draft.trim(), "Type a message first."])} className="messages-send-button" type="submit" disabled={!draft.trim()||sending} aria-label="Send message">{sending?"…":"Send"}</button>
             </div>
           </form>
         </>}
@@ -379,14 +380,14 @@ export default function MessagesWorkspace({token,currentUserId,onUnreadCountChan
       {groupInfoOpen&&selected?.kind==="Group"&&groupInfo&&<aside className="messages-group-panel">
         <header><div><small>GROUP</small><strong>{groupInfo.title||"Group conversation"}</strong><span>{groupInfo.members.length} members</span></div><button type="button" onClick={()=>setGroupInfoOpen(false)}>×</button></header>
         {groupInfo.can_manage&&<section className="messages-group-manage">
-          <label><span>Group name</span><div><input value={renameTitle} onChange={e=>setRenameTitle(e.target.value)} maxLength={160}/><button type="button" onClick={renameGroup} disabled={groupBusy||!renameTitle.trim()}>Rename</button></div></label>
+          <label><span>Group name</span><div><input value={renameTitle} onChange={e=>setRenameTitle(e.target.value)} maxLength={160}/><button title={whyDisabled(groupBusy||!renameTitle.trim(), [groupBusy, "Please wait: the last action is still finishing."], [!renameTitle.trim(), "Type the new name first."])} type="button" onClick={renameGroup} disabled={groupBusy||!renameTitle.trim()}>Rename</button></div></label>
         </section>}
         <section className="messages-group-members">
           <div className="messages-group-section-title"><strong>Members</strong><span>{groupInfo.members.length}/{MESSAGE_GROUP_MEMBER_LIMIT}</span></div>
           {groupInfo.members.map(member=><div key={member.id} className="messages-group-member">
             <span className="messages-avatar small">{initials(member.name)}</span>
             <span><strong>{member.name} <i className={`messages-presence-dot ${String(presence[member.id]?.status||"Offline").toLowerCase()}`}/></strong><small>{member.is_owner?"Owner":member.role} · {presence[member.id]?.status||"Offline"}</small></span>
-            {groupInfo.can_manage&&!member.is_owner&&member.id!==currentUserId&&<button type="button" onClick={()=>removeGroupMember(member.id)} disabled={groupBusy}>Remove</button>}
+            {groupInfo.can_manage&&!member.is_owner&&member.id!==currentUserId&&<button title={whyDisabled(groupBusy, [groupBusy, "Please wait: the last action is still finishing."])} type="button" onClick={()=>removeGroupMember(member.id)} disabled={groupBusy}>Remove</button>}
           </div>)}
         </section>
         {groupInfo.can_manage&&<section className="messages-group-manage-members">
@@ -451,7 +452,7 @@ export default function MessagesWorkspace({token,currentUserId,onUnreadCountChan
                 </span>
 
                 {groupInfo.can_manage&&!member.is_owner&&member.id!==currentUserId
-                  ? <button
+                  ? <button title={whyDisabled(groupBusy, [groupBusy, "Please wait: the last action is still finishing."])}
                       type="button"
                       className="messages-member-remove-button"
                       onClick={()=>removeGroupMember(member.id)}
@@ -508,7 +509,7 @@ export default function MessagesWorkspace({token,currentUserId,onUnreadCountChan
               Done
             </button>
 
-            {groupInfo.can_manage&&groupInfo.members.length<MESSAGE_GROUP_MEMBER_LIMIT&&<button
+            {groupInfo.can_manage&&groupInfo.members.length<MESSAGE_GROUP_MEMBER_LIMIT&&<button title={whyDisabled(groupBusy||!addMemberIds.length, [groupBusy, "Please wait: the last action is still finishing."], [!addMemberIds.length, "Choose at least one person first."])}
               type="button"
               className="messages-member-manager-add"
               onClick={async()=>{
@@ -547,7 +548,7 @@ export default function MessagesWorkspace({token,currentUserId,onUnreadCountChan
         </div>
         <footer className="messages-modal-footer">
           <span>{selectedUsers.length} selected{selectedUsers.length>1?` · group conversation · ${selectedUsers.length+1}/${MESSAGE_GROUP_MEMBER_LIMIT} members`:""}</span>
-          <button type="button" onClick={createConversation} disabled={!selectedUsers.length}>
+          <button title={whyDisabled(!selectedUsers.length, [!selectedUsers.length, "Choose at least one person first."])} type="button" onClick={createConversation} disabled={!selectedUsers.length}>
             {selectedUsers.length>1?"Start group conversation":"Start conversation"}
           </button>
         </footer>

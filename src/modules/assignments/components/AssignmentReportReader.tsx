@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import ReportVersionCompare from "../../report-editor/ReportVersionCompare";
 import ReportCommentsPanel from "../../report-editor/ReportCommentsPanel";
 import { FormEvent, useEffect, useState } from "react";
@@ -287,10 +288,10 @@ export default function AssignmentReportReader({ token, document, assignmentTitl
                 <label className="assignment-report-comment-label" htmlFor="assignment-review-comment">Reviewer note <span>Required for changes or rejection</span></label>
                 <textarea id="assignment-review-comment" value={reviewComment} onChange={(event) => setReviewComment(event.target.value)} maxLength={4000} placeholder="Add a clear, actionable note for the report author." aria-label="Reviewer comments" />
                 <div className="assignment-report-review-actions">
-                  {document.status === "Submitted" && <button type="button" disabled={reviewBusy} onClick={() => void recordDecision("Under Review")}>Start review</button>}
-                  <button type="button" disabled={reviewBusy} onClick={() => void recordDecision("Changes Requested")}>Request changes</button>
-                  <button type="button" className="reject" disabled={reviewBusy} onClick={() => void recordDecision("Rejected")}>Reject</button>
-                  <button type="button" className="approve" disabled={reviewBusy} onClick={() => void recordDecision("Approved")}>Approve</button>
+                  {document.status === "Submitted" && <button title={whyDisabled(reviewBusy, [reviewBusy, "Please wait: the last action is still finishing."])} type="button" disabled={reviewBusy} onClick={() => void recordDecision("Under Review")}>Start review</button>}
+                  <button title={whyDisabled(reviewBusy, [reviewBusy, "Please wait: the last action is still finishing."])} type="button" disabled={reviewBusy} onClick={() => void recordDecision("Changes Requested")}>Request changes</button>
+                  <button title={whyDisabled(reviewBusy, [reviewBusy, "Please wait: the last action is still finishing."])} type="button" className="reject" disabled={reviewBusy} onClick={() => void recordDecision("Rejected")}>Reject</button>
+                  <button title={whyDisabled(reviewBusy, [reviewBusy, "Please wait: the last action is still finishing."])} type="button" className="approve" disabled={reviewBusy} onClick={() => void recordDecision("Approved")}>Approve</button>
                 </div>
               </>}
               {document.can_finalize_report && <p>Final publication is being completed automatically as part of approval.</p>}
@@ -305,7 +306,7 @@ export default function AssignmentReportReader({ token, document, assignmentTitl
               <div className="assignment-report-history-heading">
                 <span><strong>Review record</strong><small>{reviewHistory.length + comments.length} entries</small></span>
                 {document.can_review_report && <form onSubmit={(event) => void saveReviewerComment(event)}>
-                  <button type="submit" disabled={reviewBusy || !reviewComment.trim()}>Add note</button>
+                  <button title={whyDisabled(reviewBusy || !reviewComment.trim(), [reviewBusy, "Please wait: the last action is still finishing."], [!reviewComment.trim(), "Write a note first."])} type="submit" disabled={reviewBusy || !reviewComment.trim()}>Add note</button>
                 </form>}
               </div>
               <details>

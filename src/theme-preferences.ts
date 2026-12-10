@@ -7,7 +7,8 @@ export type ThemeMode =
   | "PSC Slate"
   | "Low-Contrast Navy"
   | "Executive Gold"
-  | "Sage Ivory";
+  | "Sage Ivory"
+  | "PSC Uwazi";
 
 export type AccentColor = "Gold" | "Blue" | "Green";
 
@@ -19,16 +20,25 @@ export type DeviceThemePreferences = {
 
 export const THEME_STORAGE_KEY = "psc-app2-theme";
 export const DEFAULT_DEVICE_THEME: DeviceThemePreferences = {
-  themeMode: "Executive Gold",
+  themeMode: "PSC Uwazi",
   accentColor: "Gold",
   compactLayout: false,
 };
 
 const themes = new Set<ThemeMode>([
   "Dark", "Light", "System", "Gold Grey", "Navy Blue", "PSC Slate",
-  "Low-Contrast Navy", "Executive Gold", "Sage Ivory",
+  "Low-Contrast Navy", "Executive Gold", "Sage Ivory", "PSC Uwazi",
 ]);
 const accents = new Set<AccentColor>(["Gold", "Blue", "Green"]);
+
+/** The name people see for a theme. The stored value stays as it was, so accounts and
+ *  devices that already chose a theme keep it: "PSC Uwazi" is shown as "PSC Green",
+ *  "Executive Gold" as "PSC Executive". */
+export function themeLabel(mode: ThemeMode): string {
+  if (mode === "PSC Uwazi") return "PSC Green";
+  if (mode === "Executive Gold") return "PSC Executive";
+  return mode;
+}
 
 export function readDeviceThemePreferences(): DeviceThemePreferences | null {
   if (typeof window === "undefined") return null;

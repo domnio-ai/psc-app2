@@ -1,5 +1,7 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { Fragment, useEffect, useState } from "react";
 import { api, type BudgetLine } from "../../api";
+import { confirmAction } from "../../components/ConfirmAction";
 
 // Feature 10: planned and actual spending for a research project or an assignment (KES).
 
@@ -52,7 +54,7 @@ export default function BudgetPanel({ entityType, entityId }: Props) {
     }
   };
   const remove = async (line: BudgetLine) => {
-    if (!window.confirm(`Delete the “${line.category}” budget line?`)) return;
+    if (!(await confirmAction({ title: "Delete this budget line?", message: `The “${line.category}” line is removed from the budget.`, confirmLabel: "Delete line", tone: "danger" }))) return;
     setBusy(true);
     setError("");
     try { apply(await api.deleteBudgetLine(entityType, entityId, line.id)); } catch (reason) { setError(reason instanceof Error ? reason.message : "The line could not be deleted."); } finally { setBusy(false); }
@@ -68,7 +70,7 @@ export default function BudgetPanel({ entityType, entityId }: Props) {
       <td><input aria-label="Actual spending in shillings" inputMode="decimal" placeholder="0" value={draft.actual} onChange={(event) => setDraft({ ...draft, actual: event.target.value })} /></td>
       <td colSpan={2} className="budget-edit-actions">
         <button type="button" onClick={() => { setEditing(null); setAdding(false); setDraft(blank); }}>Cancel</button>
-        <button type="button" className="rec-primary" disabled={busy} onClick={() => void save(lineId)}>Save</button>
+        <button title={whyDisabled(busy, [busy, "Please wait: saving."])} type="button" className="rec-primary" disabled={busy} onClick={() => void save(lineId)}>Save</button>
       </td>
     </tr>
   );
@@ -102,7 +104,7 @@ export default function BudgetPanel({ entityType, entityId }: Props) {
                   <td className={line.actual > line.planned ? "budget-over" : undefined}>{line.actual > line.planned ? `${kes(line.actual - line.planned)} over` : kes(line.planned - line.actual)}</td>
                   <td className="budget-row-actions">{canEdit && <>
                     <button type="button" onClick={() => { setEditing(line.id); setAdding(false); setDraft({ category: line.category, description: line.description, planned: String(line.planned), actual: String(line.actual) }); }}>Edit</button>
-                    <button type="button" disabled={busy} onClick={() => void remove(line)}>Delete</button>
+                    <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" disabled={busy} onClick={() => void remove(line)}>Delete</button>
                   </>}</td>
                 </tr>
               ))}

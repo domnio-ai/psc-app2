@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useMemo, useState } from "react";
 import { api, type LeaveRequest } from "../../api";
 import WorkflowNextActionDialog from "../../components/WorkflowNextActionDialog";
@@ -136,9 +137,9 @@ export default function LeaveApprovalQueue({
                 </label>
               </div>
               <div className="universal-leave-queue__actions">
-                <button type="button" disabled={busyId !== null} onClick={() => void decide(row, "Returned")}>Return</button>
-                <button type="button" disabled={busyId !== null} onClick={() => void decide(row, "Rejected")}>Reject</button>
-                <button type="button" className="approve" disabled={busyId !== null} onClick={() => void decide(row, "Approved")}>Approve</button>
+                <button title={whyDisabled(busyId !== null, [busyId !== null, "Please wait: the last action is still finishing."])} type="button" disabled={busyId !== null} onClick={() => void decide(row, "Returned")}>Return</button>
+                <button title={whyDisabled(busyId !== null, [busyId !== null, "Please wait: the last action is still finishing."])} type="button" disabled={busyId !== null} onClick={() => void decide(row, "Rejected")}>Reject</button>
+                <button title={whyDisabled(busyId !== null, [busyId !== null, "Please wait: the last action is still finishing."])} type="button" className="approve" disabled={busyId !== null} onClick={() => void decide(row, "Approved")}>Approve</button>
               </div>
             </article>
           ))}

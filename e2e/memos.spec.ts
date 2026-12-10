@@ -79,6 +79,9 @@ test("a memo is written live, approved in order and published to the Repository"
 
   const panel = author.page.getByRole("complementary", { name: "Memo details and approval" });
   await panel.getByRole("button", { name: "Submit for approval" }).click();
+  const confirm = author.page.getByRole("alertdialog", { name: "Submit this memo for approval?" });
+  await confirm.getByRole("checkbox").check();
+  await confirm.getByRole("button", { name: "Submit for approval" }).click();
   await expect(panel.getByText("Memo submitted to the first approver.")).toBeVisible();
   await expect(author.page.getByTestId("live-document-status")).toHaveText(/^Read-only/, { timeout: 20_000 });
   await expect(author.editor).toHaveAttribute("contenteditable", "false");

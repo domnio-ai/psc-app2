@@ -38,8 +38,8 @@ test('dashboard landing consumes the authoritative card count contract',()=>{
 });
 
 test('sidebar consumes the same authoritative card count contract',()=>{
-  assert.match(app,/pulse\.data\?\.cardCounts\?\.\[label\]/);
-  assert.match(app,/label === "Notifications"[\s\S]*pulse\.data\?\.unread\.length/);
+  assert.match(app,/(?:pulse\.data|scopedPulseData)\?\.cardCounts\?\.\[label\]/);
+  assert.match(app,/label === "Notifications"[\s\S]*(?:pulse\.data|scopedPulseData)\?\.unread\.length/);
 });
 
 test('ready-to-publish research remains populated on the operational dashboard',()=>{

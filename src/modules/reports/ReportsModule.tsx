@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import {useEffect,useMemo,useState} from 'react'
 import {api,type ReportData,type ReportDefinition,type ReportView,type ReportsSummary} from '../../api'
 import InstitutionalReportsDashboard from './pages/InstitutionalReportsDashboard'
@@ -11,6 +12,7 @@ import {label,periodDates} from './utils/reportTableFormatting'
 import App2Tabs from '../../components/App2Tabs'
 import '../../reports-module.css'
 import '../../institutional-reports.css'
+import { confirmAction } from "../../components/ConfirmAction";
 
 export default function ReportsModule({
   token,
@@ -359,7 +361,7 @@ export default function ReportsModule({
   const resolveDecision = async (id: string) => {
     if (
       !selected ||
-      !window.confirm("Mark this management decision as resolved?")
+      !(await confirmAction({ title: "Mark this decision as resolved?", message: "It moves out of the open management decisions.", confirmLabel: "Mark resolved", tone: "normal" }))
     )
       return;
     setDecisionBusy(id);
@@ -404,9 +406,7 @@ export default function ReportsModule({
   const configureReport = async () => {
     const key = window.prompt("Report key to enable or disable");
     if (!key) return;
-    const enabled = window.confirm(
-      "Select OK to enable this report, or Cancel to disable it.",
-    );
+    const enabled = (await confirmAction({ title: "Enable this report?", message: "An enabled report appears in the reports catalogue. A disabled one is hidden until it is enabled again.", confirmLabel: "Enable report", tone: "normal", cancelLabel: "Disable report" }));
     const note = window.prompt("Administrative access note", "") || "";
     try {
       await api.updateReportDefinition(token, key, enabled, note);
@@ -482,7 +482,7 @@ export default function ReportsModule({
                 ))}
               </select>
             </label>
-            <button onClick={saveView} disabled={savingView}>
+            <button title={whyDisabled(savingView, [savingView, "Please wait: saving."])} onClick={saveView} disabled={savingView}>
               {savingView ? "Saving…" : "Save view"}
             </button>
           </div>
@@ -580,7 +580,7 @@ export default function ReportsModule({
                     </small>
                   </div>
                   {item.status === "Open" && (
-                    <button
+                    <button title={whyDisabled(decisionBusy === item.id, [decisionBusy === item.id, "Please wait: saving."])}
                       disabled={decisionBusy === item.id}
                       onClick={() => resolveDecision(String(item.id))}
                     >
@@ -808,7 +808,7 @@ export default function ReportsModule({
                   <>
                     <div className="report-kpi-grid">
                       {data.kpis.map((item) => (
-                        <button
+                        <button title={whyDisabled(!item.available, [!item.available, "No data for this yet."])}
                           key={item.key}
                           className={item.status}
                           disabled={!item.available}

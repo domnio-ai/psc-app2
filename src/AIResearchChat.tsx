@@ -1,3 +1,4 @@
+import { whyDisabled } from "./components/whyDisabled";
 import { useEffect, useRef, useState } from 'react'
 import type {
   AiResearchEngine,
@@ -1054,7 +1055,7 @@ export default function AIResearchChat({
                               }
                             </small>
 
-                            <button
+                            <button title={whyDisabled(sending || Boolean( finding.proposed_patch ), [sending, "Please wait: the last action is still finishing."], [Boolean( finding.proposed_patch ), "A change proposal already exists for this finding."])}
                               disabled={
                                 sending ||
                                 Boolean(
@@ -1147,7 +1148,7 @@ export default function AIResearchChat({
                       message.action &&
                       !message.actionDone
                         ? (
-                          <button
+                          <button title={whyDisabled(sending, [sending, "Please wait: the last action is still finishing."])}
                             className="felix-confirm-action"
                             disabled={
                               sending
@@ -1265,7 +1266,7 @@ export default function AIResearchChat({
             }
           />
 
-          <button
+          <button title={whyDisabled(!question.trim() || sending, [sending, "Please wait: the last action is still finishing."], [!question.trim(), "Type a question first."])}
             onClick={
               send
             }
@@ -1371,7 +1372,7 @@ export default function AIResearchChat({
                       ? (
                         <div className="proposal-actions">
 
-                          <button
+                          <button title={whyDisabled(sending || proposal.proposed_by_name === '', [sending, "Please wait: the last action is still finishing."], [proposal.proposed_by_name === '', "This proposal has no recorded author, so it cannot be approved."])}
                             disabled={
                               sending ||
                               proposal.proposed_by_name ===
@@ -1388,7 +1389,7 @@ export default function AIResearchChat({
                             Approve
                           </button>
 
-                          <button
+                          <button title={whyDisabled(sending, [sending, "Please wait: the last action is still finishing."])}
                             disabled={
                               sending
                             }

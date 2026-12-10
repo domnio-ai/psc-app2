@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import type { ApiAssignmentTask } from "../../api";
 
 import "./task-review-decision-v5-1.css";
@@ -56,7 +57,7 @@ export default function TaskReviewDecisionPanel({
           <b>{task.reviewer_name || "Assigned reviewer"}</b>
         </header>
 
-        <button
+        <button title={whyDisabled(previewBusy, [previewBusy, "Please wait: opening the report."])}
           type="button"
           className="task-review-open-report"
           disabled={previewBusy}
@@ -66,7 +67,7 @@ export default function TaskReviewDecisionPanel({
         </button>
 
         <footer>
-          <button
+          <button title={whyDisabled(finalizing, [finalizing, "Please wait: generating the final report."])}
             type="button"
             className="task-review-accept"
             disabled={finalizing}
@@ -107,7 +108,7 @@ export default function TaskReviewDecisionPanel({
 
         {canReopenRejected ? (
           <footer>
-            <button
+            <button title={whyDisabled(reviewSaving, [reviewSaving, "Please wait: the last action is still finishing."])}
               type="button"
               className="task-review-reopen"
               disabled={reviewSaving}
@@ -137,7 +138,7 @@ export default function TaskReviewDecisionPanel({
         <b>{task.reviewer_name || "Assigned reviewer"}</b>
       </header>
 
-      <button
+      <button title={whyDisabled(previewBusy, [previewBusy, "Please wait: opening the report."])}
         type="button"
         className="task-review-open-report"
         disabled={previewBusy}
@@ -157,7 +158,7 @@ export default function TaskReviewDecisionPanel({
       </label>
 
       <footer>
-        <button
+        <button title={whyDisabled(reviewSaving || !reviewComment.trim(), [reviewSaving, "Please wait: recording your decision."], [!reviewComment.trim(), "Write what needs to change first."])}
           type="button"
           className="task-review-changes"
           disabled={reviewSaving || !reviewComment.trim()}
@@ -166,7 +167,7 @@ export default function TaskReviewDecisionPanel({
           {reviewSaving ? "Recording..." : "Request Changes"}
         </button>
 
-        <button
+        <button title={whyDisabled(reviewSaving || !reviewComment.trim(), [reviewSaving, "Please wait: recording your decision."], [!reviewComment.trim(), "Write the reason for rejecting first."])}
           type="button"
           className="task-review-reject"
           disabled={reviewSaving || !reviewComment.trim()}
@@ -175,7 +176,7 @@ export default function TaskReviewDecisionPanel({
           {reviewSaving ? "Recording..." : "Reject Submission"}
         </button>
 
-        <button
+        <button title={whyDisabled(reviewSaving, [reviewSaving, "Please wait: recording your decision."])}
           type="button"
           className="task-review-accept"
           disabled={reviewSaving}

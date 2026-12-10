@@ -1,5 +1,7 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useMemo, useState } from "react";
 import { api, type StaffTrainingEntry } from "../../api";
+import { confirmAction } from "../../components/ConfirmAction";
 
 // Feature 11: training and qualifications register, with expiry warnings for planning.
 
@@ -127,7 +129,7 @@ function TrainingEditor({ entry, people, currentUserId, onClose, onSaved }: { en
     }
   };
   const remove = async () => {
-    if (!entry || !window.confirm(`Remove “${entry.title}” from the register?`)) return;
+    if (!entry || !(await confirmAction({ title: "Remove this entry?", message: `“${entry.title}” is removed from the training register.`, confirmLabel: "Remove entry", tone: "danger" }))) return;
     setBusy(true);
     try { await api.deleteStaffTraining(entry.id); onSaved(); } catch (reason) { setError(reason instanceof Error ? reason.message : "The entry could not be removed."); setBusy(false); }
   };
@@ -149,9 +151,9 @@ function TrainingEditor({ entry, people, currentUserId, onClose, onSaved }: { en
           <label>Certificate number<input value={form.certificateRef} maxLength={120} onChange={set("certificateRef")} /></label>
           {error && <p className="report-error" role="alert">{error}</p>}
           <footer>
-            {entry && <button type="button" className="proposal-decline" disabled={busy} onClick={() => void remove()}>Remove</button>}
+            {entry && <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" className="proposal-decline" disabled={busy} onClick={() => void remove()}>Remove</button>}
             <button type="button" onClick={onClose}>Cancel</button>
-            <button type="submit" className="rec-primary" disabled={busy || form.title.trim().length < 3}>{busy ? "Saving…" : "Save"}</button>
+            <button title={whyDisabled(busy || form.title.trim().length < 3, [busy, "Please wait: saving."], [form.title.trim().length < 3, "Enter a title of at least 3 characters."])} type="submit" className="rec-primary" disabled={busy || form.title.trim().length < 3}>{busy ? "Saving…" : "Save"}</button>
           </footer>
         </form>
       </section>

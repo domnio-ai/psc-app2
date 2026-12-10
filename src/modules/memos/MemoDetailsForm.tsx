@@ -1,4 +1,5 @@
 // The memo's header fields and its ordered approval chain, as a form (new memo, or a draft's details).
+import { whyDisabled } from "../../components/whyDisabled";
 import { useState } from "react";
 import { MEMO_CLASSIFICATIONS, MEMO_MAX_APPROVERS, type ApproverOption, type MemoInput } from "./memoApi";
 
@@ -66,13 +67,14 @@ export default function MemoDetailsForm({ value, options, busy, submitLabel, onS
           {draft.approverIds.map((approverId, index) => (
             <li key={approverId}>
               <span>{nameOf(approverId)}</span>
-              <button type="button" aria-label={`Move ${nameOf(approverId)} up`} disabled={index === 0} onClick={() => move(index, -1)}>
+              <button type="button" aria-label={`Move ${nameOf(approverId)} up`} disabled={index === 0} title={whyDisabled(index === 0, [true, "Already first in the approval order."])} onClick={() => move(index, -1)}>
                 ↑
               </button>
               <button
                 type="button"
                 aria-label={`Move ${nameOf(approverId)} down`}
                 disabled={index === draft.approverIds.length - 1}
+                title={whyDisabled(index === draft.approverIds.length - 1, [true, "Already last in the approval order."])}
                 onClick={() => move(index, 1)}
               >
                 ↓
@@ -101,6 +103,7 @@ export default function MemoDetailsForm({ value, options, busy, submitLabel, onS
             <button
               type="button"
               disabled={!adding}
+              title={whyDisabled(!adding, [true, "Choose an approver to add first."])}
               onClick={() => {
                 set("approverIds", [...draft.approverIds, adding]);
                 setAdding("");
@@ -113,11 +116,11 @@ export default function MemoDetailsForm({ value, options, busy, submitLabel, onS
       </fieldset>
       <div className="memo-form-actions">
         {onCancel && (
-          <button type="button" className="secondary" onClick={onCancel} disabled={busy}>
+          <button type="button" className="secondary" onClick={onCancel} disabled={busy} title={whyDisabled(busy, [busy, "Please wait: the memo details are being saved."])}>
             Cancel
           </button>
         )}
-        <button type="submit" disabled={busy || draft.subject.trim().length < 3}>
+        <button type="submit" disabled={busy || draft.subject.trim().length < 3} title={whyDisabled(busy || draft.subject.trim().length < 3, [busy, "Please wait: the memo details are being saved."], [draft.subject.trim().length < 3, "Write a subject of at least 3 characters."])}>
           {submitLabel}
         </button>
       </div>

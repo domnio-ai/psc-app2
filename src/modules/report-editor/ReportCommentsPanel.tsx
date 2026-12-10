@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useState } from "react";
 import { api, type ReportCommentArea, type ReportCommentThread } from "../../api";
 
@@ -86,7 +87,7 @@ export default function ReportCommentsPanel({ area, id, sectionTitle = "", getSe
           <button type="button" className="report-comments-quote" onMouseDown={(event) => event.preventDefault()} onClick={takeSelection}>Use selected text</button>
         )}
         <textarea rows={3} value={body} placeholder="Write a comment" aria-label="New comment" onChange={(event) => setBody(event.target.value)} />
-        <button type="button" className="report-comments-primary" disabled={busy || !body.trim()} onClick={() => void submit()}>{busy ? "Saving…" : "Add comment"}</button>
+        <button title={whyDisabled(busy || !body.trim(), [busy, "Please wait: saving."], [!body.trim(), "Write a comment first."])} type="button" className="report-comments-primary" disabled={busy || !body.trim()} onClick={() => void submit()}>{busy ? "Saving…" : "Add comment"}</button>
       </section>
 
       {error && <p className="report-error" role="alert">{error}</p>}
@@ -112,14 +113,14 @@ export default function ReportCommentsPanel({ area, id, sectionTitle = "", getSe
               {thread.resolved_at && <span className="report-comments-resolved">Resolved by {thread.resolved_by_name || "a colleague"} · {stamp(thread.resolved_at)}</span>}
               <div className="report-comments-actions">
                 {!thread.resolved_at && replyTo !== thread.id && <button type="button" onClick={() => { setReplyTo(thread.id); setReply(""); }}>Reply</button>}
-                <button type="button" disabled={busy} onClick={() => void run(() => api.resolveReportComment(area, id, thread.id, !thread.resolved_at))}>
+                <button title={whyDisabled(busy, [busy, "Please wait: the last action is still finishing."])} type="button" disabled={busy} onClick={() => void run(() => api.resolveReportComment(area, id, thread.id, !thread.resolved_at))}>
                   {thread.resolved_at ? "Reopen" : "Resolve"}
                 </button>
               </div>
               {replyTo === thread.id && (
                 <div className="report-comments-reply-box">
                   <textarea rows={2} autoFocus value={reply} placeholder="Write a reply" aria-label="Reply" onChange={(event) => setReply(event.target.value)} />
-                  <div><button type="button" onClick={() => setReplyTo(null)}>Cancel</button><button type="button" className="report-comments-primary" disabled={busy || !reply.trim()} onClick={() => void sendReply(thread.id)}>Reply</button></div>
+                  <div><button type="button" onClick={() => setReplyTo(null)}>Cancel</button><button title={whyDisabled(busy || !reply.trim(), [busy, "Please wait: the last action is still finishing."], [!reply.trim(), "Write a reply first."])} type="button" className="report-comments-primary" disabled={busy || !reply.trim()} onClick={() => void sendReply(thread.id)}>Reply</button></div>
                 </div>
               )}
             </li>

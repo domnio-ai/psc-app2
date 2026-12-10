@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import type { DocumentImprovementAssignment, DocumentItem } from "../../../api";
 
 type Props = {
@@ -72,7 +73,7 @@ export default function RepositoryRecordsCommandCentre({
               const document = documents.find((item) => item.id === assignment.knowledge_id);
               return (
                 <div key={assignment.id}>
-                  <button type="button" disabled={!document}
+                  <button title={whyDisabled(!document, [!document, "The document for this improvement is no longer available."])} type="button" disabled={!document}
                     onClick={() => document && onOpenImprovement(document)}>
                   <b>{assignment.knowledge_title}</b>
                   <span>{assignment.improvement_type} · {assignment.assignee_name}</span>

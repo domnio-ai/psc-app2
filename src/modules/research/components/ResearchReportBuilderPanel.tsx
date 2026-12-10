@@ -10,6 +10,7 @@ import {
 } from "../../../api";
 import FelixAdvicePanel from "../../../components/felix/FelixAdvicePanel";
 import ResearchReferencePanel from "./ResearchReferencePanel";
+import { confirmAction } from "../../../components/ConfirmAction";
 
 type ResearchTemplateOption = {
   template_key: string;
@@ -147,9 +148,7 @@ export default function ResearchReportBuilderPanel({
 
                 if (
                   hasDraftContent &&
-                  !window.confirm(
-                    `This report already contains drafted content. Applying "${template.name}" will replace the current Report Outline. Matching section content is preserved where possible. Continue?`,
-                  )
+                  !(await confirmAction({ title: `Apply the “${template.name}” outline?`, message: "The report already has drafted content. The current outline is replaced; matching section content is kept where possible.", confirmLabel: "Apply outline", tone: "danger" }))
                 ) {
                   setResearchTemplateDownloadId("");
                   return;

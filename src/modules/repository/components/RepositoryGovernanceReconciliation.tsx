@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import {useEffect,useMemo,useState} from "react";
 import {api,type RepositoryGovernanceReconciliationRow} from "../../../api";
 
@@ -100,7 +101,7 @@ export default function RepositoryGovernanceReconciliation({token,isManager,onCh
             </small>
           </div>
           {isManager&&(row.missingReviewer||row.missingRetention||row.missingReviewDate)
-            ?<button type="button" disabled={busy===row.id||!canApply(row)} onClick={()=>void applyOne(row)}>{busy===row.id?"Applying…":canApply(row)?"Apply safe reconciliation":"Manager review required"}</button>
+            ?<button title={whyDisabled(busy===row.id||!canApply(row), [busy===row.id, "Please wait: applying."], [!canApply(row), "This row needs a manual decision; it cannot be reconciled automatically."])} type="button" disabled={busy===row.id||!canApply(row)} onClick={()=>void applyOne(row)}>{busy===row.id?"Applying…":canApply(row)?"Apply safe reconciliation":"Manager review required"}</button>
             :null}
         </article>)}
       </div>

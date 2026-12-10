@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import type { ApiAssignmentTask } from "../../api";
 
 import "./task-report-work-v5.css";
@@ -119,7 +120,7 @@ export default function TaskReportAccessPanel({
     return (
       <section className="task-workspace-readonly task-report-locked-card task-workflow-action-only">
         <small>Report editing is locked at the current workflow stage.</small>
-        <button
+        <button title={whyDisabled(previewBusy, [previewBusy, "Please wait: opening the report."])}
           type="button"
           className="task-review-open-report"
           disabled={previewBusy}

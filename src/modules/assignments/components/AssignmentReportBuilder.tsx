@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   api,
@@ -9,6 +10,7 @@ import { createPortal } from "react-dom";
 import TaskSectionWorkspace, { type WorkspaceLiveDocument } from "./TaskSectionWorkspace";
 import { useAssignmentReportDocument } from "../../live-document/useAssignmentReportDocument";
 import { userColour } from "../../live-document/userColour";
+import { confirmAction } from "../../../components/ConfirmAction";
 import {
   assignmentReportTemplates,
   normalizeReviewerOptions,
@@ -149,6 +151,42 @@ function LegacyAssignmentReportBuilder({
     [report.sections],
   );
   const submissionReady = Boolean(report.external_import || meaningfulDraftLength >= 100);
+
+  // Recall: the submitter takes the report back while the reviewer has not started the review.
+  const [recallBusy, setRecallBusy] = useState(false);
+  const recallReport = async () => {
+    const reviewerName = report.reviewer_name || "the reviewer";
+    if (!(await confirmAction({
+      title: "Recall this assignment report?",
+      message: `The report comes back as a draft, and ${reviewerName} is told that nothing is needed until it is submitted again.`,
+      consequences: ["You and your co-authors can edit it again.", "Submit it again when it is ready; the reviewer sees the new version."],
+      confirmLabel: "Recall report",
+    }))) return;
+    setRecallBusy(true);
+    try {
+      await api.recallAssignmentReport(token, report.id);
+      await refresh(section?.id);
+      setWorkspaceMessageTone("success");
+      setWorkspaceMessage(`Report recalled. It is a draft again and ${reviewerName} has been told.`);
+    } catch (error) {
+      setWorkspaceMessageTone("error");
+      setWorkspaceMessage(error instanceof Error ? error.message : "The report could not be recalled.");
+    } finally {
+      setRecallBusy(false);
+    }
+  };
+  const reviewerLabel = report.reviewer_name || "the reviewer";
+  const lockNotice = report.status === "Submitted" || report.status === "Under Review"
+    ? {
+        reason: report.status === "Submitted" ? `it was submitted to ${reviewerLabel} for review` : `${reviewerLabel} is reviewing it`,
+        actor: reviewerLabel,
+        opensFor: "returns it for changes",
+        onRecall: report.status === "Submitted" && currentUserId && (report.submitted_by === currentUserId || report.created_by === currentUserId)
+          ? () => void recallReport()
+          : undefined,
+        recallBusy,
+      }
+    : undefined;
 
   const refresh = async (targetSectionId?: string) => {
     const fresh = await api.generatedDocument(token, report.id);
@@ -375,6 +413,7 @@ function LegacyAssignmentReportBuilder({
       setWorkspaceMessageTone("success");
       setWorkspaceMessage("Report submitted to the assigned reviewer.");
     } catch (error) {
+      if ((error as { cancelled?: boolean })?.cancelled) throw error;
       setWorkspaceMessageTone("error");
       setWorkspaceMessage(
         error instanceof Error ? error.message : "The report could not be submitted.",
@@ -431,7 +470,7 @@ function LegacyAssignmentReportBuilder({
                 Assignment Lead access — archive remains manager-controlled.
               </span>
             )}
-            <button type="button" disabled>
+            <button title={whyDisabled(true, [true, "Delete is locked because formal reporting has started."])} type="button" disabled>
               Delete Assignment
             </button>
             <span>
@@ -444,6 +483,7 @@ function LegacyAssignmentReportBuilder({
       <TaskSectionWorkspace
       key={section.id}
       workspaceVariant="assignment-report"
+      lockNotice={lockNotice}
       versionCompare={{ area: "assignment", id: report.id }}
       title={section.title}
       reportTitle={normalizeReportMarkup(report.title)}
@@ -613,6 +653,7 @@ function LiveAssignmentReportBuilder({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [tone, setTone] = useState<"info" | "success" | "error">("info");
+  const [recallBusy, setRecallBusy] = useState(false);
   const reviewerOptions = useMemo(
     () => reviewers.filter((reviewer) => reviewer.id !== currentUserId),
     [reviewers, currentUserId],
@@ -660,6 +701,40 @@ function LiveAssignmentReportBuilder({
     onDocumentChanged: () => void opened.reload(),
   };
 
+  const reviewerLabel = report.reviewer_name || "the reviewer";
+  const recallReport = async () => {
+    if (!(await confirmAction({
+      title: "Recall this assignment report?",
+      message: `The report comes back as a draft, and ${reviewerLabel} is told that nothing is needed until it is submitted again.`,
+      consequences: ["You and your co-authors can edit it again.", "Submit it again when it is ready; the reviewer sees the new version."],
+      confirmLabel: "Recall report",
+    }))) return;
+    setRecallBusy(true);
+    try {
+      await api.recallAssignmentReport(token, report.id);
+      await opened.reload();
+      await onRefresh(report.id);
+      setTone("success");
+      setMessage(`Report recalled. It is a draft again and ${reviewerLabel} has been told.`);
+    } catch (error) {
+      setTone("error");
+      setMessage(error instanceof Error ? error.message : "The report could not be recalled.");
+    } finally {
+      setRecallBusy(false);
+    }
+  };
+  const lockNotice = report.status === "Submitted" || report.status === "Under Review"
+    ? {
+        reason: report.status === "Submitted" ? `it was submitted to ${reviewerLabel} for review` : `${reviewerLabel} is reviewing it`,
+        actor: reviewerLabel,
+        opensFor: "returns it for changes",
+        onRecall: report.status === "Submitted" && (report.submitted_by === currentUserId || report.created_by === currentUserId)
+          ? () => void recallReport()
+          : undefined,
+        recallBusy,
+      }
+    : undefined;
+
   const run = async (work: () => Promise<void>, success: string, failure: string) => {
     setBusy(true);
     setMessage("");
@@ -668,6 +743,8 @@ function LiveAssignmentReportBuilder({
       setTone("success");
       setMessage(success);
     } catch (error) {
+      // Cancel in the confirm dialog: nothing happened, so nothing to report.
+      if ((error as { cancelled?: boolean })?.cancelled) return;
       setTone("error");
       setMessage(error instanceof Error ? error.message : failure);
       throw error;
@@ -680,6 +757,7 @@ function LiveAssignmentReportBuilder({
     <TaskSectionWorkspace
       liveDocument={liveDocument}
       workspaceVariant="assignment-report"
+      lockNotice={lockNotice}
       versionCompare={{ area: "assignment", id: report.id }}
       title={normalizeReportMarkup(report.title)}
       reportTitle={normalizeReportMarkup(report.title)}

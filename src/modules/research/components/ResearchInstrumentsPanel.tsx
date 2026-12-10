@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import { useEffect, useRef, useState } from "react";
 import { api, type ResearchInstrument } from "../../../api";
 
@@ -61,7 +62,7 @@ export default function ResearchInstrumentsPanel({ projectId }: { projectId: str
             <label>Type<select value={form.instrumentType} onChange={(event) => setForm({ ...form, instrumentType: event.target.value })}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>
             <label>Responses needed<input type="number" min={1} value={form.targetResponses} onChange={(event) => setForm({ ...form, targetResponses: event.target.value })} /></label>
           </div>
-          <footer><button type="submit" className="rec-primary" disabled={busy === "add" || form.title.trim().length < 3}>Add instrument</button></footer>
+          <footer><button title={whyDisabled(busy === "add" || form.title.trim().length < 3, [busy === "add", "Please wait: the last action is still finishing."], [form.title.trim().length < 3, "Enter a title of at least 3 characters."])} type="submit" className="rec-primary" disabled={busy === "add" || form.title.trim().length < 3}>Add instrument</button></footer>
         </form>
       )}
       {error && <p className="report-error" role="alert">{error}</p>}
@@ -87,12 +88,12 @@ export default function ResearchInstrumentsPanel({ projectId }: { projectId: str
                 <span className="rec-status" data-status={item.status === "Closed" ? "implemented" : item.status === "In the field" ? "in-progress" : item.status === "Approved for use" ? "approved" : "draft"}>{item.status}</span>
                 <div className="research-instruments-actions">
                   {latest && <button type="button" onClick={() => void api.downloadResearchInstrument(projectId, item.id, latest.id, latest.original_name).catch((reason) => setError(reason instanceof Error ? reason.message : "Download failed."))}>Download</button>}
-                  {canEdit && !["In the field", "Closed"].includes(item.status) && <button type="button" disabled={!!busy} onClick={() => { setUploadFor(item.id); fileRef.current?.click(); }}>{latest ? "Upload new version" : "Upload file"}</button>}
+                  {canEdit && !["In the field", "Closed"].includes(item.status) && <button title={whyDisabled(!!busy, [!!busy, "Please wait: the last action is still finishing."])} type="button" disabled={!!busy} onClick={() => { setUploadFor(item.id); fileRef.current?.click(); }}>{latest ? "Upload new version" : "Upload file"}</button>}
                   {canEdit && item.status === "In the field" && (
-                    <button type="button" disabled={!!busy} onClick={() => { setCountFor(item.id); setCountValue(String(item.collected_responses)); }}>Record responses</button>
+                    <button title={whyDisabled(!!busy, [!!busy, "Please wait: the last action is still finishing."])} type="button" disabled={!!busy} onClick={() => { setCountFor(item.id); setCountValue(String(item.collected_responses)); }}>Record responses</button>
                   )}
                   {canEdit && next && !needsApprover && (
-                    <button type="button" className="rec-primary" disabled={!!busy} onClick={() => void run("status", () => api.updateResearchInstrument(projectId, item.id, { status: next.status }))}>{next.label}</button>
+                    <button title={whyDisabled(!!busy, [!!busy, "Please wait: the last action is still finishing."])} type="button" className="rec-primary" disabled={!!busy} onClick={() => void run("status", () => api.updateResearchInstrument(projectId, item.id, { status: next.status }))}>{next.label}</button>
                   )}
                   {needsApprover && <small className="research-instruments-hint">Waiting for a research manager to approve</small>}
                 </div>
@@ -105,7 +106,7 @@ export default function ResearchInstrumentsPanel({ projectId }: { projectId: str
                   }}>
                     <label>Responses collected so far<input type="number" min={0} autoFocus value={countValue} onChange={(event) => setCountValue(event.target.value)} /></label>
                     <button type="button" onClick={() => setCountFor(null)}>Cancel</button>
-                    <button type="submit" className="rec-primary" disabled={!!busy}>Save</button>
+                    <button title={whyDisabled(!!busy, [!!busy, "Please wait: the last action is still finishing."])} type="submit" className="rec-primary" disabled={!!busy}>Save</button>
                   </form>
                 )}
                 {pendingFile && uploadFor === item.id && (
@@ -117,7 +118,7 @@ export default function ResearchInstrumentsPanel({ projectId }: { projectId: str
                     <span className="research-instruments-file">{pendingFile.name}</span>
                     <label>What changed (optional)<input autoFocus value={changeNote} maxLength={1000} onChange={(event) => setChangeNote(event.target.value)} /></label>
                     <button type="button" onClick={() => { setPendingFile(null); setChangeNote(""); }}>Cancel</button>
-                    <button type="submit" className="rec-primary" disabled={!!busy}>{busy === "upload" ? "Uploading…" : "Upload"}</button>
+                    <button title={whyDisabled(!!busy, [!!busy, "Please wait: the last action is still finishing."])} type="submit" className="rec-primary" disabled={!!busy}>{busy === "upload" ? "Uploading…" : "Upload"}</button>
                   </form>
                 )}
               </li>

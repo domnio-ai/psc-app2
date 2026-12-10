@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useMemo, useState } from "react";
 import { api, type RecommendationOwner, type RecommendationSource, type RecommendationStatus, type RecommendationUpdate, type ReportRecommendation } from "../../api";
 
@@ -184,7 +185,7 @@ function RecommendationDetail({ token, row, onClose, onSaved }: { token: string;
               <textarea rows={2} value={evidence} placeholder="Circular, letter reference, gazette notice or other proof" onChange={event => setEvidence(event.target.value)} />
             </label>
             {error && <p className="report-error" role="alert">{error}</p>}
-            <footer><button type="button" onClick={onClose}>Close</button><button type="submit" className="rec-primary" disabled={!changed || saving}>{saving ? "Saving…" : "Save update"}</button></footer>
+            <footer><button type="button" onClick={onClose}>Close</button><button title={whyDisabled(!changed || saving, [saving, "Please wait: saving."], [!changed, "Nothing has changed yet."])} type="submit" className="rec-primary" disabled={!changed || saving}>{saving ? "Saving…" : "Save update"}</button></footer>
           </form>
         ) : <p className="rec-readonly">Only {row.owner_name}, the person who added it, or a manager can record progress on this recommendation.</p>}
         <section className="rec-history" aria-label="Update history">
@@ -272,7 +273,7 @@ function AddRecommendation({ token, onClose, onCreated }: { token: string; onClo
             <label>Due date<input type="date" value={dueDate} onChange={event => setDueDate(event.target.value)} /></label>
           </div>
           {error && <p className="report-error" role="alert">{error}</p>}
-          <footer><button type="button" onClick={onClose}>Cancel</button><button type="submit" className="rec-primary" disabled={!ready || saving}>{saving ? "Adding…" : "Add recommendation"}</button></footer>
+          <footer><button type="button" onClick={onClose}>Cancel</button><button title={whyDisabled(!ready || saving, [saving, "Please wait: saving."], [!ready, "Fill in the required fields first."])} type="submit" className="rec-primary" disabled={!ready || saving}>{saving ? "Adding…" : "Add recommendation"}</button></footer>
         </form>
       </section>
     </div>

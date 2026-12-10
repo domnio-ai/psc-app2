@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useMemo, useState } from "react";
 import { api, type ResearchRequest, type ResearchRequestInput } from "../../api";
 
@@ -165,8 +166,8 @@ function RequestDetail({ row, canTriage, onClose, onSaved, onOpenProposals }: { 
             </label>
             <label><span>Note <em>(required to decline)</em></span><textarea rows={2} value={note} placeholder="Guidance for the officer, or why the request cannot be taken on" onChange={(event) => setNote(event.target.value)} /></label>
             <footer>
-              <button type="button" className="proposal-decline" disabled={!!busy} onClick={() => void decide("Decline")}>{busy === "Decline" ? "Declining…" : "Decline"}</button>
-              <button type="button" className="rec-primary" disabled={!!busy || !assigneeId} onClick={() => void decide("Accept")}>{busy === "Accept" ? "Accepting…" : "Accept and create proposal"}</button>
+              <button title={whyDisabled(!!busy, [!!busy, "Please wait: the last action is still finishing."])} type="button" className="proposal-decline" disabled={!!busy} onClick={() => void decide("Decline")}>{busy === "Decline" ? "Declining…" : "Decline"}</button>
+              <button title={whyDisabled(!!busy || !assigneeId, [!!busy, "Please wait: the last action is still finishing."], [!assigneeId, "Choose who will lead it first."])} type="button" className="rec-primary" disabled={!!busy || !assigneeId} onClick={() => void decide("Accept")}>{busy === "Accept" ? "Accepting…" : "Accept and create proposal"}</button>
             </footer>
           </form>
         )}
@@ -219,7 +220,7 @@ function RequestEditor({ onClose, onSaved }: { onClose: () => void; onSaved: (ro
             <label>Needed by<input type="date" value={form.neededBy || ""} min={form.receivedOn} onChange={set("neededBy")} /></label>
           </div>
           {error && <p className="report-error" role="alert">{error}</p>}
-          <footer><button type="button" onClick={onClose}>Cancel</button><button type="submit" className="rec-primary" disabled={!ready || saving}>{saving ? "Logging…" : "Log request"}</button></footer>
+          <footer><button type="button" onClick={onClose}>Cancel</button><button title={whyDisabled(!ready || saving, [saving, "Please wait: saving."], [!ready, "Fill in the required fields first."])} type="submit" className="rec-primary" disabled={!ready || saving}>{saving ? "Logging…" : "Log request"}</button></footer>
         </form>
       </section>
     </div>

@@ -1,11 +1,13 @@
 // A memo on the live editor: its body in the same A4 frame as the reports, and beside it a panel with
 // the memo's header, its approval chain and the actions the user may take (submit, withdraw,
 // approve, return for changes).
+import { whyDisabled } from "../../components/whyDisabled";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import TaskSectionWorkspace, { type WorkspaceLiveDocument } from "../assignments/components/TaskSectionWorkspace";
 import { useMemoDocument } from "../live-document/useAssignmentReportDocument";
 import { userColour } from "../live-document/userColour";
+import { confirmAction } from "../../components/ConfirmAction";
 import MemoDetailsForm from "./MemoDetailsForm";
 import {
   approveMemo,
@@ -110,6 +112,21 @@ export default function LiveMemo({ token, memoId, currentUserId, currentUserName
 
   const editable = view.access === "edit" && !view.locked;
   const through = memo.approvers.map((approver) => `${approver.name} (${approver.role})`).join("; ");
+  const submitForApproval = async () => {
+    const first = memo.approvers[0]?.name || "the first approver";
+    if (!(await confirmAction({
+      title: memo.status === "Returned" ? "Resubmit this memo for approval?" : "Submit this memo for approval?",
+      message: `“${memo.subject || "This memo"}” goes to ${first}, then to each approver in order.`,
+      consequences: [
+        "The memo locks: nobody can edit it while it is with the approvers.",
+        "It opens again if an approver returns it for changes.",
+        "You can withdraw it yourself while it is waiting for approval.",
+      ],
+      acknowledge: "I understand the memo locks once submitted.",
+      confirmLabel: "Submit for approval",
+    }))) return;
+    await act(() => submitMemo(token, memo.id), "Memo submitted to the first approver.");
+  };
   const liveDocument: WorkspaceLiveDocument = {
     documentId: view.id,
     token,
@@ -168,7 +185,7 @@ export default function LiveMemo({ token, memoId, currentUserId, currentUserName
             </dl>
           )}
           {memo.permissions.edit && !editingDetails && (
-            <button type="button" className="secondary" onClick={() => setEditingDetails(true)} disabled={busy}>
+            <button type="button" className="secondary" onClick={() => setEditingDetails(true)} disabled={busy} title={whyDisabled(busy, [busy, "Please wait: the memo is being saved."])}>
               Edit details and approvers
             </button>
           )}
@@ -189,12 +206,12 @@ export default function LiveMemo({ token, memoId, currentUserId, currentUserName
           </section>
 
           {memo.permissions.submit && (
-            <button type="button" disabled={busy || editingDetails} onClick={() => void act(() => submitMemo(token, memo.id), "Memo submitted to the first approver.")}>
+            <button type="button" disabled={busy || editingDetails} title={whyDisabled(busy || editingDetails, [busy, "Please wait: the memo is being saved."], [editingDetails, "Save or cancel the memo details first."])} onClick={() => void submitForApproval()}>
               {memo.status === "Returned" ? "Resubmit for approval" : "Submit for approval"}
             </button>
           )}
           {memo.permissions.withdraw && (
-            <button type="button" className="secondary" disabled={busy} onClick={() => void act(() => withdrawMemo(token, memo.id), "Memo withdrawn: you can edit it again.")}>
+            <button type="button" className="secondary" disabled={busy} title={whyDisabled(busy, [busy, "Please wait: the memo is being saved."])} onClick={() => void act(() => withdrawMemo(token, memo.id), "Memo withdrawn: you can edit it again.")}>
               Withdraw from approval
             </button>
           )}
@@ -205,13 +222,14 @@ export default function LiveMemo({ token, memoId, currentUserId, currentUserName
                 <textarea value={note} maxLength={2000} rows={3} onChange={(event) => setNote(event.target.value)} />
               </label>
               <div>
-                <button type="button" disabled={busy} onClick={() => void act(() => approveMemo(token, memo.id, note), "You approved the memo.")}>
+                <button type="button" disabled={busy} title={whyDisabled(busy, [busy, "Please wait: the memo is being saved."])} onClick={() => void act(() => approveMemo(token, memo.id, note), "You approved the memo.")}>
                   Approve
                 </button>
                 <button
                   type="button"
                   className="secondary"
                   disabled={busy || note.trim().length < 3}
+                  title={whyDisabled(busy || note.trim().length < 3, [busy, "Please wait: the memo is being saved."], [note.trim().length < 3, "Write a note saying what needs to change."])}
                   onClick={() => void act(() => returnMemo(token, memo.id, note), "Memo returned to the author.")}
                 >
                   Return for changes

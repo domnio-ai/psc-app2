@@ -632,6 +632,7 @@ export type GeneratedDocument = GeneratedDocumentSummary & {
   can_finalize_report?: boolean;
   external_import?: ExternalAssignmentReportImport | null;
   reviewer_name?: string;
+  submitted_by?: string | null;
   submitted_by_name?: string;
   submitted_at?: string;
   approved_by_name?: string;
@@ -1875,7 +1876,7 @@ export type SettingsResponse = {
     important_email_notifications: boolean;
     deadline_reminders: boolean;
     compact_layout: boolean;
-    theme_mode: "Dark" | "Light" | "System" | "Gold Grey" | "Navy Blue" | "PSC Slate" | "Low-Contrast Navy" | "Executive Gold" | "Sage Ivory";
+    theme_mode: "Dark" | "Light" | "System" | "Gold Grey" | "Navy Blue" | "PSC Slate" | "Low-Contrast Navy" | "Executive Gold" | "Sage Ivory" | "PSC Uwazi";
     accent_color: "Gold" | "Blue" | "Green";
     updated_at?: string;
   };
@@ -3443,6 +3444,13 @@ export const api = {
       { method: "POST", body: JSON.stringify({ decision, comments }) },
       token,
     ),
+  // Recall: the submitter takes a report back until the reviewer acts (409 after that).
+  recallTaskReport: (token: string, assignmentId: string, taskId: string) =>
+    request(`/assignments/${assignmentId}/tasks/${taskId}/recall-report`, { method: "POST" }, token),
+  recallAssignmentReport: (token: string, id: string) =>
+    request(`/assignment-reports/${id}/recall`, { method: "POST" }, token),
+  recallResearchReport: (token: string, researchId: string, versionId: string) =>
+    request(`/research/${researchId}/report/versions/${versionId}/recall`, { method: "POST" }, token),
   submitAssignmentReport: (
     token: string,
     id: string,
@@ -4537,7 +4545,7 @@ export const api = {
       importantEmailNotifications: boolean;
       deadlineReminders: boolean;
       compactLayout: boolean;
-      themeMode: "Dark" | "Light" | "System" | "Gold Grey" | "Navy Blue" | "PSC Slate" | "Low-Contrast Navy" | "Executive Gold" | "Sage Ivory";
+      themeMode: "Dark" | "Light" | "System" | "Gold Grey" | "Navy Blue" | "PSC Slate" | "Low-Contrast Navy" | "Executive Gold" | "Sage Ivory" | "PSC Uwazi";
       accentColor: "Gold" | "Blue" | "Green";
     },
   ) =>

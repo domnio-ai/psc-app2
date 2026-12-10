@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import type {ReportData} from '../../../api'
 import {displayReportValue,label} from '../utils/reportTableFormatting'
 
@@ -49,13 +50,13 @@ export default function ReportTable({
         </div>
       )}
       <footer>
-        <button disabled={page <= 1} onClick={() => onPage(page - 1)}>
+        <button title={whyDisabled(page <= 1, [page <= 1, "You are on the first page."])} disabled={page <= 1} onClick={() => onPage(page - 1)}>
           Previous
         </button>
         <span>
           Page {data.pagination.page} of {Math.max(1, data.pagination.pages)}
         </span>
-        <button
+        <button title={whyDisabled(page >= data.pagination.pages, [page >= data.pagination.pages, "You are on the last page."])}
           disabled={page >= data.pagination.pages}
           onClick={() => onPage(page + 1)}
         >

@@ -1,3 +1,4 @@
+import { whyDisabled } from "../../../components/whyDisabled";
 import { useEffect, useMemo, useState } from "react";
 import type { ReportDefinition } from "../../../api";
 import "../styles/consolidated-report-pack.css";
@@ -57,7 +58,7 @@ export default function ConsolidatedReportPack({ reports, periodLabel, exporting
           <label>Paper size<select value={paperSize} onChange={(event) => setPaperSize(event.target.value as "A4" | "Letter")}><option value="A4">A4</option><option value="Letter">US Letter</option></select></label>
           <dl><div><dt>Reporting period</dt><dd>{periodLabel}</dd></div><div><dt>Authorised scope</dt><dd>Enforced for each report by APP2</dd></div><div><dt>Selected reports</dt><dd>{selected.length} of {available.length} available</dd></div></dl>
           <p className="consolidated-report-pack-note">Each report includes its own summary and underlying records. The combined pack is limited to 25,000 records across all selected reports; reduce the selection or reporting period if it exceeds that limit.</p>
-          <button className="consolidated-report-pack-generate" type="button" disabled={!selected.length || exporting || !title.trim()} onClick={() => onExport(selected, { title: title.trim(), paperSize })}>{exporting ? "Preparing consolidated PDF…" : "Generate consolidated PDF"}</button>
+          <button title={whyDisabled(!selected.length || exporting || !title.trim(), [exporting, "Please wait: preparing the PDF."], [!selected.length, "Choose at least one report first."], [!title.trim(), "Enter a title first."])} className="consolidated-report-pack-generate" type="button" disabled={!selected.length || exporting || !title.trim()} onClick={() => onExport(selected, { title: title.trim(), paperSize })}>{exporting ? "Preparing consolidated PDF…" : "Generate consolidated PDF"}</button>
           {message && <p className="consolidated-report-pack-status" role="status">{message}</p>}
         </section>
       </div>

@@ -1,0 +1,28 @@
+/* Notification icon, due chip and Open button, in every theme.
+   The PSC Uwazi theme turns the rows into UWAZI-style cards in psc-uwazi-theme.css. */
+
+.notification-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+.notification-kind-icon{
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  width:30px;height:30px;border-radius:9px;
+  background:var(--surface-muted,var(--surface-secondary,rgba(0,0,0,.05)));
+  color:var(--text-secondary,currentColor);
+}
+.notification-message-summary:has(>.notification-kind-icon){grid-template-columns:18px 30px minmax(0,1fr)}
+
+.notification-chip{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:2px 8px;border-radius:999px;
+  border:1px solid var(--border-default,currentColor);
+  font-size:10px;line-height:1.4;
+}
+.notification-chip-alert{border-color:var(--status-danger,var(--border-default));color:var(--status-danger-text,var(--text-primary))}
+.notification-chip-warn{border-color:var(--status-warning,var(--border-default));color:var(--status-warning-text,var(--text-primary))}
+
+.notification-row-open{white-space:nowrap}
+
+/* Bell list */
+.pulse-inbox-item{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start;text-align:left}
+.pulse-inbox-item>span:last-child{display:grid;gap:2px;min-width:0}
+.pulse-inbox-item time{font-size:11px;opacity:.85}

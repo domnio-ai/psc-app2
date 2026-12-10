@@ -606,3 +606,90 @@ html[data-theme="psc-uwazi"] .task-workspace-modal-header :is(.task-header-work-
   color:var(--psc-black)!important;
   -webkit-text-fill-color:var(--psc-black)!important;
 }
+
+/* ---------- Notifications as UWAZI cards ----------
+   Same look as the UWAZI notification centre (uw-desk.css .uw-note): white cards with a soft
+   raise, an icon tile, a gold rail and dot on unread items, a black-and-gold icon when unread,
+   due-date chips and an Open button that is always visible. Titles stay at 500 (no bold). */
+html[data-theme="psc-uwazi"]{
+  --uw-note-line:#e7e4da;
+  --uw-note-soft:#f6f3ea;
+  --uw-note-ink:#2b3a33;
+  --uw-note-muted:#5a6a62;
+  --uw-note-raise:0 1px 2px rgba(19,32,26,.05),0 10px 28px -18px rgba(19,32,26,.35);
+  --uw-note-raise-hover:0 2px 4px rgba(19,32,26,.06),0 18px 36px -18px rgba(19,32,26,.45);
+}
+html[data-theme="psc-uwazi"] .notification-message-list:not(.notification-sent-list):not(#uw){gap:.65rem;padding:.5rem .6rem .9rem;background:transparent}
+html[data-theme="psc-uwazi"] .notification-time-group:not(#uw){gap:.65rem}
+html[data-theme="psc-uwazi"] .notification-time-group>header:not(#uw){
+  position:static;display:flex;align-items:center;gap:.75rem;justify-content:flex-start;
+  margin:.6rem 0 0;padding:0;border:0;background:transparent;
+  color:var(--uw-note-muted);font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;
+}
+html[data-theme="psc-uwazi"] .notification-time-group>header::after{content:"";flex:1;height:1px;background:var(--uw-note-line);order:1}
+html[data-theme="psc-uwazi"] .notification-time-group>header>span:not(#uw){order:2;padding:.05rem .5rem;border-radius:999px;background:var(--uw-note-soft);color:var(--uw-note-muted)}
+html[data-theme="psc-uwazi"] .notification-time-group>article:not(#uw):not(#uw2){
+  position:relative;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  border:1px solid var(--uw-note-line);border-radius:14px;background:#fff;
+  box-shadow:var(--uw-note-raise);transition:box-shadow .15s,border-color .15s;overflow:hidden;
+}
+html[data-theme="psc-uwazi"] .notification-time-group>article:hover:not(#uw):not(#uw2){box-shadow:var(--uw-note-raise-hover);border-color:#dcd5c3}
+html[data-theme="psc-uwazi"] .notification-time-group>article.unread:not(#uw):not(#uw2){background:linear-gradient(90deg,#fffaf0 0,#fff 40%);border-color:#f0d9a4}
+html[data-theme="psc-uwazi"] .notification-time-group>article.unread::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:var(--psc-gold)}
+html[data-theme="psc-uwazi"] .notification-time-group>article:is(.selected,[data-selected="true"]):not(#uw):not(#uw2){border-color:var(--psc-gold);box-shadow:0 0 0 2px rgba(230,140,0,.28),var(--uw-note-raise)}
+html[data-theme="psc-uwazi"] .notification-time-group .notification-message-summary:not(#uw):not(#uw2){grid-template-columns:10px 44px minmax(0,1fr);gap:.9rem;padding:1rem .5rem 1rem 1.1rem;align-items:start;background:transparent!important}
+html[data-theme="psc-uwazi"] .notification-time-group .notification-message-state:not(#uw){font-size:0;width:8px;height:8px;margin-top:.45rem;border-radius:50%}
+html[data-theme="psc-uwazi"] .notification-time-group>article.unread .notification-message-state:not(#uw){background:var(--psc-gold);box-shadow:0 0 0 3px rgba(230,140,0,.25)}
+html[data-theme="psc-uwazi"] .notification-kind-icon:not(#uw){width:44px;height:44px;border-radius:12px;background:var(--uw-note-soft);color:var(--uw-note-muted)}
+html[data-theme="psc-uwazi"] :is(.notification-time-group>article.unread,.pulse-inbox-item) .notification-kind-icon:not(#uw){background:var(--psc-black);color:var(--psc-gold)}
+html[data-theme="psc-uwazi"] .notification-time-group .notification-message-title-row strong:not(#uw):not(#uw2){font-size:1rem;color:var(--psc-black);white-space:normal}
+html[data-theme="psc-uwazi"] .notification-time-group>article:not(.unread) .notification-message-title-row strong:not(#uw):not(#uw2){color:var(--uw-note-ink)}
+html[data-theme="psc-uwazi"] .notification-time-group .notification-message-title-row time:not(#uw){font-size:.8rem;color:var(--uw-note-muted)}
+html[data-theme="psc-uwazi"] .notification-time-group .notification-message-copy>small:not(#uw):not(#uw2){font-size:.9rem;line-height:1.45;color:var(--uw-note-ink)}
+html[data-theme="psc-uwazi"] .notification-message-meta:not(#uw){gap:.35rem .5rem;margin-top:.2rem}
+html[data-theme="psc-uwazi"] :is(.notification-message-meta b,.notification-chip):not(#uw):not(#uw2){
+  display:inline-flex;align-items:center;gap:.3rem;padding:.15rem .55rem;border:0;border-radius:999px;
+  background:var(--uw-note-soft);color:#3e4f47;font-size:.75rem;
+}
+html[data-theme="psc-uwazi"] .notification-chip-warn:not(#uw):not(#uw2){background:var(--uw-warn-soft);color:var(--uw-warn-ink)}
+html[data-theme="psc-uwazi"] .notification-chip-alert:not(#uw):not(#uw2){background:var(--uw-alert-soft);color:var(--uw-alert-ink)}
+html[data-theme="psc-uwazi"] .notification-message-meta b.priority-critical:not(#uw):not(#uw2){background:var(--uw-alert-soft);color:var(--uw-alert-ink)!important}
+html[data-theme="psc-uwazi"] .notification-message-meta b.priority-high:not(#uw):not(#uw2){background:var(--uw-warn-soft);color:var(--uw-warn-ink)!important}
+/* Open stays visible; Read, Star and Archive appear on hover or focus, as before. */
+html[data-theme="psc-uwazi"] .notification-time-group .notification-row-quick-actions:not(#uw):not(#uw2){opacity:1;pointer-events:auto;flex-direction:column;align-items:flex-end;gap:.4rem;padding:1rem 1.1rem 1rem 0}
+html[data-theme="psc-uwazi"] .notification-time-group .notification-row-quick-actions>button:not(.notification-row-open):not(#uw):not(#uw2){opacity:0;pointer-events:none;transition:opacity .12s}
+html[data-theme="psc-uwazi"] .notification-time-group>article:is(:hover,:focus-within,.selected) .notification-row-quick-actions>button:not(.notification-row-open):not(#uw):not(#uw2){opacity:1;pointer-events:auto}
+html[data-theme="psc-uwazi"] .notification-time-group .notification-row-quick-actions>button:not(#uw):not(#uw2){padding:.25rem .6rem;border:1px solid #c9c3b4;border-radius:var(--uw-btn-radius);background:#fff;color:var(--psc-black);font-size:.78rem}
+html[data-theme="psc-uwazi"] .notification-time-group .notification-row-open:not(#uw):not(#uw2){padding:.4rem .8rem!important;border-color:var(--psc-black)!important;font-size:.85rem!important}
+html[data-theme="psc-uwazi"] .notification-time-group>article.unread .notification-row-open:not(#uw):not(#uw2){background:var(--psc-gold)!important;border-color:var(--psc-gold)!important;color:var(--psc-black)!important}
+/* The reading pane keeps the tone as a coloured top edge */
+html[data-theme="psc-uwazi"] .notification-reading-content:not(#uw){border-top:4px solid var(--uw-note-line);border-radius:14px}
+html[data-theme="psc-uwazi"] .notification-reading-content.notification-danger:not(#uw){border-top-color:var(--uw-alert)}
+html[data-theme="psc-uwazi"] .notification-reading-content.notification-warning:not(#uw){border-top-color:var(--uw-warn)}
+html[data-theme="psc-uwazi"] .notification-reading-content.notification-success:not(#uw){border-top-color:var(--uw-ok)}
+html[data-theme="psc-uwazi"] .notification-reading-content.notification-attention:not(#uw){border-top-color:var(--uw-info)}
+@media (max-width:767.98px){
+  html[data-theme="psc-uwazi"] .notification-time-group>article:not(#uw):not(#uw2){grid-template-columns:1fr}
+  html[data-theme="psc-uwazi"] .notification-time-group .notification-row-quick-actions:not(#uw):not(#uw2){flex-direction:row;justify-content:flex-end;padding:0 1rem 1rem}
+}
+
+/* Bell: the UWAZI "Latest notifications" card */
+html[data-theme="psc-uwazi"] .pulse-inbox:not(#uw){padding:0;border:1px solid var(--uw-note-line);border-radius:14px;background:#fff;box-shadow:var(--uw-note-raise-hover);overflow:hidden auto}
+html[data-theme="psc-uwazi"] .pulse-inbox>header:not(#uw){display:flex;align-items:center;gap:.5rem;padding:.75rem 1rem;border-bottom:1px solid var(--uw-note-line);background:#fff}
+html[data-theme="psc-uwazi"] .pulse-inbox>header>strong:not(#uw){margin-right:auto;font-family:var(--uw-font-heading);font-size:1rem;color:var(--psc-black)}
+html[data-theme="psc-uwazi"] .pulse-inbox-count:not(#uw){padding:.1rem .55rem;border-radius:999px;background:var(--uw-warn-soft);color:var(--uw-warn-ink);font-size:.75rem;font-style:normal}
+html[data-theme="psc-uwazi"] .pulse-inbox>.pulse-inbox-item:not(#uw):not(#uw2){width:100%;margin:0;padding:.7rem 1rem;border:0;border-bottom:1px solid var(--uw-note-line);border-radius:0;background:#fff;color:var(--uw-note-ink)}
+html[data-theme="psc-uwazi"] .pulse-inbox>.pulse-inbox-item:hover:not(#uw):not(#uw2){background:#fffaf0}
+html[data-theme="psc-uwazi"] .pulse-inbox-item .notification-kind-icon:not(#uw){width:34px;height:34px;border-radius:10px}
+html[data-theme="psc-uwazi"] .pulse-inbox-item strong:not(#uw){color:var(--psc-black);font-size:.92rem}
+html[data-theme="psc-uwazi"] .pulse-inbox-item>span>span:not(#uw){display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:.82rem;color:var(--uw-note-ink)}
+html[data-theme="psc-uwazi"] .pulse-inbox-item :is(time,small):not(#uw){font-size:.75rem;color:var(--uw-note-muted)}
+html[data-theme="psc-uwazi"] .pulse-inbox>button:last-child:not(.pulse-inbox-item):not(#uw):not(#uw2){display:block;width:calc(100% - 1.2rem);margin:.6rem;padding:.5rem;border:0;border-radius:var(--uw-btn-radius);background:var(--psc-gold);color:var(--psc-black);text-align:center}
+html[data-theme="psc-uwazi"] .pulse-inbox>p:not(#uw){margin:0;padding:1rem;color:var(--uw-note-muted)}
+
+/* Document review: due dates and the three decisions */
+html[data-theme="psc-uwazi"] .repository-review-due:not(#uw){display:inline-flex;margin-top:.3rem;padding:.1rem .55rem;border-radius:999px;background:var(--uw-note-soft);color:#3e4f47;font-size:.75rem}
+html[data-theme="psc-uwazi"] .repository-review-due.soon:not(#uw){background:var(--uw-warn-soft);color:var(--uw-warn-ink)}
+html[data-theme="psc-uwazi"] .repository-review-due.overdue:not(#uw){background:var(--uw-alert-soft);color:var(--uw-alert-ink)}
+html[data-theme="psc-uwazi"] .review-due-note:not(#uw){display:inline-block;margin:.25rem 0 .5rem;padding:.2rem .6rem;border-radius:999px;background:var(--uw-info-soft);color:var(--uw-info-ink);font-size:.8rem}
+html[data-theme="psc-uwazi"] .review-actions .request-changes:not(:disabled):not(#uw){background:var(--uw-warn-soft);border-color:var(--uw-warn);color:var(--uw-warn-ink)}

@@ -6,6 +6,25 @@ type ReviewerOption = {
   role: string;
 };
 
+const dayKey = (value: string) => String(value).slice(0, 10);
+const todayKey = () => new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10); // Nairobi, UTC+3
+
+/** "overdue", "soon" (within two days) or "on-track" for a review due date. */
+export function reviewDueState(value: string): "overdue" | "soon" | "on-track" {
+  const due = dayKey(value);
+  const today = todayKey();
+  if (due < today) return "overdue";
+  const soon = new Date(`${today}T12:00:00Z`);
+  soon.setUTCDate(soon.getUTCDate() + 2);
+  return due <= soon.toISOString().slice(0, 10) ? "soon" : "on-track";
+}
+
+export function reviewDueLabel(value: string) {
+  const day = new Date(`${dayKey(value)}T12:00:00`).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" });
+  const state = reviewDueState(value);
+  return state === "overdue" ? `Overdue since ${day}` : `Review due ${day}`;
+}
+
 type Props = {
   canReview: boolean;
   isManager: boolean;
@@ -51,6 +70,11 @@ export default function RepositoryReviewQueue({
             <small>
               {item.category} | Submitted by {item.created_by_name}
             </small>
+            {item.review_due_date && (
+              <span className={`repository-review-due ${reviewDueState(item.review_due_date)}`}>
+                {reviewDueLabel(item.review_due_date)}
+              </span>
+            )}
           </div>
           {isManager ? (
             <select

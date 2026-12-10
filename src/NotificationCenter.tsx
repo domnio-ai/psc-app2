@@ -2,6 +2,7 @@ import { whyDisabled } from "./components/whyDisabled";
 import { useEffect, useMemo, useState } from "react";
 import {api,type ApiNotification,type InternalSentEmail} from "./api";
 import InternalEmailComposer from "./modules/notifications/InternalEmailComposer";
+import { NotificationIcon, NotificationDueChip, notificationAgo, notificationTone } from "./modules/notifications/notificationPresentation";
 
 type Props = {
   token: string;
@@ -21,15 +22,7 @@ type PriorityFilter = "All" | "Critical" | "High" | "Normal" | "Informational";
 const notificationText = (item: ApiNotification) =>
   `${item.title} ${item.body} ${item.entity_type || ""} ${item.reminder_kind || ""}`.toLowerCase();
 
-const notificationTone = (item: ApiNotification) => {
-  const text = notificationText(item);
-  if (item.priority === "Critical") return "danger";
-  if (/overdue|past due|rejected|failed|blocked/.test(text)) return "danger";
-  if (item.priority === "High" || /due soon|due today|deadline|awaiting|action required|changes requested/.test(text)) return "warning";
-  if (/completed|approved|published|finalised|finalized/.test(text)) return "success";
-  if (!item.read_at || /assigned|allocated|new task|new assignment|research task/.test(text)) return "attention";
-  return "neutral";
-};
+// notificationTone comes from notificationPresentation, shared with the bell.
 
 const categoryOf = (item: ApiNotification) => {
   if (
@@ -403,13 +396,15 @@ export default function NotificationCenter({
                     >
                       <button type="button" className="notification-message-summary" onClick={() => void inspect(item)}>
                         <span className="notification-message-state" aria-hidden="true">{item.read_at ? "○" : "●"}</span>
+                        <NotificationIcon item={item} />
                         <span className="notification-message-copy">
                           <span className="notification-message-title-row">
-                            <strong>{item.title}</strong>
-                            <time>{new Date(item.created_at).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" })}</time>
+                            <strong>{!item.read_at && <span className="notification-sr">Unread: </span>}{item.title}</strong>
+                            <time dateTime={item.created_at} title={new Date(item.created_at).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" })}>{notificationAgo(item.created_at)}</time>
                           </span>
                           <small>{item.body}</small>
                           <span className="notification-message-meta">
+                            <NotificationDueChip item={item} />
                             <b className={`priority priority-${(item.priority || "Normal").toLowerCase()}`}>{item.priority || "Normal"}</b>
                             <b>{categoryOf(item)}</b>
                             <b>{workflowLabel(item)}</b>
@@ -418,6 +413,11 @@ export default function NotificationCenter({
                         </span>
                       </button>
                       <div className="notification-row-quick-actions" aria-label={`Quick actions for ${item.title}`}>
+                        {item.entity_id && (
+                          <button type="button" className="notification-row-open" onClick={() => void openRelated(item)}>
+                            {actionLabel(item)} <span aria-hidden="true">→</span>
+                          </button>
+                        )}
                         <button type="button" onClick={() => void onStateChange(item.id, { read: !item.read_at })}>
                           {item.read_at ? "Unread" : "Read"}
                         </button>

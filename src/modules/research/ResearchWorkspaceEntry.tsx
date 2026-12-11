@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { listCounters } from "../workflow/steps/listCounters.ts";
+import { researchRowState } from "../workflow/steps/listRows.ts";
+import { ListCounters, matchesListFilter, type ListFilter } from "../workflow/steps/RecordList";
 import { createPortal } from "react-dom";
 import { api, type ExternalResearchImport, type ResearchProject } from "../../api";
 import ResearchPortfolioCard from "./components/ResearchPortfolioCard";
@@ -83,6 +86,7 @@ export default function ResearchWorkspaceEntry({
     my: researchRows,
   });
   const [search, setSearch] = useState("");
+  const [listFilter, setListFilter] = useState<ListFilter>(null);
   const [status, setStatus] = useState("Current");
   const [cardPopup, setCardPopup] = useState<{ title: string; rows: ResearchProject[] } | null>(null);
   const organisationResearchScope = ["System Admin", "Director"].includes(userRole);
@@ -210,10 +214,13 @@ export default function ResearchWorkspaceEntry({
     }
   }, [active, mode, scopeRows, scopeView]);
 
+  const researchStates = useMemo(() => new Map(scopedResearch.map((project) => [project.id, researchRowState(project, userId || "")])), [scopedResearch, userId]);
+  const researchCounts = useMemo(() => listCounters(scopedResearch, (project) => researchStates.get(project.id)!), [scopedResearch, researchStates]);
   const visibleResearch = useMemo(() => {
     const needle = search.trim().toLowerCase();
 
     return scopedResearch.filter((project) => {
+      if (!matchesListFilter(listFilter, researchStates.get(project.id)!)) return false;
       const lifecycleStatus=researchStatusOf(project);
       const deadlineState=researchDeadlineState(project);
       if (status === "Current" && !currentResearchWorkflowStatuses.has(lifecycleStatus)) return false;
@@ -235,7 +242,7 @@ export default function ResearchWorkspaceEntry({
 
       return haystack.includes(needle);
     });
-  }, [scopedResearch, search, status]);
+  }, [scopedResearch, search, status, listFilter, researchStates]);
 
   const visibleImported = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -348,25 +355,7 @@ export default function ResearchWorkspaceEntry({
         </div>
       </header>
 
-      <ResearchPortfolioSummary
-        scopeLabel={activeScopeLabel}
-        totalWorkspaces={currentScopeCount}
-        allWorkspaces={scopedResearch.length}
-        active={activeCount}
-        planning={planningCount}
-        awaitingReview={awaitingReview}
-        changesRequested={changesRequestedCount}
-        readyToPublish={readyToPublishCount}
-        dueSoon={dueSoonCount}
-        overdue={overdueCount}
-        imported={externalResearchRows.length}
-        activeFilter={status}
-        onSelectFilter={(filter, title) => {
-          setStatus(filter);
-          setSearch("");
-          openResearchCard(title, filter);
-        }}
-      />
+      <ListCounters counts={researchCounts} filter={listFilter} onFilter={setListFilter} label="Research counters" />
 
       <div className="research-control-navigation research-command-centre-navigation">
         <App2Tabs

@@ -1,4 +1,8 @@
+import { useMemo, useState } from "react";
 import type { ApiAssignment } from "../../api";
+import { listCounters } from "../workflow/steps/listCounters.ts";
+import { assignmentRowState } from "../workflow/steps/listRows.ts";
+import { ListCounters, matchesListFilter, type ListFilter } from "../workflow/steps/RecordList";
 import AssignmentsPortfolio from "./AssignmentsPortfolio";
 import "./assignments-control-centre-entry.css";
 import "./assignments-dashboard-standard.css";
@@ -9,6 +13,7 @@ type Props = {
   active: boolean;
   canCreate: boolean;
   currentUserName: string;
+  viewerId: string;
   rows: ApiAssignment[];
   notice: string;
   onCreate: () => void;
@@ -22,6 +27,7 @@ export default function AssignmentsControlCentreEntry({
   active,
   canCreate,
   currentUserName,
+  viewerId,
   rows,
   notice,
   onCreate,
@@ -30,6 +36,10 @@ export default function AssignmentsControlCentreEntry({
   onDelete,
   onUpdateStatus,
 }: Props) {
+  const [filter, setFilter] = useState<ListFilter>(null);
+  const states = useMemo(() => new Map(rows.map((row) => [row.id, assignmentRowState(row, viewerId)])), [rows, viewerId]);
+  const counts = useMemo(() => listCounters(rows, (row) => states.get(row.id)!), [rows, states]);
+  const shownRows = filter ? rows.filter((row) => matchesListFilter(filter, states.get(row.id)!)) : rows;
   if (!active) return null;
 
   return (
@@ -45,8 +55,10 @@ export default function AssignmentsControlCentreEntry({
         </div>
       )}
 
+      <ListCounters counts={counts} filter={filter} onFilter={setFilter} label="Assignment counters" />
+
       <AssignmentsPortfolio
-        rows={rows}
+        rows={shownRows}
         currentUserName={currentUserName}
         isManager={canCreate}
         notice={notice}

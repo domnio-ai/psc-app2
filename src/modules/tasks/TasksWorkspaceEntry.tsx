@@ -1,3 +1,7 @@
+import { listCounters } from "../workflow/steps/listCounters.ts";
+import { taskRowState } from "../workflow/steps/listRows.ts";
+import { ListCounters, matchesListFilter, type ListFilter } from "../workflow/steps/RecordList";
+import { StepDots } from "../workflow/steps/StepWorkspace";
 import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -282,6 +286,7 @@ export default function TasksWorkspaceEntry({
   onRequestedDashboardTaskShortcutConsumed,
 }: Props) {
   const [rows, setRows] = useState<ApiAssignmentTask[]>([]);
+  const [listFilter, setListFilter] = useState<ListFilter>(null);
   const [directAssignableUsers, setDirectAssignableUsers] = useState<ApiUser[]>([]);
   const [approvalAssignableUsers, setApprovalAssignableUsers] = useState<ApiUser[]>([]);
   const [directAssignableUsersLoading, setDirectAssignableUsersLoading] = useState(false);
@@ -524,6 +529,8 @@ export default function TasksWorkspaceEntry({
     availableViews.push("All Permitted");
   }
 
+  const taskStates = new Map(rows.map((task) => [task.id, taskRowState(task, currentUserId)]));
+  const taskCounts = listCounters(rows, (task) => taskStates.get(task.id)!);
   const filtered = rows.filter((task) => {
     const relationship =
       view === "My Tasks"
@@ -549,7 +556,8 @@ export default function TasksWorkspaceEntry({
 
     const commandMatch = !taskCommandFocus || taskMatchesCommandFocus(task, currentUserId, taskCommandFocus, isManager);
     const dashboardShortcutMatch = !dashboardShortcut || dashboardShortcut.taskIds.includes(task.id);
-    return Boolean(relationship) && statusMatch && commandMatch && dashboardShortcutMatch && haystack.includes(search.toLowerCase());
+    const counterMatch = matchesListFilter(listFilter, taskStates.get(task.id) || { done: false, needsMe: false, overdue: false });
+    return Boolean(relationship) && statusMatch && commandMatch && dashboardShortcutMatch && counterMatch && haystack.includes(search.toLowerCase());
   });
 
   const selectedRequestAssignment = requestAssignments.find(
@@ -1043,6 +1051,7 @@ export default function TasksWorkspaceEntry({
 
       {!loading && !requestView && !approvalView && (
         <>
+          <ListCounters counts={taskCounts} filter={listFilter} onFilter={setListFilter} label="Task counters" />
           <div className="tasks-filters">
             <label>
               <span>Search tasks</span>
@@ -1077,6 +1086,7 @@ export default function TasksWorkspaceEntry({
                       ASSIGNMENT REFERENCE: {task.assignment_title || "Related assignment"}
                     </small>
                     <h3>TASK: {task.title}</h3>
+                    {taskStates.get(task.id) && <StepDots flow={taskStates.get(task.id)!.flow} />}
                     <p>{task.task_purpose || task.description || task.expected_contribution || "No additional task purpose recorded."}</p>
                   </div>
                   <dl>

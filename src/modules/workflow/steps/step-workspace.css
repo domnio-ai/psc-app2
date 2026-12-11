@@ -128,3 +128,10 @@
 .step-field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .step-field-grid>div{display:grid;gap:3px}
 .step-field-grid>div>span{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--sw-muted)}
+/* List counters */
+.step-list-counters{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.step-list-counter{display:flex;align-items:baseline;gap:8px;padding:10px 16px;border:1px solid var(--border-default,#ddd6c6);border-radius:10px;background:var(--surface-primary,#fff);color:var(--text-primary,#1d2a24);cursor:pointer;min-width:140px}
+.step-list-counter strong{font-family:Georgia,serif;font-size:1.5rem}
+.step-list-counter span{font-size:.85rem;color:var(--sw-muted,#5a6a62)}
+.step-list-counter[aria-pressed="true"]{border-color:var(--psc-gold,#e68c00);box-shadow:inset 0 0 0 1px var(--psc-gold,#e68c00)}
+.step-list-counter.is-overdue strong{color:#b3261e}

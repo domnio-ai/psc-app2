@@ -506,7 +506,8 @@ const navItems: [IconName, string][] = [
 ];
 
 // Sidebar items that open as a Dashboard drill-down first ("Open full workspace" goes further).
-const SIDEBAR_DASHBOARD_SCREENS = ['Assignments','Tasks','Research Repository','Reviews & Approvals','Reports & Analytics','Document Repository','Notice Board','Calendar','Team & Users'];
+// Assignments, Tasks and Research open their list directly (spec 2026-12-11, 5.4).
+const SIDEBAR_DASHBOARD_SCREENS = ['Reviews & Approvals','Reports & Analytics','Document Repository','Notice Board','Calendar','Team & Users'];
 
 const navGroups: { label: string; items: string[] }[] = [
   { label: "Main", items: ["Dashboard"] },
@@ -12293,6 +12294,7 @@ export default function App() {
                 active={active === "Assignments" && !selectedAssignment}
                 canCreate={Boolean(isManager)}
                 currentUserName={user?.name || ""}
+                viewerId={user?.id || ""}
                 rows={assignmentRows}
                 notice={assignmentNotice}
                 onCreate={() => startAssignment()}

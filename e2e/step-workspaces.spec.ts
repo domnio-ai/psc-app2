@@ -315,3 +315,26 @@ test("a Fix opens its editor on top of the assignment page, where it can be seen
   // And with the cursor in the field the fix is about.
   await expect(editor.locator("label.assignment-lead-control select")).toBeFocused();
 });
+
+test("a lead chosen in the editor is saved as the lead, and saving keeps an existing lead", async ({ page }) => {
+  const assignment = await seedAssignment({ members: ["member"] });
+  // Only contributors: the lead is missing.
+  await pool.query("UPDATE assignment_members SET member_role='Contributor' WHERE assignment_id=$1", [assignment.id]);
+  const roleOf = async (userId: string) => String((await pool.query("SELECT member_role FROM assignment_members WHERE assignment_id=$1 AND user_id=$2", [assignment.id, userId])).rows[0]?.member_role);
+  await loginAs(page, seed, "manager");
+  await page.goto(`/assignments/${assignment.id}/overview`);
+  await shown(page, "Team");
+  await nextCard(page).locator("li", { hasText: "Choose an assignment lead" }).getByRole("button", { name: /Fix/ }).click();
+  const editor = page.locator(".assignment-editor").first();
+  await editor.locator("label.assignment-lead-control select").selectOption(seed.users.owner.id);
+  await editor.getByRole("button", { name: "Save assignment" }).click();
+  await expect(editor).toBeHidden();
+  await expect.poll(() => roleOf(seed.users.owner.id)).toBe("Lead");
+  await expect(nextCard(page).getByText("Choose an assignment lead")).toHaveCount(0);
+  // A second save, changing nothing about the team, must not demote the lead.
+  await page.getByRole("button", { name: "Edit the team" }).first().click();
+  await page.locator(".assignment-editor").first().getByRole("button", { name: "Save assignment" }).click();
+  await expect(page.locator(".assignment-editor")).toHaveCount(0);
+  expect(await roleOf(seed.users.owner.id)).toBe("Lead");
+  expect(await roleOf(seed.users.member.id)).toBe("Contributor");
+});

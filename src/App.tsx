@@ -3611,8 +3611,10 @@ export default function App() {
       instructions: assignment.instructions || "",
       expectedOutput: assignment.expected_output || "Final Assignment Report",
       division: assignment.division,
-      startDate: assignment.start_date || null,
-      dueDate: assignment.due_date,
+      // Date fields take YYYY-MM-DD; the API sends full timestamps, which left them blank and
+      // made the server reject the save with "Choose a valid date".
+      startDate: assignment.start_date ? String(assignment.start_date).slice(0, 10) : null,
+      dueDate: assignment.due_date ? String(assignment.due_date).slice(0, 10) : null,
       priority: assignment.priority,
       memberIds: assignment.members.map((member) => member.id),
       leadId: assignment.members.find((member) => member.role === "Lead")?.id || null,
@@ -3751,8 +3753,18 @@ export default function App() {
         );
       } else if (assignmentEditor) {
         await api.updateAssignment(token, assignmentEditor.id, assignmentForm);
-        for (const memberId of assignmentForm.memberIds)
-          await api.addMember(token, assignmentEditor.id, memberId);
+        // Add only members who are new or whose role changes: re-adding everyone as a
+        // contributor demoted the lead and re-notified the whole team on every save.
+        const currentRole = new Map(assignmentEditor.members.map((member) => [member.id, member.role]));
+        const memberIds = assignmentForm.leadId && !assignmentForm.memberIds.includes(assignmentForm.leadId)
+          ? [assignmentForm.leadId, ...assignmentForm.memberIds]
+          : assignmentForm.memberIds;
+        for (const memberId of memberIds) {
+          const role = memberId === assignmentForm.leadId ? "Lead" : "Contributor";
+          if (currentRole.get(memberId) === role) continue;
+          if (role === "Contributor" && currentRole.get(memberId) === "Reviewer") continue;
+          await api.addMember(token, assignmentEditor.id, memberId, role);
+        }
         await refreshAssignments();
         setAssignmentEditor(null);
         setAssignmentNotice("Assignment saved successfully.");

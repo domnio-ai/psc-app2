@@ -54,6 +54,10 @@ export default function AssignmentEditorModal({
   if (!editor) return null;
 
   const isExternalNew = editor === "new" && creationMode === "External";
+  // A new governed assignment needs its whole brief. An edit needs only what the server needs
+  // (title, division, expected output): the assignment page's checks name anything still missing,
+  // and a hidden empty field must not silently block saving the team.
+  const requireBrief = editor === "new" && !isExternalNew;
   const availableMembers = team.filter(
     (member) => member.role !== "System Admin" && users.find((user) => user.id === member.id)?.active !== false,
   );
@@ -100,7 +104,7 @@ export default function AssignmentEditorModal({
               value={assignmentForm.description}
               onChange={(event) => patchForm({ description: event.target.value })}
               placeholder="Explain the background, mandate and reason for the assignment."
-              required={!isExternalNew}
+              required={requireBrief}
             />
           </label>
 
@@ -109,7 +113,7 @@ export default function AssignmentEditorModal({
               <legend>Objective and expected result</legend>
               <label>
                 Objective
-                <textarea value={assignmentForm.objective} onChange={(event) => patchForm({ objective: event.target.value })} placeholder="State the specific result this assignment must achieve." required />
+                <textarea value={assignmentForm.objective} onChange={(event) => patchForm({ objective: event.target.value })} placeholder="State the specific result this assignment must achieve." required={requireBrief} />
               </label>
               <label>
                 Scope
@@ -137,7 +141,7 @@ export default function AssignmentEditorModal({
             </label>
             <label>
               Start date
-              <input type="date" value={assignmentForm.startDate || ""} onChange={(event) => patchForm({ startDate: event.target.value || null })} required={!isExternalNew} />
+              <input type="date" value={assignmentForm.startDate || ""} onChange={(event) => patchForm({ startDate: event.target.value || null })} required={requireBrief} />
             </label>
             <label>
               Due date
@@ -146,7 +150,7 @@ export default function AssignmentEditorModal({
                 value={assignmentForm.dueDate || ""}
                 onChange={(event) => patchForm({ dueDate: event.target.value || null })}
                 min={assignmentForm.startDate || undefined}
-                required={!isExternalNew}
+                required={requireBrief}
               />
             </label>
           </div>

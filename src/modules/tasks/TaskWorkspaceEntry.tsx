@@ -9,7 +9,7 @@ import "./task-workspace-screen2-v5.css";
 import "./task-final-shared-v1-1.css";
 type Props = {
   task: ApiAssignmentTask;
-  header: ReactNode;
+  header?: ReactNode;
   children: ReactNode;
 };
 
@@ -33,7 +33,7 @@ export default function TaskWorkspaceEntry({
 
   useEffect(() => {
     const workspace = workspaceRef.current;
-    const heading = workspace?.querySelector<HTMLElement>(".task-screen-title h2");
+    const heading = workspace?.querySelector<HTMLElement>(".step-band h1");
     if (heading) {
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });

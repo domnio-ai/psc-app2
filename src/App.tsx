@@ -145,8 +145,7 @@ const TaskReadOnlyPanel = lazy(() => import("./modules/tasks/TaskReadOnlyPanel")
 const TaskManagementPanel = lazy(() => import("./modules/tasks/TaskManagementPanel"));
 const TaskReportPreviewPanel = lazy(() => import("./modules/tasks/TaskReportPreviewPanel"));
 const TaskDeleteDialog = lazy(() => import("./modules/tasks/TaskDeleteDialog"));
-const TaskWorkspaceFooter = lazy(() => import("./modules/tasks/TaskWorkspaceFooter"));
-const TaskWorkflowStatusPanel = lazy(() => import("./modules/tasks/TaskWorkflowStatusPanel"));
+const TaskStepPage = lazy(() => import("./modules/tasks/steps/TaskStepPage"));
 const TaskReportSectionPanel = lazy(() => import("./modules/tasks/TaskReportSectionPanel"));
 
 import type { TaskDashboardShortcut } from "./modules/tasks/taskDashboardShortcut";
@@ -204,7 +203,6 @@ import {
 } from "./modules/tasks/taskDates";
 import AssignmentOverview from "./modules/assignments/components/AssignmentOverview";
 import AssignmentWorkspaceContext from "./modules/assignments/components/AssignmentWorkspaceContext";
-import AssignmentTaskWorkspaceHeader from "./modules/assignments/components/AssignmentTaskWorkspaceHeader";
 import AssignmentEvidencePanel from "./modules/assignments/components/AssignmentEvidencePanel";
 import AssignmentActivityPanel from "./modules/assignments/components/AssignmentActivityPanel";
 import { AssignmentReportBuilderSurface, AssignmentReportsWorkspace } from "./modules/assignments/components/AssignmentReportSurfaces";
@@ -1913,12 +1911,18 @@ export default function App() {
   const assignedResearchReviewerIds = new Set(
     (selectedResearch?.reviewers || []).map((reviewer) => reviewer.reviewer_id),
   );
-  const isResearchReportBuilder = Boolean(
-    selectedResearch?.collaborators?.some(
-      (member) =>
-        member.id === user?.id &&
-        (member.role || "Researcher") !== "Reviewer",
-    ),
+  const isResearchReportBuilder = Boolean(
+
+    selectedResearch?.collaborators?.some(
+
+      (member) =>
+
+        member.id === user?.id &&
+
+        (member.role || "Researcher") !== "Reviewer",
+
+    ),
+
   );  const selectedResearchSectionAccess = selectedReportSection
     ? researchReportSectionAccess[selectedReportSection.id]
     : undefined;
@@ -15865,121 +15869,74 @@ export default function App() {
             aria-label={`Standalone TASK: ${selectedAssignmentTask.title}`}
           >
                     <Suspense fallback={<div className="report-loading">Loading Task Workspace...</div>}>
-                    <TaskWorkspaceEntry
-                      task={selectedAssignmentTask}
-                      header={
-                        <AssignmentTaskWorkspaceHeader
-                          task={selectedAssignmentTask}
-                          responsibility={selectedTaskResponsibility}
-                          isManager={isManager}
-                          isSelectedTaskOwner={isSelectedTaskOwner}
-                          workspaceSaving={assignmentTaskWorkspaceSaving}
-                          managementBusy={assignmentTaskManagementBusy}
-                          reportPreviewBusy={assignmentTaskReportPreviewBusy}
-                          knowledgeUploading={knowledgeUploading}
-                          workspaceStatus={assignmentTaskWorkspaceForm.status}
-                          workspaceProgress={assignmentTaskWorkspaceForm.progress}
-                          workspaceStartDate={assignmentTaskWorkspaceForm.startDate}
-                          assignmentFiles={assignmentFiles}
-                          workspaceDocuments={workspaceDocuments}
-                          knowledgeRows={knowledgeRows}
-                          selectedAssignmentId={selectedAssignmentId}
-                          taskDateText={taskDateText}
-                          reportActionLabel={taskReportOwnerActionLabel}
-                          onClose={() => void closeAssignmentTaskWorkspaceSafely()}
-                          onFocusReport={focusTaskReportEditor}
-                          onOpenSavedReport={() => void openSavedAssignmentTaskContributionReport()}
-                          onStatusChange={(status) =>
-                            setAssignmentTaskWorkspaceForm({
-                              ...assignmentTaskWorkspaceForm,
-                              status,
-                            })
-                          }
-                          onStartDateChange={(startDate) =>
-                            setAssignmentTaskWorkspaceForm({
-                              ...assignmentTaskWorkspaceForm,
-                              startDate,
-                            })
-                          }
-                          onProgressChange={(progress) =>
-                            setAssignmentTaskWorkspaceForm({
-                              ...assignmentTaskWorkspaceForm,
-                              progress,
-                            })
-                          }
-                          onOpenGeneratedDocument={(id) => void openGeneratedDocument(id)}
-                          onDownloadAttachment={(file) =>
-                            api.downloadAttachment(token, file.id, file.original_name)
-                          }
-                          onOpenRepositoryDocument={(item) =>
-                            void openRepositoryDocumentReader(item)
-                          }
-                          onAttachReport={(file) =>
-                            void attachWorkspaceReport(file, "Task", selectedAssignmentTask.id)
-                          }
-                          onArchive={() => void archiveSelectedAssignmentTask()}
-                          onRequestDelete={() => {
-                            setAssignmentTaskDeleteReason("");
-                            setAssignmentTaskDeleteConfirmed(false);
-                            setAssignmentTaskDeleteDialogOpen(true);
-                          }}
-                        />
-                      }
-                    >
-
-                        {isManager || isSelectedTaskOwner || isSelectedTaskReviewer ? (
-                          <div className="task-workspace-body task-screen-body">
-                            {selectedAssignmentTask.contribution_status === "Ready for Integration" && (
-                              <LockedNotice
-                                reason={`it was submitted to ${selectedAssignmentTask.reviewer_name || "the reviewer"} for review`}
-                                actor={selectedAssignmentTask.reviewer_name || "the reviewer"}
-                                opensFor="returns it for changes"
-                                onRecall={isSelectedTaskOwner ? () => void recallSelectedTaskReport() : undefined}
-                                recallBusy={taskReportRecallBusy}
-                              />
-                            )}
-                            <Suspense fallback={<div className="report-loading">Loading task status...</div>}>
-                              <TaskWorkflowStatusPanel
-                                taskStatus={selectedAssignmentTask.status}
-                                contributionStatus={assignmentTaskWorkspaceForm.contributionStatus}
-                                isOwner={isSelectedTaskOwner}
-                                isReviewer={isSelectedTaskReviewer}
-                                ownerName={selectedAssignmentTask.owner_name || "the task owner"}
-                                reviewerName={
-                                  selectedAssignmentTask.reviewer_name ||
-                                  "the assigned reviewer"
-                                }
-                                latestReviewAction={latestSelectedTaskReview?.action || ""}
-                                latestReviewComment={String(
-                                  latestSelectedTaskReview?.details?.comments || "",
+                    <TaskWorkspaceEntry task={selectedAssignmentTask} header={null}>
+                      <TaskStepPage
+                        task={selectedAssignmentTask}
+                        viewerId={user?.id || ""}
+                        assignmentTitle={selectedAssignmentTask.assignment_title || selectedAssignmentRecord?.title || ""}
+                        canEditDetails={canManageTaskOwner(selectedAssignmentTask) || isSelectedTaskOwner}
+                        isManager={isManager}
+                        isOwner={isSelectedTaskOwner}
+                        isReviewer={isSelectedTaskReviewer}
+                        busy={assignmentTaskWorkspaceSaving || assignmentTaskManagementBusy}
+                        notice={assignmentNotice}
+                        latestReview={latestSelectedTaskReview ? { action: latestSelectedTaskReview.action, comment: String(latestSelectedTaskReview.details?.comments || "") } : null}
+                        form={assignmentTaskWorkspaceForm}
+                        onFormChange={(patch) => setAssignmentTaskWorkspaceForm((current) => ({ ...current, ...patch }))}
+                        onCommitDetails={() => void saveAssignmentTaskWorkspace("save")}
+                        onStartTask={() => void saveAssignmentTaskWorkspace("start")}
+                        documents={{
+                          generated: workspaceDocuments,
+                          files: assignmentFiles,
+                          repository: knowledgeRows.filter(
+                            (item) =>
+                              item.assignments?.some((assignment) => assignment.id === selectedAssignmentId) ||
+                              item.origin_links?.some((link) => link.type === "task" && link.id === selectedAssignmentTask.id),
+                          ),
+                        }}
+                        attaching={knowledgeUploading}
+                        onAttach={(file) => void attachWorkspaceReport(file, "Task", selectedAssignmentTask.id)}
+                        onOpenGeneratedDocument={(id) => void openGeneratedDocument(id)}
+                        onDownloadAttachment={(file) => api.downloadAttachment(token, file.id, file.original_name)}
+                        onOpenRepositoryDocument={(item) => void openRepositoryDocumentReader(item)}
+                        onOpenReport={() => void openAssignmentTaskReport(selectedAssignmentTask)}
+                        onOpenSavedReport={() => void openSavedAssignmentTaskContributionReport()}
+                        reportActionLabel={taskReportOwnerActionLabel(selectedAssignmentTask)}
+                        onClose={() => void closeAssignmentTaskWorkspaceSafely()}
+                        onArchive={() => void archiveSelectedAssignmentTask()}
+                        onRequestDelete={() => {
+                          setAssignmentTaskDeleteReason("");
+                          setAssignmentTaskDeleteConfirmed(false);
+                          setAssignmentTaskDeleteDialogOpen(true);
+                        }}
+                        slots={{
+                          editDetails: canManageTaskOwner(selectedAssignmentTask) && selectedAssignmentTask.contribution_status === "Draft" ? (
+                            <Suspense fallback={<div className="report-loading">Loading task controls...</div>}>
+                              <TaskManagementPanel
+                                form={assignmentTaskWorkspaceForm}
+                                reviewerOptions={deriveTaskReviewerOptions(
+                                  userRows,
+                                  selectedAssignmentRecord?.members || [],
+                                  assignmentTaskWorkspaceForm.ownerId,
                                 )}
+                                assigneeOptions={deriveTaskAssigneeOptions(selectedAssignmentRecord?.members || [])}
+                                onChange={(field, value) =>
+                                  setAssignmentTaskWorkspaceForm((current) => ({ ...current, [field]: value }))
+                                }
                               />
                             </Suspense>
-
-                            {canManageTaskOwner(selectedAssignmentTask) &&
-                              selectedAssignmentTask.contribution_status === "Draft" && (
-                                <Suspense fallback={<div className="report-loading">Loading task controls...</div>}>
-                                  <TaskManagementPanel
-                                    form={assignmentTaskWorkspaceForm}
-                                    reviewerOptions={deriveTaskReviewerOptions(
-                                      userRows,
-                                      selectedAssignmentRecord?.members || [],
-                                      assignmentTaskWorkspaceForm.ownerId,
-                                    )}
-                                    assigneeOptions={deriveTaskAssigneeOptions(
-                                      selectedAssignmentRecord?.members || [],
-                                    )}
-                                    onChange={(field, value) =>
-                                      setAssignmentTaskWorkspaceForm((current) => ({
-                                        ...current,
-                                        [field]: value,
-                                      }))
-                                    }
-                                  />
-                                </Suspense>
-                              )}
-
-                            {renderTaskReviewDecision()}
+                          ) : undefined,
+                          lockedNotice: selectedAssignmentTask.contribution_status === "Ready for Integration" ? (
+                            <LockedNotice
+                              reason={`it was submitted to ${selectedAssignmentTask.reviewer_name || "the reviewer"} for review`}
+                              actor={selectedAssignmentTask.reviewer_name || "the reviewer"}
+                              opensFor="returns it for changes"
+                              onRecall={isSelectedTaskOwner ? () => void recallSelectedTaskReport() : undefined}
+                              recallBusy={taskReportRecallBusy}
+                            />
+                          ) : undefined,
+                          reviewDecision: renderTaskReviewDecision(),
+                          reportAccess: (
                             <Suspense fallback={<div className="report-loading">Loading report controls...</div>}>
                               <TaskReportAccessPanel
                                 task={selectedAssignmentTask}
@@ -15987,16 +15944,9 @@ export default function App() {
                                 isOwner={canEditSelectedTaskReport}
                                 isReviewer={isSelectedTaskReviewer}
                                 responsibilityStage={selectedTaskResponsibility?.stage || "Task work"}
-                                responsibilityAction={
-                                  selectedTaskResponsibility?.action ||
-                                  "Continue the governed task workflow."
-                                }
+                                responsibilityAction={selectedTaskResponsibility?.action || "Continue the governed task workflow."}
                                 previewBusy={assignmentTaskReportPreviewBusy}
-                                readySectionCount={
-                                  taskReportRequiredSectionKeys.filter(
-                                    (key) => taskReportSectionValue(key).trim().length > 0,
-                                  ).length
-                                }
+                                readySectionCount={taskReportRequiredSectionKeys.filter((key) => taskReportSectionValue(key).trim().length > 0).length}
                                 totalSectionCount={taskReportRequiredSectionKeys.length}
                                 submissionReady={taskReportMissingSectionKeys.length === 0}
                                 outlineSections={taskReportRequiredSectionKeys.map((key) => ({
@@ -16004,43 +15954,39 @@ export default function App() {
                                   title: taskReportSectionName(key),
                                   status:
                                     taskReportSectionValue(key).trim() &&
-                                    String(
-                                      selectedAssignmentTask.contribution_section_statuses?.[key] || "",
-                                    ) === "Not Started"
+                                    String(selectedAssignmentTask.contribution_section_statuses?.[key] || "") === "Not Started"
                                       ? "Draft"
                                       : selectedAssignmentTask.contribution_section_statuses?.[key] ||
-                                        (taskReportSectionValue(key).trim()
-                                          ? "Draft"
-                                          : "Not Started"),
+                                        (taskReportSectionValue(key).trim() ? "Draft" : "Not Started"),
                                 }))}
-                                onContinueReport={() =>
-                                  void openAssignmentTaskReport(selectedAssignmentTask)
-                                }
+                                onContinueReport={() => void openAssignmentTaskReport(selectedAssignmentTask)}
                                 onPreviewLockedReport={openSavedAssignmentTaskContributionReport}
                               />
                             </Suspense>
-                          </div>
-                        ) : (
-                          <Suspense fallback={<div className="report-loading">Loading task access...</div>}>
-                            <TaskReadOnlyPanel
-                              task={selectedAssignmentTask}
-                              isReviewer={isSelectedTaskReviewer}
-                              contributionStatus={assignmentTaskWorkspaceForm.contributionStatus}
-                              previewBusy={assignmentTaskReportPreviewBusy}
-                              reviewControls={renderTaskReviewDecision()}
-                              onOpenSubmittedReport={openSavedAssignmentTaskContributionReport}
-                              liveReport={
-                                user?.id && token && (selectedAssignmentTask.assignment_id || selectedAssignmentId)
-                                  ? {
-                                      assignmentId: String(selectedAssignmentTask.assignment_id || selectedAssignmentId),
-                                      token,
-                                      user: { id: user.id, name: user.name || "" },
-                                    }
-                                  : undefined
-                              }
-                            />
-                          </Suspense>
-                        )}
+                          ),
+                          readOnly: (
+                            <Suspense fallback={<div className="report-loading">Loading task access...</div>}>
+                              <TaskReadOnlyPanel
+                                task={selectedAssignmentTask}
+                                isReviewer={isSelectedTaskReviewer}
+                                contributionStatus={assignmentTaskWorkspaceForm.contributionStatus}
+                                previewBusy={assignmentTaskReportPreviewBusy}
+                                reviewControls={renderTaskReviewDecision()}
+                                onOpenSubmittedReport={openSavedAssignmentTaskContributionReport}
+                                liveReport={
+                                  user?.id && token && (selectedAssignmentTask.assignment_id || selectedAssignmentId)
+                                    ? {
+                                        assignmentId: String(selectedAssignmentTask.assignment_id || selectedAssignmentId),
+                                        token,
+                                        user: { id: user.id, name: user.name || "" },
+                                      }
+                                    : undefined
+                                }
+                              />
+                            </Suspense>
+                          ),
+                        }}
+                      />
 
                         {taskReportSectionModal &&
                           canEditSelectedTaskReport &&
@@ -16361,18 +16307,7 @@ export default function App() {
                           </Suspense>
                         )}
 
-                        <Suspense fallback={<div className="report-loading">Loading task actions...</div>}>
-                          <TaskWorkspaceFooter
-                            contributionStatus={selectedAssignmentTask.contribution_status}
-                            canEdit={canManageTaskOwner(selectedAssignmentTask) || selectedAssignmentTask.owner_id === user?.id}
-                            taskStatus={selectedAssignmentTask.status}
-                            workspaceSaving={assignmentTaskWorkspaceSaving}
-                            managementBusy={assignmentTaskManagementBusy}
-                            titleReady={Boolean(assignmentTaskWorkspaceForm.title.trim())}
-                            onStart={() => saveAssignmentTaskWorkspace("start")}
-                            onSave={() => saveAssignmentTaskWorkspace("save")}
-                          />
-                        </Suspense>
+
                     </TaskWorkspaceEntry>
                     </Suspense>
                           </section>

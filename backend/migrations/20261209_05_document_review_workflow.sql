@@ -34,7 +34,10 @@ ALTER TABLE knowledge_items ADD COLUMN IF NOT EXISTS review_submitted_at TIMESTA
 
 -- Until now every rejection told the owner it was "returned for correction" and let them
 -- resubmit, so existing rejected documents are really documents sent back for changes.
-UPDATE knowledge_items SET status='Changes Requested' WHERE status='Rejected';
+-- Imported research is the exception: its reader rejects for good, so it stays Rejected.
+UPDATE knowledge_items k SET status='Changes Requested'
+ WHERE k.status='Rejected'
+   AND NOT EXISTS(SELECT 1 FROM external_research_imports e WHERE e.knowledge_id=k.id);
 
 -- Documents already waiting for review get a due date seven days after their last change.
 UPDATE knowledge_items

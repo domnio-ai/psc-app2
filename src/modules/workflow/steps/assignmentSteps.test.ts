@@ -53,8 +53,12 @@ test("partial viewer: taskDetail null, counts 3 of 4 → block, no fix", () => {
   assert.equal(unapproved.fix?.action, undefined);
 });
 
-test("no tasks blocks Tasks", () => {
-  assert.deepEqual(blocks({ ...base, taskCount: 0, taskReportsApproved: 0 }, "tasks").map((c) => c.id), ["has-tasks"]);
+test("no tasks only warns: the assignment can be reported directly", () => {
+  const facts = { ...base, taskCount: 0, taskReportsApproved: 0 };
+  assert.deepEqual(blocks(facts, "tasks"), []);
+  const warn = assignmentFlow(facts).steps[2].checks.find((c) => c.id === "has-tasks")!;
+  assert.deepEqual([warn.level, warn.ok, warn.label], ["warn", false, "No tasks yet: the assignment will be reported directly"]);
+  assert.equal(assignmentFlow(facts).current, "report");
 });
 
 test("tasks without reviewer block", () => {

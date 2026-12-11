@@ -168,3 +168,41 @@ test("research: a future step can be opened and says what comes first", async ({
   await expect(page.locator("p.step-upcoming-note")).toHaveText("This step comes after Evidence, which isn't done yet.");
   await page.screenshot({ path: test.info().outputPath("research-future-step.png") });
 });
+
+test("create assignment wizard: one step at a time, check, create, land on the new assignment", async ({ page }) => {
+  const title = `Wizard assignment ${suffix()}`;
+  await loginAs(page, seed, "manager");
+  await page.goto("/assignments/workspace");
+  await page.getByRole("button", { name: "+ New Assignment" }).click();
+  await page.getByRole("button", { name: /Internal assignment/ }).click();
+  const wizard = page.getByRole("dialog", { name: "Create an assignment" });
+  const next = wizard.getByRole("button", { name: "Continue" });
+
+  await expect(next).toBeDisabled();
+  await expect(wizard).toContainText("Needs: a title of at least 4 characters");
+  await wizard.getByRole("textbox", { name: "Title" }).fill(title);
+  await wizard.getByRole("textbox", { name: "Brief" }).fill("Why this matters");
+  await wizard.getByRole("textbox", { name: "Objective" }).fill("Find out what works");
+  await next.click();
+
+  await wizard.getByLabel("Assignment lead").selectOption({ label: "Test owner — Researcher" });
+  await wizard.getByRole("checkbox", { name: /Test manager/ }).check();
+  await next.click();
+
+  await wizard.getByRole("textbox", { name: "Division" }).fill("Research");
+  await wizard.getByLabel("Start date").fill("2026-12-14");
+  await wizard.getByLabel("Due date").fill("2027-02-26");
+  await next.click();
+
+  await expect(wizard.getByRole("heading", { name: "Check your answers" })).toBeVisible();
+  await expect(wizard).toContainText(title);
+  await expect(wizard).toContainText("Test owner");
+  await expect(wizard).toContainText("Test manager");
+  await page.screenshot({ path: test.info().outputPath("assignment-wizard-check.png") });
+  await wizard.getByRole("button", { name: "Create assignment" }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /^Created/ })).toBeVisible();
+  // Tasks are optional, so a new assignment with a lead and a member is ready to report.
+  await expect(steps(page).getByRole("button", { name: /^Report,/ })).toHaveAttribute("aria-current", "step");
+});

@@ -137,6 +137,7 @@ import { normalizeResearchReportSnapshot } from "./modules/research/utils/normal
 import AssignmentSourceChoiceModal from "./modules/assignments/components/AssignmentSourceChoiceModal";
 import AssignmentEditorModal from "./modules/assignments/components/AssignmentEditorModal";
 import type { AssignmentWorkspaceTab } from "./modules/assignments/components/AssignmentWorkspaceShell";
+const AssignmentCreationWizard = lazy(() => import("./modules/assignments/AssignmentCreationWizard"));
 const AssignmentStepPage = lazy(() => import("./modules/assignments/steps/AssignmentStepPage"));
 const TaskWorkspaceEntry = lazy(() => import("./modules/tasks/TaskWorkspaceEntry"));
 const TaskReportAccessPanel = lazy(() => import("./modules/tasks/TaskReportAccessPanel"));
@@ -3744,7 +3745,7 @@ export default function App() {
         await openAssignmentDetails(created);
         setAssignmentWorkspaceTab("Overview");
         setAssignmentNotice(
-          `Assignment created. ${assignmentForm.leadId ? "The accountable lead and team can now begin work." : "This direct assignment is ready for report preparation."}`,
+          `Created. ${assignmentForm.leadId ? "The accountable lead and team can now begin work." : "This direct assignment is ready for report preparation."}`,
         );
       } else if (assignmentEditor) {
         await api.updateAssignment(token, assignmentEditor.id, assignmentForm);
@@ -5027,11 +5028,8 @@ export default function App() {
         applySavedTaskContribution(refreshed);
         setAssignmentTaskWorkspaceForm((current) => ({ ...current, contributionStatus: refreshed.contribution_status }));
       }
-      setWorkflowDecision({
-        title: "Report recalled",
-        outcome: `The task report is a draft again. ${reviewerName} has been told it was recalled.`,
-        nextAction: "Make your changes, then submit it to the reviewer again.",
-      });
+      // A recall is not a milestone (spec 2026-12-11, 5.6): a toast, not the next-action dialog.
+      setAssignmentNotice(`Report recalled: it is a draft again, and ${reviewerName} has been told.`);
     } catch (error) {
       setAssignmentNotice(error instanceof Error ? error.message : "The report could not be recalled.");
     } finally {
@@ -8977,11 +8975,8 @@ export default function App() {
       setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
       setResearchTab("Report");
       window.history.replaceState({}, "", `/research/${selectedResearch.id}/report`);
-      setWorkflowDecision({
-        title: "Report recalled",
-        outcome: `The research report is a draft again. ${reviewerName} has been told it was recalled.`,
-        nextAction: "Make your changes, then submit it to the reviewer again.",
-      });
+      // A recall is not a milestone (spec 2026-12-11, 5.6): a toast, not the next-action dialog.
+      setResearchWorkspaceNotice(`Report recalled: it is a draft again, and ${reviewerName} has been told.`);
     } catch (error) {
       setResearchWorkspaceNotice(error instanceof Error ? error.message : "The report could not be recalled.");
     } finally {
@@ -12579,6 +12574,20 @@ export default function App() {
           onClose={() => setAssignmentSourceChoiceOpen(false)}
           onChoose={(mode) => void beginAssignmentCreation(mode)}
         />
+        {assignmentEditor === "new" && assignmentCreationMode === "Internal" ? (
+          <Suspense fallback={<div className="report-loading">Loading...</div>}>
+            <AssignmentCreationWizard
+              notice={assignmentNotice}
+              form={assignmentForm}
+              onFormChange={setAssignmentForm}
+              onClose={() => setAssignmentEditor(null)}
+              onSubmit={saveAssignment}
+              saving={savingAssignment}
+              users={userRows}
+              team={team}
+            />
+          </Suspense>
+        ) : (
         <AssignmentEditorModal
           editor={assignmentEditor}
           creationMode={assignmentCreationMode}
@@ -12599,6 +12608,7 @@ export default function App() {
           currentUserId={user?.id}
           team={team}
         />
+        )}
         {selectedAudit && (
           <div
             className="modal-backdrop"

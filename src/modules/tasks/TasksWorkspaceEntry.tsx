@@ -1,3 +1,5 @@
+import WizardShell, { CheckRow } from "../workflow/steps/WizardShell";
+import { taskWizardMissing } from "./steps/taskWizard.ts";
 import { listCounters } from "../workflow/steps/listCounters.ts";
 import { taskRowState } from "../workflow/steps/listRows.ts";
 import { ListCounters, matchesListFilter, type ListFilter } from "../workflow/steps/RecordList";
@@ -471,6 +473,8 @@ export default function TasksWorkspaceEntry({
     onPrefillRequestConsumed,
   ]);
 
+  const [taskWizardStep, setTaskWizardStep] = useState(0);
+  const taskWizardGaps = taskWizardMissing(directAssignDraft);
   const submitDirectAssignment = async () => {
     if (!directAssignDraft.assignmentId || !directAssignDraft.title.trim() || !directAssignDraft.ownerId) return;
     if (!directAssignDraft.startDate || !directAssignDraft.dueDate || directAssignDraft.dueDate < directAssignDraft.startDate) {
@@ -481,7 +485,7 @@ export default function TasksWorkspaceEntry({
     setNotice("");
     setDirectAssignError("");
     try {
-      await api.createAssignmentTask(token, directAssignDraft.assignmentId, {
+      const created = await api.createAssignmentTask(token, directAssignDraft.assignmentId, {
         title: directAssignDraft.title.trim(),
         description: directAssignDraft.description.trim(),
         ownerId: directAssignDraft.ownerId,
@@ -496,8 +500,11 @@ export default function TasksWorkspaceEntry({
       setDirectAssignDraft(emptyDirectAssignment());
       setDirectAssignError("");
       setDirectAssignOpen(false);
+      setTaskWizardStep(0);
       setView("Team Scope");
-      setNotice("Task assigned successfully. The owner and automatically resolved reviewer have been notified.");
+      setNotice("Created. The owner and automatically resolved reviewer have been notified.");
+      // The new task opens on its current step.
+      if (created?.id) onOpenTask(created.id);
     } catch (cause) {
       setDirectAssignError(cause instanceof Error ? cause.message : "Task could not be assigned.");
     } finally {
@@ -935,25 +942,56 @@ export default function TasksWorkspaceEntry({
       {loading && <div className="tasks-message">Loading permitted task work...</div>}
 
       {directAssignOpen && isManager && (
-        <div className="task-direct-assign-backdrop" role="presentation">
-          <form className="task-direct-assign-modal" onSubmit={(event) => { event.preventDefault(); void submitDirectAssignment(); }}>
-            <header>
-              <div><small>MANAGEMENT ACTION</small><h3>Assign Task</h3><p>Create a task under an authorised active assignment.</p></div>
-              <button type="button" aria-label="Close Assign Task" onClick={() => { setDirectAssignError(""); setDirectAssignOpen(false); }}>×</button>
-            </header>
-            {directAssignError && <div className="task-direct-assign-error" role="alert">{directAssignError}</div>}
-            <label>Assignment<select required value={directAssignDraft.assignmentId} onChange={(event) => { setDirectAssignError(""); setDirectAssignableUsers([]); setDirectAssignDraft((current) => ({ ...current, assignmentId: event.target.value, ownerId: "" })); }}><option value="">Choose assignment</option>{managerAssignments.map((assignment) => <option key={assignment.id} value={assignment.id}>{assignment.title}</option>)}</select></label>
-            <label>Task title<input required minLength={2} value={directAssignDraft.title} onChange={(event) => setDirectAssignDraft((current) => ({ ...current, title: event.target.value }))} /></label>
-            <label>Description<textarea value={directAssignDraft.description} onChange={(event) => setDirectAssignDraft((current) => ({ ...current, description: event.target.value }))} /></label>
-            <div className="task-direct-assign-grid">
+        <WizardShell
+          id="task-wizard"
+          eyebrow="MANAGEMENT ACTION"
+          title="Create a task"
+          intro="Create a task under an authorised active assignment."
+          steps={[
+            { title: "What", detail: "The assignment and what the task is", missing: taskWizardGaps[0] },
+            { title: "Who", detail: "Who owns the task; the reviewer is resolved automatically", missing: taskWizardGaps[1] },
+            { title: "When", detail: "Priority and dates", missing: taskWizardGaps[2] },
+            { title: "Check your answers", detail: "Confirm before creating the task", missing: taskWizardGaps[3] },
+          ]}
+          step={taskWizardStep}
+          onStep={setTaskWizardStep}
+          onClose={() => { setDirectAssignError(""); setDirectAssignOpen(false); setTaskWizardStep(0); }}
+          onSubmit={(event) => { event.preventDefault(); void submitDirectAssignment(); }}
+          notice={directAssignError}
+          finishLabel="Create task"
+          busy={requestBusy}
+          busyLabel="Creating task..."
+        >
+          {taskWizardStep === 0 && (
+            <>
+              <label>Assignment<select required value={directAssignDraft.assignmentId} onChange={(event) => { setDirectAssignError(""); setDirectAssignableUsers([]); setDirectAssignDraft((current) => ({ ...current, assignmentId: event.target.value, ownerId: "" })); }}><option value="">Choose assignment</option>{managerAssignments.map((assignment) => <option key={assignment.id} value={assignment.id}>{assignment.title}</option>)}</select></label>
+              <label>Task title<input required minLength={2} value={directAssignDraft.title} onChange={(event) => setDirectAssignDraft((current) => ({ ...current, title: event.target.value }))} /></label>
+              <label>Description<textarea value={directAssignDraft.description} onChange={(event) => setDirectAssignDraft((current) => ({ ...current, description: event.target.value }))} /></label>
+            </>
+          )}
+          {taskWizardStep === 1 && (
+            <>
               <label>Task owner<select required disabled={!directAssignDraft.assignmentId || directAssignableUsersLoading || !directAssignmentOwners.length} value={directAssignDraft.ownerId} onChange={(event) => { setDirectAssignError(""); setDirectAssignDraft((current) => ({ ...current, ownerId: event.target.value })); }}><option value="">{directAssignableUsersLoading ? "Loading authorised users..." : directAssignDraft.assignmentId && !directAssignmentOwners.length ? "No authorised active users available" : "Choose owner"}</option>{directAssignmentOwners.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.role}{member.division ? ` · ${member.division}` : ""}{member.availability_status && member.availability_status !== "Available" ? ` · ${member.availability_status}` : ""}</option>)}</select><small>Shows active users inside your authorised management scope. A non-member is enrolled as an Assignment Contributor when the task is created.</small></label>
+            </>
+          )}
+          {taskWizardStep === 2 && (
+            <div className="research-wizard-two">
               <label>Priority<select value={directAssignDraft.priority} onChange={(event) => setDirectAssignDraft((current) => ({ ...current, priority: event.target.value }))}>{["Low", "Normal", "High", "Critical"].map((value) => <option key={value}>{value}</option>)}</select></label>
               <label>Start date<input type="date" required min={today()} value={directAssignDraft.startDate} onChange={(event) => setDirectAssignDraft((current) => ({ ...current, startDate: event.target.value, dueDate: event.target.value && current.dueDate && current.dueDate < event.target.value ? "" : current.dueDate }))} /></label>
               <label>Due date<input type="date" required min={directAssignDraft.startDate || today()} value={directAssignDraft.dueDate} onChange={(event) => setDirectAssignDraft((current) => ({ ...current, dueDate: event.target.value }))} /></label>
             </div>
-            <footer><button type="button" onClick={() => { setDirectAssignError(""); setDirectAssignOpen(false); }}>Cancel</button><button title={whyDisabled(requestBusy || !directAssignDraft.assignmentId || !directAssignDraft.title.trim() || !directAssignDraft.ownerId, [requestBusy, "Please wait: assigning."], [!directAssignDraft.assignmentId, "Choose an assignment first."], [!directAssignDraft.title.trim(), "Enter a task title first."], [!directAssignDraft.ownerId, "Choose who will own the task."])} type="submit" className="primary" disabled={requestBusy || !directAssignDraft.assignmentId || !directAssignDraft.title.trim() || !directAssignDraft.ownerId}>{requestBusy ? "Assigning..." : "Assign Task"}</button></footer>
-          </form>
-        </div>
+          )}
+          {taskWizardStep === 3 && (
+            <dl className="wizard-check">
+              <CheckRow label="Assignment" value={managerAssignments.find((item) => item.id === directAssignDraft.assignmentId)?.title} onChange={() => setTaskWizardStep(0)} />
+              <CheckRow label="Title" value={directAssignDraft.title} onChange={() => setTaskWizardStep(0)} />
+              <CheckRow label="Description" value={directAssignDraft.description} onChange={() => setTaskWizardStep(0)} />
+              <CheckRow label="Owner" value={directAssignmentOwners.find((member) => member.id === directAssignDraft.ownerId)?.name} onChange={() => setTaskWizardStep(1)} />
+              <CheckRow label="Priority" value={directAssignDraft.priority} onChange={() => setTaskWizardStep(2)} />
+              <CheckRow label="Dates" value={`${directAssignDraft.startDate} – ${directAssignDraft.dueDate}`} onChange={() => setTaskWizardStep(2)} />
+            </dl>
+          )}
+        </WizardShell>
       )}
 
       {!loading && requestView && (

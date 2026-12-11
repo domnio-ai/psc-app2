@@ -421,7 +421,9 @@ test('task creation and request governance are visible on primary screens',()=>{
   assert.match(tasksWorkspace,/Approval Requests\{counts\.approvals/)
   assert.match(tasksWorkspace,/api\.createAssignmentTask\(token, directAssignDraft\.assignmentId/)
   assert.match(tasksWorkspace,/setDirectAssignOpen\(true\)/)
-  assert.match(tasksWorkspace,/className="task-direct-assign-error" role="alert"/)
+  // The Assign Task dialog is now the task creation wizard; its errors show as the wizard's alert.
+  assert.match(tasksWorkspace,/notice=\{directAssignError\}/)
+  assert.match(fs.readFileSync(new URL('modules/workflow/steps/WizardShell.tsx',appRoot),'utf8'),/className="research-wizard-error" role="alert"/)
   assert.match(tasksWorkspace,/setDirectAssignError\(cause instanceof Error \? cause\.message/)
   assert.doesNotMatch(tasksWorkspace,/disabled=\{!assignment\.members\.length\}/)
   assert.match(tasksWorkspace,/assignmentTaskAssignableUsers/)

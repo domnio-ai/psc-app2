@@ -87,6 +87,7 @@ export default function RepositoryHeaderPanel({
             "Drafts & changes",
             "Draft",
             "Pending Approval",
+            "Changes Requested",
             "Published",
             "Rejected",
             "Archived",

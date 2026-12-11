@@ -295,9 +295,13 @@ export type ApiAssignmentReview = {
   comments: string;
   created_at: string;
 };
+/** A reviewer's decision on a repository document: publish, send back for changes, or reject (final). */
+export type DocumentReviewDecision = "approve" | "changes" | "reject";
+
 export type KnowledgeItem = {
   id: string;
   title: string;
+  review_due_date?: string | null;
   description: string;
   category: string;
   category_id?: string | null;
@@ -2740,10 +2744,10 @@ export const api = {
     ),
   deleteKnowledge: (token: string, id: string) =>
     request<void>(`/knowledge/${id}`, { method: "DELETE" }, token),
-  submitKnowledge: (token: string, id: string) =>
+  submitKnowledge: (token: string, id: string, reviewDueDate?: string) =>
     request<KnowledgeItem>(
       `/document-reviews/${id}/submit`,
-      { method: "POST" },
+      { method: "POST", body: JSON.stringify(reviewDueDate ? { reviewDueDate } : {}) },
       token,
     ),
   knowledgeVersions: (token: string, id: string) =>
@@ -4179,12 +4183,12 @@ export const api = {
   decideDocumentReview: (
     token: string,
     id: string,
-    approved: boolean,
+    decision: DocumentReviewDecision,
     comments: string,
   ) =>
     request<DocumentItem>(
       `/document-reviews/${id}/decision`,
-      { method: "POST", body: JSON.stringify({ approved, comments }) },
+      { method: "POST", body: JSON.stringify({ decision, comments }) },
       token,
     ),
   documentReviewHistory: (token: string, id: string) =>

@@ -41,6 +41,7 @@ import {
   CompletedWorkResponse,
   type DocumentDeletionRequest,
   type DocumentItem,
+  type DocumentReviewDecision,
   type DocumentImprovementAssignment,
   type RepositoryRelationship,
   type DocumentProtectionPolicy,
@@ -1119,6 +1120,7 @@ export default function App() {
     reviewerId: "",
   });
   const [documentReviewerOptions, setDocumentReviewerOptions] = useState<ApiUser[]>([]);
+  const [knowledgeReviewDueDate, setKnowledgeReviewDueDate] = useState("");
   const [repositoryOrigins, setRepositoryOrigins] = useState<
     RepositoryOrigin[]
   >([]);
@@ -7026,7 +7028,7 @@ export default function App() {
         label: "Creating secure APP2 record",
         state: "active",
       });
-      await api.submitKnowledge(token, created.id);
+      await api.submitKnowledge(token, created.id, knowledgeReviewDueDate || undefined);
       setKnowledgeUploadProgress({
         progress: 45,
         label: "Awaiting document review",
@@ -7057,9 +7059,10 @@ export default function App() {
         felixEnabled: true,
         reviewerId: "",
       });
+      setKnowledgeReviewDueDate("");
       setKnowledgeUploadStep(1);
       setKnowledgeNotice(
-        "Upload complete and submitted to the assigned reviewer. Felix remains separate until approval.",
+        "Upload complete and submitted to the assigned reviewer, who has been notified. Felix remains separate until approval.",
       );
     } catch (error) {
       setKnowledgeUploadProgress({
@@ -8081,7 +8084,7 @@ export default function App() {
     if (
       isPrivateRepositoryDraft(item) ||
       isArchivedOperationalDraft(item) ||
-      ["Draft", "Rejected"].includes(item.status)
+      ["Draft", "Changes Requested", "Rejected"].includes(item.status)
     ) return "Drafts";
     if (item.status === "Published") return "Published";
     if (source.includes("assignment") || linkTypes.some((type) => type.includes("assignment")))
@@ -8172,7 +8175,7 @@ export default function App() {
       const matchesStatus =
         documentStatus === "All" ||
         (documentStatus === "Drafts & changes"
-          ? ["Draft", "Rejected"].includes(item.status)
+          ? ["Draft", "Changes Requested"].includes(item.status)
           : item.status === documentStatus);
 
       const matchesSource =
@@ -8413,7 +8416,7 @@ export default function App() {
   const refreshReviews = async () => {
     setReviewRows((await api.documentReviews(token)).map(normalizeDocument));
   };
-  const reviewDocumentAction = async (approved: boolean) => {
+  const reviewDocumentAction = async (decision: DocumentReviewDecision) => {
     if (!reviewDocument) return;
     if (!reviewDocument.reviewer_id) {
       setDocumentNotice("Assign an explicit reviewer before a review decision can be recorded.");
@@ -8423,21 +8426,31 @@ export default function App() {
       await api.decideDocumentReview(
         token,
         reviewDocument.id,
-        approved,
+        decision,
         rejectionReason,
       );
       await Promise.all([refreshDocuments(), refreshReviews()]);
       setKnowledgeRows(await api.knowledge(token));
       await resolveActionNotifications("document", reviewDocument.id);
-      const outcome = approved ? "Document approved and published. The author has been notified." : "Document rejected and returned for correction. The author has been notified.";
-      setDocumentNotice(outcome);
-      setWorkflowDecision({
-        title: approved ? "Document approved" : "Document rejected",
-        outcome,
-        nextAction: approved
-          ? "No further review action is required. The approved record is published in the Document Repository."
-          : "The document author must correct the record and submit a new version for review. The rejected version remains in the audit history.",
-      });
+      const decisionCopy = {
+        approve: {
+          title: "Document approved",
+          outcome: "Document approved and published. The author has been notified.",
+          nextAction: "No further review action is required. The approved record is published in the Document Repository.",
+        },
+        changes: {
+          title: "Changes requested",
+          outcome: "Document sent back for changes. The author has been notified with your comments.",
+          nextAction: "The author corrects the document and submits it again. It comes back to you for review, and the earlier decision stays in the review history.",
+        },
+        reject: {
+          title: "Document rejected",
+          outcome: "Document rejected. The author has been notified with your reason.",
+          nextAction: "The document will not be published and cannot be resubmitted. The decision stays in the review history.",
+        },
+      }[decision];
+      setDocumentNotice(decisionCopy.outcome);
+      setWorkflowDecision(decisionCopy);
       setReviewDocument(null);
       setReviewDocumentReadId(null);
       setRejectionReason("");
@@ -11202,7 +11215,7 @@ export default function App() {
                 allCount={documentRows.length}
                 publishedCount={documentRows.filter((item) => item.status === "Published").length}
                 reviewCount={documentRows.filter((item) => item.status === "Pending Approval").length}
-                draftChangesCount={documentRows.filter((item) => ["Draft", "Rejected"].includes(item.status)).length}
+                draftChangesCount={documentRows.filter((item) => ["Draft", "Changes Requested"].includes(item.status)).length}
                 archivedCount={documentRows.filter((item) => item.status === "Archived").length}
                 shownCount={filteredDocuments.length}
                 searchIcon={<Icon name="search" />}
@@ -13180,6 +13193,18 @@ export default function App() {
                       <small>Self-review is blocked. The reviewer validates the uploaded record before publication.</small>
                     </label>
 
+                    <label className="repository-review-due-field">
+                      Review due by
+                      <input
+                        type="date"
+                        value={knowledgeReviewDueDate}
+                        min={new Date().toISOString().slice(0, 10)}
+                        disabled={knowledgeUploading}
+                        onChange={(event) => setKnowledgeReviewDueDate(event.target.value)}
+                      />
+                      <small>Leave empty for seven days from submission. The reviewer is reminded two days before and when it is overdue.</small>
+                    </label>
+
                     <label className="setting-toggle repository-felix-toggle">
                       <input
                         type="checkbox"
@@ -14056,17 +14081,23 @@ export default function App() {
                 <li>
                   <b>Record a decision</b>
                   <span>
-                    Approve to publish, or explain the correction required when
-                    rejecting.
+                    Approve to publish. Request changes to send it back to the
+                    owner to fix and resubmit. Reject only when it should not be
+                    published at all; a rejected document cannot be resubmitted.
                   </span>
                 </li>
               </ol>
+              {reviewDocument.review_due_date && (
+                <p className="review-due-note">
+                  Review due {new Date(`${String(reviewDocument.review_due_date).slice(0, 10)}T12:00:00`).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}
+                </p>
+              )}
               <label>
-                Reviewer comments / rejection reason
+                Reviewer comments
                 <textarea
                   value={rejectionReason}
                   onChange={(event) => setRejectionReason(event.target.value)}
-                  placeholder="Add review notes. A reason is required when rejecting."
+                  placeholder="Add review notes. Comments are required when requesting changes or rejecting."
                 />
               </label>
               <button type="button" className="app2-paste-button" onClick={() => {
@@ -14077,19 +14108,30 @@ export default function App() {
               <div className="review-actions">
                 <button
                   className="approve"
+                  title={whyDisabled(reviewDocumentReadId !== reviewDocument.id, [true, "Open and read the current version first."])}
                   data-tooltip="Publish the approved document and record you as its reviewer."
                   disabled={reviewDocumentReadId !== reviewDocument.id}
-                  onClick={() => reviewDocumentAction(true)}
+                  onClick={() => reviewDocumentAction("approve")}
                 >
                   Approve & publish
                 </button>
                 <button
-                  className="reject"
-                  data-tooltip="Return the document to its owner with your correction instructions."
+                  className="request-changes"
+                  title={whyDisabled(reviewDocumentReadId !== reviewDocument.id || !rejectionReason.trim(), [reviewDocumentReadId !== reviewDocument.id, "Open and read the current version first."], [!rejectionReason.trim(), "Write what must be corrected in Reviewer comments."])}
+                  data-tooltip="Send the document back to its owner to fix and resubmit."
                   disabled={reviewDocumentReadId !== reviewDocument.id || !rejectionReason.trim()}
-                  onClick={() => reviewDocumentAction(false)}
+                  onClick={() => reviewDocumentAction("changes")}
                 >
-                  Reject with reason
+                  Request changes
+                </button>
+                <button
+                  className="reject"
+                  title={whyDisabled(reviewDocumentReadId !== reviewDocument.id || !rejectionReason.trim(), [reviewDocumentReadId !== reviewDocument.id, "Open and read the current version first."], [!rejectionReason.trim(), "Write the reason for rejecting in Reviewer comments."])}
+                  data-tooltip="Reject the document. It will not be published and cannot be resubmitted."
+                  disabled={reviewDocumentReadId !== reviewDocument.id || !rejectionReason.trim()}
+                  onClick={() => reviewDocumentAction("reject")}
+                >
+                  Reject
                 </button>
               </div>
             </section>

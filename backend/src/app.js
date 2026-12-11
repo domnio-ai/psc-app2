@@ -52,6 +52,8 @@ import {buildAssignmentDraftSnapshot,buildTaskDraftSnapshot,buildTaskReportDraft
 import {emitMessageEventToUser,emitMessageEventToUsers,isMessageUserOnline,messagePresenceSnapshot,registerMessageRealtimeClient,setMessagePresence} from './messages/realtime.js'
 import {registerRichMessagingRoutes} from './messages/rich-messaging.js'
 import {registerLeaveManagementRoutes} from './users/leave-management.js'
+import {submitDocumentForReview,decideDocumentReview,decisionFromBody,notifyReviewerChange,archiveDocument,restoreDocument,withdrawDocument,sendReviewError} from './document-review/workflow.js'
+import {syncDocumentReviewReminders,notifyDocument} from './document-review/notifications.js'
 
 import {registerMeetingsRoutes} from './meetings/meetings-routes.js'
 import {ASSET_MAX_BYTES,ASSET_TYPES,inlineLiveDocumentImages,registerLiveDocumentAssetAccess,registerLiveDocumentRoutes} from './live-documents/routes.js'
@@ -859,7 +861,7 @@ app.post('/api/documents/:id/governance-review',
         await client.query(
           `INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
            VALUES($1,'Repository governance review completed',$2,'knowledge',$3)`,
-          [userId,`â€œ${current.title}â€ review outcome: ${v.outcome}${nextDate?`. Next review: ${nextDate}`:''}.`,current.id]
+          [userId,`“${current.title}” review outcome: ${v.outcome}${nextDate?`. Next review: ${nextDate}`:''}.`,current.id]
         )
       }
       return row
@@ -1543,7 +1545,7 @@ app.post('/api/assignments/:id/member-requests',authenticate,validate(assignment
     if(!assignment)throw Object.assign(new Error('Assignment not found.'),{statusCode:404})
     const row=(await client.query(`INSERT INTO assignment_member_requests(assignment_id,requested_by,requested_user_id,reason)
       VALUES($1,$2,$3,$4) RETURNING *`,[req.params.id,req.user.id,candidate.id,req.validated.reason])).rows[0]
-    const requestNotificationBody=`${req.user.name} requested ${candidate.name} (${candidate.role}) for â€œ${assignment.title}â€.`
+    const requestNotificationBody=`${req.user.name} requested ${candidate.name} (${candidate.role}) for “${assignment.title}”.`
     await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Assignment team request awaiting approval',$2,'assignment_member_request',$3)",[supervisor.id,requestNotificationBody,row.id])
     for(const managerId of oversightManagerIds){if(managerId===supervisor.id)continue;await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Assignment team request awaiting approval',$2,'assignment_member_request',$3)",[managerId,requestNotificationBody,row.id])}
     await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[req.params.id,req.user.id,'MEMBER_REQUESTED',JSON.stringify({requestId:row.id,userId:candidate.id,name:candidate.name,reason:req.validated.reason})])
@@ -1565,10 +1567,10 @@ app.patch('/api/assignments/:id/member-requests/:requestId',authenticate,validat
     const decision=req.validated.decision
     if(decision==='Approved'){
       await client.query("INSERT INTO assignment_members(assignment_id,user_id,member_role) VALUES($1,$2,'Contributor') ON CONFLICT(assignment_id,user_id) DO UPDATE SET member_role=CASE WHEN assignment_members.member_role='Lead' THEN 'Lead' ELSE 'Contributor' END",[req.params.id,request.requested_user_id])
-      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Added to assignment team',$2,'assignment',$3)",[request.requested_user_id,`You were approved as a contributor to â€œ${assignment?.title||'an assignment'}â€.`,req.params.id])
+      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Added to assignment team',$2,'assignment',$3)",[request.requested_user_id,`You were approved as a contributor to “${assignment?.title||'an assignment'}”.`,req.params.id])
     }
     const updated=(await client.query('UPDATE assignment_member_requests SET status=$1,reviewed_by=$2,review_comments=$3,reviewed_at=NOW(),updated_at=NOW() WHERE id=$4 RETURNING *',[decision,req.user.id,req.validated.comments,request.id])).rows[0]
-    await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,$2,$3,'assignment_member_request',$4)",[request.requested_by,decision==='Approved'?'Assignment team request approved':'Assignment team request declined',`${decision==='Approved'?'Approved':'Declined'} for â€œ${assignment?.title||'the assignment'}â€${req.validated.comments?`: ${req.validated.comments}`:'.'}`,request.id])
+    await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,$2,$3,'assignment_member_request',$4)",[request.requested_by,decision==='Approved'?'Assignment team request approved':'Assignment team request declined',`${decision==='Approved'?'Approved':'Declined'} for “${assignment?.title||'the assignment'}”${req.validated.comments?`: ${req.validated.comments}`:'.'}`,request.id])
     await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[req.params.id,req.user.id,decision==='Approved'?'MEMBER_REQUEST_APPROVED':'MEMBER_REQUEST_REJECTED',JSON.stringify({requestId:request.id,userId:request.requested_user_id,comments:req.validated.comments})])
     await audit(client,req.user.id,decision==='Approved'?'ASSIGNMENT_MEMBER_REQUEST_APPROVED':'ASSIGNMENT_MEMBER_REQUEST_REJECTED','assignment_member_request',request.id,{assignmentId:req.params.id,userId:request.requested_user_id})
     return {kind:'updated',row:updated}
@@ -3324,10 +3326,35 @@ app.get('/api/knowledge/versions/:versionId/download',authenticate,async(req,res
   if(!res.headersSent)return res.status(503).json({error:`APP2 could not prepare this PDF. Diagnostic reference: ${diagnosticId}.`,diagnosticId})
   next(error)
 }})
-app.patch('/api/knowledge/:id/status',authenticate,validate(z.object({status:z.enum(['Draft','Pending Approval','Published','Rejected','Archived']),reason:z.string().max(1000).optional()})),async(req,res,next)=>{try{const item=(await query('SELECT * FROM knowledge_items WHERE id=$1',[req.params.id])).rows[0];if(!item)return res.status(404).json({error:'Knowledge item not found.'});if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'This document is controlled by the Imported Research reader. Record review decisions from Research Repository > Imported Research.'});const target=req.validated.status;const managerForItem=isOrganisationScopeRole(req.user.role)||isTeamScopeRole(req.user.role)&&await canManageKnowledgeScope(req.user,req.params.id);if(['Published','Rejected'].includes(target))await requireDocumentReadBeforeDecision(req.user,req.params.id);if(['Published','Rejected'].includes(target)&&(item.reviewer_id!==req.user.id||item.created_by===req.user.id))return res.status(403).json({error:'Only the assigned reviewer can approve or reject this document, and self-review is not permitted.'});if(target==='Archived'&&!managerForItem)return res.status(403).json({error:'Only a repository manager can archive knowledge.'});if(['Draft','Pending Approval'].includes(target)&&!managerForItem&&item.created_by!==req.user.id)return res.status(403).json({error:'You cannot submit this knowledge item.'});if(target==='Pending Approval'&&!item.reviewer_id)return res.status(409).json({error:'Assign a reviewer before submitting this document.'});if(target==='Pending Approval'&&item.reviewer_id===item.created_by)return res.status(409).json({error:'The document owner cannot review their own upload.'});if(target==='Published'&&item.current_version<1)return res.status(400).json({error:'Upload a document version before publishing.'});const updated=await transaction(async client=>{const approved=target==='Published';const row=(await client.query("UPDATE knowledge_items SET status=$1,is_archived=($1='Archived'),reviewed_by=CASE WHEN $1 IN('Published','Rejected') THEN $2 ELSE reviewed_by END,reviewed_at=CASE WHEN $1 IN('Published','Rejected') THEN NOW() ELSE reviewed_at END,approved_by=$3,approved_at=$4,rejection_reason=$5,updated_at=NOW() WHERE id=$6 RETURNING *",[target,req.user.id,approved?req.user.id:null,approved?new Date():null,target==='Rejected'?(req.validated.reason||'Not approved'):null,req.params.id])).rows[0];if(approved)await client.query('UPDATE knowledge_versions SET approved_by=$1,approved_at=NOW() WHERE knowledge_id=$2 AND is_current=TRUE',[req.user.id,row.id]);await audit(client,req.user.id,`DOCUMENT_${target.toUpperCase().replaceAll(' ','_')}`,'knowledge',req.params.id,{reason:req.validated.reason});if(target==='Published'&&row.felix_enabled)await enqueueFelixDocumentIndex(client,row.id,row.current_version,req.user.id);if(target==='Archived')await client.query("UPDATE felix_document_index_jobs SET status='Failed',last_error='Document archived',updated_at=NOW() WHERE knowledge_id=$1 AND status IN('Pending','Processing','Completed')",[row.id]);return row});res.json(updated)}catch(error){next(error)}})
-app.patch('/api/knowledge/:id/approve',authenticate,authorize('System Admin','Deputy Director','Reviewer'),validate(z.object({approved:z.boolean().default(true),reason:z.string().max(1000).optional()})),async(req,res,next)=>{try{
-if(!isManagementRole(req.user.role))return res.status(403).json({error:'Only an authorised manager can assign a document reviewer.'});
-if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'This document is controlled by the Imported Research reader. Approve, request revision, or reject it there.'});await requireDocumentReadBeforeDecision(req.user,req.params.id);const target=req.validated.approved?'Published':'Rejected';const updated=await transaction(async client=>{const item=(await client.query('SELECT * FROM knowledge_items WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];if(!item)return null;if(!item.reviewer_id||item.reviewer_id!==req.user.id||item.created_by===req.user.id)throw Object.assign(new Error('Only the assigned reviewer can decide this document, and self-review is not permitted.'),{statusCode:403});if(target==='Published'&&item.current_version<1)throw new Error('Upload a document version before publishing.');const row=(await client.query('UPDATE knowledge_items SET status=$1,is_archived=FALSE,reviewed_by=$2,reviewed_at=NOW(),approved_by=$3,approved_at=$4,rejection_reason=$5,updated_at=NOW() WHERE id=$6 RETURNING *',[target,req.user.id,target==='Published'?req.user.id:null,target==='Published'?new Date():null,target==='Rejected'?(req.validated.reason||'Not approved'):null,req.params.id])).rows[0];if(target==='Published')await client.query('UPDATE knowledge_versions SET approved_by=$1,approved_at=NOW() WHERE knowledge_id=$2 AND is_current=TRUE',[req.user.id,row.id]);await audit(client,req.user.id,target==='Published'?'DOCUMENT_APPROVED':'DOCUMENT_REJECTED','knowledge',req.params.id,{reason:req.validated.reason});if(target==='Published'&&row.felix_enabled)await enqueueFelixDocumentIndex(client,row.id,row.current_version,req.user.id);return row});if(!updated)return res.status(404).json({error:'Knowledge item not found.'});res.json(updated)}catch(error){next(error)}})
+// Document review workflow handlers, shared by every route that submits or decides a document.
+const documentReviewBody=req=>req.validated||req.body||{}
+const documentSubmitHandler=async(req,res,next)=>{try{
+  if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'Imported research is submitted and resubmitted only from its Research Repository reader.'})
+  const item=(await query('SELECT * FROM knowledge_items WHERE id=$1',[req.params.id])).rows[0]
+  if(item&&isPrivateRepositoryDraft(item)&&!await canAccessPrivateRepositoryDraft(req.user,item))return res.status(403).json({error:'This private draft is limited to its owner and authorised supervisors.'})
+  const canManage=await isKnowledgeManagerFor(req.user,req.params.id)
+  res.json(await transaction(client=>submitDocumentForReview(client,{user:req.user,knowledgeId:req.params.id,canManage,reviewDueDate:documentReviewBody(req).reviewDueDate,audit})))
+}catch(error){sendReviewError(error,res,next)}}
+const documentDecisionHandler=fixed=>async(req,res,next)=>{try{
+  const body=documentReviewBody(req)
+  const decision=fixed||decisionFromBody(body)
+  if(!decision)return res.status(400).json({error:'Choose approve, request changes or reject.'})
+  if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'This document is controlled by the Imported Research reader. Approve, request revision, or reject it there.'})
+  await requireDocumentReadBeforeDecision(req.user,req.params.id)
+  res.json(await transaction(client=>decideDocumentReview(client,{user:req.user,knowledgeId:req.params.id,decision,comments:body.comments??body.reason??'',audit,
+    onPublished:(c,row)=>enqueueFelixDocumentIndex(c,row.id,row.current_version,req.user.id)})))
+}catch(error){sendReviewError(error,res,next)}}
+app.patch('/api/knowledge/:id/status',authenticate,validate(z.object({status:z.enum(['Draft','Pending Approval','Changes Requested','Published','Rejected','Archived']),reason:z.string().max(1000).optional(),reviewDueDate:z.string().max(10).optional()})),async(req,res,next)=>{try{
+  // One entry point for clients that set a status directly; each status goes through the review workflow.
+  const target=req.validated.status
+  if(target==='Pending Approval')return documentSubmitHandler(req,res,next)
+  if(['Published','Changes Requested','Rejected'].includes(target)){req.validated={decision:{Published:'approve','Changes Requested':'changes',Rejected:'reject'}[target],comments:req.validated.reason||''};return documentDecisionHandler()(req,res,next)}
+  if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'This document is controlled by the Imported Research reader. Record review decisions from Research Repository > Imported Research.'})
+  const managerForItem=isOrganisationScopeRole(req.user.role)||isTeamScopeRole(req.user.role)&&await canManageKnowledgeScope(req.user,req.params.id)
+  if(target==='Archived'){if(!managerForItem)return res.status(403).json({error:'Only a repository manager can archive knowledge.'});return res.json(await transaction(client=>archiveDocument(client,{user:req.user,knowledgeId:req.params.id,reason:req.validated.reason,audit})))}
+  res.json(await transaction(client=>withdrawDocument(client,{user:req.user,knowledgeId:req.params.id,canManage:managerForItem,audit})))
+}catch(error){sendReviewError(error,res,next)}})
+app.patch('/api/knowledge/:id/approve',authenticate,authorize('System Admin','Deputy Director','Reviewer'),validate(z.object({approved:z.boolean().default(true),reason:z.string().max(1000).optional()})),(req,_res,next)=>{req.validated={decision:decisionFromBody({approved:req.validated.approved}),comments:req.validated.reason||''};next()},documentDecisionHandler())
 app.post('/api/knowledge/:id/assignments',authenticate,validate(z.object({assignmentId:z.string().uuid()})),async(req,res,next)=>{try{const itemManager=await isKnowledgeManagerFor(req.user,req.params.id);if(!itemManager&&!await canReadKnowledge(req.user,req.params.id))return res.status(403).json({error:'You cannot manage this repository document.'});if(!await canAccessAssignment(req.user,req.validated.assignmentId))return res.status(403).json({error:'You cannot link this assignment.'});await transaction(async client=>{await client.query('INSERT INTO knowledge_assignment_links(knowledge_id,assignment_id,linked_by) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[req.params.id,req.validated.assignmentId,req.user.id]);await audit(client,req.user.id,'KNOWLEDGE_ASSIGNMENT_LINKED','knowledge',req.params.id,{assignmentId:req.validated.assignmentId})});res.status(204).end()}catch(error){next(error)}})
 app.delete('/api/knowledge/:id/assignments/:assignmentId',authenticate,async(req,res,next)=>{try{const itemManager=await isKnowledgeManagerFor(req.user,req.params.id);if(!itemManager&&!await canReadKnowledge(req.user,req.params.id))return res.status(403).json({error:'You cannot manage this repository document.'});if(!await canAccessAssignment(req.user,req.params.assignmentId))return res.status(403).json({error:'You cannot unlink this assignment.'});await transaction(async client=>{await client.query('DELETE FROM knowledge_assignment_links WHERE knowledge_id=$1 AND assignment_id=$2',[req.params.id,req.params.assignmentId]);await audit(client,req.user.id,'KNOWLEDGE_ASSIGNMENT_UNLINKED','knowledge',req.params.id,{assignmentId:req.params.assignmentId})});res.status(204).end()}catch(error){next(error)}})
 app.get('/api/knowledge/:id/downloads',authenticate,authorize('System Admin','Deputy Director'),async(req,res,next)=>{try{res.json((await query('SELECT d.id,d.downloaded_at,v.version_number,v.original_name,u.name user_name FROM knowledge_downloads d JOIN knowledge_versions v ON v.id=d.version_id JOIN users u ON u.id=d.user_id WHERE d.knowledge_id=$1 ORDER BY d.downloaded_at DESC',[req.params.id])).rows)}catch(error){next(error)}})
@@ -6494,8 +6521,7 @@ app.get('/api/document-reviewers',authenticate,async(req,res,next)=>{try{
       AND($2::boolean OR id=ANY($3::uuid[]))
     ORDER BY name`,[req.user.id,all,scoped||[]])).rows)
 }catch(error){next(error)}})
-app.post('/api/document-reviews/:id/submit',authenticate,async(req,res,next)=>{try{
-if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'Imported research is submitted and resubmitted only from its Research Repository reader.'});const manager=await isKnowledgeManagerFor(req.user,req.params.id);const updated=await transaction(async client=>{const item=(await client.query('SELECT * FROM knowledge_items WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];if(!item||item.created_by!==req.user.id&&!manager)return null;if(!item.reviewer_id)throw Object.assign(new Error('Assign a reviewer before submitting this document.'),{statusCode:409});if(item.reviewer_id===item.created_by)throw Object.assign(new Error('The document owner cannot review their own upload.'),{statusCode:409});await client.query("UPDATE knowledge_items SET status='Pending Approval',approved_by=NULL,approved_at=NULL,rejection_reason=NULL,updated_at=NOW() WHERE id=$1",[item.id]);await client.query("INSERT INTO document_reviews(knowledge_id,reviewer_id,actor_id,action,comments) VALUES($1,$2,$3,$4,'Submitted for review')",[item.id,item.reviewer_id,req.user.id,item.reviewer_id?'RESUBMITTED':'SUBMITTED']);await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Document awaiting review',$2,'knowledge',$3)",[item.reviewer_id,`“${item.title}” has been submitted for your review.`,item.id]);await audit(client,req.user.id,'DOCUMENT_SUBMITTED','knowledge',item.id,{});return item});if(!updated)return res.status(404).json({error:'Document not found or you cannot submit it.'});res.json(updated)}catch(error){next(error)}})
+app.post('/api/document-reviews/:id/submit',authenticate,validate(z.object({reviewDueDate:z.string().max(10).optional()}).passthrough()),documentSubmitHandler)
 app.get('/api/document-reviews',authenticate,async(req,res,next)=>{
   try{
     const teamScope=isTeamScopeRole(req.user.role)
@@ -6561,33 +6587,8 @@ app.get('/api/document-reviews',authenticate,async(req,res,next)=>{
 })
 app.patch('/api/document-reviews/:id/assign',authenticate,validate(z.object({reviewerId:z.string().uuid()})),async(req,res,next)=>{try{
 if(!isManagementRole(req.user.role))return res.status(403).json({error:'Only an authorised manager can assign a document reviewer.'});
-if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'Imported research reviewers are assigned contextually from Research Repository, not the generic document review queue.'});if(!await isKnowledgeManagerFor(req.user,req.params.id))return res.status(403).json({error:'This document is outside your management scope.'});if(isTeamScopeRole(req.user.role)){const ids=await managedUserIds(req.user);if(!ids.includes(req.validated.reviewerId))return res.status(403).json({error:'Choose a reviewer from your reporting subtree.'})}const updated=await transaction(async client=>{const current=(await client.query('SELECT id,title,created_by,reviewer_id,status FROM knowledge_items WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];if(!current)return null;if(req.validated.reviewerId===current.created_by)throw Object.assign(new Error('The document owner cannot be assigned as reviewer.'),{statusCode:400});const reviewer=(await client.query("SELECT id,name FROM users WHERE id=$1 AND active=TRUE",[req.validated.reviewerId])).rows[0];if(!reviewer)throw Object.assign(new Error('Choose an active user within the permitted management scope.'),{statusCode:400});const item=(await client.query('UPDATE knowledge_items SET reviewer_id=$1,updated_at=NOW() WHERE id=$2 RETURNING *',[reviewer.id,req.params.id])).rows[0];await client.query("INSERT INTO document_reviews(knowledge_id,reviewer_id,actor_id,action,comments) VALUES($1,$2,$3,'ASSIGNED',$4)",[item.id,reviewer.id,req.user.id,`Assigned to ${reviewer.name}`]);await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Document review assigned',$2,'knowledge',$3)",[reviewer.id,`You have been assigned to review “${item.title}”.`,item.id]);await audit(client,req.user.id,current.reviewer_id&&current.reviewer_id!==reviewer.id?'DOCUMENT_REVIEW_REASSIGNED':'DOCUMENT_REVIEW_ASSIGNED','knowledge',item.id,{reviewerId:reviewer.id,previousReviewerId:current.reviewer_id||null});return {...item,reviewer_name:reviewer.name}});if(!updated)return res.status(404).json({error:'Document not found.'});res.json(updated)}catch(error){next(error)}})
-app.post('/api/document-reviews/:id/decision',authenticate,validate(z.object({approved:z.boolean(),comments:z.string().max(2000).default('')})),async(req,res,next)=>{
-  try{
-    if(!req.validated.approved&&!req.validated.comments.trim())return res.status(400).json({error:'Explain what must be corrected before rejecting.'})
-    await requireDocumentReadBeforeDecision(req.user,req.params.id)
-    const result=await transaction(async client=>{
-      const item=(await client.query('SELECT * FROM knowledge_items WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0]
-      if(!item)return {kind:'missing'}
-      const improvement=(await client.query("SELECT id FROM document_improvement_assignments WHERE knowledge_id=$1 AND status='Submitted' ORDER BY created_at DESC LIMIT 1",[item.id])).rows[0]
-      if(improvement)return {kind:'improvement-pending'}
-      if(item.status!=='Pending Approval')return {kind:'conflict'}
-      if(!item.reviewer_id||item.reviewer_id!==req.user.id)return {kind:'forbidden'};if(item.created_by===req.user.id)return {kind:'self-review'}
-      const status=req.validated.approved?'Published':'Rejected'
-      const row=(await client.query('UPDATE knowledge_items SET status=$1,approved_by=$2,approved_at=$3,rejection_reason=$4,updated_at=NOW() WHERE id=$5 RETURNING *',[status,req.validated.approved?req.user.id:null,req.validated.approved?new Date():null,req.validated.approved?null:req.validated.comments,item.id])).rows[0]
-      await client.query('INSERT INTO document_reviews(knowledge_id,reviewer_id,actor_id,action,comments) VALUES($1,$2,$3,$4,$5)',[item.id,item.reviewer_id,req.user.id,req.validated.approved?'APPROVED':'REJECTED',req.validated.comments])
-      await client.query('INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,$2,$3,$4,$5)',[item.created_by,req.validated.approved?'Document approved':'Document returned for correction',req.validated.approved?`“${item.title}” has been approved and published.`:`“${item.title}” was rejected: ${req.validated.comments}`,'knowledge',item.id])
-      await audit(client,req.user.id,req.validated.approved?'KNOWLEDGE_PUBLISHED':'KNOWLEDGE_REJECTED','knowledge',item.id,{comments:req.validated.comments})
-      if(req.validated.approved)await enqueueFelixDocumentIndex(client,row.id,row.current_version,req.user.id)
-      return {kind:'updated',row}
-    })
-    if(result.kind==='missing')return res.status(404).json({error:'Document not found.'})
-    if(result.kind==='improvement-pending')return res.status(409).json({error:'This version belongs to an active improvement. Review it from the assigned improvement workflow so approval publishes the submitted version.'})
-    if(result.kind==='conflict')return res.status(409).json({error:'Only pending documents can be reviewed.'})
-    if(result.kind==='forbidden')return res.status(403).json({error:'Only the reviewer assigned to this document can record the decision.'});if(result.kind==='self-review')return res.status(403).json({error:'You cannot review your own repository document.'})
-    res.json(result.row)
-  }catch(error){next(error)}
-})
+if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'Imported research reviewers are assigned contextually from Research Repository, not the generic document review queue.'});if(!await isKnowledgeManagerFor(req.user,req.params.id))return res.status(403).json({error:'This document is outside your management scope.'});if(isTeamScopeRole(req.user.role)){const ids=await managedUserIds(req.user);if(!ids.includes(req.validated.reviewerId))return res.status(403).json({error:'Choose a reviewer from your reporting subtree.'})}const updated=await transaction(async client=>{const current=(await client.query('SELECT id,title,created_by,reviewer_id,status FROM knowledge_items WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];if(!current)return null;if(req.validated.reviewerId===current.created_by)throw Object.assign(new Error('The document owner cannot be assigned as reviewer.'),{statusCode:400});const reviewer=(await client.query("SELECT id,name FROM users WHERE id=$1 AND active=TRUE",[req.validated.reviewerId])).rows[0];if(!reviewer)throw Object.assign(new Error('Choose an active user within the permitted management scope.'),{statusCode:400});const item=(await client.query('UPDATE knowledge_items SET reviewer_id=$1,updated_at=NOW() WHERE id=$2 RETURNING *',[reviewer.id,req.params.id])).rows[0];await client.query("INSERT INTO document_reviews(knowledge_id,reviewer_id,actor_id,action,comments) VALUES($1,$2,$3,'ASSIGNED',$4)",[item.id,reviewer.id,req.user.id,`Assigned to ${reviewer.name}`]);await notifyReviewerChange(client,{user:req.user,item,previousReviewerId:current.reviewer_id,reviewerName:reviewer.name});await audit(client,req.user.id,current.reviewer_id&&current.reviewer_id!==reviewer.id?'DOCUMENT_REVIEW_REASSIGNED':'DOCUMENT_REVIEW_ASSIGNED','knowledge',item.id,{reviewerId:reviewer.id,previousReviewerId:current.reviewer_id||null});return {...item,reviewer_name:reviewer.name}});if(!updated)return res.status(404).json({error:'Document not found.'});res.json(updated)}catch(error){next(error)}})
+app.post('/api/document-reviews/:id/decision',authenticate,validate(z.object({decision:z.enum(['approve','changes','reject']).optional(),approved:z.boolean().optional(),comments:z.string().max(2000).default('')})),documentDecisionHandler())
 app.get('/api/document-reviews/:id/history',authenticate,async(req,res,next)=>{try{if(!await canReadKnowledge(req.user,req.params.id))return res.status(403).json({error:'You cannot view this review history.'});res.json((await query('SELECT r.id,r.action,r.comments,r.created_at,actor.name actor_name,reviewer.name reviewer_name FROM document_reviews r JOIN users actor ON actor.id=r.actor_id LEFT JOIN users reviewer ON reviewer.id=r.reviewer_id WHERE r.knowledge_id=$1 ORDER BY r.created_at DESC',[req.params.id])).rows)}catch(error){next(error)}})
 app.get('/api/dashboard/team/:userId/workload',authenticate,async(req,res,next)=>{
   try{
@@ -7038,7 +7039,7 @@ app.get('/api/dashboard',authenticate,async(req,res,next)=>{
         FROM assignment_tasks t JOIN assignments a ON a.id=t.assignment_id LEFT JOIN users owner ON owner.id=t.owner_id
         WHERE t.reviewer_id=$1 AND t.archived_at IS NULL AND t.contribution_status='Ready for Integration'
         UNION ALL
-        SELECT v.id,p.title || ' â€” Approved Research Report' title,v.status,NULL::date due_date,COALESCE(v.reviewed_at,v.submitted_at,v.created_at) updated_at,'Research' review_context,p.id context_id,p.title context_title,submitter.name owner_name,COALESCE(submitter.division,lead.division) team_name,'Research Report' review_kind,'Finalization' type
+        SELECT v.id,p.title || ' — Approved Research Report' title,v.status,NULL::date due_date,COALESCE(v.reviewed_at,v.submitted_at,v.created_at) updated_at,'Research' review_context,p.id context_id,p.title context_title,submitter.name owner_name,COALESCE(submitter.division,lead.division) team_name,'Research Report' review_kind,'Finalization' type
         FROM research_report_versions v JOIN research_projects p ON p.id=v.project_id LEFT JOIN users submitter ON submitter.id=v.submitted_by LEFT JOIN users lead ON lead.id=p.lead_id
         WHERE v.reviewed_by=$1 AND v.status='Approved' AND p.status<>'Completed'
           AND NOT EXISTS(SELECT 1 FROM knowledge_items k JOIN repository_entity_links l ON l.knowledge_id=k.id AND l.entity_type='research' AND l.entity_id=p.id WHERE k.document_type='Research Final Report' AND k.status='Published' AND COALESCE(k.is_archived,FALSE)=FALSE)
@@ -7269,7 +7270,7 @@ app.get('/api/dashboard',authenticate,async(req,res,next)=>{
 
         SELECT
           v.id::text id,
-          p.title || ' â€” Version ' || v.version_number::text title,
+          p.title || ' — Version ' || v.version_number::text title,
           v.status,
           v.reviewed_at,
           'Research' review_context,
@@ -7344,6 +7345,7 @@ app.get('/api/dashboard',authenticate,async(req,res,next)=>{
           CASE
             WHEN decision_event.action='APPROVED' THEN 'Approved'
             WHEN decision_event.action='REJECTED' THEN 'Rejected'
+            WHEN decision_event.action='CHANGES_REQUESTED' THEN 'Changes Requested'
           END status,
           decision_event.created_at reviewed_at,
           'Knowledge' review_context,
@@ -7356,7 +7358,7 @@ app.get('/api/dashboard',authenticate,async(req,res,next)=>{
         JOIN document_reviews decision_event
           ON decision_event.knowledge_id=k.id
           AND decision_event.actor_id=$1
-          AND decision_event.action IN('APPROVED','REJECTED')
+          AND decision_event.action IN('APPROVED','REJECTED','CHANGES_REQUESTED')
 
         UNION ALL
 
@@ -7575,7 +7577,7 @@ app.get('/api/dashboard',authenticate,async(req,res,next)=>{
             FROM notifications n WHERE n.user_id=$3
             UNION ALL
             SELECT ra.id::text id,'Research activity' title,
-              p.title||' â€” '||INITCAP(REPLACE(LOWER(ra.action),'_',' ')) body,
+              p.title||' — '||INITCAP(REPLACE(LOWER(ra.action),'_',' ')) body,
               'research' entity_type,p.id::text entity_id,ra.created_at
             FROM research_activity ra JOIN research_projects p ON p.id=ra.project_id
             WHERE ${researchScope}
@@ -7719,7 +7721,7 @@ app.get('/api/dashboard/completed-work',authenticate,async(req,res,next)=>{
 const syncRepositoryGovernanceNotifications=async(client,userId)=>{
   await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
     SELECT $1,'Repository review due soon',
-      'â€œ'||k.title||'â€ is due for governance review on '||TO_CHAR(COALESCE(k.next_review_at,k.review_due_at),'DD Mon YYYY')||'.',
+      '“'||k.title||'” is due for governance review on '||TO_CHAR(COALESCE(k.next_review_at,k.review_due_at),'DD Mon YYYY')||'.',
       'knowledge',k.id
     FROM knowledge_items k
     WHERE(k.created_by=$1 OR k.reviewer_id=$1)
@@ -7733,7 +7735,7 @@ const syncRepositoryGovernanceNotifications=async(client,userId)=>{
 
   await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
     SELECT $1,'Repository review overdue',
-      'â€œ'||k.title||'â€ was due for governance review on '||TO_CHAR(COALESCE(k.next_review_at,k.review_due_at),'DD Mon YYYY')||'. Action is required.',
+      '“'||k.title||'” was due for governance review on '||TO_CHAR(COALESCE(k.next_review_at,k.review_due_at),'DD Mon YYYY')||'. Action is required.',
       'knowledge',k.id
     FROM knowledge_items k
     WHERE(k.created_by=$1 OR k.reviewer_id=$1)
@@ -7747,7 +7749,7 @@ const syncRepositoryGovernanceNotifications=async(client,userId)=>{
 
   await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
     SELECT $1,'Repository disposition action due',
-      'â€œ'||k.title||'â€ has reached its retention/disposition review date.',
+      '“'||k.title||'” has reached its retention/disposition review date.',
       'knowledge',k.id
     FROM knowledge_items k
     WHERE(k.created_by=$1 OR k.reviewer_id=$1)
@@ -7760,7 +7762,7 @@ const syncRepositoryGovernanceNotifications=async(client,userId)=>{
 
   await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
     SELECT $1,'Repository improvement overdue',
-      'The improvement assignment for â€œ'||k.title||'â€ was due on '||TO_CHAR(i.due_date,'DD Mon YYYY')||'.',
+      'The improvement assignment for “'||k.title||'” was due on '||TO_CHAR(i.due_date,'DD Mon YYYY')||'.',
       'knowledge',k.id
     FROM document_improvement_assignments i
     JOIN knowledge_items k ON k.id=i.knowledge_id
@@ -7776,7 +7778,7 @@ const syncRepositoryGovernanceNotifications=async(client,userId)=>{
 
   await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
     SELECT $1,'Record superseded',
-      'â€œ'||k.title||'â€ is now a historical record because a newer approved record supersedes it.',
+      '“'||k.title||'” is now a historical record because a newer approved record supersedes it.',
       'knowledge',k.id
     FROM knowledge_items k
     WHERE(k.created_by=$1 OR k.reviewer_id=$1)
@@ -7843,6 +7845,7 @@ app.get('/api/notifications',authenticate,async(req,res,next)=>{
     await transaction(async client=>{
       await syncResearchNotificationsForUser(client,req.user.id)
       await syncTaskDeadlineNotifications(client,req.user.id)
+      await syncDocumentReviewReminders(client,req.user.id)
       await syncRepositoryGovernanceNotifications(client,req.user.id)
       if(isOperationalOversightRole(req.user.role)){
         await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id,priority,action,target_workspace,notification_category,email_eligible,next_email_attempt_at)
@@ -8103,12 +8106,24 @@ app.get('/api/documents/:id/preview',authenticate,async(req,res,next)=>{try{
   res.json({type:'extracted-text',content:extracted?.extracted_text||'',status:extracted?.extraction_status||'Pending',filename:version.original_name})
 }catch(error){next(error)}})
 app.get('/api/documents/:id/download',authenticate,async(req,res,next)=>{try{const version=(await query('SELECT id,original_name FROM knowledge_versions WHERE knowledge_id=$1 AND is_current=TRUE',[req.params.id])).rows[0];if(!version)return res.status(404).json({error:'Current document version not found.'});req.params.versionId=version.id;res.redirect(307,`/api/knowledge/versions/${version.id}/download`)}catch(error){next(error)}})
-const documentWorkflow=(status,action)=>async(req,res,next)=>{try{const item=(await query('SELECT * FROM knowledge_items WHERE id=$1',[req.params.id])).rows[0];if(!item)return res.status(404).json({error:'Document not found.'});if(isPrivateRepositoryDraft(item)&&!await canAccessPrivateRepositoryDraft(req.user,item))return res.status(403).json({error:'This private draft is limited to its owner and authorised supervisors.'});if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'This document is controlled by the Imported Research reader until that review path is completed.'});if(status==='Published'){const improvement=(await query("SELECT id FROM document_improvement_assignments WHERE knowledge_id=$1 AND status IN('Assigned','In Progress','Submitted') ORDER BY created_at DESC LIMIT 1",[req.params.id])).rows[0];if(improvement)return res.status(409).json({error:'This document has an active improvement. The assigned improvement reviewer must review and complete that version before it can be published.'})}const manager=isOrganisationScopeRole(req.user.role)||isTeamScopeRole(req.user.role)&&await canManageKnowledgeScope(req.user,req.params.id);if(['Published','Rejected'].includes(status))await requireDocumentReadBeforeDecision(req.user,req.params.id);if(['Published','Rejected'].includes(status)&&(item.reviewer_id!==req.user.id||item.created_by===req.user.id))return res.status(403).json({error:'Only the assigned reviewer can approve or reject this document, and self-review is not permitted.'});if(status==='Archived'&&!manager)return res.status(403).json({error:'Only a repository manager can archive knowledge.'});if(status==='Pending Approval'&&!manager&&item.created_by!==req.user.id)return res.status(403).json({error:'You cannot submit this document.'});if(status==='Pending Approval'&&!item.reviewer_id)return res.status(409).json({error:'Assign a reviewer before submitting this document.'});if(status==='Pending Approval'&&item.reviewer_id===item.created_by)return res.status(409).json({error:'The document owner cannot review their own upload.'});const reason=String(req.body?.reason||'').slice(0,1000);const row=await transaction(async client=>{const updated=(await client.query("UPDATE knowledge_items SET status=$1,is_archived=($1='Archived'),rejection_reason=CASE WHEN $1='Rejected' THEN $2 ELSE NULL END,reviewed_by=CASE WHEN $1 IN('Published','Rejected') THEN $3 ELSE reviewed_by END,reviewed_at=CASE WHEN $1 IN('Published','Rejected') THEN NOW() ELSE reviewed_at END,approved_by=CASE WHEN $1='Published' THEN $3 ELSE NULL END,approved_at=CASE WHEN $1='Published' THEN NOW() ELSE NULL END,updated_at=NOW()WHERE id=$4 RETURNING *",[status,reason,req.user.id,item.id])).rows[0];if(status==='Published')await client.query('UPDATE knowledge_versions SET approved_by=$1,approved_at=NOW() WHERE knowledge_id=$2 AND is_current=TRUE',[req.user.id,item.id]);await audit(client,req.user.id,action,'knowledge',item.id,{reason});if(status==='Published'&&updated.felix_enabled)await enqueueFelixDocumentIndex(client,item.id,item.current_version,req.user.id);if(status==='Archived')await client.query("UPDATE felix_document_index_jobs SET status='Failed',last_error='Document archived',updated_at=NOW()WHERE knowledge_id=$1",[item.id]);return updated});res.json(row)}catch(error){next(error)}}
-app.post('/api/documents/:id/submit',authenticate,documentWorkflow('Pending Approval','DOCUMENT_SUBMITTED'))
-app.post('/api/documents/:id/approve',authenticate,documentWorkflow('Published','DOCUMENT_APPROVED'))
-app.post('/api/documents/:id/reject',authenticate,documentWorkflow('Rejected','DOCUMENT_REJECTED'))
-app.post('/api/documents/:id/archive',authenticate,documentWorkflow('Archived','DOCUMENT_ARCHIVED'))
-app.post('/api/documents/:id/restore',authenticate,authorize('System Admin','Director','Deputy Director','Assistant Director'),async(req,res,next)=>{try{if(!await isKnowledgeManagerFor(req.user,req.params.id))return res.status(403).json({error:'This document is outside your management scope.'});const row=await transaction(async client=>{const updated=(await client.query("UPDATE knowledge_items SET status='Draft',is_archived=FALSE,approved_by=NULL,approved_at=NULL,updated_at=NOW()WHERE id=$1 RETURNING *",[req.params.id])).rows[0];if(updated)await audit(client,req.user.id,'DOCUMENT_RESTORED','knowledge',req.params.id,{});return updated});if(!row)return res.status(404).json({error:'Document not found.'});res.json(row)}catch(error){next(error)}})
+// Older document routes share the review workflow with /api/document-reviews, so the same state
+// rules, history and notifications apply whichever route is called.
+app.post('/api/documents/:id/submit',authenticate,documentSubmitHandler)
+app.post('/api/documents/:id/approve',authenticate,documentDecisionHandler('approve'))
+app.post('/api/documents/:id/reject',authenticate,documentDecisionHandler('reject'))
+app.post('/api/documents/:id/archive',authenticate,async(req,res,next)=>{try{
+  const item=(await query('SELECT * FROM knowledge_items WHERE id=$1',[req.params.id])).rows[0]
+  if(!item)return res.status(404).json({error:'Document not found.'})
+  if(isPrivateRepositoryDraft(item)&&!await canAccessPrivateRepositoryDraft(req.user,item))return res.status(403).json({error:'This private draft is limited to its owner and authorised supervisors.'})
+  if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'This document is controlled by the Imported Research reader until that review path is completed.'})
+  const manager=isOrganisationScopeRole(req.user.role)||isTeamScopeRole(req.user.role)&&await canManageKnowledgeScope(req.user,req.params.id)
+  if(!manager)return res.status(403).json({error:'Only a repository manager can archive knowledge.'})
+  res.json(await transaction(client=>archiveDocument(client,{user:req.user,knowledgeId:req.params.id,reason:req.body?.reason,audit})))
+}catch(error){sendReviewError(error,res,next)}})
+app.post('/api/documents/:id/restore',authenticate,authorize('System Admin','Director','Deputy Director','Assistant Director'),async(req,res,next)=>{try{
+  if(!await isKnowledgeManagerFor(req.user,req.params.id))return res.status(403).json({error:'This document is outside your management scope.'})
+  res.json(await transaction(client=>restoreDocument(client,{user:req.user,knowledgeId:req.params.id,audit})))
+}catch(error){sendReviewError(error,res,next)}})
 app.post('/api/documents/:id/felix/:mode',authenticate,authorize('System Admin','Director','Deputy Director','Assistant Director'),async(req,res,next)=>{try{if(!['enable','disable'].includes(req.params.mode))return res.status(404).json({error:'Unknown Felix action.'});if(!await isKnowledgeManagerFor(req.user,req.params.id))return res.status(403).json({error:'This document is outside your management scope.'});const enabled=req.params.mode==='enable';const row=await transaction(async client=>{const updated=(await client.query('UPDATE knowledge_items SET felix_enabled=$1,updated_at=NOW()WHERE id=$2 RETURNING *',[enabled,req.params.id])).rows[0];if(!updated)return null;await audit(client,req.user.id,enabled?'DOCUMENT_FELIX_ENABLED':'DOCUMENT_FELIX_DISABLED','knowledge',updated.id,{});if(enabled&&updated.status==='Published'&&!updated.is_archived)await enqueueFelixDocumentIndex(client,updated.id,updated.current_version,req.user.id);if(!enabled)await client.query("UPDATE felix_document_index_jobs SET status='Failed',last_error='Felix disabled',updated_at=NOW()WHERE knowledge_id=$1",[updated.id]);return updated});if(!row)return res.status(404).json({error:'Document not found.'});res.json(row)}catch(error){next(error)}})
 app.post('/api/documents/:id/felix/reindex',authenticate,authorize('System Admin','Deputy Director'),async(req,res,next)=>{try{
   if(!await isKnowledgeManagerFor(req.user,req.params.id))return res.status(403).json({error:'This document is outside your management scope.'})
@@ -8453,8 +8468,8 @@ app.post('/api/documents/:id/improvements',authenticate,validate(documentImprove
       VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
       [document.id,req.validated.assigneeId,req.validated.reviewerId,req.user.id,req.validated.improvementType,req.validated.reason,req.validated.dueDate,document.current_version||1])).rows[0]
     await client.query("UPDATE knowledge_items SET records_lifecycle_state='Under Improvement',reviewer_id=$1,updated_at=NOW() WHERE id=$2",[req.validated.reviewerId,document.id])
-    await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Document improvement assigned',$2,'knowledge',$3)",[req.validated.assigneeId,`You have been assigned to improve â€œ${document.title}â€.`,document.id])
-    await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Document improvement reviewer assigned',$2,'knowledge',$3)",[req.validated.reviewerId,`You are the reviewer for the improvement of â€œ${document.title}â€.`,document.id])
+    await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Document improvement assigned',$2,'knowledge',$3)",[req.validated.assigneeId,`You have been assigned to improve “${document.title}”.`,document.id])
+    await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Document improvement reviewer assigned',$2,'knowledge',$3)",[req.validated.reviewerId,`You are the reviewer for the improvement of “${document.title}”.`,document.id])
     await audit(client,req.user.id,'DOCUMENT_IMPROVEMENT_ASSIGNED','knowledge',document.id,{assignmentId:row.id,assigneeId:req.validated.assigneeId,reviewerId:req.validated.reviewerId,type:req.validated.improvementType,dueDate:req.validated.dueDate})
     return row
   })

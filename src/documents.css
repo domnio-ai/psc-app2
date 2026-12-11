@@ -3454,3 +3454,10 @@ main:has(> .documents-active) > .topbar .menu-button{
   max-width: 100%;
   gap: 4px 8px;
 }
+
+/* Document review due dates (every theme; PSC Uwazi refines them in psc-uwazi-theme.css) */
+.repository-review-due{display:inline-flex;margin-top:4px;padding:1px 8px;border:1px solid var(--border-default);border-radius:999px;font-size:11px;color:var(--text-secondary)}
+.repository-review-due.soon{border-color:var(--app2-amber,#da921d)}
+.repository-review-due.overdue{border-color:var(--app2-red,#bf3746);color:var(--app2-red,#bf3746)}
+.review-due-note{margin:4px 0 8px;font-size:12px;color:var(--text-secondary)}
+.repository-review-due-field{display:grid;gap:4px}

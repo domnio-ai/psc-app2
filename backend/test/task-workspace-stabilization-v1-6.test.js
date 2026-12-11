@@ -38,13 +38,6 @@ test('reviewer selection is saved by its picker and preview reads the saved assi
   assert.match(preview, /onReviewerChange=\{\(reviewerId\) => \{\s*void selectAssignmentTaskReviewer\(reviewerId\)/);
 });
 
-test('task report reviewer control is persistent rather than hidden behind Review ribbon', () => {
-  const workspace = read('src/modules/assignments/components/TaskSectionWorkspace.tsx');
-  assert.match(workspace, /task-report-governance-bar/);
-  assert.match(workspace, /Reviewer for this Task Report/);
-  assert.match(workspace, /props\.workspaceVariant !== "task-report"/);
-});
-
 test('task overview exposes operational task details', () => {
   const header = read('src/modules/assignments/components/AssignmentTaskWorkspaceHeader.tsx');
   assert.match(header, /TASK OVERVIEW/);

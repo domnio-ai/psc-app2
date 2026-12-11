@@ -1,0 +1,329 @@
+/* Memos: the Repository panel, the new-memo form and the approval panel beside the live editor. */
+.memos-panel {
+  margin: 0 0 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: var(--surface-secondary);
+  color: var(--text-primary);
+}
+.memos-panel > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.memos-panel > header small,
+.memo-panel header small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.memos-panel > header h3 {
+  margin: 4px 0 2px;
+  font-size: 18px;
+}
+.memos-panel > header span {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.memos-panel button,
+.memo-panel button,
+.memo-create button {
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--accent-primary, #1f6f4a);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.memos-panel button.secondary,
+.memo-panel button.secondary,
+.memo-create button.secondary,
+.memo-details-form li button,
+.memos-tabs button {
+  border-color: var(--border-default);
+  background: transparent;
+  color: var(--text-primary);
+}
+.memos-panel button:disabled,
+.memo-panel button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.memos-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 10px;
+}
+.memos-tabs button.active {
+  border-color: var(--accent-primary, #1f6f4a);
+  background: color-mix(in srgb, var(--accent-primary, #1f6f4a) 14%, transparent);
+}
+.memos-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.memos-table th,
+.memos-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-default);
+  text-align: left;
+}
+.memos-table th {
+  color: var(--text-secondary);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.memo-status {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-elevated);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.memo-status-in-review {
+  color: var(--info, #2a6fb0);
+}
+.memo-status-returned {
+  color: var(--warning, #a86a00);
+}
+.memo-status-approved {
+  color: var(--success, #2f8a59);
+}
+.memo-hint {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.memo-message {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--surface-elevated);
+  font-size: 13px;
+}
+.memo-message.error {
+  color: var(--danger, #b3261e);
+}
+.memo-message.success {
+  color: var(--success, #2f8a59);
+}
+.memo-create {
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  background: var(--surface-primary);
+}
+.memo-create h4 {
+  margin: 0 0 10px;
+}
+.memo-details-form {
+  display: grid;
+  gap: 10px;
+}
+.memo-details-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.memo-details-form em {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+.memo-details-form input,
+.memo-details-form select,
+.memo-decision textarea {
+  padding: 7px 9px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--surface-primary);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 400;
+}
+.memo-details-form fieldset {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+}
+.memo-details-form legend {
+  font-size: 12px;
+  font-weight: 700;
+}
+.memo-details-form ol {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+.memo-details-form li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+  font-size: 13px;
+}
+.memo-details-form li span {
+  flex: 1;
+}
+.memo-details-form li button {
+  padding: 3px 7px;
+}
+.memo-add-approver {
+  display: flex;
+  gap: 6px;
+}
+.memo-add-approver select {
+  flex: 1;
+  min-width: 0;
+}
+.memo-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* The approval panel sits above the live editor's full-screen frame. */
+.memo-panel {
+  position: fixed;
+  z-index: 2147483100;
+  /* Below the editor's title bar, so its close and menu controls stay reachable. */
+  top: 104px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100vh - 120px);
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: var(--surface-primary, #fff);
+  color: var(--text-primary, #17191a);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+}
+.memo-panel header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-default);
+}
+.memo-panel header > div {
+  flex: 1;
+  min-width: 0;
+}
+.memo-panel header b {
+  display: block;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.memo-panel.collapsed {
+  width: auto;
+}
+.memo-panel.collapsed header b {
+  display: none;
+}
+.memo-panel-body {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  overflow: auto;
+}
+.memo-header-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 13px;
+}
+.memo-header-fields dt {
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+.memo-header-fields dd {
+  margin: 0;
+}
+.memo-chain h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.memo-chain ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.memo-step {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--border-default);
+  border-radius: 4px;
+  background: var(--surface-secondary);
+  font-size: 13px;
+}
+.memo-step small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.memo-step em {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+}
+.memo-step.approved {
+  border-left-color: var(--success, #2f8a59);
+}
+.memo-step.current {
+  border-left-color: var(--info, #2a6fb0);
+}
+.memo-decision {
+  display: grid;
+  gap: 8px;
+}
+.memo-decision label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.memo-decision > div {
+  display: flex;
+  gap: 8px;
+}
+.memo-published {
+  margin: 0;
+  color: var(--success, #2f8a59);
+  font-size: 13px;
+  font-weight: 700;
+}
+.memo-history {
+  font-size: 12px;
+}
+.memo-history ol {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.memo-history small {
+  display: block;
+  color: var(--text-secondary);
+}
+.memo-history q {
+  display: block;
+  color: var(--text-secondary);
+}

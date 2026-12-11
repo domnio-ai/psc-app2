@@ -17,7 +17,7 @@ const app=[
 ].join('\n')
 const assignmentBuilder=fs.readFileSync(new URL('../../src/modules/assignments/components/AssignmentReportBuilder.tsx',import.meta.url),'utf8')
 const assignmentReports=fs.readFileSync(new URL('../../src/modules/assignments/components/AssignmentReportsPanel.tsx',import.meta.url),'utf8')
-const backend=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8')
+const backend=fs.readFileSync(new URL('../src/app.js',import.meta.url),'utf8')+fs.readFileSync(new URL('../src/assignment-report-role.js',import.meta.url),'utf8')
 const appShell=fs.readFileSync(new URL('../../src/components/AppShell.tsx',import.meta.url),'utf8')
 const compactLayout=fs.readFileSync(new URL('../../src/app2-compact-layout.css',import.meta.url),'utf8')
 const interactiveVisuals=fs.readFileSync(new URL('../../src/app2-interactive-visuals.css',import.meta.url),'utf8')
@@ -62,7 +62,6 @@ test('task owners are routed to the shared report builder with task templates',(
   assert.match(reportCatalog,/template\.context === "Assignment"/)
   assert.match(reportCatalog,/governedTemplate\(template\)/)
   assert.match(taskSectionWorkspace,/return options\[0\]\?\.id \|\| ""/)
-  assert.match(app,/Save Draft & Return to Report|saveLabel="Save Draft"/)
   assert.match(app,/onPreviewReport=/)
   assert.match(app,/if \(openReport \|\| shouldOpenEditableReport\) focusTaskReportEditor\(\)/)
 })
@@ -161,13 +160,6 @@ test('task and assignment report template libraries are populated on catalogue l
   assert.match(backend,/Assignment Technical Report/)
 })
 
-test('assignment report builder exposes approved templates beside task composition controls',()=>{
-  assert.match(taskSectionWorkspace,/props\.reportTemplateOptions\?\.length \|\| props\.templateOptions\?\.length/)
-  assert.match(taskSectionWorkspace,/className="assignment-header-template-picker"/)
-  assert.match(taskSectionWorkspace,/aria-label="Assignment report template"/)
-  assert.match(taskSectionWorkspace,/props\.workspaceVariant !== "assignment-report" \|\| activeRibbonTab === "Templates"/)
-})
-
 test('assignment report preview opens the dedicated reader and returns to the builder',()=>{
   assert.match(assignmentBuilder,/const \[readerPreview, setReaderPreview\] = useState<GeneratedDocument \| null>\(null\)/)
   assert.match(assignmentBuilder,/if \(readerPreview\) \{[\s\S]*<AssignmentReportReader[\s\S]*onClose=\{\(\) => setReaderPreview\(null\)\}/)
@@ -182,16 +174,12 @@ test('changing an assignment template rebuilds and refreshes the report outline'
   assert.match(assignmentBuilder,/onApplyDocumentTemplate=\{async \(templateId\)/)
   assert.match(assignmentBuilder,/api\.applyAssignmentReportTemplate\(token, report\.id, templateId, true\)/)
   assert.match(taskSectionWorkspace,/Change the report outline to/)
-  assert.match(taskSectionWorkspace,/className="assignment-header-template-picker"/)
-  assert.match(taskSectionWorkspace,/aria-label="Assignment report template"/)
-  assert.match(taskSectionWorkspace,/props\.workspaceVariant !== "assignment-report" \|\| activeRibbonTab === "Templates"/)
 })
 
 test('assignment report uses saved draft content instead of per-section Ready gates',()=>{
   assert.doesNotMatch(assignmentBuilder,/onMarkReady=/)
   assert.doesNotMatch(assignmentBuilder,/canMarkReady=/)
   assert.match(assignmentBuilder,/meaningfulDraftLength >= 100/)
-  assert.match(taskSectionWorkspace,/[Ss]ections drafted/)
   assert.match(assignmentBuilder,/meaningfulDraftLength >= 100/)
 })
 
@@ -276,7 +264,7 @@ test('research review alerts open the Review workspace and join the personal rev
 })
 
 test('research reports begin with the defined project team and roles',()=>{
-  assert.match(backend,/JSON\.stringify\(\{team,sections,sources\}\)/)
+  assert.match(backend,/JSON\.stringify\(\{team,sections:submittedSections,sources\}\)/)
   assert.match(backend,/SELECT source_type,title,author,publisher,publication_date,url,identifier FROM research_sources/)
   assert.match(backend,/title:'Research Team and Roles'/)
   assert.match(researchPreview,/Research Team and Roles[\s\S]*props\.team\.map[\s\S]*member\.role/)

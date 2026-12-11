@@ -280,12 +280,8 @@ export default function NotificationCenter({
 
   return (
     <section className={`notification-centre notification-mailbox ${selected && folder !== "Sent" ? "notification-message-open" : ""}`} aria-label="Notifications inbox">
-      <header className="notification-mailbox-header">
-        <div>
-          <p>NOTIFICATIONS · INBOX & ACTION CENTRE</p>
-          <h2>{folder}</h2>
-          <span>{actionCount} requiring action · {highCount} high priority · {unread} unread</span>
-        </div>
+      <header className="notification-mailbox-header assignment-page-head workspace-subhead">
+        <span className="notification-unread-count">{unread} unread</span>
         <div className="notification-header-actions">
           <button type="button" className="notification-compose-button" onClick={()=>setComposeOpen(true)}>Compose email</button>
           <button title={whyDisabled(loading, [loading, "Please wait: refreshing."])} type="button" onClick={onRefresh} disabled={loading}>{loading ? "Refreshing…" : "Refresh"}</button>
@@ -293,13 +289,6 @@ export default function NotificationCenter({
           <button title={whyDisabled(loading, [loading, "Please wait: refreshing."])} type="button" onClick={onArchiveRead} disabled={loading}>Archive read</button>
         </div>
       </header>
-
-      <div className="notification-status-strip notification-v2-status-strip" aria-label="Notification summary">
-        <button type="button" onClick={() => chooseFolder("Unread")}><strong>{folderCounts.Unread}</strong><span>Unread</span></button>
-        <button type="button" onClick={() => chooseFolder("Assigned")}><strong>{folderCounts.Assigned}</strong><span>Assigned to me</span></button>
-        <button type="button" onClick={() => chooseFolder("Approvals")}><strong>{folderCounts.Approvals}</strong><span>Reviews & approvals</span></button>
-        <button type="button" onClick={() => chooseFolder("Notices")}><strong>{folderCounts.Notices}</strong><span>Notices</span></button>
-      </div>
 
       <div className="notification-mailbox-grid">
         <nav className="notification-folder-rail notification-v2-folder-rail" aria-label="Notification folders">
@@ -336,6 +325,12 @@ export default function NotificationCenter({
         </nav>
 
         <section className="notification-message-column" aria-label={`${folder} notifications`}>
+          <p className="notification-folder-line">
+            <span>{primaryFolders.concat(secondaryFolders).find(({key}) => key === folder)?.label || folder}</span>
+            {folder === "Sent"
+              ? <small>{sentEmails.length} sent</small>
+              : <small>{actionCount} requiring action · {highCount} high priority</small>}
+          </p>
           <div className="notification-message-toolbar">
             <label className="notification-search">
               <span className="sr-only">Search notifications</span>
@@ -418,13 +413,13 @@ export default function NotificationCenter({
                             {actionLabel(item)} <span aria-hidden="true">→</span>
                           </button>
                         )}
-                        <button type="button" onClick={() => void onStateChange(item.id, { read: !item.read_at })}>
+                        <button title={whyDisabled(loading, [loading, "Please wait: refreshing."])} type="button" disabled={loading} onClick={() => void onStateChange(item.id, { read: !item.read_at })}>
                           {item.read_at ? "Unread" : "Read"}
                         </button>
-                        <button type="button" onClick={() => void onStateChange(item.id, { important: !item.important_at })}>
+                        <button title={whyDisabled(loading, [loading, "Please wait: refreshing."])} type="button" disabled={loading} onClick={() => void onStateChange(item.id, { important: !item.important_at })}>
                           {item.important_at ? "Unstar" : "Star"}
                         </button>
-                        <button type="button" onClick={() => void onStateChange(item.id, { archived: !item.archived_at })}>
+                        <button title={whyDisabled(loading, [loading, "Please wait: refreshing."])} type="button" disabled={loading} onClick={() => void onStateChange(item.id, { archived: !item.archived_at })}>
                           {item.archived_at ? "Restore" : "Archive"}
                         </button>
                       </div>
@@ -479,7 +474,7 @@ export default function NotificationCenter({
                   <small>{selected.entity_type?.replaceAll("_", " ") || "system notification"}</small>
                   <h3>{selected.title}</h3>
                 </div>
-                <button type="button" className="notification-reading-close" onClick={() => { setSelectionDismissed(true); setSelected(null); }} aria-label="Back to inbox">← Back to inbox</button>
+                <button type="button" className="notification-reading-close" onClick={() => { setSelectionDismissed(true); setSelected(null); }} aria-label="Close preview" title="Close preview">×</button>
               </header>
 
               <div className="notification-reading-badges">
@@ -517,9 +512,9 @@ export default function NotificationCenter({
               </dl>
 
               <div className="notification-reading-actions">
-                <button type="button" onClick={() => void onStateChange(selected.id, { read: !selected.read_at })}>{selected.read_at ? "Mark unread" : "Mark read"}</button>
-                <button type="button" onClick={() => void onStateChange(selected.id, { important: !selected.important_at })}>{selected.important_at ? "Remove important" : "Mark important"}</button>
-                <button type="button" onClick={() => void onStateChange(selected.id, { archived: !selected.archived_at })}>{selected.archived_at ? "Restore" : "Archive"}</button>
+                <button title={whyDisabled(loading, [loading, "Please wait: refreshing."])} type="button" disabled={loading} onClick={() => void onStateChange(selected.id, { read: !selected.read_at })}>{selected.read_at ? "Mark unread" : "Mark read"}</button>
+                <button title={whyDisabled(loading, [loading, "Please wait: refreshing."])} type="button" disabled={loading} onClick={() => void onStateChange(selected.id, { important: !selected.important_at })}>{selected.important_at ? "Remove important" : "Mark important"}</button>
+                <button title={whyDisabled(loading, [loading, "Please wait: refreshing."])} type="button" disabled={loading} onClick={() => void onStateChange(selected.id, { archived: !selected.archived_at })}>{selected.archived_at ? "Restore" : "Archive"}</button>
                 {selected.entity_id && (
                   <button type="button" className="primary" onClick={() => void openRelated(selected)}>
                     {actionLabel(selected)}

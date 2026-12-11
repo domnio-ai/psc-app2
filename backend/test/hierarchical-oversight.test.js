@@ -4,6 +4,7 @@ import test from 'node:test'
 
 const backend=readFileSync(new URL('../src/app.js',import.meta.url),'utf8')
 const scope=readFileSync(new URL('../src/scope.js',import.meta.url),'utf8')
+const assignmentReportRole=readFileSync(new URL('../src/assignment-report-role.js',import.meta.url),'utf8')
 const meetings=readFileSync(new URL('../src/meetings/meetings-routes.js',import.meta.url),'utf8')
 const inbox=readFileSync(new URL('../../src/NotificationCenter.tsx',import.meta.url),'utf8')
 
@@ -56,7 +57,7 @@ test('existing pending Task Requests are backfilled into eligible manager notifi
 })
 
 test('assignment report manager capability includes scoped Assistant and Deputy Directors',()=>{
-  assert.match(backend,/const assignmentDocumentRole=async\(user,document\)=>\{\s*if\(document\?\.context==='Assignment'&&document\?\.context_id&&await canManageAssignment\(user,document\.context_id\)\)return 'Manager'/)
+  assert.match(assignmentReportRole,/export const assignmentDocumentRole=async\(user,document\)=>\{\s*if\(document\?\.context==='Assignment'&&document\?\.context_id&&await canManageAssignment\(user,document\.context_id\)\)return 'Manager'/)
 })
 
 test('line managers can manage Research only through their reporting subtree',()=>{

@@ -15,7 +15,8 @@ import {AlignmentType,Document as WordDocument,HeadingLevel,ImageRun,Packer,Para
 import {z} from 'zod'
 import {config} from './config.js'
 import {authenticate,authorize,createToken,isManagementRole,roles} from './auth.js'
-import {assignmentTaskScope,canManageAssignment,canManageKnowledge as canManageKnowledgeScope,canManageResearch,canManageUser,canOverseeUser,immediateOversightReviewers,immediateSupervisorForUser,isImmediateSupervisorOf,isOperationalOversightRole,isOrganisationScopeRole,isTeamScopeRole,managedUserIds,reportingOversightManagerIds,userApprovedLeaveConflict} from './scope.js'
+import {assignmentTaskScope,canAccessAssignment,canManageAssignment,canManageKnowledge as canManageKnowledgeScope,canManageResearch,canManageUser,canOverseeUser,immediateOversightReviewers,immediateSupervisorForUser,isImmediateSupervisorOf,isOperationalOversightRole,isOrganisationScopeRole,isTeamScopeRole,managedUserIds,reportingOversightManagerIds,userApprovedLeaveConflict} from './scope.js'
+import {assignmentDocumentRole,resolvedAssignmentLead} from './assignment-report-role.js'
 import {audit} from './audit.js'
 import {query,transaction} from './db.js'
 import {mailStatus,sendMail} from './mailer.js'
@@ -55,6 +56,11 @@ import {submitDocumentForReview,decideDocumentReview,decisionFromBody,notifyRevi
 import {syncDocumentReviewReminders,notifyDocument} from './document-review/notifications.js'
 
 import {registerMeetingsRoutes} from './meetings/meetings-routes.js'
+import {ASSET_MAX_BYTES,ASSET_TYPES,inlineLiveDocumentImages,registerLiveDocumentAssetAccess,registerLiveDocumentRoutes} from './live-documents/routes.js'
+import {createSnapshot,findAssignmentReportDocumentId,findResearchReportDocumentId,findTaskReportDocumentId} from './live-documents/document-service.js'
+import {writeLiveSectionsBack} from './live-documents/assignment-report-migration.js'
+import {writeResearchSectionsBack} from './live-documents/research-report-migration.js'
+import {flushLiveDocument} from './live-documents/store-flush.js'
 
 const escapeHtml=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 
@@ -151,6 +157,8 @@ const limitResetPassword=createAuthRateLimitMiddlewareFor(authRateLimiter,'reset
 const limitChangePassword=createAuthRateLimitMiddlewareFor(authRateLimiter,'changePassword',req=>req.user.id)
 app.use(helmet())
 app.use(cors({origin(origin,callback){if(!origin||config.frontendOrigins.includes(origin))return callback(null,true);callback(new Error('This browser origin is not permitted to access APP2.'))},exposedHeaders:['Content-Disposition']}))
+// Live document images read with an asset token (<img> cannot send the bearer token); before the bearer gate below.
+registerLiveDocumentAssetAccess(app)
 // Authenticate every raw-upload route before any parser buffers the request body.
 installProtectedRawUploadHandling(app,{
   authenticate,
@@ -159,6 +167,8 @@ installProtectedRawUploadHandling(app,{
     '/api/meetings/:id/attachments':express.raw({type:'application/octet-stream',limit:`${Math.min(config.maxUploadMb,18)}mb`}),
   },
 })
+// Live document image uploads (png/jpeg/gif/webp, 25 MB), parsed only after authentication.
+app.use('/api/documents/:id/assets',authenticate,express.raw({type:ASSET_TYPES,limit:ASSET_MAX_BYTES}))
 const standardJsonBodyParser=express.json({limit:'1mb'})
 // Rich report HTML can include embedded images; keep the request budget aligned
 // with the bounded per-section schema instead of rejecting valid larger drafts.
@@ -493,16 +503,6 @@ const title = hasExplicitTitle
   </article></body></html>`
   return {title,html}
 }
-const canAccessAssignment=async(user,id)=>isOrganisationScopeRole(user.role)||isTeamScopeRole(user.role)&&await canManageAssignment(user,id)||(await query(`SELECT 1
-  FROM assignments a
-  WHERE a.id=$1
-    AND EXISTS(
-      SELECT 1
-      FROM assignment_members am
-      WHERE am.assignment_id=a.id
-        AND am.user_id=$2
-    )
-  LIMIT 1`,[id,user.id])).rowCount>0
 const isEligibleAssignmentTaskReviewer=async(assignmentId,ownerId,reviewerId)=>{
   if(!ownerId||!reviewerId||ownerId===reviewerId)return false
   const reviewer=(await query("SELECT id FROM users WHERE id=$1 AND active=TRUE AND role<>'System Admin'",[reviewerId])).rows[0]
@@ -1314,6 +1314,8 @@ registerResearchRequestRoutes(app,{validate})
 registerWorkPlanRoutes(app,{validate})
 registerReportImportRoutes(app)
 registerLeaveManagementRoutes(app,{authenticate,validate})
+// Live report exports reuse the app's Word and PDF builders (defined further down).
+registerLiveDocumentRoutes(app,{exportReport:(format,{title,metadata,sections})=>format==='pdf'?buildPscTaskFinalPdf(title,metadata,sections):buildDocx(title,metadata,sections,{preserveRichContent:true})})
 app.get('/api/auth/login-directory',async(_req,res,next)=>{try{if(!config.exposeLoginDirectory)return res.json([]);res.set('Cache-Control','no-store');res.json((await query('SELECT name,email,role FROM users WHERE active=TRUE ORDER BY name,email')).rows)}catch(error){next(error)}})
 app.post('/api/auth/login',validate(loginSchema),limitLogin,async(req,res,next)=>{try{const result=await query(`SELECT u.id,u.name,u.email,u.password_hash,u.role,u.division,u.status,u.active,u.token_version,u.must_change_password,u.supervisor_id,
   supervisor.name supervisor_name,supervisor.role supervisor_role
@@ -2550,6 +2552,19 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-preview',authenticate,
       previewOverride.contributionTitle=plainTaskReportText(task.contribution_title||`${task.title} - Task Report`).slice(0,300)
     }
   }
+  // A live document is previewed as it would be submitted: the stored document, after the edits
+  // held by the collab service are stored.
+  const liveDocumentId=await findTaskReportDocumentId(task.id)
+  if(liveDocumentId){
+    // A locked (submitted) document is already stored as submitted: no flush, so a reviewer can
+    // read it while the collab service is down.
+    const locked=(await query('SELECT locked FROM documents WHERE id=$1',[liveDocumentId])).rows[0]?.locked
+    if(!locked)await flushLiveDocument(liveDocumentId)
+    const state=(await query('SELECT html FROM document_state WHERE document_id=$1',[liveDocumentId])).rows[0]
+    previewOverride.reportMode='blank'
+    previewOverride.blankContent=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''))
+    previewOverride.contributionTitle=plainTaskReportText(task.contribution_title||`${task.title} - Task Report`).slice(0,300)
+  }
   res.json(buildTaskContributionReport({task,assignment,ownerName:task.owner_name,preparedBy:req.user.name||task.owner_name,override:previewOverride}))
 }catch(error){next(error)}})
 
@@ -2619,8 +2634,13 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
   }
   if(['Integrated','Accepted'].includes(v.contributionStatus))return res.status(403).json({error:'Use the formal reviewer decision workflow to approve or finalise a task report.'})
   let submissionReviewer=null
+  // A task report kept as a live document is submitted from the stored document, not from the
+  // browser's copy: the edits held by the collab service are stored first, and the text is read
+  // under the document_state row lock in the same transaction that locks the document (trigger)
+  // and takes the submit snapshot. Reviewer, PDF and snapshot therefore hold the same text.
+  const liveDocumentId=v.contributionStatus==='Ready for Integration'?await findTaskReportDocumentId(req.params.taskId):null
   if(v.contributionStatus==='Ready for Integration'){
-    const submissionText=taskReportSubmissionText(clean)
+    const submissionText=liveDocumentId||taskReportSubmissionText(clean)
     if(!submissionText)return res.status(409).json({error:'Add report content before submitting this task report.'})
     if(!current.reviewer_id)return res.status(409).json({error:'Assign a reviewer before submitting this task report.'})
     submissionReviewer=(await query('SELECT id,name,active FROM users WHERE id=$1',[current.reviewer_id])).rows[0]
@@ -2628,8 +2648,12 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
     if(current.owner_id===submissionReviewer.id||req.user.id===submissionReviewer.id)return res.status(409).json({error:'The task owner or the person completing this report cannot review the submitted version. Choose another reviewer before submission.'})
   }
   const assignment=(await query('SELECT title FROM assignments WHERE id=$1',[req.params.id])).rows[0]
-  const reportTask={...current,notes:clean.workNotes,contribution_title:clean.contributionTitle,contribution_summary:clean.contributionSummary,contribution_findings:clean.contributionFindings,contribution_recommendations:clean.contributionRecommendations,evidence_reviewed:clean.evidenceReviewed,contribution_challenges:clean.contributionChallenges,contribution_next_actions:clean.contributionNextActions,report_mode:clean.reportMode,blank_content:clean.blankContent}
-  const generated=buildTaskContributionReport({task:reportTask,assignment,ownerName:current.owner_name,preparedBy:req.user.name||current.owner_name})
+  if(liveDocumentId)await flushLiveDocument(liveDocumentId)
+  const reportFor=()=>{
+    const reportTask={...current,notes:clean.workNotes,contribution_title:clean.contributionTitle,contribution_summary:clean.contributionSummary,contribution_findings:clean.contributionFindings,contribution_recommendations:clean.contributionRecommendations,evidence_reviewed:clean.evidenceReviewed,contribution_challenges:clean.contributionChallenges,contribution_next_actions:clean.contributionNextActions,report_mode:clean.reportMode,blank_content:clean.blankContent}
+    return {reportTask,generated:buildTaskContributionReport({task:reportTask,assignment,ownerName:current.owner_name,preparedBy:req.user.name||current.owner_name})}
+  }
+  let {reportTask,generated}=reportFor()
   const row=await transaction(async client=>{
     // Re-check and lock the authoritative row inside the write transaction. A
     // delayed concurrent write must never revert a report that has been submitted.
@@ -2650,6 +2674,14 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
         throw Object.assign(new Error('The Task Report draft changed in another session. Copy any unsaved text, then reload the task before continuing.'),{statusCode:409})
       }
     }
+    if(liveDocumentId){
+      const state=(await client.query('SELECT html FROM document_state WHERE document_id=$1 FOR UPDATE',[liveDocumentId])).rows[0]
+      clean.reportMode='blank'
+      // Images are copied in: the reviewer, the version record and the PDF read it outside the editor.
+      clean.blankContent=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''),(sql,params)=>client.query(sql,params))
+      if(!taskReportSubmissionText(clean))throw Object.assign(new Error('Add report content before submitting this task report.'),{statusCode:409})
+      ;({reportTask,generated}=reportFor())
+    }
     const updated=(await client.query(`UPDATE assignment_tasks SET
       contribution_title=$1::text,contribution_summary=$2::text,contribution_findings=$3::text,contribution_recommendations=$4::text,
       evidence_reviewed=$5::text,contribution_challenges=$6::text,contribution_next_actions=$7::text,notes=$8::text,
@@ -2666,6 +2698,8 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
       WHERE id=$14 AND assignment_id=$15 AND owner_id=$16 AND status<>'Blocked' AND status<>'Completed' AND contribution_status='Draft' RETURNING *`,
       [clean.contributionTitle,clean.contributionSummary,clean.contributionFindings,clean.contributionRecommendations,clean.evidenceReviewed,clean.contributionChallenges,clean.contributionNextActions,clean.workNotes,v.contributionStatus,null,generated.html,clean.reportMode,clean.blankContent,req.params.taskId,req.params.id,locked.owner_id])).rows[0]
     if(!updated)throw Object.assign(new Error('The Task Report changed or was submitted while you were saving. Refresh the workspace before continuing.'),{statusCode:409})
+    // The trigger has locked the document in this transaction: no edit can land after this copy.
+    if(liveDocumentId)await createSnapshot(liveDocumentId,'submit',req.user.id,{client})
     await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details)VALUES($1,$2,$3,$4)',
       [req.params.id,req.user.id,v.contributionStatus==='Draft'?'TASK_CONTRIBUTION_DRAFT_SAVED':'TASK_CONTRIBUTION_UPDATED',JSON.stringify({taskId:updated.id,title:updated.title,contributionStatus:updated.contribution_status})])
     await audit(client,req.user.id,v.contributionStatus==='Draft'?'ASSIGNMENT_TASK_CONTRIBUTION_DRAFT_SAVED':'ASSIGNMENT_TASK_CONTRIBUTION_UPDATED','assignment_task',updated.id,{assignmentId:req.params.id,contributionStatus:updated.contribution_status})
@@ -2793,6 +2827,11 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-review',authenticate,v
           RETURNING *`,[req.params.taskId,req.params.id,req.user.id])).rows[0]
       }
       if(!row)throw Object.assign(new Error('This task report changed before the decision was saved. Refresh My Reviews and try again.'),{statusCode:409})
+      if(decision==='Approved'){
+        reviewStage='live-document-snapshot'
+        const liveDocumentId=await findTaskReportDocumentId(row.id,client)
+        if(liveDocumentId)await createSnapshot(liveDocumentId,'approve',req.user.id,{client})
+      }
 
       await client.query(`UPDATE task_report_versions SET status=$1,reviewed_by=$2,reviewed_at=NOW(),review_comments=$3
         WHERE task_id=$4 AND version_number=$5 AND status='Submitted'`,[decision,req.user.id,comments,row.id,Number(row.contribution_report_version||0)])
@@ -4583,29 +4622,6 @@ app.get('/api/research-document-templates/:id/download',authenticate,async(req,r
 app.get('/api/document-templates/:id/download',authenticate,async(req,res,next)=>{try{const assignmentId=z.string().uuid().parse(String(req.query.assignmentId||''));if(!await canAccessAssignment(req.user,assignmentId))return res.status(403).json({error:'You cannot download a template for this assignment.'});const [template,assignment]=await Promise.all([query("SELECT * FROM document_templates WHERE id=$1 AND context='Assignment' AND active=TRUE AND governance_status IN('Standard','Approved')",[req.params.id]),query(`SELECT a.*,lead.name lead_name FROM assignments a LEFT JOIN assignment_members am ON am.assignment_id=a.id AND am.member_role='Lead' LEFT JOIN users lead ON lead.id=am.user_id WHERE a.id=$1 LIMIT 1`,[assignmentId])]);const t=template.rows[0],a=assignment.rows[0];if(!t||!a)return res.status(404).json({error:'Approved template or assignment not found.'});const html=wordDocument(t.name,{Organization:'Public Service Commission','Report Type':t.template_key==='assignment-final-report'?'Final Assignment Report':t.name,'Assignment Reference':`ASG-${a.id.replace(/[^a-f0-9]/gi,'').slice(0,6).toUpperCase()}`,'Assignment Title':a.title,Division:a.division||'Not specified','Assignment Lead':a.lead_name||'Unassigned','Reporting Period':`${new Date(a.created_at).toISOString().slice(0,10)} to ${a.due_date||'Open'}`,Classification:'INTERNAL',Status:'DRAFT',Date:new Date().toISOString().slice(0,10),'Template Version':String(t.version)},t.sections.map(section=>({...section,content:''})));res.setHeader('Content-Type','application/msword; charset=utf-8');res.setHeader('Content-Disposition',`attachment; filename="${t.template_key}-v${t.version}.doc"`);res.send(html)}catch(error){next(error)}})
 
 /* APP2_GENERATED_DOCUMENT_CORE_API_V1 */
-const resolvedAssignmentLead=async(assignmentId)=>(await query(`SELECT u.id,u.name,u.email,am.member_role
-  FROM assignment_members am JOIN users u ON u.id=am.user_id
-  WHERE am.assignment_id=$1::uuid
-  ORDER BY CASE WHEN LOWER(TRIM(am.member_role))='lead' THEN 0 ELSE 1 END,am.assigned_at,am.user_id
-  LIMIT 1`,[assignmentId])).rows[0]||null
-const assignmentDocumentRole=async(user,document)=>{
-  if(document?.context==='Assignment'&&document?.context_id&&await canManageAssignment(user,document.context_id))return 'Manager'
-  if(document?.context!=='Assignment'||!document?.context_id||!user?.id)return null
-  const membership=(await query(`SELECT member_role FROM assignment_members WHERE assignment_id=$1::uuid AND user_id=$2::uuid LIMIT 1`,[document.context_id,user.id])).rows[0]
-  const memberRole=String(membership?.member_role||'').trim().toLowerCase()
-  if(memberRole==='lead')return 'Lead'
-  if(memberRole==='reviewer')return 'Reviewer'
-  const namedLead=await resolvedAssignmentLead(document.context_id)
-  const normalizeIdentity=value=>String(value||'').trim().replace(/\s+/g,' ').toLowerCase()
-  if(namedLead&&(namedLead.id===user.id||(normalizeIdentity(namedLead.name)===normalizeIdentity(user.name)&&await canAccessAssignment(user,document.context_id))))return 'Lead'
-  const legacy=(await query(`SELECT a.created_by,
-    (SELECT COUNT(*)::int FROM assignment_members am WHERE am.assignment_id=a.id AND am.member_role='Lead') lead_count,
-    (SELECT am.user_id FROM assignment_members am WHERE am.assignment_id=a.id ORDER BY am.assigned_at,am.user_id LIMIT 1) fallback_lead_id
-    FROM assignments a WHERE a.id=$1::uuid`,[document.context_id])).rows[0]
-  if(legacy&&Number(legacy.lead_count||0)===0&&(legacy.fallback_lead_id===user.id||(!legacy.fallback_lead_id&&legacy.created_by===user.id)))return 'Lead'
-  if(memberRole)return 'Contributor'
-  return null
-}
 const loadGeneratedDocumentAccess=async(user,id)=>{
   const document=(await query(`SELECT d.*,t.name template_name,t.template_key,t.governance_status template_status,a.title assignment_title,
     creator.name created_by_name,reviewer.name reviewer_name,submitter.name submitted_by_name,approver.name approved_by_name
@@ -4699,6 +4715,7 @@ app.patch('/api/generated-documents/:id/sections/:sectionId',authenticate,valida
   if(!allowed)return res.status(403).json({error:'You cannot edit this report.'})
   if(['Submitted','Under Review','Approved','Final'].includes(document.status))return lockedWorkspaceResponse(res,{domain:'Assignment report',status:document.status,version:document.version,reviewer:document.reviewer_name||null})
   const role=document.context==='Assignment'?await assignmentDocumentRole(req.user,document):null
+  if(document.context==='Assignment'&&await findAssignmentReportDocumentId(document.id))return res.status(409).json({error:'This report is edited in the live editor. Reload it to keep editing.',code:'LIVE_DOCUMENT'})
   const section=(await query('SELECT * FROM generated_document_sections WHERE id=$1::uuid AND document_id=$2::uuid',[req.params.sectionId,document.id])).rows[0]
   if(!section)return res.status(404).json({error:'Report section not found.'})
   if(document.context==='Assignment'&&!['Lead','Manager'].includes(role)&&document.created_by!==req.user.id&&section.owner_id!==req.user.id)return res.status(403).json({error:'Only the section owner, report author, Assignment Lead or manager can edit this section.'})
@@ -4891,8 +4908,20 @@ app.post('/api/assignment-reports/:id/submit',authenticate,validate(z.object({re
   if(reviewer.id===req.user.id)return res.status(409).json({error:'The report author/submitting officer cannot review their own report.'})
   const assignmentLead=await resolvedAssignmentLead(document.context_id)
   if(!assignmentLead||!await isEligibleAssignmentTaskReviewer(document.context_id,assignmentLead.id,reviewer.id))return res.status(409).json({error:"Choose an assignment member, the Assignment Lead's immediate supervisor, or another active member of that supervisor's team."})
+  // A live report: the reviewer must see exactly what was submitted, including edits not yet stored.
+  const liveDocumentId=await findAssignmentReportDocumentId(document.id)
+  if(liveDocumentId)await flushLiveDocument(liveDocumentId)
   const result=await transaction(async client=>{
+    const current=(await client.query('SELECT status FROM generated_documents WHERE id=$1::uuid FOR UPDATE',[document.id])).rows[0]
+    if(!current||!['Draft','Revised','Changes Requested','Rejected'].includes(current.status))throw Object.assign(new Error('This report was submitted or changed in another session. Reload it before continuing.'),{status:409})
     await assertNoOpenReportComments(client,'assignment',document.id)
+    if(liveDocumentId){
+      // Held until commit: no store can land between this copy and the lock the status change sets.
+      const state=(await client.query('SELECT html FROM document_state WHERE document_id=$1 FOR UPDATE',[liveDocumentId])).rows[0]
+      // Images are copied in: the reviewer, the version record and the exports read it outside the editor.
+      const html=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''),(sql,params)=>client.query(sql,params))
+      await writeLiveSectionsBack(client,document.id,html,req.user.id)
+    }
     const sections=(await client.query('SELECT section_key,title,section_order,content,completion,section_status,owner_id FROM generated_document_sections WHERE document_id=$1::uuid ORDER BY section_order',[document.id])).rows
     const imported=(await client.query(`SELECT id,version_number,original_name,mime_type,size_bytes,sha256_hash,status
       FROM assignment_report_imports WHERE document_id=$1::uuid AND is_current=TRUE ORDER BY version_number DESC LIMIT 1`,[document.id])).rows[0]||null
@@ -4911,6 +4940,8 @@ app.post('/api/assignment-reports/:id/submit',authenticate,validate(z.object({re
       submitted_by=$3::uuid,submitted_at=NOW(),updated_at=NOW() WHERE id=$4::uuid RETURNING *`,
       [reviewer.id,req.validated.reviewDueDate||null,req.user.id,document.id])).rows[0]
     if(imported)await client.query("UPDATE assignment_report_imports SET status='Submitted' WHERE id=$1::uuid",[imported.id])
+    // The trigger has locked the live document in this transaction: no edit can land after this copy.
+    if(liveDocumentId)await createSnapshot(liveDocumentId,'submit',req.user.id,{client})
     await client.query(`INSERT INTO generated_document_reviews(document_id,version_number,reviewer_id,decision,comments)
       VALUES($1::uuid,$2::integer,$3::uuid,'Submitted',$4::text)`,[document.id,document.version,reviewer.id,req.validated.comments])
     await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
@@ -4928,6 +4959,7 @@ app.post('/api/assignment-reports/:id/apply-template',authenticate,validate(z.ob
   const role=await assignmentDocumentRole(req.user,document)
   if(!allowed||!['Lead','Manager'].includes(role))return res.status(403).json({error:'Only the Assignment Lead or an authorised manager can change the report template.'})
   if(!['Draft','Revised','Changes Requested','Rejected'].includes(document.status))return res.status(409).json({error:'The report template can only be changed while the report is editable.'})
+  if(await findAssignmentReportDocumentId(document.id))return res.status(409).json({error:'This report is edited in the live editor: change its template there.',code:'LIVE_DOCUMENT'})
   const template=(await query("SELECT * FROM document_templates WHERE id=$1 AND context='Assignment' AND active=TRUE AND governance_status IN('Standard','Approved') AND template_key NOT LIKE 'task-%'",[req.validated.templateId])).rows[0]
   if(!template)return res.status(404).json({error:'Approved Assignment template not found.'})
   const current=(await query('SELECT section_key,content FROM generated_document_sections WHERE document_id=$1',[document.id])).rows
@@ -5020,6 +5052,7 @@ app.post('/api/assignment-reports/:id/sections/:sectionId/tasks/:taskId',authent
   const role=await assignmentDocumentRole(req.user,document)
   if(!allowed||!['Lead','Manager'].includes(role))return res.status(403).json({error:'Only the Assignment Team Lead or a manager can add task reports.'})
   if(['Submitted','Under Review','Approved','Final'].includes(document.status))return res.status(409).json({error:'This assignment report is not editable.'})
+  if(await findAssignmentReportDocumentId(document.id))return res.status(409).json({error:'This report is edited in the live editor: copy the task report into it there.',code:'LIVE_DOCUMENT'})
   const result=await transaction(async client=>{
     const section=(await client.query('SELECT * FROM generated_document_sections WHERE id=$1 AND document_id=$2 FOR UPDATE',[req.params.sectionId,document.id])).rows[0]
     if(!section)throw Object.assign(new Error('Report section not found.'),{status:404})
@@ -5454,6 +5487,7 @@ app.post(
       if(!isManager&&!isLead){
         return res.status(403).json({error:'Only the Research Lead or an authorised research manager can apply a report template.'})
       }
+      if(await findResearchReportDocumentId(req.params.id))return res.status(409).json({error:'This report is edited in the live editor: change its template there.',code:'LIVE_DOCUMENT'})
 
       const latest=(await query(
         "SELECT status FROM research_report_versions WHERE project_id=$1 ORDER BY version_number DESC LIMIT 1",
@@ -5730,6 +5764,7 @@ app.patch(
           error:'Report section was not found.'
         })
       }
+      if(await findResearchReportDocumentId(req.params.id))return res.status(409).json({error:'This report is edited in the live editor. Reload it to keep editing.',code:'LIVE_DOCUMENT'})
       const latestSubmission=(await query("SELECT status FROM research_report_versions WHERE project_id=$1 AND status IN('Submitted','Approved','Rejected') ORDER BY version_number DESC LIMIT 1",[req.params.id])).rows[0]
       if(latestSubmission?.status==='Submitted'&&(req.validated.content!==undefined||req.validated.title!==undefined||req.validated.ownerId!==undefined||req.validated.reviewerId!==undefined||req.validated.status!==undefined))return res.status(409).json({error:'This submitted research report version is locked while it is under review. Record the decision on the submitted version instead of editing sections.'})
       if(latestSubmission?.status==='Approved'&&(req.validated.content!==undefined||req.validated.title!==undefined||req.validated.status!==undefined))return res.status(409).json({error:'The approved research report is locked.'})
@@ -5910,7 +5945,9 @@ app.post('/api/research/:id/report/submit',authenticate,validate(z.object({title
     UNION ALL SELECT u.id,u.name,rc.role,1 FROM research_collaborators rc JOIN users u ON u.id=rc.user_id WHERE rc.project_id=$2
     UNION ALL SELECT u.id,u.name,COALESCE(rr.review_role,'Formal Reviewer'),2 FROM research_reviewers rr JOIN users u ON u.id=rr.reviewer_id WHERE rr.project_id=$2 AND rr.active=TRUE
     ORDER BY role_order,name`,[project.lead_id,project.id])).rows
-  if(!sections.some(section=>String(section.content||'').trim()))return res.status(409).json({error:'Write and save report content before submission.'})
+  const liveDocumentId=await findResearchReportDocumentId(project.id)
+  if(liveDocumentId)await flushLiveDocument(liveDocumentId)
+  if(!liveDocumentId&&!sections.some(section=>String(section.content||'').trim()))return res.status(409).json({error:'Write and save report content before submission.'})
   const active=(await query("SELECT id,status FROM research_report_versions WHERE project_id=$1 AND status='Submitted' ORDER BY version_number DESC LIMIT 1",[project.id])).rows[0]
   if(active)return res.status(409).json({error:'A research report version is already awaiting reviewer decision.'})
   const row=await transaction(async client=>{
@@ -5923,14 +5960,25 @@ app.post('/api/research/:id/report/submit',authenticate,validate(z.object({title
     const latestVersion=(await client.query('SELECT id,status,version_number FROM research_report_versions WHERE project_id=$1 ORDER BY version_number DESC LIMIT 1 FOR UPDATE',[project.id])).rows[0]
     if(latestVersion?.status==='Submitted')throw Object.assign(new Error('A research report version is already awaiting reviewer decision.'),{statusCode:409})
     if(latestVersion?.status==='Approved')throw Object.assign(new Error('The latest research report version is approved and must proceed to final publication.'),{statusCode:409})
+    let submittedSections=sections
+    if(liveDocumentId){
+      // Held until commit: no store can land between this copy and the lock the new version sets.
+      const state=(await client.query('SELECT html FROM document_state WHERE document_id=$1 FOR UPDATE',[liveDocumentId])).rows[0]
+      const html=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''),(sql,params)=>client.query(sql,params))
+      await writeResearchSectionsBack(client,project.id,html,req.user.id)
+      submittedSections=(await client.query('SELECT id,section_key,title,content,section_order,status,owner_id,reviewer_id FROM research_report_sections WHERE project_id=$1 ORDER BY section_order',[project.id])).rows
+      if(!submittedSections.some(section=>String(section.content||'').replace(/<[^>]+>/g,' ').trim()))throw Object.assign(new Error('Write report content before submission.'),{statusCode:409})
+    }
     const latest=(await client.query('SELECT COALESCE(MAX(version_number),0)::int n FROM research_report_versions WHERE project_id=$1',[project.id])).rows[0]
     const previous=(await client.query("SELECT id FROM research_report_versions WHERE project_id=$1 AND status IN('Changes Requested','Rejected') ORDER BY version_number DESC LIMIT 1",[project.id])).rows[0]
     const sources=(await client.query('SELECT source_type,title,author,publisher,publication_date,url,identifier FROM research_sources WHERE project_id=$1 ORDER BY created_at,title',[project.id])).rows
-    const snapshotJson=JSON.stringify({team,sections,sources})
+    const snapshotJson=JSON.stringify({team,sections:submittedSections,sources})
     const created=(await client.query(`INSERT INTO research_report_versions(project_id,version_number,title,report_snapshot,created_by,status,reviewer_id,submitted_by,submitted_at,parent_version_id,snapshot_sha256)
       VALUES($1,$2,$3,$4::jsonb,$5,'Submitted',$6,$5,NOW(),$7,encode(digest(convert_to($4::jsonb::text,'UTF8'),'sha256'),'hex')) RETURNING *`,[project.id,latest.n+1,req.validated.title,snapshotJson,req.user.id,reviewer.id,previous?.id||null])).rows[0]
     await client.query("UPDATE research_projects SET status='Under Review',updated_at=NOW() WHERE id=$1",[project.id])
     await client.query("UPDATE research_report_sections SET status='Ready for Review',reviewer_id=$2,updated_at=NOW() WHERE project_id=$1 AND content<>''",[project.id,reviewer.id])
+    // The new version's trigger has locked the live document in this transaction.
+    if(liveDocumentId)await createSnapshot(liveDocumentId,'submit',req.user.id,{client})
     await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id)VALUES($1,'Research report awaiting review',$2,'research',$3)",[reviewer.id,`Version ${created.version_number} of “${project.title}” is ready for your review.`,project.id])
     await client.query('INSERT INTO research_activity(project_id,user_id,action,details)VALUES($1,$2,$3,$4)',[project.id,req.user.id,'REPORT_SUBMITTED_FOR_REVIEW',JSON.stringify({versionId:created.id,versionNumber:created.version_number,reviewerId:reviewer.id})])
     await audit(client,req.user.id,'RESEARCH_REPORT_SUBMITTED','research_report_version',created.id,{projectId:project.id,versionNumber:created.version_number,reviewerId:reviewer.id})
@@ -8923,7 +8971,7 @@ registerBudgetRoutes(app,{validate,canAccessAssignment,canAccessResearch})
 registerStaffTrainingRoutes(app,{validate})
 
 app.use((_req,res)=>res.status(404).json({error:'API endpoint not found.'}))
-app.use((error,_req,res,_next)=>{console.error(error);const status=Number(error.statusCode||error.status)||500;res.status(status).json({error:status>=500&&config.environment==='production'?'The service could not complete your request.':error.message})})
+app.use((error,_req,res,_next)=>{console.error(error);const status=Number(error.statusCode||error.status)||500;res.status(status).json({error:status>=500&&status!==503&&config.environment==='production'?'The service could not complete your request.':error.message})})
 // APP2_REPOSITORY_SYNC_OUTBOX_R2
 // Primary domain data and a Repository-sync job are committed in the same DB transaction.
 // Repository rendering runs after commit, so renderer/storage failures cannot roll back user work.

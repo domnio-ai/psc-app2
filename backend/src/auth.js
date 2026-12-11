@@ -6,11 +6,21 @@ export const roles=['System Admin','Director','Deputy Director','Assistant Direc
 export const managementRoles=['System Admin','Director','Deputy Director','Assistant Director']
 export const isManagementRole=role=>managementRoles.includes(role)
 export const createToken=(user,expiresIn=config.jwtExpiresIn)=>jwt.sign({sub:user.id,email:user.email,role:user.role,ver:user.token_version},config.jwtSecret,{expiresIn,issuer:'psc-app2',audience:'psc-app2-web'})
-const authenticatedRequest=Symbol('app2.authenticatedRequest')
-export async function authenticate(req,res,next){try{if(req[authenticatedRequest])return next();const token=req.headers.authorization?.replace(/^Bearer\s+/i,'');if(!token)return res.status(401).json({error:'Authentication required.'});const payload=jwt.verify(token,config.jwtSecret,{issuer:'psc-app2',audience:'psc-app2-web'});const result=await query(`SELECT u.id,u.name,u.email,u.role,u.division,u.status,u.token_version,u.must_change_password,u.supervisor_id,
+/**
+ * The active user a session token belongs to, or null when its token version is stale.
+ * Throws when the token itself is invalid or expired. The caller decides about must_change_password.
+ */
+export async function userForToken(token){
+  const payload=jwt.verify(token,config.jwtSecret,{issuer:'psc-app2',audience:'psc-app2-web'})
+  const result=await query(`SELECT u.id,u.name,u.email,u.role,u.division,u.status,u.token_version,u.must_change_password,u.supervisor_id,
   supervisor.name supervisor_name,supervisor.role supervisor_role
   FROM users u LEFT JOIN users supervisor ON supervisor.id=u.supervisor_id
-  WHERE u.id=$1 AND u.active=TRUE`,[payload.sub]);const user=result.rows[0];if(!user||payload.ver!==user.token_version)return res.status(401).json({error:'Your session is invalid or has expired. Please sign in again.'});req.user=user;req.token=token;if(user.must_change_password){
+  WHERE u.id=$1 AND u.active=TRUE`,[payload.sub])
+  const user=result.rows[0]
+  return user&&payload.ver===user.token_version?user:null
+}
+const authenticatedRequest=Symbol('app2.authenticatedRequest')
+export async function authenticate(req,res,next){try{if(req[authenticatedRequest])return next();const token=req.headers.authorization?.replace(/^Bearer\s+/i,'');if(!token)return res.status(401).json({error:'Authentication required.'});const user=await userForToken(token);if(!user)return res.status(401).json({error:'Your session is invalid or has expired. Please sign in again.'});req.user=user;req.token=token;if(user.must_change_password){
   const allowed=(req.method==='GET'&&req.path==='/api/auth/me')
     ||(req.method==='POST'&&(req.path==='/api/auth/change-password'||req.path==='/api/auth/logout'));
   if(!allowed)return res.status(403).json({error:'You must change your temporary password before continuing.',code:'PASSWORD_CHANGE_REQUIRED'});

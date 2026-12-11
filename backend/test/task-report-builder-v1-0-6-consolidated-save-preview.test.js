@@ -30,7 +30,7 @@ test("Runtime Preview guard remains present",()=>{
 
 test("Legacy preview source contracts remain present",()=>{
   assert.match(app,/const opened = await openAssignmentTaskContributionPreview\(\{/);
-  assert.match(workspace,/workflowAction === "preview" \? "Opening\.\.\." : "Preview"/);
+  assert.match(workspace,/workflowAction === "preview" \? "Opening\.\.\." : preview \? "Back to editing" : "Preview"/);
   assert.match(workspace,/props\.onPreviewReport\(latestValue, undefined\)/);
 });
 

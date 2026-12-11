@@ -1,4 +1,7 @@
-import TaskSectionWorkspace from "../assignments/components/TaskSectionWorkspace";
+import { createPortal } from "react-dom";
+import TaskSectionWorkspace, { type ReportPerson, type WorkspaceLiveDocument } from "../assignments/components/TaskSectionWorkspace";
+import { userColour } from "../live-document/userColour";
+import { useTaskReportDocument } from "../live-document/useTaskReportDocument";
 
 type ReviewerOption = {
   id: string;
@@ -22,7 +25,20 @@ type TemplateOption = {
 type Props = {
   /** Task whose submitted report versions can be compared. */
   taskId?: string;
+  /**
+   * The task report as a live collaborative document (Task 10). With these the report is edited
+   * in the live editor: no drafts to save, every change syncs and is stored as it is typed.
+   */
+  live?: {
+    assignmentId: string;
+    token: string;
+    user: { id: string; name: string };
+    /** Saves the reviewer choice (the only thing the workspace still saves itself). */
+    onSelectReviewer: (reviewerId: string) => Promise<boolean>;
+  };
   previewOpen?: boolean;
+  /** The people on the report (owner, their manager, the reviewer), shown with who is online. */
+  people?: ReportPerson[];
   sectionKey: string;
   currentReviewerId?: string | null;
   sectionTitle: string;
@@ -106,9 +122,49 @@ export default function TaskReportSectionPanel({
   onClose,
   onOpenFinalDocument,
   taskId,
+  live,
+  people,
 }: Props) {
+  const report = useTaskReportDocument(live?.assignmentId, live ? taskId : undefined, live?.token ?? "");
+  const view = report.view;
+  const liveDocument: WorkspaceLiveDocument | undefined =
+    live && view
+      ? {
+          documentId: view.id,
+          token: live.token,
+          user: { id: live.user.id, name: live.user.name, colour: userColour(live.user.id) },
+          templateId: view.templateId,
+          canManage: view.access === "edit" && !view.locked,
+          onDocumentChanged: () => void report.reload(),
+        }
+      : undefined;
+
+  if (live && !view) {
+    return createPortal(
+      <div className="section-workspace-backdrop app2-report-builder" role="dialog" aria-modal="true" aria-label="Task Report">
+        <div className="report-loading" role={report.error ? "alert" : "status"}>
+          {report.error ? report.error.message : "Opening the Task Report…"}
+          {report.error && (
+            <>
+              {" "}
+              <button type="button" onClick={() => void report.reload()}>
+                Try again
+              </button>{" "}
+              <button type="button" onClick={onClose}>
+                Return to Task
+              </button>
+            </>
+          )}
+        </div>
+      </div>,
+      globalThis.document.body,
+    );
+  }
+
   return (
       <TaskSectionWorkspace
+      liveDocument={liveDocument}
+      people={people}
       suspended={previewOpen}
       title={sectionTitle}
       reportTitle={reportTitle}
@@ -125,7 +181,6 @@ export default function TaskReportSectionPanel({
       reviewerOptionsError={reviewerOptionsError}
       reviewerOptionsLoading={reviewerOptionsLoading}
       onRetryReviewerOptions={onRetryReviewerOptions}
-      saveLabel="Save Draft"
       closeLabel="Return to Task"
       workspaceVariant="task-report"
       versionCompare={taskId ? { area: "task", id: taskId } : undefined}
@@ -144,7 +199,11 @@ export default function TaskReportSectionPanel({
       templateOptions={templateOptions}
       onChange={onChange}
       onImmediateChange={onImmediateChange}
-      onSave={onSave}
+      onSave={
+        live
+          ? async (_latestValue, reviewerId) => (reviewerId ? live.onSelectReviewer(reviewerId) : true)
+          : onSave
+      }
       onSelectSection={onSelectSection}
       canGoPrevious={canGoPrevious}
       canGoNext={canGoNext}

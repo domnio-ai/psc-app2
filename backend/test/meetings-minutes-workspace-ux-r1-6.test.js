@@ -11,15 +11,10 @@ const workspace = read('src/modules/meetings/MeetingsWorkspace.tsx');
 const css = read('src/modules/meetings/minutes-workspace.css');
 const route = read('backend/src/meetings/meetings-routes.js');
 
-test('minutes use a writing-first canvas with an explicit preview toggle and print action', () => {
-  assert.match(workspace, /meeting-minutes-editor-canvas/);
-  assert.match(workspace, /showMinutesPreview/);
-  assert.match(workspace, /Preview A4/);
-  assert.match(workspace, /meeting-minutes-live-preview/);
-  assert.match(workspace, /srcDoc=\{buildMinutesPreviewDocument\(minutesText\)\}/);
-  assert.match(workspace, /sandbox="allow-same-origin allow-modals"/);
-  assert.match(workspace, /printMinutesPreview/);
-  assert.match(workspace, /@page\{size:A4 portrait;margin:0\}/);
+test('minutes open in the shared A4 editor instead of an inline canvas', () => {
+  assert.doesNotMatch(workspace, /className="meeting-minutes-editor-canvas"/);
+  assert.match(workspace, /className="meeting-minutes-live-card"/);
+  assert.match(workspace, /\{minutesEditorOpen && selected && <LiveMeetingMinutes/);
   assert.doesNotMatch(workspace, /meeting-minutes-preview-column/);
 });
 
@@ -33,8 +28,9 @@ test('minute canvas has a centered document surface, functional formatting contr
 });
 
 test('R1.6 keeps attendance synchronisation and approval-to-Repository routes present', () => {
-  assert.match(workspace, /replaceMinutesAttendanceSection\(currentContent, updated\.participants\)/);
-  assert.match(workspace, /meetingsApi\.saveMinutes\(token, selected\.id, syncedContent\)/);
+  // The minutes are a live document: attendance changes no longer rewrite them from the browser.
+  assert.match(workspace, /Attendance saved\. Update the Attendance section in the minutes if it needs to change\./);
+  assert.doesNotMatch(workspace, /meetingsApi\.saveMinutes\(token, selected\.id, syncedContent\)/);
   assert.match(route, /replaceMinutesAttendanceSection\(String\(latest\.content\|\|''\),detail\.participants\)/);
   assert.match(route, /persistApprovedMeetingMinutes\(client,meeting,updated,req\.user\.id,prepared\)/);
 });

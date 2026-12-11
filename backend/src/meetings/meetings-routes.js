@@ -14,6 +14,8 @@ import {mailStatus,sendMail} from '../mailer.js'
 import {savePrivateDraftRepositoryVersion} from '../private-draft-repository.js'
 import {storeDocument} from '../document-storage.js'
 import {resolveMeetingAttachmentPath,sanitizeMeetingAttachmentFilename,validateMeetingAttachment} from '../meeting-attachment-validation.js'
+import {createSnapshot,findMeetingMinutesDocumentId} from '../live-documents/document-service.js'
+import {flushMeetingMinutes,liveMinutesContent,writeLiveMinutesBack} from '../live-documents/minutes-migration.js'
 
 const moduleDir=path.dirname(fileURLToPath(import.meta.url))
 const uploadRoot=path.resolve(config.meetingUploadDir)
@@ -191,6 +193,9 @@ const taskActionStatus=status=>status==='Not Started'?'Open':status
 const actionTaskStatus=status=>status==='Open'?'Not Started':status
 const requireAccess=async(req,id)=>{if(!await meetingAccess(req.user,id))throw httpError(403,'You are not authorised to access this meeting.')}
 const requireManage=async(req,id)=>{if(!await meetingManage(req.user,id))throw httpError(403,'Only the meeting owner, chair, secretary or authorised manager can change this meeting.')}
+// The live minutes document (live-documents/document-service.js) uses the same rules.
+export {meetingAccess,meetingManage}
+const LIVE_MINUTES_ERROR='These minutes are edited in the live editor. Open the minutes to keep editing.'
 
 const listQuery=`SELECT m.*,
   creator.name created_by_name,chair.name chair_name,secretary.name secretary_name,reviewer.name reviewer_name,
@@ -1069,6 +1074,10 @@ export function registerMeetingsRoutes(app){
       await requireAccess(req, req.params.id);
       const latest = (await query('SELECT * FROM meeting_minutes WHERE meeting_id=$1 ORDER BY version_no DESC LIMIT 1', [req.params.id])).rows[0];
       if (!latest) throw httpError(404, 'Meeting minutes have not been saved yet.');
+      // A draft being edited live is exported as it stands now.
+      if (['Draft', 'Returned'].includes(latest.status) && await flushMeetingMinutes(req.params.id)) {
+        latest.content = await liveMinutesContent(req.params.id);
+      }
       const meeting = await getMeetingDetail(req.user, req.params.id);
       const pdfApprover = latest.approved_by
         ? ((await query('SELECT id,name FROM users WHERE id=$1', [latest.approved_by])).rows[0] || req.user)
@@ -1093,16 +1102,20 @@ export function registerMeetingsRoutes(app){
     try {
       await requireManage(req,req.params.id);
       const detail=await getMeetingDetail(req.user,req.params.id);
+      // Once the minutes are live, a new version starts from the live text; a draft is edited there.
+      const liveDocumentId=await flushMeetingMinutes(req.params.id);
       const lines=[`# ${detail.title}`,``,`Date: ${new Date(detail.start_at).toLocaleString('en-KE')}`,`Venue: ${detail.venue||detail.meeting_link||'Not recorded'}`,`Chair: ${detail.chair_name||detail.created_by_name}`,`Secretary: ${detail.secretary_name||'Not assigned'}`,``,`## Attendance`,...detail.participants.map(p=>`- ${p.user_name||p.guest_name||'Guest'} — ${p.attendance_status}`),``,`## Agenda`,...detail.agenda.map(a=>`${a.item_no}. ${a.title}${a.background?` — ${a.background}`:''}`),``,`## Discussion record`,...(detail.transcript?.segments||[]).map(s=>`[${Math.floor(Number(s.start_seconds)/60)}:${String(Math.floor(Number(s.start_seconds)%60)).padStart(2,'0')}] ${s.speaker_label||'Speaker'}: ${s.corrected_text||s.text}`),``,`## Decisions`,...detail.decisions.map(d=>`${d.decision_no}. ${d.text}`),``,`## Actions`,...detail.actions.map(a=>`- ${a.title} — ${a.owner_name||'Unassigned'} — due ${a.due_date||'not set'} — ${a.status}`)].join('\n');
       const minute=await transaction(async client=>{
         const latest=(await client.query('SELECT * FROM meeting_minutes WHERE meeting_id=$1 ORDER BY version_no DESC LIMIT 1 FOR UPDATE',[req.params.id])).rows[0];
         let row;
+        if(liveDocumentId&&latest&&['Draft','Returned'].includes(latest.status))throw Object.assign(httpError(409,LIVE_MINUTES_ERROR),{code:'LIVE_DOCUMENT'});
         if(latest&&['Draft','Returned'].includes(latest.status)) {
           const refreshedContent=replaceMinutesAttendanceSection(String(latest.content||''),detail.participants);
           row=(await client.query("UPDATE meeting_minutes SET content=$2,reviewer_id=$3,status='Draft',updated_at=NOW() WHERE id=$1 RETURNING *",[latest.id,refreshedContent,detail.reviewer_id])).rows[0];
         } else {
           const version=Number(latest?.version_no||0)+1;
-          row=(await client.query(`INSERT INTO meeting_minutes(meeting_id,version_no,status,content,reviewer_id,created_by) VALUES($1,$2,'Draft',$3,$4,$5) RETURNING *`,[req.params.id,version,lines,detail.reviewer_id,req.user.id])).rows[0];
+          const content=liveDocumentId?await liveMinutesContent(req.params.id,client):lines;
+          row=(await client.query(`INSERT INTO meeting_minutes(meeting_id,version_no,status,content,reviewer_id,created_by) VALUES($1,$2,'Draft',$3,$4,$5) RETURNING *`,[req.params.id,version,content,detail.reviewer_id,req.user.id])).rows[0];
         }
         const repositoryDraft=await syncMeetingMinutesDraftToRepository(client,detail,row,req.user);
         await audit(client,req.user.id,'MEETING_MINUTES_GENERATED',req.params.id,{minutesId:row.id,version:row.version_no,repositoryDraftId:repositoryDraft?.repository_draft_document_id||null});
@@ -1115,6 +1128,7 @@ export function registerMeetingsRoutes(app){
   app.patch('/api/meetings/:id/minutes',authenticate,async(req,res,next)=>{
     try {
       await requireManage(req,req.params.id);
+      if(await findMeetingMinutesDocumentId(req.params.id))return res.status(409).json({error:LIVE_MINUTES_ERROR,code:'LIVE_DOCUMENT'});
       const content=requireString(req.body?.content,'Minutes content',250000);
       const detail=await getMeetingDetail(req.user,req.params.id);
       const row=await transaction(async client=>{
@@ -1150,10 +1164,18 @@ export function registerMeetingsRoutes(app){
       const latest=(await query('SELECT * FROM meeting_minutes WHERE meeting_id=$1 ORDER BY version_no DESC LIMIT 1',[req.params.id])).rows[0];
       if(!latest)throw httpError(409,'Generate or save minutes before submission.');
       const detail=await getMeetingDetail(req.user,req.params.id);
+      const liveDocumentId=await flushMeetingMinutes(req.params.id);
       const row=await transaction(async client=>{
         const locked=(await client.query('SELECT * FROM meeting_minutes WHERE id=$1 FOR UPDATE',[latest.id])).rows[0];
         if(!locked||!['Draft','Returned'].includes(locked.status))throw httpError(409,'Only a saved draft or returned minutes version can be submitted.');
+        if(liveDocumentId){
+          // The live text becomes this version: the reviewer, the PDF and the Repository read it.
+          const content=await writeLiveMinutesBack(client,req.params.id,locked.id);
+          if(!String(content||'').replace(/<[^>]+>/g,' ').trim())throw httpError(409,'Write the minutes before submission.');
+        }
         const updated=(await client.query(`UPDATE meeting_minutes SET status='Submitted',reviewer_id=$2,review_comments=NULL,updated_at=NOW() WHERE id=$1 RETURNING *`,[locked.id,reviewerId])).rows[0];
+        // The status trigger has locked the live document in this transaction.
+        if(liveDocumentId)await createSnapshot(liveDocumentId,'submit',req.user.id,{client});
         await client.query('UPDATE meetings SET reviewer_id=$2,updated_at=NOW() WHERE id=$1',[req.params.id,reviewerId]);
         await notify(client,reviewerId,'Meeting minutes awaiting review',`Minutes for “${meeting.title}” are ready for your review.`,req.params.id);
         const repositoryDraft=await syncMeetingMinutesDraftToRepository(client,detail,updated,req.user);
@@ -1201,7 +1223,7 @@ export function registerMeetingsRoutes(app){
         const locked = (await client.query('SELECT * FROM meeting_minutes WHERE id=$1 FOR UPDATE',[latest.id])).rows[0];
         if (!locked || locked.status !== 'Submitted') throw httpError(409,'Minutes are no longer awaiting review. Refresh the meeting and try again.');
         if (locked.reviewer_id !== req.user.id) throw httpError(403,'Only the assigned reviewer can decide these minutes.');
-        const updated = (await client.query(`UPDATE meeting_minutes SET status=$2,review_comments=$3,approved_by=CASE WHEN $2='Approved' THEN $4 ELSE NULL END,approved_at=CASE WHEN $2='Approved' THEN NOW() ELSE NULL END,updated_at=NOW() WHERE id=$1 RETURNING *`,[locked.id,decision,String(req.body?.comments||'').trim(),req.user.id])).rows[0];
+        const updated = (await client.query(`UPDATE meeting_minutes SET status=$2::text,review_comments=$3,approved_by=CASE WHEN $2::text='Approved' THEN $4::uuid ELSE NULL END,approved_at=CASE WHEN $2::text='Approved' THEN NOW() ELSE NULL END,updated_at=NOW() WHERE id=$1 RETURNING *`,[locked.id,decision,String(req.body?.comments||'').trim(),req.user.id])).rows[0];
         const publication = decision === 'Approved' ? await persistApprovedMeetingMinutes(client,meeting,updated,req.user.id,prepared) : null;
         const repositoryDraft = decision === 'Returned' ? await syncMeetingMinutesDraftToRepository(client,meeting,updated,req.user) : null;
         await notify(client,meeting.created_by,decision==='Approved'?'Meeting minutes approved':'Meeting minutes returned',decision==='Approved'?`Minutes for “${meeting.title}” were approved and published to the Document Repository${publication?.title ? ` as “${publication.title}”` : ''}.`:`Minutes for “${meeting.title}” were returned for correction.`,req.params.id);
@@ -1223,9 +1245,14 @@ export function registerMeetingsRoutes(app){
     try {
       await requireManage(req, req.params.id);
       const detail = await getMeetingDetail(req.user, req.params.id);
+      const liveDocumentId = await flushMeetingMinutes(req.params.id);
       const synced = await transaction(async client => {
-        const minute = (await client.query('SELECT * FROM meeting_minutes WHERE meeting_id=$1 ORDER BY version_no DESC LIMIT 1 FOR UPDATE', [req.params.id])).rows[0];
+        let minute = (await client.query('SELECT * FROM meeting_minutes WHERE meeting_id=$1 ORDER BY version_no DESC LIMIT 1 FOR UPDATE', [req.params.id])).rows[0];
         if (!minute) throw httpError(409, 'Save or generate the meeting minutes before syncing a Repository draft.');
+        if (liveDocumentId && ['Draft', 'Returned'].includes(minute.status)) {
+          await writeLiveMinutesBack(client, req.params.id, minute.id);
+          minute = (await client.query('SELECT * FROM meeting_minutes WHERE id=$1', [minute.id])).rows[0];
+        }
         if (!['Draft', 'Returned', 'Submitted'].includes(minute.status)) {
           throw httpError(409, 'Only draft, returned or submitted minutes can be stored as a Repository working draft. Approved minutes use the official Published Repository record.');
         }

@@ -1,5 +1,5 @@
 /* Notification icon, due chip and Open button, in every theme.
-   The PSC Uwazi theme turns the rows into UWAZI-style cards in psc-uwazi-theme.css. */
+   The PSC Uwazi theme keeps its uniform rows and tones these down in psc-uwazi-theme.css. */
 
 .notification-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 

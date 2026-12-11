@@ -503,6 +503,12 @@ export type ResearchProject = {
     status: "Pending" | "In Progress" | "Completed";
   }[];
 };
+/** Step workspaces: computed fields the research list and detail rows carry (spec 5.4). */
+export type ResearchListCounts = {
+  latest_report_status?: "Draft" | "Submitted" | "Changes Requested" | "Approved" | "Rejected" | null;
+  evidence_count?: number;
+  report_started?: boolean;
+};
 export type ResearchMilestoneTask = {
   id: string;
   assignment_id: string;

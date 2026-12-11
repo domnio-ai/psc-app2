@@ -61,6 +61,11 @@ test("no tasks only warns: the assignment can be reported directly", () => {
   assert.equal(assignmentFlow(facts).current, "report");
 });
 
+test("with tasks, the tasks check reads as done in plain words", () => {
+  const ok = assignmentFlow(base).steps[2].checks.find((c) => c.id === "has-tasks")!;
+  assert.deepEqual([ok.ok, ok.label], [true, "Work is split into tasks"]);
+});
+
 test("tasks without reviewer block", () => {
   assert.ok(blocks({ ...base, tasksWithoutReviewer: 1 }, "tasks").some((c) => c.label === "1 task has no reviewer"));
 });

@@ -20,8 +20,9 @@ test('list responses carry step counts', async (t) => {
     const tokenFor = async (user) => createToken((await db.pool.query('SELECT id, email, role, token_version FROM users WHERE id=$1', [user.id])).rows[0])
     const get = async (user, url) => {
       const response = await fetch(`${base}${url}`, { headers: { Authorization: `Bearer ${await tokenFor(user)}` } })
-      assert.equal(response.status, 200, `${url}: ${await response.text()}`)
-      return response.json()
+      const body = await response.text()
+      assert.equal(response.status, 200, `${url}: ${body}`)
+      return JSON.parse(body)
     }
 
     const users = await seedUsers(db.pool)
@@ -62,8 +63,8 @@ test('list responses carry step counts', async (t) => {
       [projectId, users.owner.id],
     )
     await db.pool.query(
-      `INSERT INTO research_report_versions(project_id, version_number, title, report_snapshot, status, submitted_by, created_by)
-       VALUES ($1, 1, 'Readiness', '{}'::jsonb, 'Submitted', $2, $2)`,
+      `INSERT INTO research_report_versions(project_id, version_number, title, report_snapshot, status, submitted_by, created_by, snapshot_sha256)
+       VALUES ($1, 1, 'Readiness', '{}'::jsonb, 'Submitted', $2, $2, repeat('0', 64))`,
       [projectId, users.owner.id],
     )
     const listed = (await get(users.owner, '/api/research?view=my')).find((row) => row.id === projectId)

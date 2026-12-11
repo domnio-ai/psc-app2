@@ -170,6 +170,10 @@ export default function AssignmentStepPage(props: Props) {
           <summary>Documents and evidence</summary>
           {props.slots.evidence}
         </details>
+        <details className="step-card">
+          <summary>Budget</summary>
+          <BudgetPanel entityType="assignment" entityId={assignment.id} />
+        </details>
       </>
     ),
     team: (
@@ -254,7 +258,6 @@ export default function AssignmentStepPage(props: Props) {
           {props.onOpenResearch ? <button type="button" className="step-fix-link" onClick={props.onOpenResearch}>{assignment.research_title}</button> : assignment.research_title}
         </SidePanelSection>
       )}
-      <SidePanelSection title="Budget"><BudgetPanel entityType="assignment" entityId={assignment.id} /></SidePanelSection>
       {props.finalReport?.reviewer_name && (
         <SidePanelSection title="Report reviewer"><SideField label="Reviewer" value={props.finalReport.reviewer_name} /></SidePanelSection>
       )}

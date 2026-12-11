@@ -60,7 +60,7 @@ const check = (id: string, level: StepCheck["level"], ok: boolean, label: string
 
 function taskChecks(f: AssignmentFacts): StepCheck[] {
   // Tasks are optional: with none, the assignment is reported directly (as today).
-  const checks: StepCheck[] = [check("has-tasks", "warn", f.taskCount > 0, "No tasks yet: the assignment will be reported directly", { action: "new-task", step: "tasks" })];
+  const checks: StepCheck[] = [check("has-tasks", "warn", f.taskCount > 0, f.taskCount > 0 ? "Work is split into tasks" : "No tasks yet: the assignment will be reported directly", { action: "new-task", step: "tasks" })];
   if (f.taskDetail) {
     for (const task of f.taskDetail) {
       if (!task.hasOwner) checks.push(check(`owner:${task.id}`, "block", false, `"${task.title}" has no owner`, { action: `open-task:${task.id}` }));

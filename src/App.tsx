@@ -6596,6 +6596,11 @@ export default function App() {
     setAssignmentSections([]);
     setAssignmentFiles([]);
     setAssignmentHistory([]);
+    // The step page reads the latest review decision (returned for changes, rejected) from the
+    // assignment history; a viewer without access to it just sees no feedback.
+    void api.history(token, context.assignment.id).then((rows) => {
+      if (rows.some((row) => String(row.details?.taskId || "") === context.task.id)) setAssignmentHistory(rows);
+    }).catch(() => {});
     setComments([]);
     setWorkspaceDocuments([]);
 

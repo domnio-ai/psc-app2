@@ -83,6 +83,16 @@ export type ApiAssignment = {
     supervisor_role?: string | null;
   }[];
 };
+/** Step workspaces: computed counts the assignment list rows carry (spec 5.4). */
+export type AssignmentListCounts = {
+  tasks_without_owner_count?: number;
+  tasks_without_reviewer_count?: number;
+  task_reports_approved_count?: number;
+  task_reports_unfinalised_count?: number;
+  late_task_count?: number;
+  final_report_started?: boolean;
+  awaiting_my_review?: boolean;
+};
 export type ApiAssignmentSection = {
   id: string;
   assignment_id: string;

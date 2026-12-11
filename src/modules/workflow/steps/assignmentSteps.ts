@@ -1,0 +1,197 @@
+import type { ApiAssignment, ApiAssignmentTask, AssignmentListCounts } from "../../../api";
+import { assignmentGovernedStageIndex } from "../governedWorkflowModel.ts";
+import { deriveStepFlow } from "./engine.ts";
+import type { StepCheck, StepDefinition, StepFlow } from "./types.ts";
+
+export type AssignmentStepKey = "brief" | "team" | "tasks" | "report" | "review" | "close";
+
+export type AssignmentTaskDetail = {
+  id: string;
+  title: string;
+  ownerName: string;
+  reviewerName: string;
+  hasOwner: boolean;
+  hasReviewer: boolean;
+  approved: boolean;
+};
+
+export type AssignmentFacts = {
+  title: string;
+  objective: string;
+  description: string;
+  scope: string;
+  expectedOutput: string;
+  dueDate: string | null;
+  leadIds: string[];
+  leadName: string;
+  /** Members besides the lead(s). */
+  memberCount: number;
+  taskCount: number;
+  tasksWithoutOwner: number;
+  tasksWithoutReviewer: number;
+  taskReportsApproved: number;
+  taskReportsUnfinalised: number;
+  lateTaskCount: number;
+  /** null for a list row, or for a viewer who can't see every task: only counts are used. */
+  taskDetail: AssignmentTaskDetail[] | null;
+  finalReportStarted: boolean;
+  status: string;
+  workflowStatus: string;
+  reviewerIds: string[];
+  reviewerName: string;
+};
+
+const filled = (value: string | null | undefined) => Boolean(value && value.trim());
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+const stage = (f: AssignmentFacts) => assignmentGovernedStageIndex(f.status, f.workflowStatus, 0, "");
+const check = (id: string, level: StepCheck["level"], ok: boolean, label: string, fix?: { action?: string; step?: AssignmentStepKey }): StepCheck => ({
+  id, level, ok, label, ...(fix ? { fix: { ...fix, label } } : {}),
+});
+
+function taskChecks(f: AssignmentFacts): StepCheck[] {
+  const checks: StepCheck[] = [check("has-tasks", "block", f.taskCount > 0, "Create at least one task", { action: "new-task", step: "tasks" })];
+  if (f.taskDetail) {
+    for (const task of f.taskDetail) {
+      if (!task.hasOwner) checks.push(check(`owner:${task.id}`, "block", false, `"${task.title}" has no owner`, { action: `open-task:${task.id}` }));
+      if (!task.hasReviewer) checks.push(check(`reviewer:${task.id}`, "block", false, `"${task.title}" has no reviewer`, { action: `open-task:${task.id}` }));
+    }
+    for (const task of f.taskDetail.filter((t) => !t.approved)) {
+      const owner = task.ownerName ? ` (with ${task.ownerName})` : "";
+      checks.push(check(`approved:${task.id}`, "block", false, `"${task.title}": the task report isn't approved yet${owner}`, { action: `open-task:${task.id}` }));
+    }
+  } else {
+    checks.push(
+      check("owners", "block", f.tasksWithoutOwner === 0, plural(f.tasksWithoutOwner, "task has no owner", "tasks have no owner")),
+      check("reviewers", "block", f.tasksWithoutReviewer === 0, plural(f.tasksWithoutReviewer, "task has no reviewer", "tasks have no reviewer")),
+    );
+    const unapproved = Math.max(0, f.taskCount - f.taskReportsApproved);
+    checks.push(check("approved", "block", unapproved === 0, plural(unapproved, "task report not approved yet", "task reports not approved yet")));
+  }
+  if (f.taskCount > 0 && f.taskReportsApproved >= f.taskCount && f.taskDetail) {
+    checks.push(check("all-approved", "block", true, `${f.taskReportsApproved} of ${f.taskCount} tasks have approved reports`));
+  }
+  checks.push(
+    check("unfinalised", "warn", f.taskReportsUnfinalised === 0, plural(f.taskReportsUnfinalised, "task report approved but not yet finalised", "task reports approved but not yet finalised"), { step: "tasks" }),
+    check("late", "warn", f.lateTaskCount === 0, plural(f.lateTaskCount, "task is running or finished late", "tasks are running or finished late"), { step: "tasks" }),
+  );
+  return checks;
+}
+
+const leadsOf = (f: AssignmentFacts) => f.leadIds;
+const leadName = (f: AssignmentFacts) => f.leadName || "the assignment lead";
+
+export const assignmentStepDefs: StepDefinition<AssignmentStepKey, AssignmentFacts>[] = [
+  {
+    key: "brief",
+    label: "Brief",
+    unlockHint: "Start here",
+    checks: (f) => [
+      check("title", "block", filled(f.title), "Give the assignment a title", { action: "edit-brief", step: "brief" }),
+      check("objective", "block", filled(f.objective) || filled(f.description), "Say what the assignment is for", { action: "edit-brief", step: "brief" }),
+      check("scope", "warn", filled(f.scope), "Describe the scope", { action: "edit-brief", step: "brief" }),
+      check("expected-output", "warn", filled(f.expectedOutput), "Say what the assignment should produce", { action: "edit-brief", step: "brief" }),
+      check("due-date", "warn", Boolean(f.dueDate), "Set a due date", { action: "edit-brief", step: "brief" }),
+    ],
+    actors: leadsOf,
+    waitingLabel: (f) => `Waiting for ${leadName(f)} to complete the brief`,
+  },
+  {
+    key: "team",
+    label: "Team",
+    unlockHint: "After the brief",
+    checks: (f) => [
+      check("lead", "block", f.leadIds.length > 0, "Choose an assignment lead", { action: "edit-team", step: "team" }),
+      check("members", "block", f.memberCount > 0, "Add at least one member besides the lead", { action: "add-member", step: "team" }),
+    ],
+    actors: leadsOf,
+    waitingLabel: (f) => `Waiting for ${leadName(f)} to set up the team`,
+  },
+  {
+    key: "tasks",
+    label: "Tasks",
+    unlockHint: "After the team",
+    checks: taskChecks,
+    actors: leadsOf,
+    waitingLabel: () => "Waiting for the task reports to be approved",
+  },
+  {
+    key: "report",
+    label: "Report",
+    unlockHint: "When tasks are done",
+    checks: (f) => [check("report-started", "block", f.finalReportStarted, "Start the final assignment report", { action: "open-report", step: "report" })],
+    statusDone: (f) => stage(f) >= 2,
+    actors: leadsOf,
+    waitingLabel: (f) => `Waiting for ${leadName(f)} to submit the final report`,
+  },
+  {
+    key: "review",
+    label: "Review",
+    unlockHint: "After the report",
+    checks: () => [],
+    statusDone: (f) => stage(f) >= 3,
+    actors: (f) => f.reviewerIds,
+    waitingLabel: (f) => `Waiting for ${f.reviewerName || "the reviewer"} to review`,
+  },
+  {
+    key: "close",
+    label: "Close",
+    unlockHint: "After approval",
+    checks: () => [],
+    statusDone: (f) => stage(f) >= 4,
+    actors: leadsOf,
+    waitingLabel: (f) => `Waiting for ${leadName(f)} to close the assignment`,
+  },
+];
+
+const statusStepFor = (index: number): AssignmentStepKey | null =>
+  index >= 3 ? "close" : index === 2 ? "review" : index === 1 ? "report" : null;
+
+export function assignmentFlow(f: AssignmentFacts): StepFlow<AssignmentStepKey> {
+  // The governed index is called without the viewed tab, so clicking a step never moves the bar.
+  return deriveStepFlow(assignmentStepDefs, f, { statusStep: statusStepFor(stage(f)) });
+}
+
+const approved = (task: ApiAssignmentTask) => task.contribution_status === "Integrated" || task.contribution_status === "Accepted";
+const dayOf = (value: string | null | undefined) => (value ? String(value).slice(0, 10) : "");
+
+export function assignmentFacts(
+  a: ApiAssignment & AssignmentListCounts,
+  tasks: ApiAssignmentTask[] | null,
+  extra: { reviewerIds?: string[]; reviewerName?: string; today?: string } = {},
+): AssignmentFacts {
+  const members = a.members || [];
+  const leads = members.filter((member) => member.role === "Lead");
+  const live = tasks?.filter((task) => !task.archived_at) ?? null;
+  const today = extra.today || new Date().toISOString().slice(0, 10);
+  const isLate = (task: ApiAssignmentTask) => {
+    const due = dayOf(task.due_date);
+    if (!due) return false;
+    if (approved(task)) return dayOf(task.contribution_ready_at) > due;
+    return today > due;
+  };
+  return {
+    title: a.title || "",
+    objective: a.objective || "",
+    description: a.description || "",
+    scope: a.scope || "",
+    expectedOutput: a.expected_output || "",
+    dueDate: a.due_date,
+    leadIds: leads.map((lead) => lead.id),
+    leadName: leads[0]?.name || "",
+    memberCount: members.length - leads.length,
+    taskCount: live ? live.length : Number(a.task_count || 0),
+    tasksWithoutOwner: live ? live.filter((t) => !t.owner_id).length : Number(a.tasks_without_owner_count || 0),
+    tasksWithoutReviewer: live ? live.filter((t) => !t.reviewer_id).length : Number(a.tasks_without_reviewer_count || 0),
+    taskReportsApproved: live ? live.filter(approved).length : Number(a.task_reports_approved_count ?? a.accepted_task_report_count ?? 0),
+    taskReportsUnfinalised: live ? live.filter((t) => t.contribution_status === "Integrated").length : Number(a.task_reports_unfinalised_count || 0),
+    lateTaskCount: live ? live.filter(isLate).length : Number(a.late_task_count || 0),
+    taskDetail: live
+      ? live.map((t) => ({ id: t.id, title: t.title, ownerName: t.owner_name || "", reviewerName: t.reviewer_name || "", hasOwner: Boolean(t.owner_id), hasReviewer: Boolean(t.reviewer_id), approved: approved(t) }))
+      : null,
+    finalReportStarted: Boolean(a.final_report_started) || Boolean(a.final_report_status),
+    status: a.status || "",
+    workflowStatus: a.workflow_status || "",
+    reviewerIds: extra.reviewerIds || [],
+    reviewerName: extra.reviewerName || "",
+  };
+}

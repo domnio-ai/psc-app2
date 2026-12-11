@@ -1598,6 +1598,7 @@ export default function App() {
   const [improvementSaving, setImprovementSaving] = useState(false);
   const [recordsLifecycleFilter, setRecordsLifecycleFilter] = useState("All");
   const [protectionDocument, setProtectionDocument] = useState<DocumentItem | null>(null);
+  const [assignmentEditorSection, setAssignmentEditorSection] = useState<"brief" | "team" | undefined>(undefined);
   const [documentProtection, setDocumentProtection] = useState<DocumentProtectionPolicy | null>(null);
   const [protectionSaving, setProtectionSaving] = useState(false);
   const [protectionForm, setProtectionForm] = useState({
@@ -3587,7 +3588,8 @@ export default function App() {
     });
   };
 
-  const startAssignment = (assignment?: ApiAssignment) => {
+  const startAssignment = (assignment?: ApiAssignment, section?: "brief" | "team") => {
+    setAssignmentEditorSection(section);
     if (!isManager) {
       setAssignmentNotice(
         "Only authorised management roles can create or edit assignments within their organisational scope.",
@@ -9565,7 +9567,6 @@ export default function App() {
               [
                 ["plus", "Create Assignment"],
                 ["upload", "Upload Document"],
-                ["knowledge", "Add Knowledge"],
                 ["documents", "New Research"],
               ] as [IconName, string][]
             )
@@ -9578,9 +9579,7 @@ export default function App() {
                       ? "Open the assignment form and allocate work to staff."
                       : label === "Upload Document"
                         ? "Open Documents and select a file for controlled review."
-                        : label === "Add Knowledge"
-                          ? "Open the knowledge upload form for a new institutional record."
-                          : "Open the form for a new research project."
+                        : "Open the form for a new research project."
                   }
                   onClick={() => {
                     if (label === "Create Assignment") {
@@ -9588,9 +9587,6 @@ export default function App() {
                       startAssignment();
                     } else if (label === "Upload Document") {
                       setActive("Documents");
-                      openKnowledgeUpload();
-                    } else if (label === "Add Knowledge") {
-                      setActive("Knowledge Repository");
                       openKnowledgeUpload();
                     } else if (label === "New Research") {
                       setActive("Research Repository");
@@ -12637,6 +12633,7 @@ export default function App() {
           users={userRows}
           currentUserId={user?.id}
           team={team}
+          section={assignmentEditorSection}
         />
         )}
         {selectedAudit && (
@@ -15497,7 +15494,7 @@ export default function App() {
               else if (assignmentStep) setAssignmentWorkspaceTab(assignmentStepTab(assignmentStep));
             }}
             onClose={closeAssignmentToOrigin}
-            onEditBrief={() => startAssignment(selectedAssignmentRecord)}
+            onEditBrief={(section) => startAssignment(selectedAssignmentRecord, section)}
             onRequestMember={() => void openAssignmentMemberRequest()}
             onCreateTask={() => {
               if (!selectedAssignmentId) return;

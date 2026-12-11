@@ -46,7 +46,8 @@ type Props = {
   activityOpen: boolean;
   onActivityOpenChange: (open: boolean) => void;
   onClose: () => void;
-  onEditBrief: () => void;
+  /** Opens the editor with only the brief or only the team. */
+  onEditBrief: (section?: "brief" | "team") => void;
   onRequestMember: () => void;
   onCreateTask: () => void;
   onOpenTask: (task: ApiAssignmentTask) => void;
@@ -66,7 +67,13 @@ const dateText = (value?: string | null) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleDateString("en-KE", { day: "2-digit", month: "short", year: "numeric" });
 };
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
+/** Initials for an avatar, skipping titles such as "Mr." or "Dr.". */
+const initials = (name: string) =>
+  name.split(/\s+/).filter((part) => part && !/^(mr|mrs|ms|miss|dr|prof|eng|hon)\.?$/i.test(part)).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
+const AVATAR_COLOURS = ["#1f5c45", "#7a4a00", "#173b66", "#6b2a5c", "#8c3b1f", "#2f5d6b", "#4b4f8c", "#5a6b1f"];
+/** A steady colour per person, so the same member looks the same on every screen. */
+const avatarColour = (key: string) => AVATAR_COLOURS[[...key].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7) % AVATAR_COLOURS.length];
+const ROLE_LABEL: Record<string, string> = { Lead: "Assignment lead", Contributor: "Contributor", Reviewer: "Reviewer" };
 
 export default function AssignmentStepPage(props: Props) {
   const { assignment, tasks } = props;
@@ -127,7 +134,7 @@ export default function AssignmentStepPage(props: Props) {
     if (fix.step) setSelected(fix.step as AssignmentStepKey);
     const action = fix.action || "";
     if (action === "edit-brief" || action === "edit-team") {
-      props.onEditBrief();
+      props.onEditBrief(action === "edit-team" ? "team" : "brief");
       // The editor opens with the cursor in the field this fix is about.
       const field = fix.field;
       if (field) {
@@ -154,11 +161,11 @@ export default function AssignmentStepPage(props: Props) {
   let detail = "";
   switch (flow.current) {
     case "brief":
-      primary = canEdit ? { label: "Complete the brief", onClick: props.onEditBrief } : undefined;
+      primary = canEdit ? { label: "Complete the brief", onClick: () => props.onEditBrief("brief") } : undefined;
       break;
     case "team":
       if (firstBlock?.id === "members" && props.isLead) primary = { label: "Request a member", onClick: props.onRequestMember };
-      else if (canEdit) primary = { label: "Edit the team", onClick: props.onEditBrief };
+      else if (canEdit) primary = { label: "Edit the team", onClick: () => props.onEditBrief("team") };
       break;
     case "tasks":
       if (firstBlock?.fix?.action?.startsWith("open-task:")) primary = { label: "Open task", onClick: () => onFix(firstBlock.fix!) };
@@ -204,7 +211,7 @@ export default function AssignmentStepPage(props: Props) {
               {filledBrief.map(([label, value]) => <div key={label}><span>{label}</span><p className="step-text-block">{value}</p></div>)}
             </div>
           ) : <p className="step-text-block">No brief has been written yet.</p>}
-          {canEdit && <button type="button" className="step-secondary" onClick={props.onEditBrief}>Edit the brief</button>}
+          {canEdit && <button type="button" className="step-secondary" onClick={() => props.onEditBrief("brief")}>Edit the brief</button>}
         </section>
         <details className="step-card">
           <summary>Documents and evidence</summary>
@@ -219,14 +226,20 @@ export default function AssignmentStepPage(props: Props) {
     team: (
       <section className="step-card" aria-label="Team">
         <h2>Team</h2>
-        <ul className="step-plain-list">
-          {(assignment.members || []).map((member) => (
-            <li key={member.id}>
-              <span><b aria-hidden="true" className="step-avatar">{initials(member.name)}</b> {member.name}</span>
-              <span className="step-pill">{member.role}</span>
-            </li>
-          ))}
-        </ul>
+        {(assignment.members || []).length ? (
+          <ul className="step-team-list">
+            {[...(assignment.members || [])].sort((a, b) => Number(b.role === "Lead") - Number(a.role === "Lead")).map((member) => (
+              <li key={member.id} className={member.role === "Lead" ? "is-lead" : undefined}>
+                <b aria-hidden="true" className="step-avatar" style={{ background: avatarColour(member.id) }}>{initials(member.name)}</b>
+                <span className="step-team-name">
+                  <strong>{member.name}</strong>
+                  {member.supervisor_name && <small>Reports to {member.supervisor_name}</small>}
+                </span>
+                <span className={`step-team-role${member.role === "Lead" ? " lead" : ""}`}>{ROLE_LABEL[member.role] || member.role}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="step-text-block">No one is on the team yet.</p>}
         {pending.map((request) => (
           <div className="step-card" key={request.id} style={{ marginTop: 10 }}>
             <strong>Team request · pending: {request.requested_user_name}</strong>
@@ -250,7 +263,7 @@ export default function AssignmentStepPage(props: Props) {
         ))}
         <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
           {props.isLead && <button type="button" className="step-secondary" onClick={props.onRequestMember}>+ Request a member</button>}
-          {canEdit && <button type="button" className="step-secondary" onClick={props.onEditBrief}>Edit the team</button>}
+          {canEdit && <button type="button" className="step-secondary" onClick={() => props.onEditBrief("team")}>Edit the team</button>}
         </div>
       </section>
     ),
@@ -291,7 +304,7 @@ export default function AssignmentStepPage(props: Props) {
       <SidePanelSection title="Dates">
         {assignment.start_date && <SideField label="Start" value={dateText(assignment.start_date)} />}
         {assignment.due_date ? <SideField label="Due" value={dateText(assignment.due_date)} /> : null}
-        {!assignment.start_date && !assignment.due_date && canEdit && <button type="button" className="step-add" onClick={props.onEditBrief}>+ Add dates</button>}
+        {!assignment.start_date && !assignment.due_date && canEdit && <button type="button" className="step-add" onClick={() => props.onEditBrief("brief")}>+ Add dates</button>}
       </SidePanelSection>
       <SidePanelSection title="Priority"><SideField label="Level" value={assignment.priority || "Normal"} /></SidePanelSection>
       {assignment.research_title && (

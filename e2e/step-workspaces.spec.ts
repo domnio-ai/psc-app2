@@ -327,14 +327,46 @@ test("a lead chosen in the editor is saved as the lead, and saving keeps an exis
   await nextCard(page).locator("li", { hasText: "Choose an assignment lead" }).getByRole("button", { name: /Fix/ }).click();
   const editor = page.locator(".assignment-editor").first();
   await editor.locator("label.assignment-lead-control select").selectOption(seed.users.owner.id);
-  await editor.getByRole("button", { name: "Save assignment" }).click();
+  await editor.getByRole("button", { name: "Save the team" }).click();
   await expect(editor).toBeHidden();
   await expect.poll(() => roleOf(seed.users.owner.id)).toBe("Lead");
   await expect(nextCard(page).getByText("Choose an assignment lead")).toHaveCount(0);
   // A second save, changing nothing about the team, must not demote the lead.
   await page.getByRole("button", { name: "Edit the team" }).first().click();
-  await page.locator(".assignment-editor").first().getByRole("button", { name: "Save assignment" }).click();
+  await page.locator(".assignment-editor").first().getByRole("button", { name: "Save the team" }).click();
   await expect(page.locator(".assignment-editor")).toHaveCount(0);
   expect(await roleOf(seed.users.owner.id)).toBe("Lead");
   expect(await roleOf(seed.users.member.id)).toBe("Contributor");
+});
+
+test("Edit the team opens only the team, and Edit the brief only the brief", async ({ page }) => {
+  const assignment = await seedAssignment({ members: ["member"] });
+  await loginAs(page, seed, "manager");
+  await page.goto(`/assignments/${assignment.id}/overview`);
+  await expect(steps(page)).toBeVisible();
+  await steps(page).getByRole("button", { name: /^Team,/ }).click();
+  await page.getByRole("region", { name: "Team" }).getByRole("button", { name: "Edit the team" }).click();
+  const editor = page.locator(".assignment-editor").first();
+  await expect(editor.getByRole("heading", { name: "Edit the team" })).toBeVisible();
+  await expect(editor.locator("label.assignment-lead-control select")).toBeVisible();
+  await expect(editor.getByLabel("Title")).toHaveCount(0);
+  await expect(editor.getByLabel("Objective")).toHaveCount(0);
+  // Members already on the team are marked, not offered as a box that cannot remove them.
+  await expect(editor.getByText("On the team").first()).toBeVisible();
+  await expect(editor.getByText("Test member")).toBeVisible();
+  await editor.getByRole("checkbox", { name: /Test manager/ }).check();
+  await editor.getByRole("button", { name: "Save the team" }).click();
+  await expect(page.locator(".assignment-editor")).toHaveCount(0);
+  const row = (await pool.query("SELECT objective, scope, due_date FROM assignments WHERE id=$1", [assignment.id])).rows[0];
+  expect(row.objective).toBe("Find out what works");
+  expect(row.scope).toBe("Three counties");
+  expect(row.due_date).not.toBeNull();
+  expect((await pool.query("SELECT member_role FROM assignment_members WHERE assignment_id=$1 AND user_id=$2", [assignment.id, seed.users.manager.id])).rows[0]?.member_role).toBe("Contributor");
+
+  await steps(page).getByRole("button", { name: /^Brief,/ }).click();
+  await page.getByRole("region", { name: "Brief" }).getByRole("button", { name: "Edit the brief" }).click();
+  await expect(editor.getByRole("heading", { name: "Edit the brief" })).toBeVisible();
+  await expect(editor.getByLabel("Objective")).toBeVisible();
+  await expect(editor.locator("label.assignment-lead-control select")).toHaveCount(0);
+  await expect(editor.getByRole("button", { name: "Save the brief" })).toBeVisible();
 });

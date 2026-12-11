@@ -30,6 +30,8 @@ type Props = {
   users: ApiUser[];
   currentUserId?: string;
   team: TeamMember[];
+  /** For an existing assignment: show only the brief or only the team. */
+  section?: "brief" | "team";
 };
 
 export default function AssignmentEditorModal({
@@ -50,6 +52,7 @@ export default function AssignmentEditorModal({
   users,
   currentUserId,
   team,
+  section,
 }: Props) {
   if (!editor) return null;
 
@@ -61,6 +64,17 @@ export default function AssignmentEditorModal({
   const availableMembers = team.filter(
     (member) => member.role !== "System Admin" && users.find((user) => user.id === member.id)?.active !== false,
   );
+  const editing = editor !== "new";
+  const showBrief = !(editing && section === "team");
+  const showTeam = !(editing && section === "brief");
+  // Members already on the assignment: there is no route to remove one, so they are shown as
+  // on the team rather than as a tick box that unticking would silently ignore.
+  const onTeam = new Set(editing ? editor.members.map((member) => member.id) : []);
+  // Current members come first, even those outside this manager's own team list.
+  const contributorChoices: TeamMember[] = [
+    ...(editing ? editor.members.filter((member) => member.role !== "Lead").map((member) => ({ id: member.id, name: member.name, role: member.role })) : []),
+    ...availableMembers.filter((member) => !onTeam.has(member.id) || (editing && editor.members.find((m) => m.id === member.id)?.role === "Lead")),
+  ];
   const stopPropagation = (event: MouseEvent<HTMLElement>) => event.stopPropagation();
   const patchForm = (patch: Partial<AssignmentInput>) =>
     onAssignmentFormChange((current) => ({ ...current, ...patch }));
@@ -74,7 +88,11 @@ export default function AssignmentEditorModal({
             ? creationMode === "External"
               ? "Register external assignment"
               : "Create assignment"
-            : "Edit assignment"}
+            : section === "brief"
+              ? "Edit the brief"
+              : section === "team"
+                ? "Edit the team"
+                : "Edit assignment"}
         </h2>
 
         {notice && <div className="session-message" role="alert">{notice}</div>}
@@ -88,6 +106,7 @@ export default function AssignmentEditorModal({
         )}
 
         <form onSubmit={onSubmit} noValidate={isExternalNew}>
+          {showBrief && (<>
           <label>
             Title
             <input
@@ -167,6 +186,7 @@ export default function AssignmentEditorModal({
               <option>Critical</option>
             </select>
           </label>
+          </>)}
 
           {isExternalNew && (
             <fieldset className="external-assignment-handoff">
@@ -213,7 +233,7 @@ export default function AssignmentEditorModal({
             </fieldset>
           )}
 
-          {!isExternalNew && (
+          {!isExternalNew && showTeam && (
             <fieldset>
               <legend>Accountable lead and team</legend>
               <p className="assignment-team-guidance">
@@ -243,13 +263,13 @@ export default function AssignmentEditorModal({
               </label>
               <div className="assignment-contributor-options">
                 <strong>Contributors <small>(optional)</small></strong>
-              {availableMembers
+              {contributorChoices
                 .map((member) => (
                   <label key={member.id}>
                     <input
                       type="checkbox"
-                      checked={assignmentForm.memberIds.includes(member.id)}
-                      disabled={assignmentForm.leadId === member.id}
+                      checked={assignmentForm.memberIds.includes(member.id) || onTeam.has(member.id)}
+                      disabled={assignmentForm.leadId === member.id || onTeam.has(member.id)}
                       onChange={(event) =>
                         patchForm({
                           memberIds: event.target.checked
@@ -259,7 +279,7 @@ export default function AssignmentEditorModal({
                       }
                     />
                     {member.name}
-                    <small>{assignmentForm.leadId === member.id ? "Assignment Lead" : member.role}</small>
+                    <small>{assignmentForm.leadId === member.id ? "Assignment Lead" : onTeam.has(member.id) ? "On the team" : member.role}</small>
                   </label>
                 ))}
               </div>
@@ -278,7 +298,11 @@ export default function AssignmentEditorModal({
               ? "Processing external report..."
               : isExternalNew
                 ? "Register, Submit & Open Report"
-                : "Save assignment"}
+                : section === "brief"
+                  ? "Save the brief"
+                  : section === "team"
+                    ? "Save the team"
+                    : "Save assignment"}
           </button>
         </form>
       </section>

@@ -1,3 +1,4 @@
+import { tasksForView, type SidebarScope } from "../workflow/steps/workScopeRows.ts";
 import WizardShell, { CheckRow } from "../workflow/steps/WizardShell";
 import { taskWizardMissing } from "./steps/taskWizard.ts";
 import { listCounters } from "../workflow/steps/listCounters.ts";
@@ -28,6 +29,8 @@ type Props = {
   currentUserName: string;
   currentUserRole: string;
   isManager: boolean;
+  /** The sidebar tab: My work opens on My Tasks, Manage team on Team Scope. */
+  workScope?: SidebarScope;
   onOpenTask: (taskId: string) => void | string | Promise<void | string>;
   prefillRequestAssignmentId?: string | null;
   onPrefillRequestConsumed?: () => void;
@@ -277,6 +280,7 @@ export default function TasksWorkspaceEntry({
   currentUserName,
   currentUserRole,
   isManager,
+  workScope = "mine",
   onOpenTask,
   prefillRequestAssignmentId = null,
   onPrefillRequestConsumed,
@@ -308,7 +312,14 @@ export default function TasksWorkspaceEntry({
     const problem = await onOpenTask(taskId);
     if (typeof problem === "string" && problem) setNotice(problem);
   };
-  const [view, setView] = useState<View>("My Tasks");
+  const [view, setView] = useState<View>(isManager && workScope === "team" ? "Team Scope" : "My Tasks");
+  const shownScope = useRef(workScope);
+  useEffect(() => {
+    // Switching the sidebar between My work and Manage team switches the task tab with it.
+    if (shownScope.current === workScope) return;
+    shownScope.current = workScope;
+    setView(isManager && workScope === "team" ? "Team Scope" : "My Tasks");
+  }, [workScope, isManager]);
   const [dashboardShortcut, setDashboardShortcut] = useState<TaskDashboardShortcut | null>(null);
   const [status, setStatus] = useState<StatusFilter>("Active");
   const [search, setSearch] = useState("");
@@ -537,16 +548,10 @@ export default function TasksWorkspaceEntry({
   }
 
   const taskStates = new Map(rows.map((task) => [task.id, taskRowState(task, currentUserId)]));
-  const taskCounts = listCounters(rows, (task) => taskStates.get(task.id)!);
-  const filtered = rows.filter((task) => {
-    const relationship =
-      view === "My Tasks"
-        ? task.owner_id === currentUserId
-        : view === "For Review"
-          ? task.reviewer_id === currentUserId
-          : view === "Team Scope"
-            ? task.owner_id !== currentUserId
-            : view === "All Permitted";
+  // The counters count the tab's own tasks, so a number always matches the rows below it.
+  const viewRows = tasksForView(rows, view, currentUserId);
+  const taskCounts = listCounters(viewRows, (task) => taskStates.get(task.id)!);
+  const filtered = viewRows.filter((task) => {
 
     const statusMatch =
       status === "All" ||
@@ -564,7 +569,7 @@ export default function TasksWorkspaceEntry({
     const commandMatch = !taskCommandFocus || taskMatchesCommandFocus(task, currentUserId, taskCommandFocus, isManager);
     const dashboardShortcutMatch = !dashboardShortcut || dashboardShortcut.taskIds.includes(task.id);
     const counterMatch = matchesListFilter(listFilter, taskStates.get(task.id) || { done: false, needsMe: false, overdue: false });
-    return Boolean(relationship) && statusMatch && commandMatch && dashboardShortcutMatch && counterMatch && haystack.includes(search.toLowerCase());
+    return statusMatch && commandMatch && dashboardShortcutMatch && counterMatch && haystack.includes(search.toLowerCase());
   });
 
   const selectedRequestAssignment = requestAssignments.find(

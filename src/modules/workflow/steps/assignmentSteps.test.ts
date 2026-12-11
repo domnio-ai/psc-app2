@@ -143,3 +143,59 @@ test("the final report reviewer on a list row is the Review step's actor", () =>
   const facts = assignmentFacts(assignment, null);
   assert.deepEqual([facts.reviewerIds, facts.reviewerName], [["u-rev"], "Grace Wanjiru"]);
 });
+
+test("a returned final report stays on Report even when an old task has no reviewer", () => {
+  const flow = assignmentFlow({ ...base, finalReportStarted: true, finalReportStatus: "Changes Requested", tasksWithoutReviewer: 1 });
+  assert.equal(flow.current, "report");
+  assert.equal(flow.steps.find((s) => s.key === "report")!.returned, true);
+  assert.ok(flow.carried.some((c) => c.label.includes("1 task has no reviewer")));
+});
+
+test("a rejected final report can be resubmitted: Report is current and marked returned", () => {
+  const flow = assignmentFlow({ ...base, finalReportStarted: true, finalReportStatus: "Rejected", memberCount: 0 });
+  assert.equal(flow.current, "report");
+  assert.equal(flow.steps.find((s) => s.key === "report")!.returned, true);
+});
+
+test("a viewer sees all tasks only when they received every non-archived task", async () => {
+  const { seesAllTasks } = await import("./assignmentSteps.ts");
+  const t = (id: string, archived = false) => ({ id, archived_at: archived ? "2026-12-01" : null }) as unknown as ApiAssignmentTask;
+  assert.equal(seesAllTasks([t("1"), t("2")], 5), false, "team-scope manager with 2 of 5");
+  assert.equal(seesAllTasks([t("1"), t("2"), t("3", true)], 2), true);
+  assert.equal(seesAllTasks([], 0), true);
+  assert.equal(seesAllTasks([], 3), false, "none of the tasks are in the viewer's scope");
+});
+
+const detail = (id: string, extra: Partial<NonNullable<AssignmentFacts["taskDetail"]>[number]> = {}) => ({
+  id, title: id, ownerName: "Mary", reviewerName: "Grace", hasOwner: true, hasReviewer: true, approved: true, unfinalised: false, late: false, ...extra,
+});
+const warnings = (f: AssignmentFacts, key: string) =>
+  assignmentFlow(f).steps.find((s) => s.key === key)!.checks.filter((c) => !c.ok && c.level === "warn");
+
+test("unfinalised and late task warnings name each task and open it", () => {
+  const f = { ...base, taskCount: 2, taskReportsApproved: 2, taskReportsUnfinalised: 1, lateTaskCount: 1,
+    taskDetail: [detail("Payroll audit", { unfinalised: true }), detail("County survey", { late: true })] };
+  const labels = warnings(f, "tasks").map((c) => [c.label, c.fix?.action]);
+  assert.deepEqual(labels, [
+    ['"Payroll audit": the task report is approved but not yet finalised (with Mary)', "open-task:Payroll audit"],
+    ['"County survey" is running or finished late (with Mary)', "open-task:County survey"],
+  ]);
+});
+
+test("a viewer who sees only some tasks gets the ones they see by name, and the rest counted", () => {
+  const f = { ...base, taskCount: 3, taskReportsApproved: 1, taskDetailComplete: false,
+    taskDetail: [detail("Payroll audit", { approved: false })] };
+  const labels = blocks(f, "tasks").map((c) => [c.label, c.fix?.action ?? c.fix?.step]);
+  assert.deepEqual(labels, [
+    ['"Payroll audit": the task report isn\'t approved yet (with Mary)', "open-task:Payroll audit"],
+    ["1 more task report not approved yet, in tasks you can't open", "tasks"],
+  ]);
+});
+
+test("assignmentFacts keeps a partial task list and marks it incomplete", () => {
+  const assignment = { id: "a1", title: "T", status: "In Progress", members: [], task_count: 3, task_reports_approved_count: 1 } as unknown as ApiAssignment;
+  const facts = assignmentFacts(assignment, [{ id: "t1", title: "t1", owner_id: "o", reviewer_id: "r", contribution_status: "Draft" } as ApiAssignmentTask], { partial: true });
+  assert.equal(facts.taskDetailComplete, false);
+  assert.equal(facts.taskDetail?.length, 1);
+  assert.deepEqual([facts.taskCount, facts.taskReportsApproved], [3, 1]);
+});

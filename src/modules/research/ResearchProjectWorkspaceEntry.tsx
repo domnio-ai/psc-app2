@@ -1,3 +1,4 @@
+import { sentBackNote } from "../workflow/steps/reviewNote.ts";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ResearchListCounts, ResearchProject, ResearchReportVersion } from "../../api";
 import "./styles/research-workspace-readonly.css";
@@ -105,7 +106,7 @@ export default function ResearchProjectWorkspaceEntry(props: Props) {
       break;
     case "report":
       primary = canManage && !readOnly ? { label: props.reportStarted ? "Continue the report" : "Start the report", onClick: props.onOpenReportBuilder } : undefined;
-      detail = facts.latestReportStatus === "Changes Requested" ? "The reviewer asked for changes. Revise the report and submit it again." : "Preview the report, confirm the reviewer and submit a locked version when ready.";
+      detail = sentBackNote(facts.latestReportStatus, props.latestVersion?.review_comments, facts.reviewerName) || "Preview the report, confirm the reviewer and submit a locked version when ready.";
       break;
     case "review":
       detail = "The submitted version is locked until the reviewer approves it or returns it.";

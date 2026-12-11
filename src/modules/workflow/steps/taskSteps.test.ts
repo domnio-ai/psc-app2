@@ -71,3 +71,9 @@ test("needsMe: owner on draft true, reviewer on draft false, reviewer on review 
   assert.equal(needsMe(taskStepDefs, taskFlow(inReview), inReview, "u-rev"), true);
   assert.equal(needsMe(taskStepDefs, taskFlow(inReview), inReview, "u-owner"), false);
 });
+
+test("a resubmitted task under review is no longer marked returned", () => {
+  const flow = taskFlow({ ...base, reportStarted: true, contributionStatus: "Ready for Integration", returned: true });
+  assert.equal(flow.current, "review");
+  assert.equal(flow.steps.find((s) => s.key === "draft")!.returned, false);
+});

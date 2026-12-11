@@ -36,7 +36,8 @@ test('the address bar follows the active screen and screen addresses open their 
 
 test('record addresses reopen their records and assignment tabs update the address',()=>{
   const app=read('src/App.tsx');
-  assert.match(app,/\(overview\|evidence\|reports\|activity\)\$\/i/);
+  // The step addresses the page writes reopen too, besides the old tab addresses.
+  assert.match(app,/\(brief\|team\|tasks\|report\|review\|close\|overview\|evidence\|reports\|activity\)\$\/i/);
   assert.match(app,/void openResearchWorkspace\(\{ id: researchLink\[1\] \} as ResearchProject, tab\)/);
   assert.match(app,/const assignmentTabSlug: Record<AssignmentWorkspaceTab, string> = \{ Overview: "overview", Documents: "evidence", Reports: "reports", Activity: "activity" \}/);
 });

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { Transform } from "node:stream";
 import type { Page } from "@playwright/test";
+import { createRequire } from "node:module";
 // @ts-expect-error plain JS helper shared with the backend tests
 import { createLiveTestDatabase, seedTask, seedUsers } from "../../backend/test/support/live-db.js";
 import { API_PORT, COLLAB_PORT, WEB_ORIGIN, WEB_PORT } from "./ports";
@@ -12,6 +13,7 @@ export { API_PORT, COLLAB_PORT, WEB_ORIGIN, WEB_PORT };
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 const backendDir = path.join(root, "backend");
+const pg = createRequire(path.join(backendDir, "package.json"))("pg");
 const logDir = path.join(root, "test-results", "stack-logs");
 export const seedFile = path.join(root, "e2e", ".seed.json");
 /** Process id of the running collab server (the stack restarts it when it dies). */
@@ -130,7 +132,9 @@ export async function startStack(): Promise<{ seed: Seed; stop: () => Promise<vo
       return child;
     };
 
-    const api = launch("api", ["src/server.js"], backendDir, { ...backendEnv, PORT: String(API_PORT) });
+    // The backend's default Felix address (127.0.0.1:8100) is this test API's own port: Felix
+    // requests would call the API itself until it stops answering. Point Felix at a closed port.
+    const api = launch("api", ["src/server.js"], backendDir, { ...backendEnv, PORT: String(API_PORT), AI_RESEARCH_URL: "http://127.0.0.1:9" });
     await waitFor(`http://127.0.0.1:${API_PORT}/api/auth/login-directory`, api, "API");
 
     if (existsSync(path.join(backendDir, "src", "collab-server.js"))) {
@@ -188,9 +192,24 @@ export async function restartCollab({ whileDown }: { whileDown?: () => Promise<v
   throw new Error("The collab server was not restarted.");
 }
 
+/** The whole suite logs the same seeded people in many times, past the real login limit (10 per
+ *  person per 15 minutes). Only the isolated test database is touched. */
+async function clearLoginLimits() {
+  const url = process.env[E2E_DATABASE_URL_ENV];
+  if (!url) return;
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  try {
+    await client.query("DELETE FROM auth_rate_limit_buckets");
+  } finally {
+    await client.end();
+  }
+}
+
 /** Logs in over the API and returns the session as the app stores it (storedSessionToken in src/api.ts). */
 export async function loginSession(page: Page, seed: Seed, role: Role) {
   const user = seed.users[role];
+  await clearLoginLimits();
   const response = await page.request.post(`${seed.apiUrl}/auth/login`, {
     data: { email: user.email, password: user.password },
   });

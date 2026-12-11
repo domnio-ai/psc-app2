@@ -1,3 +1,4 @@
+import { sentBackNote } from "../../workflow/steps/reviewNote.ts";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import BudgetPanel from "../../budgets/BudgetPanel";
 import "../assignment-workspace.css";
@@ -7,7 +8,7 @@ import "../assignment-overview-v5.css";
 import type { ApiAssignment, ApiAssignmentTask, AssignmentListCounts } from "../../../api";
 import { whyDisabled } from "../../../components/whyDisabled";
 import { assignmentFacts, assignmentFlow, assignmentStepDefs, type AssignmentStepKey } from "../../workflow/steps/assignmentSteps.ts";
-import { nextActionFor } from "../../workflow/steps/engine.ts";
+import { forViewer, nextActionFor } from "../../workflow/steps/engine.ts";
 import { SideField, SidePanelSection, StepDots, StepWorkspace, type StepPrimary } from "../../workflow/steps/StepWorkspace";
 import { taskFacts, taskFlow } from "../../workflow/steps/taskSteps.ts";
 import type { StepFix } from "../../workflow/steps/types.ts";
@@ -31,6 +32,8 @@ type Props = {
   /** False for someone who can't see every task: the Tasks rules then use the summary counts. */
   seesAllTasks: boolean;
   finalReport: { id: string; title: string; status: string; reviewer_id?: string | null; reviewer_name?: string | null } | null;
+  /** The latest review comment on the final report, loaded when it was sent back. */
+  finalReportReviewComment?: string;
   viewerId: string;
   isLead: boolean;
   isManager: boolean;
@@ -68,8 +71,12 @@ export default function AssignmentStepPage(props: Props) {
   const { assignment, tasks } = props;
   const facts = useMemo(() => assignmentFacts(
     { ...assignment, final_report_started: Boolean(props.finalReport) || assignment.final_report_started, final_report_status: props.finalReport?.status ?? assignment.final_report_status },
-    props.seesAllTasks ? tasks : null,
-    props.finalReport?.reviewer_id ? { reviewerIds: [props.finalReport.reviewer_id], reviewerName: props.finalReport.reviewer_name || "" } : {},
+    tasks,
+    {
+      // A team-scope manager sees only some tasks: those are named, the rest are counted.
+      partial: !props.seesAllTasks,
+      ...(props.finalReport?.reviewer_id ? { reviewerIds: [props.finalReport.reviewer_id], reviewerName: props.finalReport.reviewer_name || "" } : {}),
+    },
   ), [assignment, tasks, props.seesAllTasks, props.finalReport]);
   const flow = useMemo(() => assignmentFlow(facts), [facts]);
   const [selected, setSelectedState] = useState<AssignmentStepKey>(props.requestedStep?.step || flow.current);
@@ -82,24 +89,37 @@ export default function AssignmentStepPage(props: Props) {
     setSelectedState(props.requestedStep?.step || flow.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignment.id]);
-  // The assignment moving on (a report approved …) lands on its new current step.
-  const lastCurrent = useRef(flow.current);
+  // The assignment moving on (a report submitted, approved …) lands on its new current step. Only a
+  // status change counts: tasks finishing loading must not override a linked or chosen step.
+  // A step asked for by address stays until the person does something on the page: the final
+  // report's status arriving after the page loads must not move them off it.
+  const statusKey = `${facts.status}|${facts.workflowStatus}|${facts.finalReportStatus}`;
+  const lastStatus = useRef(statusKey);
+  const pinnedByAddress = useRef(Boolean(props.requestedStep));
   useEffect(() => {
-    if (lastCurrent.current !== flow.current) setSelectedState(flow.current);
-    lastCurrent.current = flow.current;
-  }, [flow.current]);
+    if (lastStatus.current !== statusKey && !pinnedByAddress.current) setSelectedState(flow.current);
+    lastStatus.current = statusKey;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusKey]);
   // The page asks for a step (a link, or an action elsewhere opening the reports).
   useEffect(() => {
-    if (props.requestedStep) setSelectedState(props.requestedStep.step);
+    if (props.requestedStep) {
+      pinnedByAddress.current = true;
+      setSelectedState(props.requestedStep.step);
+    }
   }, [props.requestedStep]);
   useEffect(() => props.onStepChange(selected), [selected]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canManage = props.isLead || props.isManager;
   // Editing the brief, dates and team uses the assignment editor, which is for managers.
   const canEdit = props.isManager;
-  const next = nextActionFor(assignmentStepDefs, flow, facts, props.viewerId);
-  // A manager acts for the lead on the setup steps.
-  const mine = next.mine || (props.isManager && ["brief", "team", "tasks", "report", "close"].includes(flow.current));
+  // A manager acts for the lead on the setup steps; a lead gets no Fix link for the brief and team
+  // editor, which refuses non-managers.
+  const next = forViewer(nextActionFor(assignmentStepDefs, flow, facts, props.viewerId), {
+    actsAnyway: props.isManager && ["brief", "team", "tasks", "report", "close"].includes(flow.current),
+    cannotFix: canEdit ? [] : ["edit-brief", "edit-team"],
+  });
+  const mine = next.mine;
   const firstBlock = next.missing.find((check) => check.level === "block");
 
   const onFix = (fix: StepFix) => {
@@ -136,7 +156,7 @@ export default function AssignmentStepPage(props: Props) {
       break;
     case "report":
       primary = canManage ? { label: props.finalReport ? "Open the final report" : "Start the final report", onClick: openReport } : undefined;
-      if (props.finalReport?.status === "Changes Requested") detail = "The reviewer asked for changes. Revise the report and submit it again.";
+      detail = sentBackNote(props.finalReport?.status, props.finalReportReviewComment, props.finalReport?.reviewer_name);
       break;
     case "review":
       primary = { label: "Open the report to review", onClick: openReport };
@@ -279,7 +299,12 @@ export default function AssignmentStepPage(props: Props) {
   );
 
   return (
-    <div className="collab-drawer governed-workspace assignment-workspace assignment-step-host" data-tab="steps">
+    <div
+      className="collab-drawer governed-workspace assignment-workspace assignment-step-host"
+      data-tab="steps"
+      onPointerDownCapture={() => { pinnedByAddress.current = false; }}
+      onKeyDownCapture={() => { pinnedByAddress.current = false; }}
+    >
     <StepWorkspace
       className="assignment-step-workspace"
       crumbs={[{ label: "Assignments", onClick: props.onClose }, { label: assignment.title }]}

@@ -28,6 +28,8 @@ type Props = {
   userId?: string | null;
   userRole: string;
   isManager: boolean;
+  /** The sidebar tab: My work opens on my research, Manage team on the team's. */
+  workScope?: "mine" | "team";
   requestedMode: Mode;
   modeRequestKey: number;
   onCreateResearch: () => void;
@@ -62,6 +64,7 @@ export default function ResearchWorkspaceEntry({
   userId = null,
   userRole,
   isManager,
+  workScope = "team",
   requestedMode,
   modeRequestKey,
   onCreateResearch,
@@ -76,7 +79,7 @@ export default function ResearchWorkspaceEntry({
     if (!active) return;
     void api.researchProposals(token).then((rows) => setProposalsAwaiting(rows.filter((row) => row.can_decide).length)).catch(() => undefined);
   }, [active, token]);
-  const [scopeView, setScopeView] = useState<ResearchScopeView>(isManager ? "team" : "my");
+  const [scopeView, setScopeView] = useState<ResearchScopeView>(isManager && workScope === "team" ? "team" : "my");
   const [portfolioView, setPortfolioView] = useState<PortfolioView>("List");
   const [scopedResearch, setScopedResearch] =
     useState<ResearchProject[]>(researchRows);
@@ -106,14 +109,13 @@ export default function ResearchWorkspaceEntry({
   }, [modeRequestKey, requestedMode]);
 
   useEffect(() => {
-    if (isManager && scopeView === "my") {
-      setScopeView("team");
+    // The sidebar's My work / Manage team tab decides which research a manager sees first.
+    if (isManager) {
+      setScopeView(workScope === "team" ? "team" : "my");
       return;
     }
-    if (!isManager && scopeView === "team") {
-      setScopeView("my");
-    }
-  }, [isManager]);
+    if (scopeView === "team") setScopeView("my");
+  }, [isManager, workScope]);
 
   useEffect(() => {
     if (!cardPopup) return;

@@ -12,11 +12,7 @@ test("Phase 5B makes the ribbon read like a compact document editor", () => {
   assert.match(css, /min-height: 72px/);
 });
 
-test("the unused ribbon-toolbar popover styling is gone", () => {
-  // .ribbon-toolbar is rendered nowhere; its menu/popover rules were pruned with the other unused CSS (2026-12-11).
-  const css = read("src/modules/report-builder/styles/report-builder.css");
-  assert.doesNotMatch(css, /\.ribbon-toolbar :is\(/);
-});
+// The ribbon toolbar popover rules styled markup nothing renders; they were pruned (2026-12-11).
 
 test("submission and footer panels use a consistent professional shell", () => {
   const css = read("src/modules/report-builder/styles/report-builder.css");

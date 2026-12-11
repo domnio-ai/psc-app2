@@ -657,6 +657,8 @@
 /* Override older 12px research-detail rules. */
 .research-workspace .comment strong,
 .research-workspace .comment time,
+.research-workspace .history-list strong,
+.research-workspace .history-list span,
 .research-workspace .research-team-avatar,
 .research-workspace .research-command-status,
 .research-workspace .research-lifecycle span,

@@ -243,6 +243,7 @@
 
 .task-status-chip,
 .task-priority-chip { display: inline-flex; width: fit-content; align-items: center; min-height: 27px; padding: 0 9px; border-radius:999px; }
+.task-status-chip.not-started { background:#46505a; color:var(--text-primary); }
 .task-status-chip.in-progress { background:#2168b7; color:var(--text-primary); }
 .task-status-chip.blocked { background:#a84429; color:var(--text-primary); }
 .task-status-chip.completed { background:#247546; color:var(--text-primary); }
@@ -477,6 +478,7 @@
 }
 
 /* Keep App2's restrained status palette */
+.task-status-chip.not-started { background:#3d454d !important; color:var(--text-primary) !important; }
 .task-status-chip.in-progress { background:#285f92 !important; color:var(--text-primary) !important; }
 .task-status-chip.blocked { background:#8d4932 !important; color:var(--text-primary)0e9 !important; }
 .task-status-chip.completed { background:#2f6f49 !important; color:var(--text-primary) !important; }
@@ -965,6 +967,7 @@
   white-space:nowrap;
 }
 .task-contribution-status.draft { background:#3e474f;color:var(--text-primary); }
+.task-contribution-status.ready-for-integration { background:#775c18;color:#ffe9a8; }
 .task-contribution-status.integrated { background:#285f92;color:var(--text-primary); }
 .task-contribution-status.accepted { background:#2f6f49;color:var(--text-primary); }
 

@@ -82,3 +82,32 @@ test("returned flag marks the named step", () => {
   assert.equal(two.blocked, true);
   assert.equal(flow.steps[0].returned, false);
 });
+
+test("the step just passed keeps its unmet amber items in the Next step card", () => {
+  const flow = deriveStepFlow(defs, base, { statusStep: null });
+  assert.equal(flow.current, "two");
+  const next = nextActionFor(defs, flow, base, "u-owner");
+  const soft = next.missing.find((c) => c.id === "a-soft");
+  assert.ok(soft, "a-soft is listed");
+  assert.equal(soft!.level, "warn");
+  assert.equal(soft!.label, "From One: Fix a-soft");
+});
+
+test("only the step just passed is listed, not older ones", () => {
+  const done = { ...base, submitted: true };
+  const flow = deriveStepFlow(defs, done, { statusStep: "three" });
+  assert.equal(nextActionFor(defs, flow, done, "u-rev").missing.some((c) => c.id === "a-soft"), false);
+});
+
+test("forViewer: someone who can fix the setup acts, and fixes the viewer can't use are dropped", async () => {
+  const { forViewer } = await import("./engine.ts");
+  const flow = deriveStepFlow(defs, { ...base, a: false }, { statusStep: null });
+  const asReviewer = nextActionFor(defs, flow, { ...base, a: false }, "u-rev");
+  assert.equal(asReviewer.mine, false);
+  assert.equal(forViewer(asReviewer, { actsAnyway: true }).mine, true);
+  assert.equal(forViewer(asReviewer, { actsAnyway: true }).waitingLabel, null);
+  const withFix = { ...asReviewer, mine: true, missing: [{ ...check("a", false), fix: { action: "edit-a", label: "Fix a" } }, { ...check("c", false), fix: { action: "open-c", label: "Fix c" } }] };
+  const trimmed = forViewer(withFix, { cannotFix: ["edit-a"] });
+  assert.equal(trimmed.missing[0].fix, undefined);
+  assert.equal(trimmed.missing[1].fix?.action, "open-c");
+});

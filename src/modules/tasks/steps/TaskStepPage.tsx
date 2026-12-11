@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ApiAssignmentTask, ApiAttachment, GeneratedDocumentSummary, KnowledgeItem } from "../../../api";
 import { whyDisabled } from "../../../components/whyDisabled";
-import { nextActionFor } from "../../workflow/steps/engine.ts";
+import { forViewer, nextActionFor } from "../../workflow/steps/engine.ts";
 import { SideField, SidePanelSection, StepWorkspace, type StepPrimary } from "../../workflow/steps/StepWorkspace";
 import { taskFacts, taskFlow, taskStepDefs, type TaskStepKey } from "../../workflow/steps/taskSteps.ts";
 import type { StepFix } from "../../workflow/steps/types.ts";
@@ -23,6 +23,8 @@ type Props = {
   viewerId: string;
   assignmentTitle: string;
   canEditDetails: boolean;
+  /** A manager or the assignment lead: may set the task's owner and reviewer. */
+  canSetOwnerAndReviewer: boolean;
   isManager: boolean;
   isOwner: boolean;
   isReviewer: boolean;
@@ -73,10 +75,25 @@ export default function TaskStepPage(props: Props) {
   const flow = useMemo(() => taskFlow(facts), [facts]);
   const [selected, setSelected] = useState<TaskStepKey>(flow.current);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // The field a Fix link asked for: the details open on it, with the cursor in it.
+  const [detailsFocus, setDetailsFocus] = useState<string | null>(null);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (!detailsOpen || !detailsFocus || !detailsRef.current) return;
+    detailsRef.current.querySelectorAll("details").forEach((inner) => { inner.open = true; });
+    const label = [...detailsRef.current.querySelectorAll("label")].find((item) => item.textContent?.trim().startsWith(detailsFocus));
+    (label?.querySelector("select, input, textarea") as HTMLElement | null)?.focus();
+    setDetailsFocus(null);
+  }, [detailsOpen, detailsFocus]);
   // A new task, or the task moving on (submitted, approved …), lands on its current step.
   useEffect(() => setSelected(flow.current), [task.id, flow.current]);
 
-  const next = nextActionFor(taskStepDefs, flow, facts, props.viewerId);
+  const setupGap = flow.current === "work" && (!task.owner_id || !task.reviewer_id);
+  // Whoever can set a missing owner or reviewer acts on it; others get no Fix link for it.
+  const next = forViewer(nextActionFor(taskStepDefs, flow, facts, props.viewerId), {
+    actsAnyway: setupGap && props.canSetOwnerAndReviewer,
+    cannotFix: props.canSetOwnerAndReviewer ? [] : ["choose-owner", "choose-reviewer", "edit-purpose", "edit-output"],
+  });
   const firstBlock = next.missing.find((check) => check.level === "block");
   const blockedTask = task.status === "Blocked";
 
@@ -85,7 +102,10 @@ export default function TaskStepPage(props: Props) {
     const action = fix.action || "";
     if (action === "open-report") props.onOpenReport();
     else if (action === "attach-document") document.getElementById("task-step-attach")?.focus();
-    else if (["choose-owner", "choose-reviewer", "edit-purpose", "edit-output"].includes(action)) setDetailsOpen(true);
+    else if (["choose-owner", "choose-reviewer", "edit-purpose", "edit-output"].includes(action)) {
+      setDetailsFocus({ "choose-owner": "Assigned to", "choose-reviewer": "Task report reviewer", "edit-purpose": "Purpose", "edit-output": "Expected output" }[action] || null);
+      setDetailsOpen(true);
+    }
     else if (action === "edit-due-date") document.getElementById("task-step-due")?.focus();
   };
 
@@ -93,10 +113,10 @@ export default function TaskStepPage(props: Props) {
   let detail = "";
   if (flow.current === "work") {
     if (firstBlock) {
-      primary = props.canEditDetails && props.isManager
+      primary = props.canSetOwnerAndReviewer
         ? { label: firstBlock.label, onClick: () => onFix(firstBlock.fix!) }
         : undefined;
-      detail = props.isManager ? "" : "A manager or the assignment lead sets the owner and reviewer.";
+      detail = props.canSetOwnerAndReviewer ? "" : "A manager or the assignment lead sets the owner and reviewer.";
     } else if (task.status === "Not Started") {
       primary = { label: "Start task", onClick: props.onStartTask, disabledReason: whyDisabled(props.busy, [props.busy, "Please wait: the last action is still finishing."]) };
     }
@@ -219,7 +239,7 @@ export default function TaskStepPage(props: Props) {
           )}
         </section>
         {props.slots.editDetails && (
-          <details className="step-card" open={detailsOpen} onToggle={(e) => setDetailsOpen((e.currentTarget as HTMLDetailsElement).open)}>
+          <details ref={detailsRef} className="step-card" open={detailsOpen} onToggle={(e) => setDetailsOpen((e.currentTarget as HTMLDetailsElement).open)}>
             <summary>Edit task details</summary>
             {props.slots.editDetails}
             <div style={{ marginTop: 10 }}>

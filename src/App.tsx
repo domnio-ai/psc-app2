@@ -147,6 +147,7 @@ const TaskManagementPanel = lazy(() => import("./modules/tasks/TaskManagementPan
 const TaskReportPreviewPanel = lazy(() => import("./modules/tasks/TaskReportPreviewPanel"));
 const TaskDeleteDialog = lazy(() => import("./modules/tasks/TaskDeleteDialog"));
 import { assignmentStepFromSlug, assignmentStepTab } from "./modules/assignments/steps/assignmentStepRoutes.ts";
+import { seesAllTasks as seesAllAssignmentTasks } from "./modules/workflow/steps/assignmentSteps.ts";
 import type { AssignmentStepKey } from "./modules/workflow/steps/assignmentSteps.ts";
 const TaskStepPage = lazy(() => import("./modules/tasks/steps/TaskStepPage"));
 const TaskReportSectionPanel = lazy(() => import("./modules/tasks/TaskReportSectionPanel"));
@@ -2752,7 +2753,7 @@ export default function App() {
     }
   }, [user, screenPath, recordPathOwned]);
 
-  // Assignment tabs keep the address bar in step (/assignments/<id>/overview|evidence|reports|activity).
+  // The assignment step keeps the address bar in step (/assignments/<id>/<step>, or /activity).
   const assignmentTabSlug: Record<AssignmentWorkspaceTab, string> = { Overview: "overview", Documents: "evidence", Reports: "reports", Activity: "activity" };
   useEffect(() => {
     if (!selectedAssignmentId || !selectedAssignment || builderDocument || !recordShown("assignment")) return;
@@ -2774,7 +2775,8 @@ export default function App() {
   useEffect(() => {
     if (!user || !token || recordDeepLinkHandledRef.current) return;
     const path = initialPathRef.current;
-    const assignmentLink = path.match(/^\/assignments\/([0-9a-f-]{36})\/(overview|evidence|reports|activity)$/i);
+    // Step addresses (brief … close) are what the page writes; the old tab addresses still work.
+    const assignmentLink = path.match(/^\/assignments\/([0-9a-f-]{36})\/(brief|team|tasks|report|review|close|overview|evidence|reports|activity)$/i);
     const researchLink = path.match(/^\/research\/([0-9a-f-]{36})\/(overview|work|evidence|resources|report|review|activity)$/i);
     if (!assignmentLink && !researchLink) {
       recordDeepLinkHandledRef.current = true;
@@ -4023,6 +4025,19 @@ export default function App() {
     reviews: assignmentReviews,
     user,
   });
+  // A sent-back final report shows the reviewer's words on the Report step.
+  const [finalReportReviewComment, setFinalReportReviewComment] = useState("");
+  const sentBackReportId = latestFinalAssignmentReport && ["Changes Requested", "Rejected"].includes(latestFinalAssignmentReport.status) ? latestFinalAssignmentReport.id : "";
+  const sentBackReportStatus = sentBackReportId ? latestFinalAssignmentReport?.status : "";
+  useEffect(() => {
+    setFinalReportReviewComment("");
+    if (!token || !sentBackReportId) return;
+    let live = true;
+    api.generatedDocumentControl(token, sentBackReportId)
+      .then((control) => { if (live) setFinalReportReviewComment(control.reviews[0]?.comments || ""); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [token, sentBackReportId, sentBackReportStatus]);
   const isSelectedTaskOwner = Boolean(
     user?.id && selectedAssignmentTask?.owner_id === user.id,
   );
@@ -12163,6 +12178,7 @@ export default function App() {
                 userId={user?.id || null}
                 userRole={user?.role || ""}
                 isManager={Boolean(isManager)}
+                workScope={workScope}
                 requestedMode={researchEntryModeRequest}
                 modeRequestKey={researchEntryModeRequestKey}
                 onCreateResearch={() => setResearchSourceChoiceOpen(true)}
@@ -12296,6 +12312,7 @@ export default function App() {
                 currentUserName={user?.name || ""}
                 viewerId={user?.id || ""}
                 rows={assignmentRows}
+                workScope={workScope}
                 notice={assignmentNotice}
                 onCreate={() => startAssignment()}
                 onOpen={openAssignmentDetails}
@@ -12331,6 +12348,7 @@ export default function App() {
                 currentUserName={user?.name || ""}
                 currentUserRole={user?.role || ""}
                 isManager={Boolean(isManager)}
+                workScope={workScope}
                 onOpenTask={openStandaloneTask}
                 prefillRequestAssignmentId={taskRequestAssignmentId}
                 onPrefillRequestConsumed={() => setTaskRequestAssignmentId(null)}
@@ -15447,8 +15465,9 @@ export default function App() {
           <AssignmentStepPage
             assignment={selectedAssignmentRecord}
             tasks={assignmentTasks}
-            seesAllTasks={Boolean(isManager || isAssignmentLead)}
+            seesAllTasks={seesAllAssignmentTasks(assignmentTasks, selectedAssignmentRecord.task_count)}
             finalReport={latestFinalAssignmentReport || null}
+            finalReportReviewComment={finalReportReviewComment}
             viewerId={user?.id || ""}
             isLead={isAssignmentLead}
             isManager={isManager}
@@ -15799,6 +15818,7 @@ export default function App() {
                         viewerId={user?.id || ""}
                         assignmentTitle={selectedAssignmentTask.assignment_title || selectedAssignmentRecord?.title || ""}
                         canEditDetails={canManageTaskOwner(selectedAssignmentTask) || isSelectedTaskOwner}
+                        canSetOwnerAndReviewer={canManageTaskOwner(selectedAssignmentTask)}
                         isManager={isManager}
                         isOwner={isSelectedTaskOwner}
                         isReviewer={isSelectedTaskReviewer}

@@ -13,6 +13,9 @@ export type AssignmentTaskDetail = {
   hasOwner: boolean;
   hasReviewer: boolean;
   approved: boolean;
+  /** Approved but not yet finalised (Integrated). */
+  unfinalised: boolean;
+  late: boolean;
 };
 
 export type AssignmentFacts = {
@@ -32,8 +35,10 @@ export type AssignmentFacts = {
   taskReportsApproved: number;
   taskReportsUnfinalised: number;
   lateTaskCount: number;
-  /** null for a list row, or for a viewer who can't see every task: only counts are used. */
+  /** The tasks this viewer can open; null for a list row, where only counts are used. */
   taskDetail: AssignmentTaskDetail[] | null;
+  /** False when the viewer sees only some tasks (team-scope managers): the counts cover the rest. */
+  taskDetailComplete?: boolean;
   finalReportStarted: boolean;
   /** Status of the final assignment report (Draft, Submitted, Under Review, Changes Requested, Approved, Final). */
   finalReportStatus: string;
@@ -61,30 +66,39 @@ const check = (id: string, level: StepCheck["level"], ok: boolean, label: string
 function taskChecks(f: AssignmentFacts): StepCheck[] {
   // Tasks are optional: with none, the assignment is reported directly (as today).
   const checks: StepCheck[] = [check("has-tasks", "warn", f.taskCount > 0, f.taskCount > 0 ? "Work is split into tasks" : "No tasks yet: the assignment will be reported directly", { action: "new-task", step: "tasks" })];
-  if (f.taskDetail) {
-    for (const task of f.taskDetail) {
-      if (!task.hasOwner) checks.push(check(`owner:${task.id}`, "block", false, `"${task.title}" has no owner`, { action: `open-task:${task.id}` }));
-      if (!task.hasReviewer) checks.push(check(`reviewer:${task.id}`, "block", false, `"${task.title}" has no reviewer`, { action: `open-task:${task.id}` }));
-    }
-    for (const task of f.taskDetail.filter((t) => !t.approved)) {
-      const owner = task.ownerName ? ` (with ${task.ownerName})` : "";
-      checks.push(check(`approved:${task.id}`, "block", false, `"${task.title}": the task report isn't approved yet${owner}`, { action: `open-task:${task.id}` }));
-    }
-  } else {
-    checks.push(
-      check("owners", "block", f.tasksWithoutOwner === 0, plural(f.tasksWithoutOwner, "task has no owner", "tasks have no owner")),
-      check("reviewers", "block", f.tasksWithoutReviewer === 0, plural(f.tasksWithoutReviewer, "task has no reviewer", "tasks have no reviewer")),
-    );
-    const unapproved = Math.max(0, f.taskCount - f.taskReportsApproved);
-    checks.push(check("approved", "block", unapproved === 0, plural(unapproved, "task report not approved yet", "task reports not approved yet")));
+  const withOwner = (task: AssignmentTaskDetail) => (task.ownerName ? ` (with ${task.ownerName})` : "");
+  const open = (task: AssignmentTaskDetail) => ({ action: `open-task:${task.id}` });
+  const named = f.taskDetail ?? [];
+  const complete = Boolean(f.taskDetail) && f.taskDetailComplete !== false;
+  // Whatever the viewer can't open is still counted, so nothing pending is hidden.
+  const rest = (key: string, total: number, shown: number, one: string, many: string, level: StepCheck["level"]) => {
+    const more = Math.max(0, total - shown);
+    if (complete || (more === 0 && named.length)) return;
+    const label = named.length ? `${more} more ${more === 1 ? one : many}, in tasks you can't open` : plural(more, one, many);
+    checks.push(check(key, level, more === 0, label, { step: "tasks" }));
+  };
+  for (const task of named) {
+    if (!task.hasOwner) checks.push(check(`owner:${task.id}`, "block", false, `"${task.title}" has no owner`, open(task)));
+    if (!task.hasReviewer) checks.push(check(`reviewer:${task.id}`, "block", false, `"${task.title}" has no reviewer`, open(task)));
   }
-  if (f.taskCount > 0 && f.taskReportsApproved >= f.taskCount && f.taskDetail) {
+  rest("owners", f.tasksWithoutOwner, named.filter((t) => !t.hasOwner).length, "task has no owner", "tasks have no owner", "block");
+  rest("reviewers", f.tasksWithoutReviewer, named.filter((t) => !t.hasReviewer).length, "task has no reviewer", "tasks have no reviewer", "block");
+  for (const task of named.filter((t) => !t.approved)) {
+    checks.push(check(`approved:${task.id}`, "block", false, `"${task.title}": the task report isn't approved yet${withOwner(task)}`, open(task)));
+  }
+  const unapproved = Math.max(0, f.taskCount - f.taskReportsApproved);
+  rest("approved", unapproved, named.filter((t) => !t.approved).length, "task report not approved yet", "task reports not approved yet", "block");
+  if (complete && f.taskCount > 0 && f.taskReportsApproved >= f.taskCount) {
     checks.push(check("all-approved", "block", true, `${f.taskReportsApproved} of ${f.taskCount} tasks have approved reports`));
   }
-  checks.push(
-    check("unfinalised", "warn", f.taskReportsUnfinalised === 0, plural(f.taskReportsUnfinalised, "task report approved but not yet finalised", "task reports approved but not yet finalised"), { step: "tasks" }),
-    check("late", "warn", f.lateTaskCount === 0, plural(f.lateTaskCount, "task is running or finished late", "tasks are running or finished late"), { step: "tasks" }),
-  );
+  for (const task of named.filter((t) => t.unfinalised)) {
+    checks.push(check(`unfinalised:${task.id}`, "warn", false, `"${task.title}": the task report is approved but not yet finalised${withOwner(task)}`, open(task)));
+  }
+  rest("unfinalised", f.taskReportsUnfinalised, named.filter((t) => t.unfinalised).length, "task report approved but not yet finalised", "task reports approved but not yet finalised", "warn");
+  for (const task of named.filter((t) => t.late)) {
+    checks.push(check(`late:${task.id}`, "warn", false, `"${task.title}" is running or finished late${withOwner(task)}`, open(task)));
+  }
+  rest("late", f.lateTaskCount, named.filter((t) => t.late).length, "task is running or finished late", "tasks are running or finished late", "warn");
   return checks;
 }
 
@@ -159,9 +173,12 @@ const statusStepFor = (index: number): AssignmentStepKey | null =>
 
 export function assignmentFlow(f: AssignmentFacts): StepFlow<AssignmentStepKey> {
   // The governed index is called without the viewed tab, so clicking a step never moves the bar.
+  // A report sent back (changes requested, or rejected: the server lets the lead resubmit) has
+  // passed the setup steps, so the record stays on Report and old setup gaps only warn.
+  const sentBack = f.finalReportStatus === "Changes Requested" || f.finalReportStatus === "Rejected";
   return deriveStepFlow(assignmentStepDefs, f, {
-    statusStep: statusStepFor(stage(f)),
-    returned: f.finalReportStatus === "Changes Requested" ? "report" : null,
+    statusStep: statusStepFor(stage(f)) ?? (sentBack ? "report" : null),
+    returned: sentBack ? "report" : null,
   });
 }
 
@@ -171,11 +188,13 @@ const dayOf = (value: string | null | undefined) => (value ? String(value).slice
 export function assignmentFacts(
   a: ApiAssignment & AssignmentListCounts,
   tasks: ApiAssignmentTask[] | null,
-  extra: { reviewerIds?: string[]; reviewerName?: string; today?: string } = {},
+  extra: { reviewerIds?: string[]; reviewerName?: string; today?: string; partial?: boolean } = {},
 ): AssignmentFacts {
   const members = a.members || [];
   const leads = members.filter((member) => member.role === "Lead");
-  const live = tasks?.filter((task) => !task.archived_at) ?? null;
+  const visible = tasks?.filter((task) => !task.archived_at) ?? null;
+  // A partial list names what the viewer can open; the counts still come from the whole assignment.
+  const live = extra.partial ? null : visible;
   const today = extra.today || new Date().toISOString().slice(0, 10);
   const isLate = (task: ApiAssignmentTask) => {
     const due = dayOf(task.due_date);
@@ -199,9 +218,10 @@ export function assignmentFacts(
     taskReportsApproved: live ? live.filter(approved).length : Number(a.task_reports_approved_count ?? a.accepted_task_report_count ?? 0),
     taskReportsUnfinalised: live ? live.filter((t) => t.contribution_status === "Integrated").length : Number(a.task_reports_unfinalised_count || 0),
     lateTaskCount: live ? live.filter(isLate).length : Number(a.late_task_count || 0),
-    taskDetail: live
-      ? live.map((t) => ({ id: t.id, title: t.title, ownerName: t.owner_name || "", reviewerName: t.reviewer_name || "", hasOwner: Boolean(t.owner_id), hasReviewer: Boolean(t.reviewer_id), approved: approved(t) }))
+    taskDetail: visible
+      ? visible.map((t) => ({ id: t.id, title: t.title, ownerName: t.owner_name || "", reviewerName: t.reviewer_name || "", hasOwner: Boolean(t.owner_id), hasReviewer: Boolean(t.reviewer_id), approved: approved(t), unfinalised: t.contribution_status === "Integrated", late: isLate(t) }))
       : null,
+    taskDetailComplete: !extra.partial,
     finalReportStarted: Boolean(a.final_report_started) || Boolean(a.final_report_status),
     finalReportStatus: a.final_report_status || "",
     status: a.status || "",
@@ -209,4 +229,10 @@ export function assignmentFacts(
     reviewerIds: extra.reviewerIds || (a.final_report_reviewer_id ? [a.final_report_reviewer_id] : []),
     reviewerName: extra.reviewerName || a.final_report_reviewer_name || "",
   };
+}
+
+/** True when the viewer received every non-archived task of the assignment. Team-scope managers
+ *  see only their own people's tasks, so this is decided from the data, not from the role. */
+export function seesAllTasks(visible: ApiAssignmentTask[], taskCount: number | undefined): boolean {
+  return visible.filter((task) => !task.archived_at).length >= (taskCount ?? 0);
 }

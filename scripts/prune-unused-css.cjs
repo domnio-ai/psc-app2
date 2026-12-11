@@ -10,6 +10,9 @@ const libFiles=[]; for(const l of libs){ walk(path.join('node_modules',l),p=>/\.
 const tokens=new Set(); const prefixes=new Set();
 for(const f of [...corpus,...libFiles]){ let s; try{s=fs.readFileSync(f,'utf8')}catch{continue}
   for(const m of s.matchAll(/[A-Za-z_][\w-]*/g)) tokens.add(m[0]);
+  // Classes built from data: "At Risk".toLowerCase().replaceAll(" ","-") gives "at-risk". Add the
+  // lower-cased, hyphenated form of every short string literal, and of each of its words.
+  if(!f.includes('node_modules')){ for(const m of s.matchAll(/"((?:[^"\\\n]|\\.){1,60})"|'((?:[^'\\\n]|\\.){1,60})'|`([^`$\\\n]{1,60})`/g)){ const lit=(m[1]??m[2]??m[3]).trim().toLowerCase(); if(!lit)continue; tokens.add(lit.replace(/[\s_/]+/g,'-')); tokens.add(lit.replace(/[\s_/]+/g,'_')); tokens.add(lit.replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')); for(const w of lit.split(/[^a-z0-9-]+/)) if(w) tokens.add(w); } }
   if(!f.includes('node_modules')){ for(const m of s.matchAll(/([A-Za-z_][\w-]*[-_])\$\{/g)) prefixes.add(m[1]); for(const m of s.matchAll(/["'`]([A-Za-z_][\w-]*[-_])["'`]\s*\+/g)) prefixes.add(m[1]); }
 }
 const live=c=>tokens.has(c)||[...prefixes].some(p=>c.startsWith(p));

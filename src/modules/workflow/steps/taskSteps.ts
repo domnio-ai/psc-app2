@@ -95,7 +95,8 @@ export function taskFlow(f: TaskFacts): StepFlow<TaskStepKey> {
   return deriveStepFlow(taskStepDefs, f, {
     // Index 1 is only "Draft", every task's default contribution status, so it implies nothing.
     statusStep: statusStepFor(stage(f)),
-    returned: f.returned ? "draft" : null,
+    // The last review asked for changes, but once it is resubmitted (stage 2+) it is under review again.
+    returned: f.returned && stage(f) < 2 ? "draft" : null,
     blocked: f.taskStatus === "Blocked" ? "draft" : null,
   });
 }

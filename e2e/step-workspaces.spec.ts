@@ -76,6 +76,20 @@ test("sidebar opens the assignments list with three counters", async ({ page }) 
   await page.screenshot({ path: test.info().outputPath("assignments-list.png") });
 });
 
+test("My work lists only the manager's own assignments; Manage team lists the team's", async ({ page }) => {
+  const teamOnly = await seedAssignment();
+  await loginAs(page, seed, "manager");
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await page.getByRole("tab", { name: /^Manage team/ }).click();
+  await nav.getByRole("button", { name: /^Assignments/ }).click();
+  await expect(page.getByText(teamOnly.title).first()).toBeVisible();
+  await page.getByRole("tab", { name: /^My work/ }).click();
+  await nav.getByRole("button", { name: /^Assignments/ }).click();
+  await expect(page.getByRole("group", { name: "Assignment counters" })).toBeVisible();
+  await expect(page.getByText(teamOnly.title)).toHaveCount(0);
+});
+
 test("assignment opens on its current step", async ({ page }) => {
   const assignment = await seedAssignment({ members: [] });
   await loginAs(page, seed, "owner");
@@ -112,6 +126,17 @@ test("legacy assignment links open the matching step", async ({ page }) => {
   await expect(page.getByText("This step comes after Tasks, which isn't done yet.")).toBeVisible();
 });
 
+test("a step address reopens on that step after a reload or when shared", async ({ page }) => {
+  const assignment = await seedAssignment();
+  await seedTask(assignment.id);
+  await loginAs(page, seed, "owner");
+  await page.goto(`/assignments/${assignment.id}/team`);
+  await shown(page, "Team");
+  await page.reload();
+  await shown(page, "Team");
+  await expect(page).toHaveURL(new RegExp(`/assignments/${assignment.id}/team$`));
+});
+
 test("task without a reviewer stays on Work and says who sets it", async ({ page }) => {
   const assignment = await seedAssignment();
   const task = await seedTask(assignment.id, { status: "Not Started", reviewer: false });
@@ -119,7 +144,22 @@ test("task without a reviewer stays on Work and says who sets it", async ({ page
   await openTask(page, task.title);
   await shown(page, "Work");
   await expect(nextCard(page)).toContainText("A manager or the assignment lead sets the owner and reviewer.");
+  // The owner can't set the reviewer, so they get no Fix link for it.
+  await expect(nextCard(page).getByRole("button", { name: "Fix ›" })).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("task-work.png") });
+});
+
+test("task without a reviewer: the manager is asked to choose one, not told to wait", async ({ page }) => {
+  const assignment = await seedAssignment();
+  const task = await seedTask(assignment.id, { status: "Not Started", reviewer: false });
+  await loginAs(page, seed, "manager");
+  await page.goto("/tasks/workspace");
+  await page.getByRole("button", { name: /^Team Scope/ }).click();
+  await page.locator("article.standalone-task-row", { hasText: `TASK: ${task.title}` }).getByRole("button", { name: /^(Start Task|Continue Work|Review|Open)/ }).first().click();
+  await shown(page, "Work");
+  await expect(nextCard(page)).not.toContainText("Waiting for");
+  await nextCard(page).getByRole("button", { name: "Choose a reviewer" }).click();
+  await expect(page.getByLabel("Task report reviewer")).toBeFocused();
 });
 
 test("task under review: the owner waits, the reviewer decides", async ({ browser }) => {

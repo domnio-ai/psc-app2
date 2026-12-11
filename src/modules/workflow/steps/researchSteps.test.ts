@@ -98,3 +98,23 @@ test("researchFacts from a project", () => {
   const fromRecord = researchFacts(project, { sources: 1, linkedDocs: 2, reportStarted: false, latestVersion: null });
   assert.deepEqual([fromRecord.evidenceCount, fromRecord.reportStarted, fromRecord.latestReportStatus], [3, false, null]);
 });
+
+test("changes requested with the reviewer since removed: Report is current, not Plan", () => {
+  const flow = researchFlow({ ...base, reportStarted: true, latestReportStatus: "Changes Requested", reviewerIds: [], reviewerName: "" });
+  assert.equal(flow.current, "report");
+  assert.equal(flow.steps.find((s) => s.key === "report")!.returned, true);
+});
+
+test("pending milestones are named, with their owner", () => {
+  const f = { ...base, pendingMilestones: 2, pendingMilestoneNames: ["Field visits (with Mary)", "Data cleaning"] };
+  const labels = researchFlow(f).steps.find((s) => s.key === "evidence")!.checks.filter((c) => !c.ok).map((c) => c.label);
+  assert.deepEqual(labels, ['Milestone "Field visits (with Mary)" is still pending', 'Milestone "Data cleaning" is still pending']);
+});
+
+test("researchFacts lists pending milestone names", () => {
+  const facts = researchFacts({ id: "p", title: "T", milestones: [
+    { id: "m1", title: "Field visits", owner_name: "Mary", status: "Pending" },
+    { id: "m2", title: "Scoping", owner_name: "", status: "Completed" },
+  ] } as unknown as Parameters<typeof researchFacts>[0]);
+  assert.deepEqual(facts.pendingMilestoneNames, ["Field visits (with Mary)"]);
+});

@@ -16,6 +16,8 @@ export type ResearchFacts = {
   reviewerName: string;
   milestoneCount: number;
   pendingMilestones: number;
+  /** Pending milestones by name (with owner), when the record carries them. */
+  pendingMilestoneNames?: string[];
   oversightManagerId: string | null;
   /** Research sources plus linked published repository documents. */
   evidenceCount: number;
@@ -69,8 +71,10 @@ export const researchStepDefs: StepDefinition<ResearchStepKey, ResearchFacts>[] 
     unlockHint: "After the plan",
     checks: (f) => [
       check("evidence", "block", f.evidenceCount > 0, "Add at least one source or linked published document", "add-evidence", "evidence"),
-      check("milestones-pending", "warn", f.pendingMilestones === 0,
-        `${f.pendingMilestones} ${f.pendingMilestones === 1 ? "milestone is" : "milestones are"} still pending`, "open-plan", "plan"),
+      ...(f.pendingMilestoneNames?.length
+        ? f.pendingMilestoneNames.map((name, index) => check(`milestone-pending:${index}`, "warn", false, `Milestone "${name}" is still pending`, "open-plan", "plan"))
+        : [check("milestones-pending", "warn", f.pendingMilestones === 0,
+          `${f.pendingMilestones} ${f.pendingMilestones === 1 ? "milestone is" : "milestones are"} still pending`, "open-plan", "plan")]),
     ],
     actors: lead,
     waitingLabel: (f) => `Waiting for ${leadName(f)} to gather the evidence`,
@@ -106,8 +110,9 @@ export const researchStepDefs: StepDefinition<ResearchStepKey, ResearchFacts>[] 
 ];
 
 export function researchFlow(f: ResearchFacts): StepFlow<ResearchStepKey> {
-  const statusStep: ResearchStepKey | null = approvedOrLater(f) ? "publish" : f.latestReportStatus === "Submitted" ? "review" : null;
   const sentBack = f.latestReportStatus === "Changes Requested" || f.latestReportStatus === "Rejected";
+  // A report sent back has passed the setup steps: it stays on Report, and old gaps only warn.
+  const statusStep: ResearchStepKey | null = approvedOrLater(f) ? "publish" : f.latestReportStatus === "Submitted" ? "review" : sentBack ? "report" : null;
   return deriveStepFlow(researchStepDefs, f, {
     statusStep,
     returned: sentBack && !completed(f) ? "report" : null,
@@ -134,6 +139,7 @@ export function researchFacts(
     reviewerName: reviewers[0]?.name || "",
     milestoneCount: milestones.length,
     pendingMilestones: milestones.filter((m) => m.status === "Pending").length,
+    pendingMilestoneNames: milestones.filter((m) => m.status === "Pending").map((m) => (m.owner_name ? `${m.title} (with ${m.owner_name})` : m.title)),
     oversightManagerId: p.oversight_manager_id || null,
     evidenceCount: fromRecord ? (extra.sources || 0) + (extra.linkedDocs || 0) : Number(p.evidence_count || 0),
     reportStarted: extra.reportStarted ?? Boolean(p.report_started),

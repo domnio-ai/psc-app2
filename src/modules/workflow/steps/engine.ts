@@ -78,7 +78,16 @@ export function nextActionFor<K extends string, F>(
   const def = currentDef(defs, flow);
   const view = flow.steps.find((step) => step.key === flow.current)!;
   const unmet = view.checks.filter((check) => !check.ok);
-  const missing = [...unmet.filter((c) => c.level === "block"), ...unmet.filter((c) => c.level === "warn"), ...flow.carried];
+  // A step with only amber gaps is done and passed at once; its gaps stay visible on the next
+  // step's card as "Worth checking", so they are seen before the record moves further on.
+  const index = flow.steps.findIndex((step) => step.key === flow.current);
+  const justPassed = index > 0 && flow.steps[index - 1].state === "done" ? flow.steps[index - 1] : null;
+  const passedWarnings = justPassed && !lastStepDone(flow)
+    ? justPassed.checks
+      .filter((c) => !c.ok && c.level === "warn")
+      .map((c) => ({ ...c, label: `From ${justPassed.label}: ${c.label}` }))
+    : [];
+  const missing = [...unmet.filter((c) => c.level === "block"), ...unmet.filter((c) => c.level === "warn"), ...passedWarnings, ...flow.carried];
   const mine = !lastStepDone(flow) && def.actors(facts).includes(viewerId);
   return {
     title: view.label,
@@ -97,4 +106,14 @@ export function needsMe<K extends string, F>(
 ): boolean {
   if (lastStepDone(flow)) return false;
   return currentDef(defs, flow).actors(facts).includes(viewerId);
+}
+
+/** Adjusts the Next step card for what the viewer can do: `actsAnyway` lets someone who is not the
+ *  step's actor act (a manager setting a missing owner); `cannotFix` drops fix links whose action
+ *  the viewer has no right to use, so nobody is sent to a control that refuses them. */
+export function forViewer(next: NextAction, opts: { actsAnyway?: boolean; cannotFix?: string[] }): NextAction {
+  const mine = next.mine || Boolean(opts.actsAnyway);
+  const cannot = new Set(opts.cannotFix || []);
+  const missing = next.missing.map((check) => (check.fix?.action && cannot.has(check.fix.action) ? { ...check, fix: undefined } : check));
+  return { ...next, mine, waitingLabel: mine ? null : next.waitingLabel, missing };
 }

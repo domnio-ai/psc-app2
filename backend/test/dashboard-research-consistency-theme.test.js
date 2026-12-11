@@ -11,11 +11,12 @@ const dashboardCss = fs.readFileSync(
   "utf8",
 );
 
-test("manager research portfolio defaults to authorised scope", () => {
+test("manager research portfolio defaults to authorised scope on Manage team, own research on My work", () => {
   assert.match(
     research,
-    /useState<ResearchScopeView>\(isManager \? "team" : "my"\)/,
+    /useState<ResearchScopeView>\(isManager && workScope === "team" \? "team" : "my"\)/,
   );
+  assert.match(research, /setScopeView\(workScope === "team" \? "team" : "my"\)/);
 });
 
 test("director research scope is labelled as directorate research", () => {
@@ -24,7 +25,7 @@ test("director research scope is labelled as directorate research", () => {
 });
 
 test("ordinary researchers remain on My Research", () => {
-  assert.match(research, /!isManager && scopeView === "team"/);
+  assert.match(research, /if \(isManager\) \{[^}]*\}\s*if \(scopeView === "team"\)/);
   assert.match(research, /setScopeView\("my"\)/);
 });
 

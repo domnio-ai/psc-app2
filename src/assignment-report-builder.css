@@ -233,6 +233,14 @@
 .readiness small {
   color:var(--text-muted);
 }
+.formal-review {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+}
+.formal-review textarea {
+  width: 100%;
+}
 @media (max-width: 1000px) {
   .assignment-report-builder > main {
     grid-template-columns: 220px 1fr;

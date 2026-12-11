@@ -551,6 +551,7 @@
 }
 .meeting-response-status.accepted{background:rgba(56,153,121,.14)!important;color:#25765e!important}
 .meeting-response-status.declined{background:rgba(207,80,104,.13)!important;color:#a23c4f!important}
+.meeting-response-status.tentative{background:rgba(216,154,22,.14)!important;color:#996b08!important}
 .meeting-participant-fields{
   display:grid!important;
   grid-template-columns:repeat(3,minmax(0,1fr))!important;

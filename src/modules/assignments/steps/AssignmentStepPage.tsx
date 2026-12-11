@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import BudgetPanel from "../../budgets/BudgetPanel";
+import "../assignment-workspace.css";
+import "../assignment-report-direct-entry-v2.css";
+import "../assignment-workspace-simple-v1.css";
+import "../assignment-overview-v5.css";
 import type { ApiAssignment, ApiAssignmentTask, AssignmentListCounts } from "../../../api";
 import { whyDisabled } from "../../../components/whyDisabled";
 import { assignmentFacts, assignmentFlow, assignmentStepDefs, type AssignmentStepKey } from "../../workflow/steps/assignmentSteps.ts";
@@ -154,6 +158,11 @@ export default function AssignmentStepPage(props: Props) {
   ];
   const filledBrief = brief.filter(([, value]) => Boolean(value && String(value).trim())) as [string, string][];
 
+  // The viewer's own tasks come first and are marked, as the old "Assigned to me" panel did.
+  const mineFirst = [...tasks]
+    .filter((task) => !task.archived_at)
+    .sort((a, b) => Number(b.owner_id === props.viewerId) - Number(a.owner_id === props.viewerId));
+
   const content: Record<AssignmentStepKey, ReactNode> = {
     brief: (
       <>
@@ -219,10 +228,11 @@ export default function AssignmentStepPage(props: Props) {
         <h2>Tasks</h2>
         {tasks.length ? (
           <ul className="step-plain-list">
-            {tasks.filter((task) => !task.archived_at).map((task) => (
+            {mineFirst.map((task) => (
               <li key={task.id}>
                 <span>
-                  <strong>{task.title}</strong><br />
+                  <strong>{task.title}</strong>
+                  {task.owner_id === props.viewerId && <span className="step-mine-tag">Yours</span>}<br />
                   <StepDots flow={taskFlow(taskFacts(task))} words={task.owner_name || "No owner"} />
                 </span>
                 <button type="button" className="step-secondary" onClick={() => props.onOpenTask(task)}>Open</button>

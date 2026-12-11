@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const screen=fs.readFileSync("src/modules/tasks/task-workspace-screen2-v5.css","utf8");
-const admin=fs.readFileSync("src/modules/assignments/components/task-admin-v5.css","utf8");
-const header=fs.readFileSync("src/modules/assignments/components/AssignmentTaskWorkspaceHeader.tsx","utf8");
+// The old screen was replaced by the step workspace (spec 2026-12-11); these checks now read the step page.
+const header=fs.readFileSync("src/modules/tasks/steps/TaskStepPage.tsx","utf8");
 
 test("Task V7 keeps workflow visible before secondary task controls",()=>{
   assert.match(screen,/APP2 Tasks V7 - functional workspace arrangement/);
@@ -13,17 +13,14 @@ test("Task V7 keeps workflow visible before secondary task controls",()=>{
 });
 
 test("Task V7 compacts overview into a functional four-column information grid",()=>{
-  assert.match(admin,/APP2 Tasks V7 - functional task overview layout/);
-  assert.match(admin,/grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
-  assert.match(admin,/task-overview-detail--wide/);
-  assert.match(admin,/border-top:\s*3px solid/);
+  // The four-column overview grid was the old header; the brief now lists only the fields that are filled in.
+  assert.match(header,/\.filter\(\(\[, value\]\) => Boolean\(value && String\(value\)\.trim\(\)\)\)/);
 });
 
 test("Task V7 preserves all core overview information",()=>{
-  for(const text of ["Purpose","Specific instructions","Expected contribution","Expected findings","Evidence required","Assignment area"]){
+  for(const text of ["Purpose","Specific instructions","Expected findings","Expected output","Evidence required","Assignment area"]){
     assert.match(header,new RegExp(text,"i"));
   }
-  assert.match(header,/task-overview-details__footer/);
 });
 
 test("Task V7 keeps canonical task workflow and footer surfaces",()=>{

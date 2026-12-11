@@ -145,3 +145,5 @@
 .wizard-check-row{display:grid;grid-template-columns:180px 1fr auto;gap:12px;align-items:start;padding:10px 0;border-bottom:1px solid var(--border-default,#e4ddcc)}
 .wizard-check-row dt{color:var(--sw-muted,#5a6a62);font-size:.85rem}
 .wizard-check-row dd{margin:0;white-space:pre-wrap}
+
+.step-mine-tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:#e8f1ea;color:#1f5133;font-size:.75rem;font-weight:600;vertical-align:middle}

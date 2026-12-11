@@ -5,6 +5,7 @@ import { nextActionFor } from "../../workflow/steps/engine.ts";
 import { SideField, SidePanelSection, StepWorkspace, type StepPrimary } from "../../workflow/steps/StepWorkspace";
 import { taskFacts, taskFlow, taskStepDefs, type TaskStepKey } from "../../workflow/steps/taskSteps.ts";
 import type { StepFix } from "../../workflow/steps/types.ts";
+import "../../assignments/components/task-admin-v5.css";
 
 // The task opens on its step page (spec 2026-12-11, 5.1 and 5.3): Work, Draft, Review, Finalise,
 // Complete. The existing report, review and admin panels are passed in as step content.

@@ -7,7 +7,7 @@ const base: AssignmentFacts = {
   title: "HR policy review", objective: "Review CPSB HR policies", description: "", scope: "47 CPSBs", expectedOutput: "Report", dueDate: "2027-01-30",
   leadIds: ["u-lead"], leadName: "Dr. Achieng Otieno", memberCount: 1,
   taskCount: 2, tasksWithoutOwner: 0, tasksWithoutReviewer: 0, taskReportsApproved: 2, taskReportsUnfinalised: 0, lateTaskCount: 0,
-  taskDetail: null, finalReportStarted: false, status: "In Progress", workflowStatus: "", reviewerIds: ["u-rev"], reviewerName: "Grace Wanjiru",
+  taskDetail: null, finalReportStarted: false, finalReportStatus: "", status: "In Progress", workflowStatus: "", reviewerIds: ["u-rev"], reviewerName: "Grace Wanjiru",
 };
 const blocks = (f: AssignmentFacts, key: string) =>
   assignmentFlow(f).steps.find((s) => s.key === key)!.checks.filter((c) => !c.ok && c.level === "block");
@@ -107,4 +107,23 @@ test("assignmentFacts from a record and its tasks", () => {
   const summary = assignmentFacts({ ...assignment, task_count: 5, accepted_task_report_count: 2, task_reports_approved_count: 3, tasks_without_reviewer_count: 1 }, null);
   assert.equal(summary.taskDetail, null);
   assert.deepEqual([summary.taskCount, summary.taskReportsApproved, summary.tasksWithoutReviewer], [5, 3, 1]);
+});
+
+test("server workflow words before the report don't skip the setup steps", () => {
+  for (const workflowStatus of ["Task Reporting", "Ready for Final Report", "In Progress"]) {
+    assert.equal(assignmentFlow({ ...base, memberCount: 0, workflowStatus }).current, "team", workflowStatus);
+  }
+});
+
+test("final report status drives Report, Review and Close", () => {
+  assert.equal(assignmentFlow({ ...base, memberCount: 0, finalReportStarted: true, finalReportStatus: "Submitted", workflowStatus: "Final Report Review" }).current, "review");
+  assert.equal(assignmentFlow({ ...base, finalReportStarted: true, finalReportStatus: "Approved", workflowStatus: "Approved · Finalization Pending" }).current, "close");
+  const done = assignmentFlow({ ...base, finalReportStarted: true, finalReportStatus: "Final", workflowStatus: "Completed" });
+  assert.ok(done.steps.every((s) => s.state === "done"));
+});
+
+test("changes requested on the final report → report returned", () => {
+  const flow = assignmentFlow({ ...base, finalReportStarted: true, finalReportStatus: "Changes Requested", workflowStatus: "Changes Requested" });
+  assert.equal(flow.current, "report");
+  assert.equal(flow.steps[3].returned, true);
 });

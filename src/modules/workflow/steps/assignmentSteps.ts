@@ -35,6 +35,8 @@ export type AssignmentFacts = {
   /** null for a list row, or for a viewer who can't see every task: only counts are used. */
   taskDetail: AssignmentTaskDetail[] | null;
   finalReportStarted: boolean;
+  /** Status of the final assignment report (Draft, Submitted, Under Review, Changes Requested, Approved, Final). */
+  finalReportStatus: string;
   status: string;
   workflowStatus: string;
   reviewerIds: string[];
@@ -43,7 +45,15 @@ export type AssignmentFacts = {
 
 const filled = (value: string | null | undefined) => Boolean(value && value.trim());
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-const stage = (f: AssignmentFacts) => assignmentGovernedStageIndex(f.status, f.workflowStatus, 0, "");
+/** 2 = submitted, 3 = approved, 4 = closed. The final report's status leads; the governed model only
+ *  counts from 2 up, because the server's workflow words before the report ("Task Reporting",
+ *  "Ready for Final Report") read as its report stage. */
+function stage(f: AssignmentFacts): number {
+  const report = f.finalReportStatus;
+  const fromReport = report === "Final" ? 4 : report === "Approved" ? 3 : report === "Submitted" || report === "Under Review" ? 2 : 0;
+  const governed = assignmentGovernedStageIndex(f.status, f.workflowStatus, 0, "");
+  return Math.max(fromReport, governed >= 2 ? governed : 0);
+}
 const check = (id: string, level: StepCheck["level"], ok: boolean, label: string, fix?: { action?: string; step?: AssignmentStepKey }): StepCheck => ({
   id, level, ok, label, ...(fix ? { fix: { ...fix, label } } : {}),
 });
@@ -144,11 +154,14 @@ export const assignmentStepDefs: StepDefinition<AssignmentStepKey, AssignmentFac
 ];
 
 const statusStepFor = (index: number): AssignmentStepKey | null =>
-  index >= 3 ? "close" : index === 2 ? "review" : index === 1 ? "report" : null;
+  index >= 3 ? "close" : index === 2 ? "review" : null;
 
 export function assignmentFlow(f: AssignmentFacts): StepFlow<AssignmentStepKey> {
   // The governed index is called without the viewed tab, so clicking a step never moves the bar.
-  return deriveStepFlow(assignmentStepDefs, f, { statusStep: statusStepFor(stage(f)) });
+  return deriveStepFlow(assignmentStepDefs, f, {
+    statusStep: statusStepFor(stage(f)),
+    returned: f.finalReportStatus === "Changes Requested" ? "report" : null,
+  });
 }
 
 const approved = (task: ApiAssignmentTask) => task.contribution_status === "Integrated" || task.contribution_status === "Accepted";
@@ -189,6 +202,7 @@ export function assignmentFacts(
       ? live.map((t) => ({ id: t.id, title: t.title, ownerName: t.owner_name || "", reviewerName: t.reviewer_name || "", hasOwner: Boolean(t.owner_id), hasReviewer: Boolean(t.reviewer_id), approved: approved(t) }))
       : null,
     finalReportStarted: Boolean(a.final_report_started) || Boolean(a.final_report_status),
+    finalReportStatus: a.final_report_status || "",
     status: a.status || "",
     workflowStatus: a.workflow_status || "",
     reviewerIds: extra.reviewerIds || [],

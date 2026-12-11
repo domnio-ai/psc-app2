@@ -1516,6 +1516,25 @@ app.use('/api/assignments/:id',authenticate,async(req,res,next)=>{
     })
   }catch(error){next(error)}
 })
+// The assignment lead (or a manager in scope) edits the brief's text. Title, division, dates,
+// priority and the team stay with managers on PATCH /api/assignments/:id.
+const assignmentBriefSchema=z.object({description:z.string().max(5000).optional(),objective:z.string().max(5000).optional(),scope:z.string().max(5000).optional(),instructions:z.string().max(10000).optional(),expectedOutput:z.string().min(2).max(300).optional()})
+app.patch('/api/assignments/:id/brief',authenticate,validate(assignmentBriefSchema),async(req,res,next)=>{try{
+  const lead=(await query("SELECT 1 FROM assignment_members WHERE assignment_id=$1 AND user_id=$2 AND member_role='Lead'",[req.params.id,req.user.id])).rowCount>0
+  const manager=isManagementRole(req.user.role)&&await canManageAssignment(req.user,req.params.id)
+  if(!lead&&!manager)return res.status(403).json({error:'Only the assignment lead or a manager in scope can edit the brief.'})
+  const v=req.validated
+  const updated=await transaction(async client=>{
+    const row=(await client.query(`UPDATE assignments SET description=COALESCE($1,description),objective=COALESCE($2,objective),scope=COALESCE($3,scope),
+      instructions=COALESCE($4,instructions),expected_output=COALESCE($5,expected_output),updated_at=NOW() WHERE id=$6 RETURNING *`,
+      [v.description??null,v.objective??null,v.scope??null,v.instructions??null,v.expectedOutput??null,req.params.id])).rows[0]
+    if(row)await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[req.params.id,req.user.id,'BRIEF_UPDATED',JSON.stringify({fields:Object.keys(v)})])
+    return row
+  })
+  if(!updated)return res.status(404).json({error:'Assignment not found.'})
+  res.json(updated)
+}catch(error){next(error)}})
+
 app.patch('/api/assignments/:id',authenticate,authorize('System Admin','Director','Deputy Director','Deputy Director','Assistant Director'),validate(assignmentUpdateSchema),async(req,res,next)=>{try{if(!await canManageAssignment(req.user,req.params.id))return res.status(403).json({error:'This assignment is outside your authorised reporting scope.'});const {title,description,objective,scope,instructions,expectedOutput,division,startDate,dueDate,priority}=req.validated;const result=await transaction(async client=>{const updated=(await client.query('UPDATE assignments SET title=$1,description=$2,objective=$3,scope=$4,instructions=$5,expected_output=$6,division=$7,start_date=$8,due_date=$9,priority=$10,updated_at=NOW() WHERE id=$11 RETURNING *',[title,description,objective,scope,instructions,expectedOutput,division,startDate||null,dueDate||null,priority,req.params.id])).rows[0];if(updated){
   await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[req.params.id,req.user.id,'UPDATED',JSON.stringify({title,division,startDate,dueDate,priority})])
   const repositorySyncJobId=await enqueueRepositorySyncJob(client,{jobKind:'assignment_draft',entityId:updated.id,parentId:null,actor:req.user});
@@ -8251,6 +8270,11 @@ const documentProtectionSchema=z.object({
   userIds:z.array(z.string().uuid()).max(100).default([])
 })
 
+const canEditDocumentProtection=async(user,knowledgeId)=>{
+  if(isManagementRole(user.role)&&await isKnowledgeManagerFor(user,knowledgeId))return true
+  return (await query('SELECT 1 FROM knowledge_items WHERE id=$1 AND created_by=$2',[knowledgeId,user.id])).rowCount>0
+}
+
 const documentProtectionPayload=async knowledgeId=>{
   const policy=(await query(`SELECT * FROM document_access_policies WHERE knowledge_id=$1`,[knowledgeId])).rows[0]
     ||{knowledge_id:knowledgeId,reader_scope:'INHERITED',allow_download:true,allow_copy:true,allow_print:true,allow_link:true,watermark:false,restriction_reason:'',expires_at:null,approved_by:null,updated_by:null,updated_at:null}
@@ -8299,14 +8323,15 @@ app.get('/api/documents/:id/protection-effective',authenticate,async(req,res,nex
 app.get('/api/documents/:id/protection',authenticate,async(req,res,next)=>{try{
   if(!await canReadKnowledge(req.user,req.params.id)&&!await isKnowledgeManagerFor(req.user,req.params.id))
     return res.status(403).json({error:'You cannot view protection settings for this document.'})
-  res.json(await documentProtectionPayload(req.params.id))
+  res.json({...await documentProtectionPayload(req.params.id),can_edit:await canEditDocumentProtection(req.user,req.params.id)})
 }catch(error){next(error)}})
 
 app.put('/api/documents/:id/protection',authenticate,
-  authorize('System Admin','Director','Deputy Director','Assistant Director'),
   validate(documentProtectionSchema),async(req,res,next)=>{try{
-  if(!await isKnowledgeManagerFor(req.user,req.params.id))
-    return res.status(403).json({error:'This document is outside your management scope.'})
+  // Managers in scope, or the document's creator. Every protection setting narrows access from
+  // the default, so a creator can restrict their own document but never widen who reads it.
+  if(!await canEditDocumentProtection(req.user,req.params.id))
+    return res.status(403).json({error:'Only the creator of the document or a manager in scope can change its protection.'})
   const v=req.validated
   if(v.readerScope==='NAMED_USERS'&&v.userIds.length===0)
     return res.status(400).json({error:'Choose at least one named reader.'})
@@ -8314,7 +8339,7 @@ app.put('/api/documents/:id/protection',authenticate,
     'SELECT id FROM users WHERE id=ANY($1::uuid[]) AND active=TRUE',[v.userIds]
   )).rows.map(row=>row.id):[]
   if(activeUsers.length!==v.userIds.length)return res.status(400).json({error:'One or more selected readers are unavailable.'})
-  if(isTeamScopeRole(req.user.role)){
+  if(isTeamScopeRole(req.user.role)&&isManagementRole(req.user.role)){
     const allowed=await managedUserIds(req.user)
     if(activeUsers.some(id=>!allowed.includes(id)))return res.status(403).json({error:'You may grant named document access only to users inside your authorised reporting scope.'})
   }

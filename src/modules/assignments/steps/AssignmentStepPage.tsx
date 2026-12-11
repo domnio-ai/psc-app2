@@ -119,13 +119,12 @@ export default function AssignmentStepPage(props: Props) {
   useEffect(() => props.onStepChange(selected), [selected]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const canManage = props.isLead || props.isManager;
-  // Editing the brief, dates and team uses the assignment editor, which is for managers.
+  // The team, dates and title are for managers; the lead may also edit the brief's text.
   const canEdit = props.isManager;
-  // A manager acts for the lead on the setup steps; a lead gets no Fix link for the brief and team
-  // editor, which refuses non-managers.
+  const canEditBrief = props.isManager || props.isLead;
   const next = forViewer(nextActionFor(assignmentStepDefs, flow, facts, props.viewerId), {
     actsAnyway: props.isManager && ["brief", "team", "tasks", "report", "close"].includes(flow.current),
-    cannotFix: canEdit ? [] : ["edit-brief", "edit-team"],
+    cannotFix: canEdit ? [] : canEditBrief ? ["edit-team"] : ["edit-brief", "edit-team"],
   });
   const mine = next.mine;
   const firstBlock = next.missing.find((check) => check.level === "block");
@@ -161,7 +160,7 @@ export default function AssignmentStepPage(props: Props) {
   let detail = "";
   switch (flow.current) {
     case "brief":
-      primary = canEdit ? { label: "Complete the brief", onClick: () => props.onEditBrief("brief") } : undefined;
+      primary = canEditBrief ? { label: "Complete the brief", onClick: () => props.onEditBrief("brief") } : undefined;
       break;
     case "team":
       if (firstBlock?.id === "members" && props.isLead) primary = { label: "Request a member", onClick: props.onRequestMember };
@@ -211,7 +210,7 @@ export default function AssignmentStepPage(props: Props) {
               {filledBrief.map(([label, value]) => <div key={label}><span>{label}</span><p className="step-text-block">{value}</p></div>)}
             </div>
           ) : <p className="step-text-block">No brief has been written yet.</p>}
-          {canEdit && <button type="button" className="step-secondary" onClick={() => props.onEditBrief("brief")}>Edit the brief</button>}
+          {canEditBrief && <button type="button" className="step-secondary" onClick={() => props.onEditBrief("brief")}>Edit the brief</button>}
         </section>
         <details className="step-card">
           <summary>Documents and evidence</summary>

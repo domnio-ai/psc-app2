@@ -32,6 +32,8 @@ type Props = {
   team: TeamMember[];
   /** For an existing assignment: show only the brief or only the team. */
   section?: "brief" | "team";
+  /** The assignment lead edits only the brief's text; title, division, dates and priority stay with managers. */
+  textOnly?: boolean;
 };
 
 export default function AssignmentEditorModal({
@@ -53,6 +55,7 @@ export default function AssignmentEditorModal({
   currentUserId,
   team,
   section,
+  textOnly = false,
 }: Props) {
   if (!editor) return null;
 
@@ -107,6 +110,7 @@ export default function AssignmentEditorModal({
 
         <form onSubmit={onSubmit} noValidate={isExternalNew}>
           {showBrief && (<>
+          {!textOnly && (<>
           <label>
             Title
             <input
@@ -116,6 +120,7 @@ export default function AssignmentEditorModal({
               minLength={4}
             />
           </label>
+          </>)}
 
           <label>
             Assignment brief
@@ -149,6 +154,7 @@ export default function AssignmentEditorModal({
             </fieldset>
           )}
 
+          {!textOnly && (<>
           <div className="form-pair">
             <label>
               Division
@@ -173,7 +179,9 @@ export default function AssignmentEditorModal({
               />
             </label>
           </div>
+          </>)}
 
+          {!textOnly && (<>
           <label>
             Priority
             <select
@@ -186,6 +194,7 @@ export default function AssignmentEditorModal({
               <option>Critical</option>
             </select>
           </label>
+          </>)}
           </>)}
 
           {isExternalNew && (

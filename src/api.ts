@@ -2259,6 +2259,13 @@ export const api = {
       { method: "PATCH", body: JSON.stringify(input) },
       token,
     ),
+  /** The assignment lead (or a manager) edits the brief's text only. */
+  updateAssignmentBrief: (
+    token: string,
+    id: string,
+    input: { description?: string; objective?: string; scope?: string; instructions?: string; expectedOutput?: string },
+  ) =>
+    request<ApiAssignment>(`/assignments/${id}/brief`, { method: "PATCH", body: JSON.stringify(input) }, token),
   deleteAssignment: (token: string, id: string) =>
     request<void>(`/assignments/${id}`, { method: "DELETE" }, token),
   updateStatus: (token: string, id: string, status: string) =>

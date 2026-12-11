@@ -1717,9 +1717,16 @@ export default function App() {
   const [messageUnreadCount,setMessageUnreadCount]=useState(0);
   const [incomingMessage,setIncomingMessage]=useState<import("./api").IncomingMessagePreview|null>(null);
   const seenMessagePopupIdsRef=useRef<Set<string>>(new Set());
+  // The pop-up is for messages that arrive while the user is here. Older unread messages wait in
+  // the Team Chat badge: the unread check used to show them one by one after every sign-in or
+  // reload, labelled "New message", which read as stale chats appearing out of nowhere.
+  const messagePopupSinceRef=useRef<number>(Date.now());
+  const pinnedChatIdRef=useRef<string|null>(null);
   const [pinnedChat,setPinnedChat]=useState<{conversationId:string;name:string}|null>(null);
+  pinnedChatIdRef.current=pinnedChat?.conversationId||null;
   useEffect(()=>{
     if(!token){setMessageUnreadCount(0);setIncomingMessage(null);return}
+    messagePopupSinceRef.current=Date.now()-60_000;
     let activePoll=true;
     const refresh=async()=>{
       try{
@@ -1729,7 +1736,9 @@ export default function App() {
         ]);
         if(!activePoll)return;
         setMessageUnreadCount(Number(countResult.unread||0));
-        const unseen=previews.find(item=>!seenMessagePopupIdsRef.current.has(item.id));
+        const unseen=previews.find(item=>!seenMessagePopupIdsRef.current.has(item.id)
+          &&new Date(item.created_at).getTime()>=messagePopupSinceRef.current
+          &&item.conversation_id!==pinnedChatIdRef.current);
         if(unseen){
           seenMessagePopupIdsRef.current.add(unseen.id);
           setIncomingMessage(unseen);
@@ -1750,6 +1759,11 @@ export default function App() {
         const data=detail.data as {id?:string;conversationId?:string;senderId?:string;senderName?:string;body?:string;createdAt?:string;kind?:string;title?:string|null};
         if(data.id&&data.conversationId&&data.senderId&&data.senderName){
           seenMessagePopupIdsRef.current.add(data.id);
+          // Not for one's own messages, nor for a chat that is already open beside the page.
+          if(data.senderId===user?.id||data.conversationId===pinnedChatIdRef.current){
+            void api.messageUnreadCount(token).then(result=>setMessageUnreadCount(Number(result.unread||0))).catch(()=>{});
+            return;
+          }
           setIncomingMessage({id:data.id,conversation_id:data.conversationId,sender_id:data.senderId,sender_name:data.senderName,body:String(data.body||""),created_at:String(data.createdAt||new Date().toISOString()),kind:data.kind==="Group"?"Group":"Direct",title:data.title||null,members:[]});
           void api.messageUnreadCount(token).then(result=>setMessageUnreadCount(Number(result.unread||0))).catch(()=>{});
         }
@@ -3590,7 +3604,9 @@ export default function App() {
 
   const startAssignment = (assignment?: ApiAssignment, section?: "brief" | "team") => {
     setAssignmentEditorSection(section);
-    if (!isManager) {
+    // The assignment lead may open the brief (text only); everything else is for managers.
+    const leadEditingBrief = Boolean(assignment && section === "brief" && user?.id && assignment.members.some((member) => member.id === user.id && member.role === "Lead"));
+    if (!isManager && !leadEditingBrief) {
       setAssignmentNotice(
         "Only authorised management roles can create or edit assignments within their organisational scope.",
       );
@@ -3753,6 +3769,18 @@ export default function App() {
         setAssignmentNotice(
           `Created. ${assignmentForm.leadId ? "The accountable lead and team can now begin work." : "This direct assignment is ready for report preparation."}`,
         );
+      } else if (assignmentEditor && !isManager && assignmentEditorSection === "brief") {
+        // The lead edits the brief's text only, through its own route.
+        await api.updateAssignmentBrief(token, assignmentEditor.id, {
+          description: assignmentForm.description,
+          objective: assignmentForm.objective,
+          scope: assignmentForm.scope,
+          instructions: assignmentForm.instructions,
+          expectedOutput: assignmentForm.expectedOutput,
+        });
+        await refreshAssignments();
+        setAssignmentEditor(null);
+        setAssignmentNotice("Brief saved.");
       } else if (assignmentEditor) {
         await api.updateAssignment(token, assignmentEditor.id, assignmentForm);
         // Add only members who are new or whose role changes: re-adding everyone as a
@@ -12026,6 +12054,9 @@ export default function App() {
                               {item.felix_index_status === "Completed" ? "Ask Felix" : "Felix not ready"}
                             </button>
                           )}
+                          {!isManager && item.created_by === user?.id && !isPrivateRepositoryDraft(item) && (
+                            <button type="button" onClick={() => void openDocumentProtection(item)}>Protection & access</button>
+                          )}
                           {isManager && (
                             <details className="repository-governance-actions">
                               <summary>Governance</summary>
@@ -12634,6 +12665,7 @@ export default function App() {
           currentUserId={user?.id}
           team={team}
           section={assignmentEditorSection}
+          textOnly={!isManager && assignmentEditorSection === "brief"}
         />
         )}
         {selectedAudit && (
@@ -13302,7 +13334,9 @@ export default function App() {
         {repositoryWorkspaceDocument && (
           <RepositoryRecordWorkspace token={token} document={repositoryWorkspaceDocument}
             isManager={isManager} documents={documentRows}
-            onClose={() => void closeRepositoryWorkspace()} onChanged={refreshDocuments} />
+            onClose={() => void closeRepositoryWorkspace()} onChanged={refreshDocuments}
+            onEditProtection={!isPrivateRepositoryDraft(repositoryWorkspaceDocument) && (isManager || repositoryWorkspaceDocument.created_by === user?.id)
+              ? () => void openDocumentProtection(repositoryWorkspaceDocument) : undefined} />
         )}
 
         {protectionDocument && (

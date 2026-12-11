@@ -9,14 +9,15 @@ const entry=read('src/modules/research/ResearchProjectWorkspaceEntry.tsx')
 const controller=read('src/modules/research/research-workspace-controller.css')
 
 test('Overview content is rendered only on the Overview tab',()=>{
-  assert.match(entry,/\{researchTab === "Overview" && overview\}/)
-  assert.doesNotMatch(entry,/\{overview\}\s*\{children\}/)
+  // The step page shows the Overview panels on the Brief step (the Overview tab).
+  assert.match(entry,/\{researchTab === "Overview" && props\.overview\}/)
+  assert.doesNotMatch(entry,/\{props\.overview\}\s*\{props\.children\}/)
 })
 
 test('Governed Research children live inside one read-only boundary with active-tab context',()=>{
   assert.match(entry,/className="research-workspace-content-boundary"/)
   assert.match(entry,/data-active-tab=\{researchTab\}/)
-  assert.match(entry,/\{children\}/)
+  assert.match(entry,/\{props\.children\}/)
 })
 
 test('nested workspace panels are isolated by the active tab',()=>{

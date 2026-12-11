@@ -8381,57 +8381,6 @@ export default function App() {
   const canManageResearchTeam = Boolean(
     selectedResearch && (isManager || selectedResearch.lead_id === user?.id),
   );
-  const researchNextAction = !selectedResearch
-    ? null
-    : researchTab === "Overview"
-      ? selectedResearch.status === "Planning"
-        ? {
-            title: "Confirm the Research Brief",
-            detail: "Check the research question, objectives, methodology, team and timeline before starting work.",
-            label: "Preview Research Brief",
-            tab: "Overview" as const,
-          }
-        : {
-            title: "Move into the work plan",
-            detail: "Update milestones and record the project work that is now underway.",
-            label: "Open Work",
-            tab: "Work" as const,
-          }
-      : researchTab === "Work"
-        ? {
-            title: "Gather and verify evidence",
-            detail: "Link Repository documents and record the sources that support the research.",
-            label: "Open Evidence",
-            tab: "Resources" as const,
-          }
-        : researchTab === "Resources"
-          ? {
-              title: "Prepare the research report",
-              detail: "Use the controlled evidence and completed work to draft the report.",
-              label: "Open Report Builder",
-              tab: "Report" as const,
-            }
-          : researchTab === "Report"
-            ? {
-                title: "Move the complete draft to review",
-                detail: "Preview the report, confirm the formal reviewer and submit a locked version when ready.",
-                label: "Open Review",
-                tab: "Review" as const,
-              }
-            : researchTab === "Review"
-              ? {
-                  title:
-                    selectedResearch.status === "Completed"
-                      ? "Review the completed project record"
-                      : "Check the project audit trail",
-                  detail:
-                    selectedResearch.status === "Completed"
-                      ? "The controlled final report is complete. Review the recorded project history."
-                      : "Use Activity to verify important project, evidence, report and review events.",
-                  label: "View Activity",
-                  tab: "Activity" as const,
-                }
-              : null;
 
   const refreshReviews = async () => {
     setReviewRows((await api.documentReviews(token)).map(normalizeDocument));
@@ -14239,7 +14188,10 @@ export default function App() {
                 section.status === "Approved" ? "review" : "edit",
               );
             }}
-            nextAction={researchTab === "Overview" ? null : researchNextAction}
+            viewerId={user?.id || ""}
+            sourceCount={researchSources.length}
+            reportStarted={researchReport.some((section) => String(section.content || "").trim().length > 0)}
+            latestVersion={latestResearchReportVersion}
             notice={researchWorkspaceNotice}
             onBack={() => {
               setSelectedResearch(null);

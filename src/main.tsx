@@ -8,6 +8,8 @@ import "./text-encoding-guard";
 import { applyStoredThemeToDocument } from "./theme-preferences";
 import App from "./App";
 import AppErrorBoundary from "./AppErrorBoundary";
+/* Last: removes repaint costs (blur, endless animations) that theme files would add back. */
+import "./performance.css";
 
 // Apply the saved device theme before React paints the login or authenticated shell.
 applyStoredThemeToDocument();

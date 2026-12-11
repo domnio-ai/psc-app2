@@ -670,3 +670,25 @@ html body .app2-report-builder .doc-shell > footer:not(#doc) {
 }
 html body .app2-report-builder .doc-shell > footer > span:not(#doc) { color: var(--doc-muted) !important; font-size: 11.5px !important; }
 html body .app2-report-builder .doc-shell > footer button:not(#doc):not(#doc2) { min-height: 28px !important; padding: 2px 10px !important; font-size: 12.5px !important; }
+
+/* The labelled way back out of the editor, first in the top bar (same pill as Preview). */
+:root .doc-shell .doc-topbar > .doc-back-button:not(#doc-a):not(#doc-b) {
+  flex: none;
+  height: 34px;
+  margin-right: 4px;
+  padding: 0 14px !important;
+  border: 1px solid var(--doc-line, #d9dee7) !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  background-image: none !important;
+  color: var(--doc-ink, #172033) !important;
+  -webkit-text-fill-color: currentColor !important;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+:root .doc-shell .doc-topbar > .doc-back-button:not(#doc-a):not(#doc-b):hover {
+  background: var(--doc-hover, #f1f3f6) !important;
+}

@@ -12,6 +12,7 @@ import { forViewer, nextActionFor } from "../../workflow/steps/engine.ts";
 import { SideField, SidePanelSection, StepDots, StepWorkspace, type StepPrimary } from "../../workflow/steps/StepWorkspace";
 import { taskFacts, taskFlow } from "../../workflow/steps/taskSteps.ts";
 import type { StepFix } from "../../workflow/steps/types.ts";
+import { focusWhenReady } from "../../workflow/steps/focusWhenReady";
 
 // An assignment opens on its step page (spec 2026-12-11): Brief, Team, Tasks, Report, Review, Close.
 
@@ -125,7 +126,17 @@ export default function AssignmentStepPage(props: Props) {
   const onFix = (fix: StepFix) => {
     if (fix.step) setSelected(fix.step as AssignmentStepKey);
     const action = fix.action || "";
-    if (action === "edit-brief" || action === "edit-team") props.onEditBrief();
+    if (action === "edit-brief" || action === "edit-team") {
+      props.onEditBrief();
+      // The editor opens with the cursor in the field this fix is about.
+      const field = fix.field;
+      if (field) {
+        focusWhenReady(() => {
+          const label = [...document.querySelectorAll(".assignment-editor label")].find((item) => item.firstChild?.textContent?.trim() === field);
+          return (label?.querySelector("select, input, textarea") as HTMLElement | null) ?? null;
+        });
+      }
+    }
     else if (action === "add-member") props.onRequestMember();
     else if (action === "new-task") props.onCreateTask();
     else if (action === "open-report") openReport();

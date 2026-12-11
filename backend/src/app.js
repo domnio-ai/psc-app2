@@ -2541,17 +2541,23 @@ app.get('/api/task-reviews/:taskId/context',authenticate,async(req,res,next)=>{t
  *  the edits the collab service holds are stored. Null when the task has no live document. Every
  *  preview of a draft uses this, whoever opens it: the task's older report columns are not
  *  updated by the live editor. */
+// The live document's HTML for reading only (previews, draft downloads). It asks the editor
+// service to store what it holds first; if that does not answer in time, the reader still gets
+// the last stored text (at most a few seconds behind) instead of an error. Snapshots, which copy
+// the document, keep the strict flush. A locked (submitted) document is read as stored.
+async function readLiveDocumentHtml(documentId){
+  const locked=(await query('SELECT locked FROM documents WHERE id=$1',[documentId])).rows[0]?.locked
+  if(!locked)await flushLiveDocument(documentId).catch(error=>console.warn(`Reading document ${documentId} without a fresh store:`,error.message))
+  const state=(await query('SELECT html FROM document_state WHERE document_id=$1',[documentId])).rows[0]
+  return inlineLiveDocumentImages(documentId,sanitizeTaskReportHtml(state?.html||''))
+}
+
 async function liveTaskReportOverride(task){
   const liveDocumentId=await findTaskReportDocumentId(task.id)
   if(!liveDocumentId)return null
-  // A locked (submitted) document is already stored as submitted: no flush, so a reviewer can
-  // read it while the collab service is down.
-  const locked=(await query('SELECT locked FROM documents WHERE id=$1',[liveDocumentId])).rows[0]?.locked
-  if(!locked)await flushLiveDocument(liveDocumentId)
-  const state=(await query('SELECT html FROM document_state WHERE document_id=$1',[liveDocumentId])).rows[0]
   return {
     reportMode:'blank',
-    blankContent:await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||'')),
+    blankContent:await readLiveDocumentHtml(liveDocumentId),
     contributionTitle:plainTaskReportText(task.contribution_title||`${task.title} - Task Report`).slice(0,300),
   }
 }
@@ -4815,11 +4821,8 @@ app.get('/api/generated-documents/:id/export',authenticate,async(req,res,next)=>
     // only when the report is submitted.
     const liveDocumentId=await findAssignmentReportDocumentId(document.id)
     if(liveDocumentId&&!(await query('SELECT locked FROM documents WHERE id=$1',[liveDocumentId])).rows[0]?.locked){
-      await flushLiveDocument(liveDocumentId)
-      const state=(await query('SELECT html FROM document_state WHERE document_id=$1',[liveDocumentId])).rows[0]
       const {reportSectionsOfHtml}=await import('./live-documents/export.js')
-      const html=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''))
-      sections.rows=reportSectionsOfHtml(html).map(section=>({title:section.title,content:section.content}))
+      sections.rows=reportSectionsOfHtml(await readLiveDocumentHtml(liveDocumentId)).map(section=>({title:section.title,content:section.content}))
     }
     const a=assignment.rows[0]
     if(!a)return res.status(404).json({error:'Assignment not found.'})
@@ -5918,12 +5921,8 @@ app.get('/api/research/:id/report/export.pdf',authenticate,async(req,res,next)=>
     // old section table until the report is submitted.
     const liveDocumentId=await findResearchReportDocumentId(project.id)
     if(liveDocumentId){
-      const locked=(await query('SELECT locked FROM documents WHERE id=$1',[liveDocumentId])).rows[0]?.locked
-      if(!locked)await flushLiveDocument(liveDocumentId)
-      const state=(await query('SELECT html FROM document_state WHERE document_id=$1',[liveDocumentId])).rows[0]
       const {reportSectionsOfHtml}=await import('./live-documents/export.js')
-      const html=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''))
-      sections=reportSectionsOfHtml(html).map(section=>({title:section.title,content:section.content}))
+      sections=reportSectionsOfHtml(await readLiveDocumentHtml(liveDocumentId)).map(section=>({title:section.title,content:section.content}))
     }else{
       sections=(await query('SELECT id,title,content,section_order FROM research_report_sections WHERE project_id=$1 ORDER BY section_order',[project.id])).rows
     }

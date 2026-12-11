@@ -6,6 +6,7 @@ import { SideField, SidePanelSection, StepWorkspace, type StepPrimary } from "..
 import { taskFacts, taskFlow, taskStepDefs, type TaskStepKey } from "../../workflow/steps/taskSteps.ts";
 import type { StepFix } from "../../workflow/steps/types.ts";
 import "../../assignments/components/task-admin-v5.css";
+import { focusWhenReady } from "../../workflow/steps/focusWhenReady";
 
 // The task opens on its step page (spec 2026-12-11, 5.1 and 5.3): Work, Draft, Review, Finalise,
 // Complete. The existing report, review and admin panels are passed in as step content.
@@ -81,8 +82,12 @@ export default function TaskStepPage(props: Props) {
   useEffect(() => {
     if (!detailsOpen || !detailsFocus || !detailsRef.current) return;
     detailsRef.current.querySelectorAll("details").forEach((inner) => { inner.open = true; });
-    const label = [...detailsRef.current.querySelectorAll("label")].find((item) => item.textContent?.trim().startsWith(detailsFocus));
-    (label?.querySelector("select, input, textarea") as HTMLElement | null)?.focus();
+    const wanted = detailsFocus;
+    const details = detailsRef.current;
+    focusWhenReady(() => {
+      const label = [...details.querySelectorAll("label")].find((item) => item.textContent?.trim().startsWith(wanted));
+      return (label?.querySelector("select, input, textarea") as HTMLElement | null) ?? null;
+    });
     setDetailsFocus(null);
   }, [detailsOpen, detailsFocus]);
   // A new task, or the task moving on (submitted, approved …), lands on its current step.
@@ -101,12 +106,12 @@ export default function TaskStepPage(props: Props) {
     if (fix.step) setSelected(fix.step as TaskStepKey);
     const action = fix.action || "";
     if (action === "open-report") props.onOpenReport();
-    else if (action === "attach-document") document.getElementById("task-step-attach")?.focus();
+    else if (action === "attach-document") focusWhenReady(() => document.getElementById("task-step-attach"));
     else if (["choose-owner", "choose-reviewer", "edit-purpose", "edit-output"].includes(action)) {
       setDetailsFocus({ "choose-owner": "Assigned to", "choose-reviewer": "Task report reviewer", "edit-purpose": "Purpose", "edit-output": "Expected output" }[action] || null);
       setDetailsOpen(true);
     }
-    else if (action === "edit-due-date") document.getElementById("task-step-due")?.focus();
+    else if (action === "edit-due-date") focusWhenReady(() => document.getElementById("task-step-due"));
   };
 
   let primary: StepPrimary | undefined;

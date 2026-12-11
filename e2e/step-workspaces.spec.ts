@@ -246,3 +246,72 @@ test("create assignment wizard: one step at a time, check, create, land on the n
   // Tasks are optional, so a new assignment with a lead and a member is ready to report.
   await expect(steps(page).getByRole("button", { name: /^Report,/ })).toHaveAttribute("aria-current", "step");
 });
+
+const THEMES = ["Dark", "Light", "Gold Grey", "Navy Blue", "PSC Slate", "Low-Contrast Navy", "Executive Gold", "Sage Ivory", "PSC Uwazi"];
+
+test("the header band's buttons are readable in every theme", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const assignment = await seedAssignment();
+  const task = await seedTask(assignment.id);
+  const unreadable: string[] = [];
+  for (const themeMode of THEMES) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await context.addInitScript((mode) => localStorage.setItem("psc-app2-theme", JSON.stringify({ themeMode: mode, accentColor: "Gold", compactLayout: false })), themeMode);
+    const page = await context.newPage();
+    await loginAs(page, seed, "manager");
+    await page.goto("/tasks/workspace");
+    await page.getByRole("button", { name: /^Team Scope/ }).click();
+    await page.locator("article.standalone-task-row", { hasText: `TASK: ${task.title}` }).getByRole("button", { name: /^(Start Task|Continue Work|Review|Open)/ }).first().click();
+    const options = page.locator(".step-band-actions summary", { hasText: "Options" });
+    await expect(options).toBeVisible();
+    // What is on screen: the most common pixel of the button's image is its background.
+    const shot = (await options.screenshot({ animations: "disabled" })).toString("base64");
+    const found = await options.evaluate(async (element, png) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      const tally = new Map<string, number>();
+      for (let i = 0; i < data.length; i += 4) {
+        const key = `${data[i] >> 3},${data[i + 1] >> 3},${data[i + 2] >> 3}`;
+        tally.set(key, (tally.get(key) || 0) + 1);
+      }
+      const fill = [...tally].sort((a, b) => b[1] - a[1])[0][0].split(",").map((v) => Number(v) * 8 + 4);
+      const text = (getComputedStyle(element).color.match(/[\d.]+/g) || []).map(Number);
+      const luminance = ([r, g, b]: number[]) => {
+        const channel = (v: number) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+        return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+      };
+      const [a, b] = [luminance(text), luminance(fill)];
+      return { contrast: Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 10) / 10, text: text.slice(0, 3).join(","), fill: fill.join(",") };
+    }, shot);
+    if (found.contrast < 4.5) unreadable.push(`${themeMode}: ${JSON.stringify(found)}`);
+    await context.close();
+  }
+  expect(unreadable, unreadable.join("\n")).toEqual([]);
+});
+
+test("a Fix opens its editor on top of the assignment page, where it can be seen and used", async ({ page }) => {
+  const assignment = await seedAssignment({ members: [] });
+  await pool.query("DELETE FROM assignment_members WHERE assignment_id=$1", [assignment.id]);
+  await loginAs(page, seed, "manager");
+  await page.goto(`/assignments/${assignment.id}/overview`);
+  await shown(page, "Team");
+  const row = nextCard(page).locator("li", { hasText: "Choose an assignment lead" });
+  await row.getByRole("button", { name: /Fix/ }).click();
+  const editor = page.locator(".assignment-editor").first();
+  await expect(editor).toBeVisible();
+  // On top: the point at the editor's centre belongs to the editor, not the page beneath it.
+  const onTop = await editor.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + Math.min(40, box.height / 2));
+    return Boolean(hit && element.contains(hit));
+  });
+  expect(onTop).toBe(true);
+  // And with the cursor in the field the fix is about.
+  await expect(editor.locator("label.assignment-lead-control select")).toBeFocused();
+});

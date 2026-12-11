@@ -32,8 +32,14 @@
 .step-band h1{font-size:1.45rem;margin-top:3px;color:#fff}
 .step-band p{margin:4px 0 0;font-size:.85rem;color:rgba(255,255,255,.86)}
 .step-band-actions{display:flex;gap:8px;align-items:center}
+.step-band-title{flex:1;min-width:0}
+/* The labelled way back to the list, so nobody closes the app to leave a screen. */
+:root .step-band>.step-band-back:not(#sw-a):not(#sw-b){align-self:center;flex:none;background:rgba(255,255,255,.08)!important;background-image:none!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border:1px solid rgba(255,255,255,.6)!important;border-radius:var(--sw-radius);padding:7px 14px;font-size:.88rem;font-weight:600;white-space:nowrap;box-shadow:none!important;cursor:pointer}
+:root .step-band>.step-band-back:not(#sw-a):not(#sw-b):hover{background:rgba(255,255,255,.18)!important}
 .step-band-actions button,.step-band-actions summary{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6);border-radius:var(--sw-radius);padding:6px 12px;cursor:pointer;font-size:.85rem}
 .step-band-actions details{position:relative}
+/* Theme files paint every <details> as a white card; on the dark band that hid the white Options label. */
+:root .step-band-actions>details:not(#sw-a):not(#sw-b){background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
 .step-band-actions details>div{position:absolute;right:0;top:calc(100% + 6px);background:var(--sw-card);border:1px solid var(--sw-line);border-radius:var(--sw-radius);box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;display:grid;min-width:200px;z-index:20}
 .step-band-actions details>div button{color:var(--sw-text);border:0;text-align:left;padding:8px 10px}
 .step-band-actions details>div button:hover{background:var(--sw-line-soft)}
@@ -67,8 +73,8 @@
 .step-next small{font-size:.72rem;letter-spacing:.08em;color:var(--sw-gold-text);text-transform:uppercase;font-weight:700}
 .step-next h2{font-size:1.1rem;margin:3px 0}
 .step-next p{margin:0;color:var(--sw-secondary);font-size:.9rem}
-.step-next-missing{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;font-size:.88rem}
-.step-next-missing li{display:flex;gap:10px;align-items:baseline}
+.step-next-missing{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px;font-size:.9rem}
+.step-next-missing li{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .step-next-missing li.block{color:#8c1d18}
 .step-next-missing li.warn{color:#7a4a00}
 .step-next-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none;max-width:260px;text-align:right}
@@ -79,6 +85,11 @@
 .step-secondary{background:#fff;color:var(--sw-link);border:1px solid #b9c4d3;border-radius:var(--sw-radius);padding:8px 14px;cursor:pointer}
 .step-why{font-size:.8rem;color:#7a4a00}
 .step-fix-link,.step-add{background:none;border:0;padding:0;color:var(--sw-link);font-weight:700;cursor:pointer;white-space:nowrap}
+/* Fix and Open task: real buttons beside what they fix, not small links (theme rules restyle buttons,
+   hence the protected selector). */
+:root .step-fix-link:not(#sw-a):not(#sw-b){display:inline-flex;align-items:center;gap:4px;min-height:32px;margin-left:12px;padding:5px 14px;border:1px solid #b9c4d3!important;border-radius:var(--sw-radius);background:#fff!important;background-image:none!important;color:var(--sw-link)!important;-webkit-text-fill-color:currentColor!important;font-size:.88rem;font-weight:700;line-height:1.2;box-shadow:none!important;vertical-align:middle}
+:root .step-fix-link:not(#sw-a):not(#sw-b):hover{background:#f1f5fa!important;border-color:var(--sw-link)!important}
+:root .step-fix-link:not(#sw-a):not(#sw-b):focus-visible{outline:2px solid var(--sw-gold);outline-offset:2px}
 .step-add.muted{color:var(--sw-muted);font-weight:400;cursor:default}
 
 .step-upcoming-note,.step-returned-note{margin:0;padding:10px 14px;border-radius:var(--sw-radius);background:#e8eef6;color:#173b66;font-size:.9rem}

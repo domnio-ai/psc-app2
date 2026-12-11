@@ -59,7 +59,7 @@ function stage(f: AssignmentFacts): number {
   const governed = assignmentGovernedStageIndex(f.status, f.workflowStatus, 0, "");
   return Math.max(fromReport, governed >= 2 ? governed : 0);
 }
-const check = (id: string, level: StepCheck["level"], ok: boolean, label: string, fix?: { action?: string; step?: AssignmentStepKey }): StepCheck => ({
+const check = (id: string, level: StepCheck["level"], ok: boolean, label: string, fix?: { action?: string; step?: AssignmentStepKey; field?: string }): StepCheck => ({
   id, level, ok, label, ...(fix ? { fix: { ...fix, label } } : {}),
 });
 
@@ -111,11 +111,11 @@ export const assignmentStepDefs: StepDefinition<AssignmentStepKey, AssignmentFac
     label: "Brief",
     unlockHint: "Start here",
     checks: (f) => [
-      check("title", "block", filled(f.title), "Give the assignment a title", { action: "edit-brief", step: "brief" }),
-      check("objective", "block", filled(f.objective) || filled(f.description), "Say what the assignment is for", { action: "edit-brief", step: "brief" }),
-      check("scope", "warn", filled(f.scope), "Describe the scope", { action: "edit-brief", step: "brief" }),
-      check("expected-output", "warn", filled(f.expectedOutput), "Say what the assignment should produce", { action: "edit-brief", step: "brief" }),
-      check("due-date", "warn", Boolean(f.dueDate), "Set a due date", { action: "edit-brief", step: "brief" }),
+      check("title", "block", filled(f.title), "Give the assignment a title", { action: "edit-brief", step: "brief", field: "Title" }),
+      check("objective", "block", filled(f.objective) || filled(f.description), "Say what the assignment is for", { action: "edit-brief", step: "brief", field: "Objective" }),
+      check("scope", "warn", filled(f.scope), "Describe the scope", { action: "edit-brief", step: "brief", field: "Scope" }),
+      check("expected-output", "warn", filled(f.expectedOutput), "Say what the assignment should produce", { action: "edit-brief", step: "brief", field: "Expected output" }),
+      check("due-date", "warn", Boolean(f.dueDate), "Set a due date", { action: "edit-brief", step: "brief", field: "Due date" }),
     ],
     actors: leadsOf,
     waitingLabel: (f) => `Waiting for ${leadName(f)} to complete the brief`,
@@ -125,7 +125,7 @@ export const assignmentStepDefs: StepDefinition<AssignmentStepKey, AssignmentFac
     label: "Team",
     unlockHint: "After the brief",
     checks: (f) => [
-      check("lead", "block", f.leadIds.length > 0, "Choose an assignment lead", { action: "edit-team", step: "team" }),
+      check("lead", "block", f.leadIds.length > 0, "Choose an assignment lead", { action: "edit-team", step: "team", field: "Assignment lead" }),
       check("members", "block", f.memberCount > 0, "Add at least one member besides the lead", { action: "add-member", step: "team" }),
     ],
     actors: leadsOf,

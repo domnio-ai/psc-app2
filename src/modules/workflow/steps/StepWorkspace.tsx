@@ -36,6 +36,8 @@ export function StepWorkspace<K extends string>(props: StepWorkspaceProps<K>) {
   const following = flow.steps[currentIndex + 1];
   const selectedView = flow.steps[selectedIndex];
   const earlierOpen = selectedIndex > currentIndex ? flow.steps[selectedIndex - 1] : null;
+  // The list this page was opened from: a labelled way back, so nobody closes the app to leave.
+  const back = props.crumbs[0];
   const canOfferMoveOn = Boolean(props.onMoveOn && following && selected === flow.current && next.mine && currentView.state !== "done");
 
   return (
@@ -49,7 +51,10 @@ export function StepWorkspace<K extends string>(props: StepWorkspaceProps<K>) {
         ))}
       </nav>
       <header className="step-band">
-        <div>
+        {back?.onClick && (
+          <button type="button" className="step-band-back" onClick={back.onClick}>← Back to {back.label}</button>
+        )}
+        <div className="step-band-title">
           <small>{props.eyebrow}</small>
           <h1>{props.title}</h1>
           {props.meta && <p>{props.meta}</p>}

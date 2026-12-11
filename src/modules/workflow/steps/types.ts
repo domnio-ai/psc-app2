@@ -5,7 +5,8 @@ export type CheckLevel = "block" | "warn";
 
 /** Where a check is fixed: a step to open, and/or an action id the page maps to a handler
  *  ("edit-brief", "open-task:<id>", "add-member" …). */
-export type StepFix = { step?: string; action?: string; label: string };
+/** `field`: the label of the form field the fix is about, so the editor opens with the cursor in it. */
+export type StepFix = { step?: string; action?: string; field?: string; label: string };
 
 export type StepCheck = { id: string; level: CheckLevel; ok: boolean; label: string; fix?: StepFix };
 

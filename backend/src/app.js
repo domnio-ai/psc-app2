@@ -2537,6 +2537,25 @@ app.get('/api/task-reviews/:taskId/context',authenticate,async(req,res,next)=>{t
   res.json({assignment,task})
 }catch(error){next(error)}})
 
+/** A task report on the live editor is read as it would be submitted: the stored document, after
+ *  the edits the collab service holds are stored. Null when the task has no live document. Every
+ *  preview of a draft uses this, whoever opens it: the task's older report columns are not
+ *  updated by the live editor. */
+async function liveTaskReportOverride(task){
+  const liveDocumentId=await findTaskReportDocumentId(task.id)
+  if(!liveDocumentId)return null
+  // A locked (submitted) document is already stored as submitted: no flush, so a reviewer can
+  // read it while the collab service is down.
+  const locked=(await query('SELECT locked FROM documents WHERE id=$1',[liveDocumentId])).rows[0]?.locked
+  if(!locked)await flushLiveDocument(liveDocumentId)
+  const state=(await query('SELECT html FROM document_state WHERE document_id=$1',[liveDocumentId])).rows[0]
+  return {
+    reportMode:'blank',
+    blankContent:await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||'')),
+    contributionTitle:plainTaskReportText(task.contribution_title||`${task.title} - Task Report`).slice(0,300),
+  }
+}
+
 app.post('/api/assignments/:id/tasks/:taskId/contribution-preview',authenticate,validate(assignmentTaskContributionPreviewSchema),async(req,res,next)=>{try{
   const task=(await query(`SELECT t.*,u.name owner_name,gd.title target_document_title,gds.title target_section_title
     FROM assignment_tasks t LEFT JOIN users u ON u.id=t.owner_id
@@ -2560,19 +2579,7 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-preview',authenticate,
       previewOverride.contributionTitle=plainTaskReportText(task.contribution_title||`${task.title} - Task Report`).slice(0,300)
     }
   }
-  // A live document is previewed as it would be submitted: the stored document, after the edits
-  // held by the collab service are stored.
-  const liveDocumentId=await findTaskReportDocumentId(task.id)
-  if(liveDocumentId){
-    // A locked (submitted) document is already stored as submitted: no flush, so a reviewer can
-    // read it while the collab service is down.
-    const locked=(await query('SELECT locked FROM documents WHERE id=$1',[liveDocumentId])).rows[0]?.locked
-    if(!locked)await flushLiveDocument(liveDocumentId)
-    const state=(await query('SELECT html FROM document_state WHERE document_id=$1',[liveDocumentId])).rows[0]
-    previewOverride.reportMode='blank'
-    previewOverride.blankContent=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''))
-    previewOverride.contributionTitle=plainTaskReportText(task.contribution_title||`${task.title} - Task Report`).slice(0,300)
-  }
+  Object.assign(previewOverride,await liveTaskReportOverride(task))
   res.json(buildTaskContributionReport({task,assignment,ownerName:task.owner_name,preparedBy:req.user.name||task.owner_name,override:previewOverride}))
 }catch(error){next(error)}})
 
@@ -2599,7 +2606,8 @@ app.get('/api/assignments/:id/tasks/:taskId/contribution-report',authenticate,as
       return res.json({html:immutable.html_snapshot,title:immutableTitle,version:versionNumber,generatedAt:task.contribution_report_generated_at||null,status:task.contribution_status})
     }
   }
-  const report=buildTaskContributionReport({task,assignment,ownerName:task.owner_name,preparedBy:task.owner_name})
+  const live=await liveTaskReportOverride(task)
+  const report=buildTaskContributionReport({task,assignment,ownerName:task.owner_name,preparedBy:task.owner_name,...(live?{override:live}:{})})
   res.json({html:report.html,title:report.title,version:versionNumber,generatedAt:task.contribution_report_generated_at||new Date().toISOString(),status:task.contribution_status})
 }catch(error){next(error)}})
 
@@ -4803,6 +4811,16 @@ app.get('/api/generated-documents/:id/export',authenticate,async(req,res,next)=>
     if(!document)return res.status(404).json({error:'Report not found.'})
     if(!allowed||document.context!=='Assignment')return res.status(403).json({error:'You cannot download this assignment report.'})
     const [assignment,sections]=await Promise.all([query('SELECT * FROM assignments WHERE id=$1',[document.context_id]),query('SELECT title,content FROM generated_document_sections WHERE document_id=$1 ORDER BY section_order',[document.id])])
+    // A live draft is read from the live document: the editor writes the old section table back
+    // only when the report is submitted.
+    const liveDocumentId=await findAssignmentReportDocumentId(document.id)
+    if(liveDocumentId&&!(await query('SELECT locked FROM documents WHERE id=$1',[liveDocumentId])).rows[0]?.locked){
+      await flushLiveDocument(liveDocumentId)
+      const state=(await query('SELECT html FROM document_state WHERE document_id=$1',[liveDocumentId])).rows[0]
+      const {reportSectionsOfHtml}=await import('./live-documents/export.js')
+      const html=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''))
+      sections.rows=reportSectionsOfHtml(html).map(section=>({title:section.title,content:section.content}))
+    }
     const a=assignment.rows[0]
     if(!a)return res.status(404).json({error:'Assignment not found.'})
     const metadata={Reference:document.reference,'Assignment Reference':`ASG-${a.id.replace(/[^a-f0-9]/gi,'').slice(0,6).toUpperCase()}`,'Assignment Title':a.title,Division:a.division,Version:String(document.version),Status:document.status,Classification:document.classification,Date:new Date().toISOString().slice(0,10)}
@@ -5896,7 +5914,19 @@ app.get('/api/research/:id/report/export.pdf',authenticate,async(req,res,next)=>
     if(!sections.length&&!requestedVersionId)version=null
   }
   if(!version){
-    sections=(await query('SELECT id,title,content,section_order FROM research_report_sections WHERE project_id=$1 ORDER BY section_order',[project.id])).rows
+    // A draft on the live editor is read from the live document: the editor does not update the
+    // old section table until the report is submitted.
+    const liveDocumentId=await findResearchReportDocumentId(project.id)
+    if(liveDocumentId){
+      const locked=(await query('SELECT locked FROM documents WHERE id=$1',[liveDocumentId])).rows[0]?.locked
+      if(!locked)await flushLiveDocument(liveDocumentId)
+      const state=(await query('SELECT html FROM document_state WHERE document_id=$1',[liveDocumentId])).rows[0]
+      const {reportSectionsOfHtml}=await import('./live-documents/export.js')
+      const html=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''))
+      sections=reportSectionsOfHtml(html).map(section=>({title:section.title,content:section.content}))
+    }else{
+      sections=(await query('SELECT id,title,content,section_order FROM research_report_sections WHERE project_id=$1 ORDER BY section_order',[project.id])).rows
+    }
   }
   if(!team.length){
     team=(await query(`SELECT u.id,u.name,'Lead Researcher' role,0 role_order FROM users u WHERE u.id=$1

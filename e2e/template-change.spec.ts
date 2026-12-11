@@ -213,4 +213,29 @@ test.describe.serial("template change and version history", () => {
     await owner.close();
     await second.close();
   });
+  for (const who of ["owner", "manager"] as const) {
+    test(`after a template change, text the ${who} types is in the ${who}'s preview`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+      const page = await context.newPage();
+      await loginAs(page, seed, who);
+      await openTaskReport(page, TASK_TITLE, "Saved", { asManager: who === "manager" });
+      const target = (await documentTemplate()) === templateB ? templateA : templateB;
+      await page.getByRole("combobox", { name: "Document template" }).selectOption(target);
+      const dialog = page.getByRole("dialog", { name: "Change template" });
+      await dialog.getByRole("button", { name: "Change template" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByRole("status").filter({ hasText: "Template changed." })).toBeVisible();
+
+      // Type the way a person does: click into the first section and type.
+      const words = `typed by the ${who} ${suffix}`;
+      await page.locator("section[data-report-section] p").first().click();
+      await page.keyboard.type(words);
+      await expect(page.getByTestId("live-document-status")).toHaveText("Saved");
+
+      await page.getByRole("button", { name: "Preview", exact: true }).click();
+      const preview = page.frameLocator('iframe[title="Task contribution report preview"]').locator("body");
+      await expect(preview).toContainText(words);
+      await context.close();
+    });
+  }
 });

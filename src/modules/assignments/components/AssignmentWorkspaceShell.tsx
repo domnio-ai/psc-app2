@@ -1,3 +1,4 @@
+import ScreenCrumb from "../../../components/ScreenCrumb";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import type { ApiAssignment } from "../../../api";
 import { navigateWorkspaceTab } from "../../../utils/workspaceNavigation";
@@ -189,17 +190,9 @@ export default function AssignmentWorkspaceShell({
       data-assignment-priority={String(assignment?.priority || "unset").toLowerCase()}
     >
       <header className="workspace-command-header assignment-workspace-head">
-        <button
-          className="assignment-workspace-back"
-          type="button"
-          title="Back to Assignments"
-          onClick={onBack}
-        >
-          <span aria-hidden="true">&larr;</span> Assignments
-        </button>
-
         <div className="assignment-workspace-title">
           <div className="assignment-title-copy">
+            <ScreenCrumb parent="Assignments" current="Assignment workspace" onBack={onBack} />
             <p>
               Assignment {assignmentId ? assignmentReference : ""}
               <span aria-hidden="true"> &middot; </span>

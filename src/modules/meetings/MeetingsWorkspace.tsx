@@ -1,3 +1,4 @@
+import ScreenCrumb from "../../components/ScreenCrumb";
 import { whyDisabled } from "../../components/whyDisabled";
 import { minutesContentToEditorHtml } from "./minutesContent";
 import WorkflowNextActionDialog from "../../components/WorkflowNextActionDialog";
@@ -1054,9 +1055,6 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
           <p>Schedule, record, transcribe and govern meetings from agenda to approved minutes and actions.</p>
         </div>
         <div className="meetings-command-actions">
-          <button type="button" onClick={() => { if (confirmLeaveWithUnsavedMinutes()) onBack?.(); }}>Back</button>
-          <button type="button" onClick={() => { if (confirmLeaveWithUnsavedMinutes()) onDashboard?.(); }}>Dashboard</button>
-          <button type="button" onClick={() => { if (confirmLeaveWithUnsavedMinutes()) onClose?.(); }}>Close</button>
                  <MeetingScheduleApprovalAppointments
                    token={token}
                    currentUser={currentUser}
@@ -1133,8 +1131,7 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
       ) : (
         <section className="meeting-detail-shell">
           <div className="meeting-detail-head meeting-detail-head-v23">
-            <button className="meeting-back" onClick={() => setSelected(null)}>← All meetings</button>
-            <div className="meeting-detail-title"><small>{selected.meeting_type.toUpperCase()} MEETING</small><h3>{selected.title}</h3><span>{fmtDate(selected.start_at)} · {selected.venue || selected.meeting_link || "Venue not set"}</span></div>
+            <div className="meeting-detail-title"><ScreenCrumb parent="All meetings" current="Meeting details" onBack={() => setSelected(null)} /><small>{selected.meeting_type.toUpperCase()} MEETING</small><h3>{selected.title}</h3><span>{fmtDate(selected.start_at)} · {selected.venue || selected.meeting_link || "Venue not set"}</span></div>
             <div className="meeting-detail-live-actions">{selected.schedule_approval_status === "Returned" && selected.created_by === currentUser.id && <button type="button" onClick={() => editReturnedRequest(selected)}>Edit & resubmit request</button>}<button title={whyDisabled(selected.schedule_approval_status !== "Approved", [selected.schedule_approval_status !== "Approved", "The meeting schedule has not been approved yet."])} className="meetings-live-button" disabled={selected.schedule_approval_status !== "Approved"} onClick={() => setLiveOpen(true)}>{selected.status === "In Progress" ? "Join live meeting" : selected.can_manage ? "Start live meeting" : "Join live meeting"}</button><b className={`meeting-status ${String(selected.schedule_approval_status && selected.schedule_approval_status !== "Approved" ? selected.schedule_approval_status : selected.status).toLowerCase().replaceAll(" ", "-")}`}>{selected.schedule_approval_status && selected.schedule_approval_status !== "Approved" ? selected.schedule_approval_status : selected.status}</b></div>
           </div>
           <div className="meeting-lifecycle-v25" aria-label="Meeting lifecycle">

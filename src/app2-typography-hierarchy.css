@@ -18,9 +18,7 @@
 .assignment-overview-v4-title small,
 .assignment-overview-v4-next small,
 .assignment-overview-v4-card>header small,
-.assignment-reports-titlebar p,
-.dashboard-ops-card>header small,
-.dashboard-kpi small{
+.assignment-reports-titlebar p{
   color:var(--app2-heading-gold)!important;
   font-family:var(--app2-typeface)!important;
   font-size:12px!important;
@@ -99,9 +97,7 @@
   background:linear-gradient(90deg,rgba(36,119,212,.13),transparent 68%)!important;
   border-bottom-color:rgba(131,197,255,.24)!important;
 }
-.assignment-overview-v4-card>header h3,
-.dashboard-ops-card>header h3,
-.panel-title h2,.panel-title h3{
+.assignment-overview-v4-card>header h3{
   color:var(--app2-heading-blue)!important;
   font-family:var(--app2-typeface)!important;
   font-weight:760!important;

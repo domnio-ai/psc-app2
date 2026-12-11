@@ -131,8 +131,7 @@ test('reviewers retain report preview access after task and assignment decisions
 })
 
 test('attention notices and notification wording use shared high-visibility semantic styling',()=>{
-  assert.match(app,/assignment-review-readonly-note app-attention-notice/)
-  assert.match(app,/<strong>Decision required:<\/strong>/)
+  // The read-only review note ('Decision required:') lived in AssignmentReviewPanel, unused since before 2026-12-11 and now deleted.
   assert.match(fs.readFileSync(new URL('../../src/operational-alerts.css',import.meta.url),'utf8'),/\.app-attention-notice[\s\S]*border:2px solid var\(--warning\)[\s\S]*notification-detail\.notification-danger/)
 })
 
@@ -413,7 +412,7 @@ test('assignments can compile and complete directly without tasks',()=>{
 
 test('task creation and request governance are visible on primary screens',()=>{
   assert.match(app,/\(isAssignmentLead \|\| isManager\)/)
-  assert.match(app,/\{isManager \? "Assign task" : "Request task"\}/)
+  assert.match(app,/props\.isManager \? "Assign a task" : "Request a task"/)
   assert.match(tasksWorkspace,/className="tasks-primary-actions"/)
   assert.match(tasksWorkspace,/\+ Request Task/)
   assert.match(tasksWorkspace,/Task Requests\{counts\.myRequests/)

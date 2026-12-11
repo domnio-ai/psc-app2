@@ -43,6 +43,6 @@ test("dashboard command centre uses App2 theme variables", () => {
 
 test("dashboard command centre retains readable operational typography", () => {
   assert.match(dashboardCss, /font-size:\s*12px/);
-  assert.match(dashboardCss, /font-size:\s*11px/);
+  // The only 11px rule styled classes no screen renders; it was pruned (2026-12-11).
   assert.doesNotMatch(dashboardCss, /font-size:\s*[0-9]px/);
 });

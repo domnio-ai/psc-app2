@@ -10,33 +10,6 @@
   min-width: 0;
 }
 
-.assignments-control-centre-head {
-  margin-bottom: 0;
-}
-
-.assignments-control-centre-head > div {
-  min-width: 0;
-}
-
-.assignments-control-centre-head h2 {
-  margin-bottom: 4px;
-}
-
-.assignments-control-centre-head > button {
-  min-height: 42px;
-  white-space: nowrap;
-}
-
-@media (max-width: 760px) {
-  .assignments-control-centre-head {
-    align-items: stretch;
-  }
-
-  .assignments-control-centre-head > button {
-    width: 100%;
-  }
-}
-
 
 /* V1.4 portfolio module ownership */
 .assignments-control-centre-entry .assignment-phase3 {

@@ -78,10 +78,6 @@
   font-weight:900;
   letter-spacing:.05em;
 }
-.repository-private-draft-felix{
-  opacity:.7;
-  cursor:not-allowed;
-}
 .repository-table article:has(.repository-private-draft-badge){
   box-shadow:inset 3px 0 0 var(--accent-primary,#b58a1e);
 }
@@ -145,16 +141,6 @@
   font-size:12px;
   font-weight:750;
 }
-.repository-private-draft-audit{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:3px 12px;
-}
-.repository-private-draft-audit small{
-  min-width:0;
-  font-size:12px;
-  line-height:1.4;
-}
 .repository-supervised-draft-oversight{
   display:flex;
   align-items:center;
@@ -176,9 +162,6 @@
   line-height:1.4;
 }
 @media(max-width:900px){
-  .repository-private-draft-audit{
-    grid-template-columns:1fr;
-  }
   .repository-supervised-draft-oversight{
     align-items:flex-start;
     flex-direction:column;
@@ -220,24 +203,6 @@
   font-weight:900;
   letter-spacing:.05em;
 }
-.repository-archived-draft-audit{
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:3px 12px;
-}
-.repository-archived-draft-audit small{
-  min-width:0;
-  font-size:12px;
-  line-height:1.4;
-}
-.repository-archived-final-link{
-  margin-top:5px;
-}
-.repository-archived-final-link small{
-  display:block;
-  font-size:12px;
-  line-height:1.4;
-}
 .repository-archived-final-primary,
 .repository-archived-history-action{
   min-height:30px;
@@ -258,9 +223,6 @@
   .repository-archived-draft-oversight{
     align-items:flex-start;
     flex-direction:column;
-  }
-  .repository-archived-draft-audit{
-    grid-template-columns:1fr;
   }
 }
 
@@ -443,36 +405,6 @@
   margin-top:2px;
   font-size:17px;
 }
-.repository-draft-governance-details{
-  margin-top:6px;
-  padding-top:5px;
-  border-top:1px solid color-mix(in srgb,var(--border-color,#c8b77d) 65%,transparent);
-}
-.repository-draft-governance-details summary{
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:10px;
-  min-height:28px;
-  cursor:pointer;
-  list-style:none;
-  color:var(--text-secondary,#5d646b);
-}
-.repository-draft-governance-details summary::-webkit-details-marker{
-  display:none;
-}
-.repository-draft-governance-details summary span{
-  font-size:12px;
-  font-weight:850;
-}
-.repository-draft-governance-details summary small{
-  font-size:12px;
-  text-align:right;
-}
-.repository-draft-governance-details[open] summary{
-  margin-bottom:6px;
-  color:var(--text-primary,#1f2328);
-}
 .repository-draft-view-hint{
   margin:-2px 0 8px;
   padding:5px 8px;
@@ -484,11 +416,4 @@
 }
 .repository-draft-refinement{
   padding:8px 10px;
-}
-@media(max-width:720px){
-  .repository-draft-governance-details summary{
-    align-items:flex-start;
-    flex-direction:column;
-    gap:2px;
-  }
 }

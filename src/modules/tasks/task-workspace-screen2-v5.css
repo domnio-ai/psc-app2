@@ -414,11 +414,6 @@
   border-color:color-mix(in srgb,var(--app2-red,#bf3746) 35%,var(--border-default,#d8dce3));
   background:var(--app2-red-gradient)
 }
-.task-workspace-screen .task-next-responsibility.is-warning,
-.task-workspace-screen .task-overview-details__status.is-warning {
-  border-color:color-mix(in srgb,var(--app2-amber,#da921d) 38%,var(--border-default,#d8dce3));
-  background:var(--app2-amber-gradient)
-}
 .task-workspace-screen .task-header-operational-gate {
   display:grid;gap:1px;align-content:center;min-width:116px;min-height:38px;padding:6px 10px;
   border:1px solid color-mix(in srgb,var(--app2-red,#bf3746) 34%,var(--border-default,#d8dce3));

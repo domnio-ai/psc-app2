@@ -128,9 +128,7 @@
   display: block !important;
 }
 
-.research-workspace > .workspace-primary-tabs,
-.research-workspace > .workspace-screen-navigation,
-.research-workspace > .workspace-next-action {
+.research-workspace > .workspace-primary-tabs {
   isolation: isolate;
   pointer-events: auto !important;
 }
@@ -189,9 +187,7 @@
   background: var(--surface-secondary);
 }
 
-.research-workspace > .workspace-primary-tabs > button,
-.research-workspace > .workspace-screen-navigation > button,
-.research-workspace > .workspace-next-action button {
+.research-workspace > .workspace-primary-tabs > button {
   position: relative;
   z-index: 1;
   pointer-events: auto !important;

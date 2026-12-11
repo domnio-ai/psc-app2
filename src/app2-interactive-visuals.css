@@ -4,7 +4,6 @@
 button,
 [role="button"],
 summary,
-a.app-action,
 a.button{
   cursor:pointer;
   font-weight:500!important;
@@ -110,14 +109,14 @@ a.button{
   color:#fff!important;
 }
 
-.status-completed,.is-completed,.completed-card{
+.status-completed{
   border-color:color-mix(in srgb,var(--success) 46%,var(--border-default))!important;
   background:color-mix(in srgb,var(--success) 10%,var(--surface-primary))!important;
   background-image:none!important;
   box-shadow:inset 4px 0 var(--success)!important;
 }
-.status-overdue,.is-overdue,.overdue-card{box-shadow:inset 4px 0 var(--danger)!important}
-.status-due-soon,.is-due-soon,.attention-card{
+.status-overdue,.is-overdue{box-shadow:inset 4px 0 var(--danger)!important}
+.status-due-soon{
   border-color:color-mix(in srgb,var(--warning) 48%,var(--border-default))!important;
   background:color-mix(in srgb,var(--warning) 10%,var(--surface-primary))!important;
   background-image:none!important;
@@ -127,7 +126,7 @@ a.button{
 button:disabled,[role="button"][aria-disabled="true"]{cursor:not-allowed!important;opacity:.52!important;filter:saturate(.5)!important;box-shadow:none!important}
 
 @media (prefers-reduced-motion:reduce){
-  button,[role="button"],summary,a.app-action,a.button{transition:none!important}
+  button,[role="button"],summary,a.button{transition:none!important}
   :is(button,[role="button"],summary,a):hover{transform:none!important}
   :is(
       .sidebar nav button.active,.tabs button.active,.workspace-tabs button.active,.info-tabs button.active,.detail-tabs button.active,.section-tabs button.active,

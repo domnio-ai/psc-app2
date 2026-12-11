@@ -321,7 +321,6 @@ html body .app2-report-builder .doc-shell > nav.doc-tools {
 .doc-shell .doc-tools .inline-link-editor input { height: 28px; width: 220px; padding: 0 8px; border: 1px solid var(--doc-line); border-radius: 6px; }
 .doc-shell .doc-menu-anchor { position: relative; flex: none; }
 .doc-shell .doc-menu { left: 0; display: grid; min-width: 220px; padding: 6px; }
-.doc-shell .doc-menu-end { right: 0; left: auto; }
 
 html body .app2-report-builder .doc-shell .doc-menu > button {
   justify-content: flex-start;

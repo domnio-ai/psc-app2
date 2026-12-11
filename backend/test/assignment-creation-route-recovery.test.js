@@ -4,18 +4,17 @@ import fs from "node:fs";
 
 const app = fs.readFileSync("src/App.tsx", "utf8");
 
-test("opening an assignment synchronizes route to Overview", () => {
+test("opening an assignment synchronizes route to its step", () => {
+  // The step page keeps /assignments/<id>/<step> (or /activity) in the address bar.
   assert.match(
     app,
-    /`\/assignments\/\$\{assignment\.id\}\/overview`/,
+    /`\/assignments\/\$\{selectedAssignmentId\}\/\$\{assignmentActivityOpen \? "activity" : assignmentStep \|\|/,
   );
 });
 
-test("assignment workspace tab changes synchronize browser route", () => {
-  assert.match(
-    app,
-    /`\/assignments\/\$\{selectedAssignmentId\}\/\$\{tab\.toLowerCase\(\)\}`/,
-  );
+test("assignment step changes synchronize browser route", () => {
+  assert.match(app, /onStepChange=\{\(step\) => \{\s*setAssignmentStep\(step\);/);
+  assert.match(app, /\[selectedAssignmentId, selectedAssignment, assignmentWorkspaceTab, assignmentStep, assignmentActivityOpen,/);
 });
 
 test("new internal assignment still opens through openAssignmentDetails", () => {

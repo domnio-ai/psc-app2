@@ -13,31 +13,15 @@ const api = read('src/modules/meetings/meetingsApi.ts');
 const types = read('src/modules/meetings/types.ts');
 const repositoryApp = read('backend/src/app.js');
 
-test('Minutes exposes genuine shared Lexical commands and a visible save state', () => {
-  assert.match(workspace, /App2LexicalReportEditor[\s\S]*?ref=\{minutesEditorRef\}/);
-  for (const command of ['undo', 'redo', 'bold', 'italic', 'underline', 'formatBlock', 'fontSize', 'fontName', 'insertUnorderedList', 'insertOrderedList', 'justifyLeft', 'justifyCenter', 'justifyRight', 'insertTable', 'createLink']) {
-    const takesArgument = ['formatBlock', 'fontSize', 'fontName', 'createLink'].includes(command);
-    const invocation = takesArgument
-      ? `runMinutesEditorCommand("${command}",`
-      : `runMinutesEditorCommand("${command}")`;
-    assert.ok(workspace.includes(invocation), `Minutes toolbar wires ${command}`);
-    assert.ok(editor.includes(`name === "${command}"`) || editor.includes(`case "${command}"`), `Shared editor supports ${command}`);
-  }
-  assert.match(workspace, /Unsaved changes/);
-  assert.match(workspace, /Saving to meeting record/);
-  assert.match(workspace, /Last saved/);
-  assert.match(workspace, /onImmediateChange=\{handleMinutesEditorImmediateChange\}/);
-  assert.match(workspace, /Save failed/);
-});
-
-test('Preview is explicit, live, A4-oriented and printable', () => {
-  assert.match(workspace, /Preview A4/);
-  assert.match(workspace, /meeting-minutes-live-preview/);
-  assert.match(workspace, /srcDoc=\{buildMinutesPreviewDocument\(minutesText\)\}/);
-  assert.match(workspace, /frame\.contentWindow\.print\(\)/);
+test('Minutes are written in the shared live editor, saved as they are typed, with no Save draft button', () => {
+  // The frame's toolbar and menu bar (the reports' editor) replace the minutes' own formatting toolbar.
+  const live = read('src/modules/meetings/LiveMeetingMinutes.tsx');
+  assert.match(live, /useMeetingMinutesDocument\(meetingId, token\)/);
+  assert.match(live, /<TaskSectionWorkspace\s+liveDocument=\{liveDocument\}/);
+  assert.match(editor, /name === "bold"|case "bold"/);
+  assert.doesNotMatch(workspace, /onClick=\{\(\) => void saveMinutes\(\)\}/);
   assert.match(workspace, /Official records and publication/);
   assert.doesNotMatch(workspace, /Repository publication are reserved for the next governed integration stage/);
-  assert.match(workspace, /sandbox="allow-same-origin allow-modals"/);
 });
 
 test('Saving without an existing minutes row creates a governed Draft instead of returning a conflict', () => {

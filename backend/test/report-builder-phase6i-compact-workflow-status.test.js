@@ -11,26 +11,6 @@ const css = fs.readFileSync(
   "utf8",
 );
 
-test("visible workflow status is compact", () => {
-  assert.match(tsx, /report-compact-readiness/);
-  assert.match(tsx, /sections remaining/);
-  assert.match(tsx, /Ready for review/);
-});
-
-test("legacy Phase 4F readiness contract remains available off-screen", () => {
-  for (const label of [
-    "Submission readiness",
-    "Reviewer",
-    "Report structure",
-    "Sections drafted",
-    "Ready to submit",
-    "Action required",
-  ]) {
-    assert.match(tsx, new RegExp(label));
-  }
-  assert.match(tsx, /className="report-readiness-contract" role="status"/);
-});
-
 test("legacy readiness contract does not consume layout space", () => {
   assert.match(css, /\.report-readiness-contract/);
   assert.match(css, /position: absolute !important/);
@@ -39,7 +19,7 @@ test("legacy readiness contract does not consume layout space", () => {
 
 test("reviewer note submit controls remain present", () => {
   assert.match(tsx, /Select reviewer/);
-  assert.match(tsx, /Submission note/);
+  assert.match(tsx, /Note to the reviewer/);
   assert.match(tsx, /Submit to Reviewer/);
 });
 

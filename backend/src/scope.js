@@ -103,6 +103,17 @@ export async function canManageAssignment(user,assignmentId){
   return result.rowCount>0
 }
 
+export const canAccessAssignment=async(user,id)=>isOrganisationScopeRole(user.role)||isTeamScopeRole(user.role)&&await canManageAssignment(user,id)||(await query(`SELECT 1
+  FROM assignments a
+  WHERE a.id=$1
+    AND EXISTS(
+      SELECT 1
+      FROM assignment_members am
+      WHERE am.assignment_id=a.id
+        AND am.user_id=$2
+    )
+  LIMIT 1`,[id,user.id])).rowCount>0
+
 export async function assignmentTaskScope(user,assignmentId){
   if(isOrganisationScopeRole(user.role))return {all:true,userIds:null,mode:'organisation'}
 

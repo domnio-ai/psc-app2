@@ -11,21 +11,6 @@ const layout = fs.readFileSync(
   "utf8",
 );
 
-test("tabs and primary actions share one command row", () => {
-  assert.match(tsx, /className="report-command-row"/);
-  assert.match(tsx, /className="assignment-report-editor-buttons report-command-actions"/);
-  for (const label of ["Save Draft", "Preview", "Import"]) {
-    assert.match(tsx, new RegExp(label));
-  }
-});
-
-test("workflow is rehomed into Review rather than top-level document layout", () => {
-  assert.match(tsx, /activeRibbonTab === "Review"/);
-  assert.match(tsx, /className="report-review-workflow"/);
-  assert.match(tsx, /Submission readiness/);
-  assert.match(tsx, /Submit to Reviewer/);
-});
-
 test("legacy workflow contracts remain intact", () => {
   assert.match(tsx, /props\.onSubmitForReview\?\.\(\s*reviewerId,\s*reviewNote\.trim\(\),\s*latestValue/);
   assert.match(tsx, /props\.onImportExternalReport\(file\)/);

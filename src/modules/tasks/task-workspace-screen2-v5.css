@@ -16,8 +16,8 @@
   top: 0;
   z-index: 42;
   display: grid;
-  grid-template-columns: auto minmax(360px, 1fr) minmax(420px, auto);
-  grid-template-areas: "back title tools";
+  grid-template-columns: minmax(360px, 1fr) minmax(420px, auto);
+  grid-template-areas: "title tools";
   align-items: center;
   gap: 10px;
   min-height: 0;
@@ -307,10 +307,10 @@
 
 @media (max-width: 1050px) {
   .task-workspace-screen .task-workspace-modal-header.task-screen-header {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      "back title"
-      "tools tools";
+      "title"
+      "tools";
   }
 
   .task-workspace-screen .task-header-tools {
@@ -433,3 +433,43 @@
 .task-workspace-screen .task-overview-details__footer {margin-top:6px}
 .task-workspace-screen .governed-workflow-strip,
 .task-workspace-screen .task-report-access-notice {margin-top:0}
+
+/* Breadcrumb in place of the back button: the one way back, as on every screen */
+.task-workspace-screen .task-screen-title > .task-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.task-workspace-screen .task-breadcrumb .task-breadcrumb-link {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* Save Task Details stays in view at the bottom of the screen instead of half-showing
+   below the fold */
+.task-workspace-backdrop .task-workspace-screen > .task-workspace-footer.task-screen-footer {
+  position: sticky !important;
+  bottom: 0 !important;
+  z-index: 60 !important;
+  background: var(--surface-primary, #fff) !important;
+  border-top: 1px solid var(--border-default, #e7e4da) !important;
+}
+.task-workspace-backdrop .task-workspace-screen > .task-workspace-footer.task-screen-footer > div {
+  margin: 0 auto !important;
+  padding-bottom: 0 !important;
+}

@@ -13,7 +13,7 @@ const migration = readFileSync(join(root,'migrations','20261024_02_repository_sy
 const api = readFileSync(join(root,'..','src','api.ts'),'utf8');
 const appTsx = readFileSync(join(root,'..','src','App.tsx'),'utf8');
 const assignmentBuilder = readFileSync(join(root,'..','src','modules','assignments','components','AssignmentReportBuilder.tsx'),'utf8');
-const researchBuilder = readFileSync(join(root,'..','src','modules','research','components','ResearchReportWorkspace.tsx'),'utf8');
+const researchBuilder = readFileSync(join(root,'..','src','modules','assignments','components','TaskSectionWorkspace.tsx'),'utf8');
 
 test('outbox migration creates retryable Repository sync jobs',()=>{
   assert.match(migration,/CREATE TABLE IF NOT EXISTS repository_sync_queue/);
@@ -110,16 +110,13 @@ test('Assignment Report preview remains available from saved content if refresh 
   assert.ok(assignmentBuilder.includes('Preview is using the saved content; the live report refresh is temporarily unavailable.'));
   assert.ok(assignmentBuilder.includes('const saved = await save(false, latestValue)'));
 });
-test('Research preview falls back to the successfully saved local section when refresh fails',()=>{
-  assert.ok(appTsx.includes('PREVIEW ONLY — this section was not saved to APP2. The preview uses the current editor content. Save error:'));
-  assert.ok(appTsx.includes('Unsaved content has been kept open; navigation was cancelled.'));
-  assert.ok(appTsx.includes('setResearchReportPreviewOpen(true)'));
+// Research reports are live documents: the collab service saves them as typed (no Save Draft or
+// local preview fallback), and submit copies the live text back into the stored sections.
+test('A live research report is flushed and copied back into its sections on submit',()=>{
+  assert.ok(app.includes('if(liveDocumentId)await flushLiveDocument(liveDocumentId)'));
+  assert.ok(app.includes('await writeResearchSectionsBack(client,project.id,html,req.user.id)'));
 });
-test('Research Save Draft differentiates primary save success from Repository sync status',()=>{
-  assert.ok(researchBuilder.includes('saved?: boolean; message?: string'));
-  assert.ok(researchBuilder.includes('result.saved === false'));
-  assert.ok(researchBuilder.includes('setMessage(result.message)'));
-});
+
 test('Outbox worker marks a job done in the same transaction as Repository artifact creation',()=>{
   assert.ok(app.includes('async function saveRepositorySyncAndCompleteJob(job, saveWithClient)'));
   assert.ok(app.includes('savedAt: job.created_at'));

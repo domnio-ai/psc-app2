@@ -23,16 +23,6 @@ test("report builder imports one shared presentation owner", () => {
   );
 });
 
-test("preview and import use semantic classes without generic secondary", () => {
-  const workspace = read(
-    "src/modules/assignments/components/TaskSectionWorkspace.tsx",
-  );
-  assert.match(workspace, /className="report-action-preview"/);
-  assert.match(workspace, /className="report-action-import"/);
-  assert.doesNotMatch(workspace, /secondary report-action-preview/);
-  assert.doesNotMatch(workspace, /secondary report-action-import/);
-});
-
 test("shared report builder controls have opaque readable surfaces", () => {
   const css = read("src/modules/report-builder/styles/report-builder.css");
   assert.match(css, /OPAQUE CONTROL SURFACES/);

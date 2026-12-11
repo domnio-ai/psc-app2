@@ -11,18 +11,11 @@ const routes = read('backend/src/meetings/meetings-routes.js');
 const api = read('src/modules/meetings/meetingsApi.ts');
 const css = read('src/modules/meetings/minutes-workspace.css');
 
-test('Preview A4 opens a separate, formatted, sanitized document from the live editor content', () => {
-  assert.match(workspace, /const openMinutesPreviewWindow = \(\) =>/);
-  assert.match(workspace, /window\.open\("", "_blank", "popup=yes,width=1100,height=900,resizable=yes,scrollbars=yes"\)/);
-  assert.match(workspace, /minutesEditorRef\.current\?\.getHTML\(\) \|\| minutesText/);
-  assert.match(workspace, /previewWindow\.document\.write\(buildMinutesPreviewDocument\(currentHtml/);
-  assert.match(workspace, /sanitizeReportHtmlForEditor\(minutesContentToEditorHtml\(content \|\| ""\)\)/);
-  assert.match(workspace, /@page\{size:A4 portrait;margin:0\}/);
-  assert.match(workspace, /Print \/ Save PDF/);
-  assert.match(workspace, /app2-minutes-preview-close/);
-  assert.match(workspace, /browser blocked the A4 preview window/);
-  assert.match(workspace, /Preview A4 ↗/);
-  assert.match(workspace, /Inline preview/);
+test('A Repository draft and the PDF of live minutes use the text as it stands now', () => {
+  // The live editor replaces the popup preview; drafts and downloads read the live document.
+  assert.match(routes, /const liveDocumentId = await flushMeetingMinutes\(req\.params\.id\);/);
+  assert.match(routes, /await writeLiveMinutesBack\(client, req\.params\.id, minute\.id\);/);
+  assert.match(routes, /latest\.content = await liveMinutesContent\(req\.params\.id\)/);
 });
 
 test('The preview styles create a formal PSC document with readable hierarchy and A4 print sizing', () => {

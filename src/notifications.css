@@ -771,3 +771,8 @@
 .notifications-active>.notification-management-view{width:100%;max-width:none;min-width:0;box-sizing:border-box}
 .notification-management-view>.notification-mailbox{width:100%;max-width:none;min-width:0;box-sizing:border-box}
 .notification-mailbox-grid{width:100%;max-width:none;box-sizing:border-box}
+
+/* Folder name and summary above the message list (the screen's only folder heading) */
+.notification-folder-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 8px}
+.notification-folder-line>span{font-size:16px;color:var(--nc-text)}
+.notification-folder-line>small{font-size:12px;color:var(--nc-muted)}

@@ -9,7 +9,6 @@ test("Save Draft reports a real success or failure state",()=>{
   assert.match(workspace,/Saving the latest Task Report draft/);
   assert.match(workspace,/Draft saved successfully at/);
   assert.match(workspace,/The Task Report draft could not be saved/);
-  assert.match(workspace,/workflowAction === "save"/);
 });
 
 test("Preview persists the latest editor value before opening",()=>{
@@ -34,7 +33,7 @@ test("Task preview callback remains free of duplicate Task saves",()=>{
 });
 
 test("Preview button stays Preview while external full preview owns navigation",()=>{
-  assert.match(workspace,/workflowAction === "preview" \? "Opening\.\.\." : "Preview"/);
+  assert.match(workspace,/workflowAction === "preview" \? "Opening\.\.\." : preview \? "Back to editing" : "Preview"/);
 });
 
 

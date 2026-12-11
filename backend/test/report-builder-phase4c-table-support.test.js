@@ -29,16 +29,7 @@ test("Assignment and Task ribbon expose table tools", () => {
     "Insert table","Add row","Delete row","Add column","Delete column",
     "Header row","Merge cells","Split cell","Delete table"
   ]) assert.match(workspace, new RegExp(label));
-  assert.match(workspace, /command\("insertTable"\)/);
-});
-
-test("Research ribbon consumes the same shared table commands", () => {
-  const research = read("src/modules/research/components/ResearchReportWorkspace.tsx");
-  assert.match(research, /run\("insertTable"\)/);
-  assert.match(research, /run\("addRowAfter"\)/);
-  assert.match(research, /run\("addColumnAfter"\)/);
-  assert.match(research, /run\("deleteTable"\)/);
-  assert.match(research, /disabled=\{!editable\}/);
+  assert.match(workspace, /\["insertTable", "Insert table"\]/);
 });
 
 test("table presentation is shared and A4-safe", () => {

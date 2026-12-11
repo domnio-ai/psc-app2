@@ -9,7 +9,6 @@ const repositoryModule=fs.readFileSync(new URL('../src/research-draft-repository
 
 test('explicit research Save Draft creates a governed repository version',()=>{
   assert.match(api,/persistDraft\?: boolean/)
-  assert.match(ui,/saveResearchSectionDraft\(contentToSave, true\)/)
   assert.match(repositoryModule,/RESEARCH_DRAFT_SAVED_TO_REPOSITORY/)
   assert.match(repositoryModule,/document_type='Research Report Draft'/)
   assert.match(repositoryModule,/INSERT INTO knowledge_versions/)

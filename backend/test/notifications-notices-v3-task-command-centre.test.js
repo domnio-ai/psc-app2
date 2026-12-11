@@ -17,7 +17,7 @@ test("Notifications V3 consolidates into Task Command Centre visual language",()
   assert.match(notifCss,/var\(--app2-blue-gradient\)/);
   assert.match(notifCss,/var\(--app2-violet-gradient\)/);
   assert.match(notifCss,/var\(--app2-amber-gradient\)/);
-  assert.match(inbox,/notification-v2-status-strip/);
+  assert.match(inbox,/notification-folder-line/);
   assert.match(inbox,/notification-reading-pane/);
 });
 

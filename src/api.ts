@@ -209,6 +209,8 @@ export type ApiAssignmentTask = {
   repository_draft_version?: number | null;
   persistence_status?: "saved";
   persistence_warning?: string;
+  /** Step workspaces: a live task report exists or older structured report text was written. */
+  report_started?: boolean;
   created_at: string;
   updated_at: string;
   archived_at?: string | null;

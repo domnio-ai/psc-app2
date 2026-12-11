@@ -205,7 +205,7 @@ export function assignmentFacts(
     finalReportStatus: a.final_report_status || "",
     status: a.status || "",
     workflowStatus: a.workflow_status || "",
-    reviewerIds: extra.reviewerIds || [],
-    reviewerName: extra.reviewerName || "",
+    reviewerIds: extra.reviewerIds || (a.final_report_reviewer_id ? [a.final_report_reviewer_id] : []),
+    reviewerName: extra.reviewerName || a.final_report_reviewer_name || "",
   };
 }

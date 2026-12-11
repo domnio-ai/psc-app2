@@ -127,3 +127,10 @@ test("changes requested on the final report → report returned", () => {
   assert.equal(flow.current, "report");
   assert.equal(flow.steps[3].returned, true);
 });
+
+test("the final report reviewer on a list row is the Review step's actor", () => {
+  const assignment = { id: "a1", title: "T", description: "", division: "D", status: "In Progress", priority: "High", due_date: null, members: [],
+    final_report_reviewer_id: "u-rev", final_report_reviewer_name: "Grace Wanjiru" } as unknown as ApiAssignment;
+  const facts = assignmentFacts(assignment, null);
+  assert.deepEqual([facts.reviewerIds, facts.reviewerName], [["u-rev"], "Grace Wanjiru"]);
+});

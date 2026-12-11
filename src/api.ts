@@ -91,7 +91,8 @@ export type AssignmentListCounts = {
   task_reports_unfinalised_count?: number;
   late_task_count?: number;
   final_report_started?: boolean;
-  awaiting_my_review?: boolean;
+  final_report_reviewer_id?: string | null;
+  final_report_reviewer_name?: string | null;
 };
 export type ApiAssignmentSection = {
   id: string;

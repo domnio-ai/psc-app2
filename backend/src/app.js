@@ -47,6 +47,7 @@ import {registerReportVersionRoutes} from './report-versions.js'
 import {registerReportCommentRoutes,assertNoOpenReportComments} from './report-comments.js'
 import {registerReportRecallRoutes} from './report-recall.js'
 import {buildResearchDraftArtifact,saveResearchDraftRepositoryVersion} from './research-draft-repository.js'
+import {assignmentStepCountsSql,researchStepCountsSql,taskReportStartedSql} from './step-counts.js'
 import {RESEARCH_PROJECT_STATUSES,researchCurrentSql,researchDueSoonSql,researchLifecycleStatusSql,researchOverdueSql,researchReadyToPublishSql} from './research-status.js'
 import {buildAssignmentDraftSnapshot,buildTaskDraftSnapshot,buildTaskReportDraftSnapshot,buildGeneratedReportDraftSnapshot,savePrivateDraftRepositoryVersion,promotePrivateDraftToPublished,archivePrivateOperationalDrafts} from './private-draft-repository.js'
 import {emitMessageEventToUser,emitMessageEventToUsers,isMessageUserOnline,messagePresenceSnapshot,registerMessageRealtimeClient,setMessagePresence} from './messages/realtime.js'
@@ -1444,6 +1445,10 @@ COALESCE(task_state.total_tasks,0)::int task_count,
 COALESCE(task_state.completed_tasks,0)::int completed_task_count,
 COALESCE(task_state.accepted_reports,0)::int accepted_task_report_count,
 final_report.status final_report_status,
+final_report.reviewer_id final_report_reviewer_id,
+final_report_reviewer.name final_report_reviewer_name,
+(final_report.id IS NOT NULL) final_report_started,
+${assignmentStepCountsSql('a')},
 CASE
   WHEN COALESCE(task_state.total_tasks,0)=0 AND final_report.id IS NULL THEN 'Ready for Final Report'
   WHEN COALESCE(task_state.completed_tasks,0)<COALESCE(task_state.total_tasks,0) THEN 'In Progress'
@@ -1471,7 +1476,7 @@ LEFT JOIN LATERAL(
   WHERE t.assignment_id=a.id
 ) task_state ON TRUE
 LEFT JOIN LATERAL(
-  SELECT gd.id,gd.status
+  SELECT gd.id,gd.status,gd.reviewer_id
   FROM generated_documents gd
   JOIN document_templates dt ON dt.id=gd.template_id
   WHERE gd.context='Assignment'
@@ -1480,8 +1485,9 @@ LEFT JOIN LATERAL(
   ORDER BY gd.updated_at DESC,gd.created_at DESC
   LIMIT 1
 ) final_report ON TRUE
+LEFT JOIN users final_report_reviewer ON final_report_reviewer.id=final_report.reviewer_id
 WHERE $1::boolean OR a.created_by=ANY($2::uuid[]) OR EXISTS(SELECT 1 FROM assignment_members mine WHERE mine.assignment_id=a.id AND mine.user_id=ANY($2::uuid[])) OR EXISTS(SELECT 1 FROM assignment_tasks st WHERE st.assignment_id=a.id AND(st.owner_id=ANY($2::uuid[]) OR st.reviewer_id=ANY($2::uuid[])))
-GROUP BY a.id,creator.name,ral.project_id,rp.title,ral.relation_type,task_state.total_tasks,task_state.completed_tasks,task_state.accepted_reports,final_report.id,final_report.status
+GROUP BY a.id,creator.name,ral.project_id,rp.title,ral.relation_type,task_state.total_tasks,task_state.completed_tasks,task_state.accepted_reports,final_report.id,final_report.status,final_report.reviewer_id,final_report_reviewer.name
 ORDER BY a.created_at DESC`,[all,scopeIds]);res.json(result.rows)}catch(error){next(error)}})
 app.post('/api/assignments',authenticate,authorize('System Admin','Director','Deputy Director','Deputy Director','Assistant Director'),validate(assignmentSchema),async(req,res,next)=>{try{const {title,description,objective,scope,instructions,expectedOutput,division,startDate,dueDate,priority}=req.validated;const requestedMembers=[...new Set(req.validated.memberIds)];const leadId=req.validated.leadId||requestedMembers[0]||null;const memberIds=leadId?[leadId,...requestedMembers.filter(id=>id!==leadId)]:requestedMembers;if(memberIds.length&&startDate&&dueDate){for(const memberId of memberIds){const leave=await userApprovedLeaveConflict(memberId,startDate,dueDate);if(leave)return res.status(409).json({error:`${leave.leave_type_name} is approved for a selected team member from ${leave.start_date.toISOString().slice(0,10)} to ${leave.end_date.toISOString().slice(0,10)}. Reassign the work period or choose another available team member.`})}}if(isTeamScopeRole(req.user.role)){const allowed=await managedUserIds(req.user);if(memberIds.some(id=>!allowed.includes(id)))return res.status(403).json({error:'You may allocate assignments only within your reporting subtree.'})}const created=await transaction(async client=>{if(memberIds.length){const activeMembers=Number((await client.query('SELECT COUNT(*)::int total FROM users WHERE id=ANY($1::uuid[]) AND active=TRUE',[memberIds])).rows[0].total);if(activeMembers!==memberIds.length)throw Object.assign(new Error('Choose only active APP2 users for the assignment team.'),{statusCode:400})}const result=await client.query('INSERT INTO assignments(title,description,objective,scope,instructions,expected_output,division,start_date,due_date,priority,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *',[title,description,objective,scope,instructions,expectedOutput,division,startDate||null,dueDate||null,priority,req.user.id]);for(const id of memberIds)await client.query('INSERT INTO assignment_members(assignment_id,user_id,member_role) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[result.rows[0].id,id,id===leadId?'Lead':'Contributor']);if(memberIds.length)await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT id,CASE WHEN id=$4::uuid THEN 'You are leading a new assignment' ELSE 'New assignment' END,$1,'assignment',$2 FROM users WHERE id=ANY($3::uuid[]) AND active=TRUE",[`You have been assigned to “${title}”${dueDate?` due ${dueDate}`:''}.${leadId?' The accountable lead is identified in the Assignment Overview.':''}`,result.rows[0].id,memberIds,leadId]);await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[result.rows[0].id,req.user.id,'CREATED',JSON.stringify({title,memberIds,leadId,directAssignment:memberIds.length===0})]);await audit(client,req.user.id,'ASSIGNMENT_CREATED','assignment',result.rows[0].id,{title,memberIds,leadId,directAssignment:memberIds.length===0});
 const repositorySyncJobId=await enqueueRepositorySyncJob(client,{jobKind:'assignment_draft',entityId:result.rows[0].id,parentId:null,actor:req.user});
@@ -1611,7 +1617,8 @@ app.get('/api/tasks',authenticate,async(req,res,next)=>{try{
       lead_user.name assignment_lead_name,
       repo.id repository_document_id,
       repo.title repository_document_title,
-      repo.created_at repository_document_created_at
+      repo.created_at repository_document_created_at,
+      ${taskReportStartedSql('t')} report_started
     FROM assignment_tasks t
     JOIN assignments a ON a.id=t.assignment_id
     LEFT JOIN users owner ON owner.id=t.owner_id
@@ -1759,7 +1766,8 @@ app.get('/api/assignments/:id/tasks',authenticate,async(req,res,next)=>{try{
   const scope=await assignmentTaskScope(req.user,req.params.id)
   if(!scope.all&&!scope.userIds.length)return res.status(403).json({error:'You cannot view tasks for this assignment.'})
   res.json((await query(`SELECT t.*,u.name owner_name,reviewer.name reviewer_name,gd.title target_document_title,gds.title target_section_title,assignment_section.title assignment_section_title,
-repo.id repository_document_id,repo.title repository_document_title,repo.created_at repository_document_created_at
+repo.id repository_document_id,repo.title repository_document_title,repo.created_at repository_document_created_at,
+${taskReportStartedSql('t')} report_started
 FROM assignment_tasks t
 LEFT JOIN users u ON u.id=t.owner_id
 LEFT JOIN users reviewer ON reviewer.id=t.reviewer_id
@@ -3940,7 +3948,7 @@ app.get('/api/research',authenticate,async(req,res,next)=>{try{
     }
   }
 
-  const rows=await query(`SELECT p.*,${researchLifecycleStatusSql('p')} workflow_status,u.name lead_name,u.supervisor_id oversight_manager_id,
+  const rows=await query(`SELECT p.*,${researchLifecycleStatusSql('p')} workflow_status,${researchStepCountsSql('p')},u.name lead_name,u.supervisor_id oversight_manager_id,
     lead_supervisor.name oversight_manager_name,lead_supervisor.role oversight_manager_role,
     COALESCE((SELECT json_agg(json_build_object('id',c.id,'name',c.name,'role',rc.role) ORDER BY c.name) FROM research_collaborators rc JOIN users c ON c.id=rc.user_id WHERE rc.project_id=p.id AND COALESCE(rc.role,'Researcher')<>'Reviewer'),'[]'::json) collaborators,
     COALESCE((SELECT json_agg(json_build_object('id',m.id,'title',m.title,'description',m.description,'owner_id',m.owner_id,'owner_name',mo.name,'due_date',m.due_date,'priority',m.priority,'status',m.status) ORDER BY m.due_date NULLS LAST,m.created_at) FROM research_milestones m LEFT JOIN users mo ON mo.id=m.owner_id WHERE m.project_id=p.id),'[]'::json) milestones,
@@ -4015,7 +4023,7 @@ app.post('/api/research',authenticate,authorize('System Admin','Director','Deput
 })
 app.get('/api/research/:id',authenticate,async(req,res,next)=>{try{
   if(!await canAccessResearch(req.user,req.params.id))return res.status(403).json({error:'You are not authorised to access this research project.'})
-  const row=(await query(`SELECT p.*,${researchLifecycleStatusSql('p')} workflow_status,u.name lead_name,u.supervisor_id oversight_manager_id,
+  const row=(await query(`SELECT p.*,${researchLifecycleStatusSql('p')} workflow_status,${researchStepCountsSql('p')},u.name lead_name,u.supervisor_id oversight_manager_id,
     lead_supervisor.name oversight_manager_name,lead_supervisor.role oversight_manager_role,
     COALESCE((SELECT json_agg(json_build_object('id',c.id,'name',c.name,'role',rc.role) ORDER BY c.name) FROM research_collaborators rc JOIN users c ON c.id=rc.user_id WHERE rc.project_id=p.id AND COALESCE(rc.role,'Researcher')<>'Reviewer'),'[]'::json) collaborators,
     COALESCE((SELECT json_agg(json_build_object('id',m.id,'title',m.title,'description',m.description,'owner_id',m.owner_id,'owner_name',mo.name,'due_date',m.due_date,'priority',m.priority,'status',m.status) ORDER BY m.due_date NULLS LAST,m.created_at) FROM research_milestones m LEFT JOIN users mo ON mo.id=m.owner_id WHERE m.project_id=p.id),'[]'::json) milestones,

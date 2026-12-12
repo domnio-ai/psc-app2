@@ -48,8 +48,10 @@
   },
   "overrides": {
     "exceljs": {
-      "uuid": "11.1.1"
-    }
+      "uuid": "11.1.1",
+      "unzipper": "0.12.5"
+    },
+    "glob": "14.0.6"
   },
   "devDependencies": {
     "@hocuspocus/provider": "4.9.0",

@@ -5,6 +5,8 @@ RUN npm ci
 COPY index.html tsconfig.json vite.config.ts ./
 COPY public ./public
 COPY src ./src
+# The live editor imports the document schema it shares with the backend (the @live-schema alias).
+COPY backend/src/live-documents/schema ./backend/src/live-documents/schema
 ARG VITE_API_URL=/api
 ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build -- --configLoader runner

@@ -24,7 +24,6 @@ services:
       PORT: 8000
       TRUST_PROXY_HOPS: "1"
       NODE_ENV: production
-      TRUST_PROXY_HOPS: "1"
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN}
       EXPOSE_LOGIN_DIRECTORY: "false"
       FELIX_INDEX_WORKER_ENABLED: "false"
@@ -48,6 +47,28 @@ services:
       timeout: 5s
       retries: 10
 
+  # Live report documents: the Hocuspocus sync service the web container proxies at /collab.
+  collab:
+    build: ./backend
+    restart: unless-stopped
+    command: ["node", "src/collab-server.js"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      COLLAB_PORT: 8010
+      NODE_ENV: production
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      DATABASE_SSL: ${DATABASE_SSL}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN}
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(8010,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   web:
     build:
       context: .
@@ -56,6 +77,8 @@ services:
     restart: unless-stopped
     depends_on:
       api:
+        condition: service_healthy
+      collab:
         condition: service_healthy
     ports:
       - "${APP_BIND_ADDRESS}:${APP_PORT}:8080"

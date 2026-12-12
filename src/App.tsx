@@ -6115,6 +6115,54 @@ export default function App() {
         item.status,
       ),
   );
+  // Live report progress: while a task report is a draft, re-read only its progress figures
+  // (every 10 seconds and when the window regains focus), so sections written, the progress
+  // bar and Write/Continue follow what is typed in the live editor. Other task fields are
+  // left alone so nothing being edited on the page is overwritten.
+  const liveProgressTaskId =
+    selectedAssignmentTask && selectedAssignmentTask.contribution_status === "Draft"
+      ? selectedAssignmentTask.id
+      : null;
+  useEffect(() => {
+    if (!liveProgressTaskId || !token) return;
+    let stopped = false;
+    const refresh = async () => {
+      if (stopped || document.visibilityState === "hidden") return;
+      try {
+        const latest = (await api.taskContext(token, liveProgressTaskId)).task;
+        if (stopped) return;
+        setSelectedAssignmentTask((current) => {
+          if (!current || current.id !== liveProgressTaskId) return current;
+          const same =
+            current.report_started === latest.report_started &&
+            current.report_written === latest.report_written &&
+            current.report_sections_written === latest.report_sections_written &&
+            current.report_sections_total === latest.report_sections_total;
+          return same
+            ? current
+            : {
+                ...current,
+                report_started: latest.report_started,
+                report_written: latest.report_written,
+                report_sections_written: latest.report_sections_written,
+                report_sections_total: latest.report_sections_total,
+              };
+        });
+      } catch {
+        // A missed refresh is harmless; the next one catches up.
+      }
+    };
+    const timer = window.setInterval(refresh, 10000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [liveProgressTaskId, token]);
+
   const openStandaloneTask = async (taskId: string) => {
     setDashboardTaskShortcut(null);
     setTaskRequestWorkspaceView(null);
@@ -13626,6 +13674,7 @@ export default function App() {
             }}
             viewerId={user?.id || ""}
             sourceCount={researchSources.length}
+            linkedDocCount={researchRepositoryDocuments.length}
             reportStarted={researchReport.some((section) => String(section.content || "").trim().length > 0)}
             latestVersion={latestResearchReportVersion}
             notice={researchWorkspaceNotice}

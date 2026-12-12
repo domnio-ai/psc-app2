@@ -21,6 +21,8 @@ type Props = {
   onNavigate: (tab: ResearchWorkspaceTab) => void;
   notice: string;
   sourceCount: number;
+  /** Linked published Repository documents currently loaded for this project. */
+  linkedDocCount?: number;
   reportStarted: boolean;
   latestVersion: ResearchReportVersion | null;
   onBack: () => void;
@@ -46,12 +48,13 @@ const dateText = (value?: string | null) => {
 export default function ResearchProjectWorkspaceEntry(props: Props) {
   const { project, researchTab, readOnly = false } = props;
   const facts = useMemo(() => researchFacts(project as ResearchProject & ResearchListCounts, {
-    // Sources are known here; linked documents only through the server's count.
-    sources: Math.max(props.sourceCount, Number(project.evidence_count || 0)),
+    // Sources and linked documents as loaded now (so linking one counts at once); the server's
+    // count covers lists that have not loaded yet.
+    sources: Math.max(props.sourceCount + (props.linkedDocCount || 0), Number(project.evidence_count || 0)),
     linkedDocs: 0,
     reportStarted: props.reportStarted || Boolean(project.report_started),
     latestVersion: props.latestVersion,
-  }), [project, props.sourceCount, props.reportStarted, props.latestVersion]);
+  }), [project, props.sourceCount, props.linkedDocCount, props.reportStarted, props.latestVersion]);
   const flow = useMemo(() => researchFlow(facts), [facts]);
   const [selected, setSelected] = useState<ResearchStepKey>(researchStepForTab(researchTab, flow.current));
   const activityOpen = researchTab === "Activity";

@@ -1,3 +1,4 @@
+import ScreenCrumb from "../../../components/ScreenCrumb";
 import type { ResearchProject } from "../../../api";
 import { navigateWorkspaceTab } from "../../../utils/workspaceNavigation";
 
@@ -47,17 +48,8 @@ function Header({
   return (
     <header className="workspace-command-header research-command-header research-command-header-simple research-command-header-compact">
       <div className="research-command-simple-row">
-        <button
-          className="research-command-back"
-          type="button"
-          title="Back to Research"
-          onClick={onBack}
-        >
-          <span aria-hidden="true">←</span>
-          <span>Research</span>
-        </button>
-
         <div className="research-command-title">
+          <ScreenCrumb parent="Research" current="Research project" onBack={onBack} />
           <div className="research-command-title-line">
             <h1>{project.title || "Untitled Research Project"}</h1>
             <span className="research-command-status">{project.status || "Planning"}</span>

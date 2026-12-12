@@ -94,6 +94,8 @@ import "../report-builder/styles/report-editor-standard.css";
 
 type ImageAlignment = "left" | "center" | "right";
 const APP2_IMPORT_HTML_TAG = "app2-import-html";
+// How long typing must pause before the editor reports its HTML to the page.
+const APP2_CHANGE_SETTLE_MS = 300;
 const REPORT_IMAGE_DEFAULT_WIDTH = "70%";
 
 const safeImageSource = (source: string) => {
@@ -604,7 +606,7 @@ function EditorBridgePlugin({
 }) {
   const [editor] = useLexicalComposerContext();
   const changeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingHtmlRef = useRef<string | null>(null);
+  const contentDirtyRef = useRef(false);
   const emittedHtmlEchoesRef = useRef<string[]>([]);
   const lastIncomingHtmlRef = useRef(normalizeReportHtml(value));
   const latestOnChangeRef = useRef(onChange);
@@ -623,30 +625,36 @@ function EditorBridgePlugin({
         changeTimerRef.current = null;
       }
     };
-    const flushPending = () => {
+    // APP2_EDITOR_DEFERRED_SERIALIZE_V1: turning the whole document into HTML
+    // costs tens of milliseconds on a long report (about 70 ms for 40 sections),
+    // so doing it on every keystroke made typing lag. Edits only mark the
+    // document dirty; the HTML is built once typing settles, when the editor
+    // loses focus (before a Save/Submit/Close click runs) and on unmount.
+    // Callers that need the exact current text call getHTML(), which is always fresh.
+    const emitChange = () => {
       clearTimer();
-      const pending = pendingHtmlRef.current;
-      pendingHtmlRef.current = null;
-      if (pending !== null) latestOnChangeRef.current(pending);
-    };
-    const unregisterUpdateListener = editor.registerUpdateListener(({ tags }) => {
-      if (tags.has(APP2_IMPORT_HTML_TAG)) return;
-      const html = editor.read(() => normalizeExportedReportHtml($generateHtmlFromNodes(editor, null)));
+      if (!contentDirtyRef.current) return;
+      contentDirtyRef.current = false;
+      const html = editorHTML(editor);
       if (html === latestValueRef.current) return;
       latestValueRef.current = html;
+      const echoes = emittedHtmlEchoesRef.current.filter((item) => item !== html);
+      echoes.push(html);
+      emittedHtmlEchoesRef.current = echoes.slice(-12);
       latestOnImmediateChangeRef.current?.(html);
-      pendingHtmlRef.current = html;
+      latestOnChangeRef.current(html);
+    };
+    const unregisterUpdateListener = editor.registerUpdateListener(({ tags, dirtyElements, dirtyLeaves }) => {
+      if (tags.has(APP2_IMPORT_HTML_TAG)) return;
+      // Caret moves and selection changes do not change the document.
+      if (dirtyElements.size === 0 && dirtyLeaves.size === 0) return;
+      contentDirtyRef.current = true;
       clearTimer();
-      changeTimerRef.current = window.setTimeout(() => {
-        changeTimerRef.current = null;
-        const pending = pendingHtmlRef.current;
-        pendingHtmlRef.current = null;
-        if (pending === null) return;
-        const echoes = emittedHtmlEchoesRef.current.filter((item) => item !== pending);
-        echoes.push(pending);
-        emittedHtmlEchoesRef.current = echoes.slice(-12);
-        latestOnChangeRef.current(pending);
-      }, 120);
+      changeTimerRef.current = window.setTimeout(emitChange, APP2_CHANGE_SETTLE_MS);
+    });
+    const unregisterRootListener = editor.registerRootListener((rootElement, previousRootElement) => {
+      previousRootElement?.removeEventListener("focusout", emitChange);
+      rootElement?.addEventListener("focusout", emitChange);
     });
 
     const incoming = normalizeReportHtml(value);
@@ -661,7 +669,7 @@ function EditorBridgePlugin({
       setHTML: (html) => {
         if (!latestEditableRef.current || hasNestedReportTables(html)) return false;
         clearTimer();
-        pendingHtmlRef.current = null;
+        contentDirtyRef.current = false;
         const normalized = normalizeReportHtml(html);
         lastIncomingHtmlRef.current = normalized;
         latestValueRef.current = normalized;
@@ -973,8 +981,9 @@ function EditorBridgePlugin({
 
     return () => {
       unregisterUpdateListener();
-      if (changeTimerRef.current !== null) window.clearTimeout(changeTimerRef.current);
-      if (pendingHtmlRef.current !== null) latestOnChangeRef.current(pendingHtmlRef.current);
+      emitChange();
+      editor.getRootElement()?.removeEventListener("focusout", emitChange);
+      unregisterRootListener();
       apiRef.current = null;
     };
   // The plugin lifecycle follows the Lexical editor instance; callbacks are read through refs.

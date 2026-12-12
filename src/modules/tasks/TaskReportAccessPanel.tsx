@@ -34,6 +34,8 @@ export default function TaskReportAccessPanel({
   onContinueReport,
   onPreviewLockedReport,
 }: Props) {
+  // Text written in the live editor counts, not only the older report fields.
+  const written = Boolean(task.report_written);
   if (isOwner) {
     if (task.contribution_status === "Draft" && task.status !== "Blocked") {
       if (reportMode === "blank") {
@@ -81,7 +83,7 @@ export default function TaskReportAccessPanel({
                 className="primary task-report-next-action-button"
                 onClick={onContinueReport}
               >
-                {hasContent ? "Continue Task Report" : "Start Task Report"}
+                {hasContent ? "Continue task report" : "Write task report"}
               </button>
             </div>
           </section>
@@ -100,7 +102,7 @@ export default function TaskReportAccessPanel({
               <small>TASK REPORT</small>
               <h3>{task.contribution_title || `${task.title} — Task Report`}</h3>
             </div>
-            <span className="task-report-simple-count">{readySectionCount} of {totalSectionCount} sections drafted</span>
+            <span className="task-report-simple-count">{readySectionCount === 0 && written ? "Report in progress" : `${readySectionCount} of ${totalSectionCount} sections drafted`}</span>
           </header>
 
           <div className="task-report-work-bar" aria-hidden="true">
@@ -108,9 +110,9 @@ export default function TaskReportAccessPanel({
           </div>
 
           <div className="task-report-simple-footer">
-            <span>{readySectionCount === 0 ? "Nothing written yet." : submissionReady ? "Ready to preview and submit." : "Preview is required before submission."}</span>
+            <span>{readySectionCount === 0 && !written ? "Nothing written yet." : readySectionCount === 0 ? "Writing has started. Preview the report before you submit it." : submissionReady ? "Ready to preview and submit." : "Preview is required before submission."}</span>
             <button type="button" className="primary task-report-next-action-button" onClick={onContinueReport}>
-              {readySectionCount > 0 ? "Continue Task Report" : "Start Task Report"}
+              {readySectionCount > 0 || written ? "Continue task report" : "Write task report"}
             </button>
           </div>
         </section>

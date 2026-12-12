@@ -48,7 +48,7 @@ import {registerReportVersionRoutes} from './report-versions.js'
 import {registerReportCommentRoutes,assertNoOpenReportComments} from './report-comments.js'
 import {registerReportRecallRoutes} from './report-recall.js'
 import {buildResearchDraftArtifact,saveResearchDraftRepositoryVersion} from './research-draft-repository.js'
-import {assignmentStepCountsSql,researchStepCountsSql,taskReportStartedSql} from './step-counts.js'
+import {assignmentStepCountsSql,researchStepCountsSql,taskReportStartedSql,taskReportWrittenSql,taskReportSectionCountsSql} from './step-counts.js'
 import {RESEARCH_PROJECT_STATUSES,researchCurrentSql,researchDueSoonSql,researchLifecycleStatusSql,researchOverdueSql,researchReadyToPublishSql} from './research-status.js'
 import {buildAssignmentDraftSnapshot,buildTaskDraftSnapshot,buildTaskReportDraftSnapshot,buildGeneratedReportDraftSnapshot,savePrivateDraftRepositoryVersion,promotePrivateDraftToPublished,archivePrivateOperationalDrafts} from './private-draft-repository.js'
 import {emitMessageEventToUser,emitMessageEventToUsers,isMessageUserOnline,messagePresenceSnapshot,registerMessageRealtimeClient,setMessagePresence} from './messages/realtime.js'
@@ -630,10 +630,18 @@ const privateDraftSupervisedUserIds=async supervisorId=>(await query(`
   )
   SELECT id FROM supervised
 `,[supervisorId])).rows.map(row=>row.id)
+// Someone who wrote in the live report behind a draft (a manager completing a task report for its
+// owner) can see that draft too.
+const wroteInDraftReport=async(userId,knowledgeId)=>Boolean((await query(
+  'SELECT 1 FROM repository_entity_links wrel JOIN documents wdoc ON wdoc.entity_id=wrel.entity_id JOIN document_edit_log wlog ON wlog.document_id=wdoc.id AND wlog.user_id=$1 WHERE wrel.knowledge_id=$2 LIMIT 1',
+  [userId,knowledgeId])).rowCount)
 const canAccessPrivateRepositoryDraft=async(user,item)=>{
   if(!item)return false
   if(item.created_by===user.id)return true
-  if(!isManagementRole(user.role))return false
+  // System Admin and Director see every working draft.
+  if(isOrganisationScopeRole(user.role))return true
+  if(item.id&&await wroteInDraftReport(user.id,item.id))return true
+  // Anyone above the author in the supervisor chain (supervisor, their supervisor, and so on).
   const supervised=await privateDraftSupervisedUserIds(user.id)
   return supervised.includes(item.created_by)
 }
@@ -1657,7 +1665,9 @@ app.get('/api/tasks',authenticate,async(req,res,next)=>{try{
       repo.id repository_document_id,
       repo.title repository_document_title,
       repo.created_at repository_document_created_at,
-      ${taskReportStartedSql('t')} report_started
+      ${taskReportStartedSql('t')} report_started,
+      ${taskReportWrittenSql('t')} report_written,
+      ${taskReportSectionCountsSql('t')}
     FROM assignment_tasks t
     JOIN assignments a ON a.id=t.assignment_id
     LEFT JOIN users owner ON owner.id=t.owner_id
@@ -1719,7 +1729,10 @@ app.get('/api/tasks/:taskId/context',authenticate,async(req,res,next)=>{try{
       a.due_date assignment_due_date,
       a.created_by assignment_created_by,
       a.created_at assignment_created_at,
-      a.updated_at assignment_updated_at
+      a.updated_at assignment_updated_at,
+      ${taskReportStartedSql('t')} report_started,
+      ${taskReportWrittenSql('t')} report_written,
+      ${taskReportSectionCountsSql('t')}
     FROM assignment_tasks t
     JOIN assignments a ON a.id=t.assignment_id
     LEFT JOIN users owner ON owner.id=t.owner_id
@@ -1806,7 +1819,9 @@ app.get('/api/assignments/:id/tasks',authenticate,async(req,res,next)=>{try{
   if(!scope.all&&!scope.userIds.length)return res.status(403).json({error:'You cannot view tasks for this assignment.'})
   res.json((await query(`SELECT t.*,u.name owner_name,reviewer.name reviewer_name,gd.title target_document_title,gds.title target_section_title,assignment_section.title assignment_section_title,
 repo.id repository_document_id,repo.title repository_document_title,repo.created_at repository_document_created_at,
-${taskReportStartedSql('t')} report_started
+${taskReportStartedSql('t')} report_started,
+      ${taskReportWrittenSql('t')} report_written,
+      ${taskReportSectionCountsSql('t')}
 FROM assignment_tasks t
 LEFT JOIN users u ON u.id=t.owner_id
 LEFT JOIN users reviewer ON reviewer.id=t.reviewer_id
@@ -2553,7 +2568,10 @@ app.get('/api/task-reviews/:taskId/context',authenticate,async(req,res,next)=>{t
       a.due_date assignment_due_date,
       a.created_by assignment_created_by,
       a.created_at assignment_created_at,
-      a.updated_at assignment_updated_at
+      a.updated_at assignment_updated_at,
+      ${taskReportStartedSql('t')} report_started,
+      ${taskReportWrittenSql('t')} report_written,
+      ${taskReportSectionCountsSql('t')}
     FROM assignment_tasks t
     JOIN assignments a ON a.id=t.assignment_id
     LEFT JOIN users owner ON owner.id=t.owner_id
@@ -3355,13 +3373,14 @@ app.get('/api/attachments/:id/download',authenticate,async(req,res,next)=>{try{c
  // - team/organisation supervisors: Draft items owned within managed scope
  // - Published items retain normal repository visibility
  // Auto-generated private drafts deliberately have reviewer_id=NULL and felix_enabled=FALSE.
-app.get('/api/knowledge',authenticate,async(req,res,next)=>{try{const search=String(req.query.search||'').trim();const category=String(req.query.category||'').trim();const status=String(req.query.status||'').trim();const scoped=canManageKnowledge(req.user)?await managedUserIds(req.user):[req.user.id],privileged=scoped===null,scopeIds=scoped||[req.user.id],privateDraftScopeIds=isManagementRole(req.user.role)?await privateDraftSupervisedUserIds(req.user.id):[];const result=await query(`SELECT k.*,u.name created_by_name,reviewer.name reviewer_name,reviewed.name reviewed_by_name,approver.name approved_by_name,COALESCE((SELECT json_agg(json_build_object('id',a.id,'title',a.title)) FROM knowledge_assignment_links l JOIN assignments a ON a.id=l.assignment_id WHERE l.knowledge_id=k.id),'[]') assignments,COALESCE((SELECT json_agg(json_build_object('type',rel.entity_type,'id',rel.entity_id,'title',CASE rel.entity_type WHEN 'assignment' THEN(SELECT title FROM assignments WHERE id=rel.entity_id)WHEN 'task' THEN(SELECT title FROM assignment_tasks WHERE id=rel.entity_id)WHEN 'research' THEN(SELECT title FROM research_projects WHERE id=rel.entity_id)WHEN 'report' THEN(SELECT title FROM generated_documents WHERE id=rel.entity_id)END))FROM repository_entity_links rel WHERE rel.knowledge_id=k.id),'[]') origin_links,COALESCE((SELECT MAX(v.version_number)FROM knowledge_versions v WHERE v.knowledge_id=k.id),0)latest_version,COALESCE((SELECT v.original_name FROM knowledge_versions v WHERE v.knowledge_id=k.id ORDER BY v.version_number DESC LIMIT 1),'')original_name,(SELECT COUNT(*)::int FROM knowledge_downloads d WHERE d.knowledge_id=k.id) download_count FROM knowledge_items k JOIN users u ON u.id=k.created_by LEFT JOIN users reviewer ON reviewer.id=k.reviewer_id LEFT JOIN users reviewed ON reviewed.id=k.reviewed_by LEFT JOIN users approver ON approver.id=k.approved_by WHERE($1::boolean OR k.status='Published' OR k.created_by=$2 OR k.reviewer_id=$2 OR k.created_by=ANY($6::uuid[]) OR k.reviewer_id=ANY($6::uuid[]) OR k.approved_by=ANY($6::uuid[]) OR EXISTS(SELECT 1 FROM document_permissions permission WHERE permission.knowledge_id=k.id AND permission.permission IN('READ','WRITE') AND(permission.user_id=$2 OR permission.role=$7)))AND(
+app.get('/api/knowledge',authenticate,async(req,res,next)=>{try{const search=String(req.query.search||'').trim();const category=String(req.query.category||'').trim();const status=String(req.query.status||'').trim();const scoped=canManageKnowledge(req.user)?await managedUserIds(req.user):[req.user.id],privileged=scoped===null,scopeIds=scoped||[req.user.id],privateDraftScopeIds=await privateDraftSupervisedUserIds(req.user.id);const result=await query(`SELECT k.*,u.name created_by_name,reviewer.name reviewer_name,reviewed.name reviewed_by_name,approver.name approved_by_name,COALESCE((SELECT json_agg(json_build_object('id',a.id,'title',a.title)) FROM knowledge_assignment_links l JOIN assignments a ON a.id=l.assignment_id WHERE l.knowledge_id=k.id),'[]') assignments,COALESCE((SELECT json_agg(json_build_object('type',rel.entity_type,'id',rel.entity_id,'title',CASE rel.entity_type WHEN 'assignment' THEN(SELECT title FROM assignments WHERE id=rel.entity_id)WHEN 'task' THEN(SELECT title FROM assignment_tasks WHERE id=rel.entity_id)WHEN 'research' THEN(SELECT title FROM research_projects WHERE id=rel.entity_id)WHEN 'report' THEN(SELECT title FROM generated_documents WHERE id=rel.entity_id)END))FROM repository_entity_links rel WHERE rel.knowledge_id=k.id),'[]') origin_links,COALESCE((SELECT MAX(v.version_number)FROM knowledge_versions v WHERE v.knowledge_id=k.id),0)latest_version,COALESCE((SELECT v.original_name FROM knowledge_versions v WHERE v.knowledge_id=k.id ORDER BY v.version_number DESC LIMIT 1),'')original_name,(SELECT COUNT(*)::int FROM knowledge_downloads d WHERE d.knowledge_id=k.id) download_count FROM knowledge_items k JOIN users u ON u.id=k.created_by LEFT JOIN users reviewer ON reviewer.id=k.reviewer_id LEFT JOIN users reviewed ON reviewed.id=k.reviewed_by LEFT JOIN users approver ON approver.id=k.approved_by WHERE($1::boolean OR k.status='Published' OR k.created_by=$2 OR k.reviewer_id=$2 OR k.created_by=ANY($6::uuid[]) OR k.reviewer_id=ANY($6::uuid[]) OR k.approved_by=ANY($6::uuid[]) OR EXISTS(SELECT 1 FROM document_permissions permission WHERE permission.knowledge_id=k.id AND permission.permission IN('READ','WRITE') AND(permission.user_id=$2 OR permission.role=$7)))AND(
   NOT(
     k.status='Draft' AND
     k.document_type IN('Assignment Draft','Task Draft','Task Report Draft','Assignment Report Draft','Meeting Minutes Draft')
   )
   OR k.created_by=$2
   OR k.created_by=ANY($8::uuid[])
+  OR EXISTS(SELECT 1 FROM repository_entity_links wrel JOIN documents wdoc ON wdoc.entity_id=wrel.entity_id JOIN document_edit_log wlog ON wlog.document_id=wdoc.id AND wlog.user_id=$2 WHERE wrel.knowledge_id=k.id)${isOrganisationScopeRole(req.user.role)?' OR TRUE':''}
 )AND($3='' OR k.category=$3)AND($4='' OR k.status=$4)AND($5='' OR to_tsvector('english',k.title||' '||k.description||' '||COALESCE(k.author,''))@@plainto_tsquery('english',$5) OR $5=ANY(k.tags)) ORDER BY k.updated_at DESC`,[privileged,req.user.id,category,status,search,scopeIds,req.user.role,privateDraftScopeIds]);res.json(result.rows)}catch(error){next(error)}})
 app.post('/api/knowledge',authenticate,async(req,res,next)=>{
   let storedPath
@@ -8128,13 +8147,13 @@ app.get('/api/repository/groups',authenticate,async(req,res,next)=>{try{
   const scoped=canManageKnowledge(req.user)?await managedUserIds(req.user):[req.user.id]
   const all=scoped===null
   const scopeIds=scoped||[req.user.id]
-  const privateDraftScopeIds=isManagementRole(req.user.role)?await privateDraftSupervisedUserIds(req.user.id):[]
+  const privateDraftScopeIds=await privateDraftSupervisedUserIds(req.user.id)
   const rows=(await query(`WITH accessible AS(
     SELECT k.* FROM knowledge_items k WHERE(
       k.status='Published' OR k.created_by=$1 OR k.reviewer_id=$1 OR $2::boolean
       OR k.created_by=ANY($3::uuid[]) OR k.reviewer_id=ANY($3::uuid[]) OR k.approved_by=ANY($3::uuid[])
     )AND(NOT(k.status='Draft' AND k.document_type IN('Assignment Draft','Task Draft','Task Report Draft','Assignment Report Draft','Meeting Minutes Draft'))
-      OR k.created_by=$1 OR k.created_by=ANY($4::uuid[]))
+      OR k.created_by=$1 OR k.created_by=ANY($4::uuid[]) OR EXISTS(SELECT 1 FROM repository_entity_links wrel JOIN documents wdoc ON wdoc.entity_id=wrel.entity_id JOIN document_edit_log wlog ON wlog.document_id=wdoc.id AND wlog.user_id=$1 WHERE wrel.knowledge_id=k.id)${isOrganisationScopeRole(req.user.role)?' OR TRUE':''})
   ),canonical AS(
     SELECT k.*,COALESCE(origin.entity_type,
       CASE k.source_type WHEN 'Research' THEN 'research' WHEN 'Assignment' THEN 'assignment' WHEN 'Task' THEN 'task' ELSE 'other' END) entity_type,
@@ -8177,7 +8196,7 @@ app.get('/api/repository/groups',authenticate,async(req,res,next)=>{try{
   res.json(rows)
 }catch(error){next(error)}})
 
-app.get('/api/documents',authenticate,async(req,res,next)=>{try{const scoped=canManageKnowledge(req.user)?await managedUserIds(req.user):[req.user.id],all=scoped===null,scopeIds=scoped||[req.user.id],privateDraftScopeIds=isManagementRole(req.user.role)?await privateDraftSupervisedUserIds(req.user.id):[];const documents=(await query(`SELECT k.*,u.name created_by_name,reviewer.name reviewer_name,reviewed.name reviewed_by_name,approver.name approved_by_name,l.locked_at,l.expires_at,lu.name locked_by_name,fj.status felix_index_status,fj.attempts felix_index_attempts,fj.last_error felix_index_error,fj.updated_at felix_index_updated_at,dap.reader_scope protection_scope,
+app.get('/api/documents',authenticate,async(req,res,next)=>{try{const scoped=canManageKnowledge(req.user)?await managedUserIds(req.user):[req.user.id],all=scoped===null,scopeIds=scoped||[req.user.id],privateDraftScopeIds=await privateDraftSupervisedUserIds(req.user.id);const documents=(await query(`SELECT k.*,u.name created_by_name,reviewer.name reviewer_name,reviewed.name reviewed_by_name,approver.name approved_by_name,l.locked_at,l.expires_at,lu.name locked_by_name,fj.status felix_index_status,fj.attempts felix_index_attempts,fj.last_error felix_index_error,fj.updated_at felix_index_updated_at,dap.reader_scope protection_scope,
 COALESCE((SELECT json_agg(json_build_object('type',rel.entity_type,'id',rel.entity_id,'title',CASE rel.entity_type WHEN 'assignment' THEN(SELECT title FROM assignments WHERE id=rel.entity_id)WHEN 'task' THEN(SELECT title FROM assignment_tasks WHERE id=rel.entity_id)WHEN 'research' THEN(SELECT title FROM research_projects WHERE id=rel.entity_id)WHEN 'report' THEN(SELECT title FROM generated_documents WHERE id=rel.entity_id)END))FROM repository_entity_links rel WHERE rel.knowledge_id=k.id),'[]') origin_links,
 COALESCE((SELECT json_agg(DISTINCT person.name)FROM repository_entity_links rel JOIN LATERAL(SELECT usr.name FROM users usr WHERE(rel.entity_type='assignment' AND EXISTS(SELECT 1 FROM assignment_members am WHERE am.assignment_id=rel.entity_id AND am.user_id=usr.id))OR(rel.entity_type='task' AND EXISTS(SELECT 1 FROM assignment_tasks task WHERE task.id=rel.entity_id AND task.owner_id=usr.id))OR(rel.entity_type='research' AND(EXISTS(SELECT 1 FROM research_projects rp WHERE rp.id=rel.entity_id AND rp.lead_id=usr.id)OR EXISTS(SELECT 1 FROM research_collaborators rc WHERE rc.project_id=rel.entity_id AND rc.user_id=usr.id)))OR(rel.entity_type='report' AND EXISTS(SELECT 1 FROM generated_documents gd WHERE gd.id=rel.entity_id AND gd.created_by=usr.id)))person ON TRUE WHERE rel.knowledge_id=k.id),'[]') worked_by
 FROM knowledge_items k JOIN users u ON u.id=k.created_by LEFT JOIN users reviewer ON reviewer.id=k.reviewer_id LEFT JOIN users reviewed ON reviewed.id=k.reviewed_by LEFT JOIN users approver ON approver.id=k.approved_by LEFT JOIN document_locks l ON l.knowledge_id=k.id AND l.expires_at>NOW() LEFT JOIN users lu ON lu.id=l.locked_by LEFT JOIN document_access_policies dap ON dap.knowledge_id=k.id LEFT JOIN LATERAL(SELECT status,attempts,last_error,updated_at FROM felix_document_index_jobs WHERE knowledge_id=k.id AND version_number=k.current_version ORDER BY id DESC LIMIT 1)fj ON TRUE WHERE(
@@ -8195,6 +8214,7 @@ FROM knowledge_items k JOIN users u ON u.id=k.created_by LEFT JOIN users reviewe
   )
   OR k.created_by=$1
   OR k.created_by=ANY($4::uuid[])
+  OR EXISTS(SELECT 1 FROM repository_entity_links wrel JOIN documents wdoc ON wdoc.entity_id=wrel.entity_id JOIN document_edit_log wlog ON wlog.document_id=wdoc.id AND wlog.user_id=$1 WHERE wrel.knowledge_id=k.id)${isOrganisationScopeRole(req.user.role)?' OR TRUE':''}
 ) ORDER BY k.updated_at DESC`,[req.user.id,all,scopeIds,privateDraftScopeIds])).rows;const visible=[];for(const item of documents)if(await canReadKnowledge(req.user,item.id))visible.push(item);res.json(visible)}catch(error){next(error)}})
 app.get('/api/document-categories',authenticate,async(_req,res,next)=>{try{res.json((await query('SELECT id,name,description,parent_id,is_active FROM document_categories WHERE is_active=TRUE ORDER BY name')).rows)}catch(error){next(error)}})
 app.post('/api/document-categories',authenticate,authorize('System Admin','Deputy Director'),validate(z.object({name:z.string().trim().min(2).max(120),description:z.string().max(2000).default(''),parentId:z.string().uuid().nullable().default(null)})),async(req,res,next)=>{try{if(!isOrganisationScopeRole(req.user.role))return res.status(403).json({error:'Repository category governance is Directorate-level and is outside team-manager scope.'});const row=(await query('INSERT INTO document_categories(name,description,parent_id)VALUES($1,$2,$3)RETURNING *',[req.validated.name,req.validated.description,req.validated.parentId])).rows[0];res.status(201).json(row)}catch(error){if(error.code==='23505')return res.status(409).json({error:'That category already exists.'});next(error)}})

@@ -15341,8 +15341,11 @@ export default function App() {
                                 responsibilityStage={selectedTaskResponsibility?.stage || "Task work"}
                                 responsibilityAction={selectedTaskResponsibility?.action || "Continue the governed task workflow."}
                                 previewBusy={assignmentTaskReportPreviewBusy}
-                                readySectionCount={taskReportRequiredSectionKeys.filter((key) => taskReportSectionValue(key).trim().length > 0).length}
-                                totalSectionCount={taskReportRequiredSectionKeys.length}
+                                // A live report counts its own sections (words per section, kept on every save).
+                                readySectionCount={selectedAssignmentTask.report_sections_total
+                                  ? Number(selectedAssignmentTask.report_sections_written || 0)
+                                  : taskReportRequiredSectionKeys.filter((key) => taskReportSectionValue(key).trim().length > 0).length}
+                                totalSectionCount={selectedAssignmentTask.report_sections_total || taskReportRequiredSectionKeys.length}
                                 submissionReady={taskReportMissingSectionKeys.length === 0}
                                 outlineSections={taskReportRequiredSectionKeys.map((key) => ({
                                   id: key,

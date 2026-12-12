@@ -27,9 +27,9 @@ export function taskReportOwnerActionLabel(
   normaliseText: NormaliseTaskText,
 ) {
   return task.contribution_status === "Draft"
-    ? taskHasReportDraft(task, normaliseText)
-      ? "Continue Report"
-      : "Start Report"
+    ? task.report_written || taskHasReportDraft(task, normaliseText)
+      ? "Continue task report"
+      : "Write task report"
     : task.contribution_status === "Ready for Integration"
       ? "Preview Submitted Report"
       : task.contribution_status === "Integrated"

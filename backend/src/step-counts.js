@@ -8,6 +8,19 @@ export const taskReportStartedSql = (t) => `(
   OR COALESCE(NULLIF(BTRIM(${t}.contribution_summary),''),NULLIF(BTRIM(${t}.contribution_findings),''),NULLIF(BTRIM(${t}.contribution_recommendations),''),NULLIF(BTRIM(${t}.blank_content),'')) IS NOT NULL
 )`
 
+/** Someone has written in the task's live report (its edit log has an entry), or the older report fields hold text. */
+export const taskReportWrittenSql = (t) => `(
+  EXISTS(SELECT 1 FROM documents wd JOIN document_edit_log wl ON wl.document_id=wd.id WHERE wd.kind='task_report' AND wd.entity_type='assignment_task' AND wd.entity_id=${t}.id)
+  OR COALESCE(NULLIF(BTRIM(${t}.contribution_summary),''),NULLIF(BTRIM(${t}.contribution_findings),''),NULLIF(BTRIM(${t}.contribution_recommendations),''),NULLIF(BTRIM(${t}.blank_content),'')) IS NOT NULL
+)`
+
+/** Sections of the task's live report: how many hold words, and how many there are. */
+export const taskReportSectionCountsSql = (t) => `
+  (SELECT COUNT(*) FROM documents cd JOIN document_sections cs ON cs.document_id=cd.id AND cs.removed_at IS NULL
+    WHERE cd.kind='task_report' AND cd.entity_type='assignment_task' AND cd.entity_id=${t}.id AND cs.word_count>0)::int report_sections_written,
+  (SELECT COUNT(*) FROM documents cd JOIN document_sections cs ON cs.document_id=cd.id AND cs.removed_at IS NULL
+    WHERE cd.kind='task_report' AND cd.entity_type='assignment_task' AND cd.entity_id=${t}.id)::int report_sections_total`
+
 /** Counts over an assignment's live (unarchived) tasks. Aggregates only: no task details leak. */
 export const assignmentStepCountsSql = (a) => `
   (SELECT COUNT(*) FROM assignment_tasks st WHERE st.assignment_id=${a}.id AND st.archived_at IS NULL AND st.owner_id IS NULL)::int tasks_without_owner_count,

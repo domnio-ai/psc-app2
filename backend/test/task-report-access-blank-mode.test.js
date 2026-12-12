@@ -19,7 +19,7 @@ test("Blank mode shows one body status and no structured section progress", () =
   assert.doesNotMatch(branch, /task-report-work-outline/);
   assert.doesNotMatch(branch, /percentage/);
   assert.match(branch, /No report content yet/);
-  assert.match(branch, /Start Task Report/);
+  assert.match(branch, /Write task report/);
 });
 
 test("structured reports retain the existing section progress and outline", () => {

@@ -128,11 +128,14 @@ export const ydocStateToJson = (state) => {
 export const listSections = (json) => {
   const sections = []
   toNode(json).forEach((section, _offset, position) => {
+    // Words in the section's body (its title excluded).
+    const body = section.textContent.slice((section.firstChild?.textContent ?? '').length)
     sections.push({
       sectionId: section.attrs.sectionId ?? null,
       title: section.firstChild?.textContent ?? '',
       templateKey: section.attrs.templateKey ?? null,
       position,
+      words: (body.match(/\S+/g) || []).length,
     })
   })
   return sections

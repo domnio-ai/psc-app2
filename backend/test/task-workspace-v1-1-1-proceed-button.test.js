@@ -8,8 +8,8 @@ const css=fs.readFileSync("src/modules/tasks/task-report-work-v5.css","utf8");
 test("Task V1.1.1 places the proceed action inside the visible Next Action panel",()=>{
   assert.match(panel,/task-report-next-action-button/);
   assert.match(panel,/onClick=\{onContinueReport\}/);
-  assert.match(panel,/Continue Task Report/);
-  assert.match(panel,/Start Task Report/);
+  assert.match(panel,/Continue task report/);
+  assert.match(panel,/Write task report/);
 });
 
 test("Task V1.1.1 keeps one Continue/Start action in each mutually exclusive draft mode",()=>{

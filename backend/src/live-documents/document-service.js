@@ -308,17 +308,18 @@ const syncSections = async (client, documentId, outline) => {
   const sections = outline.filter(({ sectionId }) => sectionId && !seen.has(sectionId) && seen.add(sectionId))
   const ids = sections.map((section) => section.sectionId)
   await client.query(
-    `INSERT INTO document_sections(id, document_id, title, position)
-     SELECT id, $1, title, position FROM unnest($2::uuid[], $3::text[], $4::int[]) AS incoming(id, title, position)
-     ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title, position=EXCLUDED.position, removed_at=NULL
+    `INSERT INTO document_sections(id, document_id, title, position, word_count)
+     SELECT id, $1, title, position, word_count FROM unnest($2::uuid[], $3::text[], $4::int[], $5::int[]) AS incoming(id, title, position, word_count)
+     ON CONFLICT (id) DO UPDATE SET title=EXCLUDED.title, position=EXCLUDED.position, word_count=EXCLUDED.word_count, removed_at=NULL
        WHERE document_sections.document_id=EXCLUDED.document_id
-         AND (document_sections.title, document_sections.position, document_sections.removed_at)
-             IS DISTINCT FROM (EXCLUDED.title, EXCLUDED.position, NULL::timestamptz)`,
+         AND (document_sections.title, document_sections.position, document_sections.word_count, document_sections.removed_at)
+             IS DISTINCT FROM (EXCLUDED.title, EXCLUDED.position, EXCLUDED.word_count, NULL::timestamptz)`,
     [
       documentId,
       ids,
       sections.map((section) => section.title.slice(0, SECTION_TITLE_MAX)),
       sections.map((_section, index) => index),
+      sections.map((section) => Number(section.words) || 0),
     ],
   )
   await client.query(

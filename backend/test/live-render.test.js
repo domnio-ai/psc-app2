@@ -107,8 +107,11 @@ test('jsonToYdocState -> ydocStateToJson round-trips the fixture', () => {
   assert.deepEqual(ydocStateToJson(state), fixture)
 })
 
-test('listSections returns ids, titles, template keys and positions', () => {
-  assert.deepEqual(listSections(fixture), [
+test('listSections returns ids, titles, template keys, positions and body word counts', () => {
+  const sections = listSections(fixture)
+  for (const section of sections) assert.ok(Number.isInteger(section.words) && section.words >= 0)
+  assert.ok(sections[0].words > 0, 'the Summary body has words')
+  assert.deepEqual(sections.map(({ words: _words, ...rest }) => rest), [
     { sectionId: SECTION_IDS[0], title: 'Summary', templateKey: 'summary', position: 0 },
     { sectionId: SECTION_IDS[1], title: 'Findings', templateKey: 'findings', position: 1 },
     { sectionId: SECTION_IDS[2], title: 'Annex', templateKey: null, position: 2 },

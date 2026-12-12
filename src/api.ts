@@ -222,6 +222,11 @@ export type ApiAssignmentTask = {
   persistence_warning?: string;
   /** Step workspaces: a live task report exists or older structured report text was written. */
   report_started?: boolean;
+  /** Someone has written in the task report (live editor or older report fields). */
+  report_written?: boolean;
+  /** Live report sections holding words, and all its sections. */
+  report_sections_written?: number;
+  report_sections_total?: number;
   created_at: string;
   updated_at: string;
   archived_at?: string | null;
@@ -512,6 +517,11 @@ export type ResearchListCounts = {
   latest_report_status?: "Draft" | "Submitted" | "Changes Requested" | "Approved" | "Rejected" | null;
   evidence_count?: number;
   report_started?: boolean;
+  /** Someone has written in the task report (live editor or older report fields). */
+  report_written?: boolean;
+  /** Live report sections holding words, and all its sections. */
+  report_sections_written?: number;
+  report_sections_total?: number;
 };
 export type ResearchMilestoneTask = {
   id: string;

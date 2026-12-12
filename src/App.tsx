@@ -4151,20 +4151,6 @@ export default function App() {
             break;
           }
 
-          case "Overview":
-            {
-              const [assignments, tasks, reviews] = await Promise.all([
-                api.assignments(token),
-                api.assignmentTasks(token, selectedAssignmentId),
-                api.assignmentReviews(token, selectedAssignmentId),
-              ]);
-              if (!cancelled) {
-                setAssignmentRows(assignments);
-                setAssignmentTasks(tasks);
-                setAssignmentReviews(reviews);
-              }
-            }
-            break;
         }
       } catch (error) {
         if (!cancelled) {

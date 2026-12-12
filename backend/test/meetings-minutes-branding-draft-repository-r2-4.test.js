@@ -7,12 +7,13 @@ const __dirname=path.dirname(fileURLToPath(import.meta.url));
 const root=path.resolve(__dirname,'../..');
 const read=(p)=>fs.readFileSync(path.join(root,p),'utf8');
 
-test('A4 popup preview presents both official identities in the document header',()=>{
+test('The branded minutes PDF is offered from the workspace and holds the live text',()=>{
+  // The A4 popup preview went with the inline editor; the live editor has its own Preview, and the
+  // PSC-branded PDF (both identities, below) is produced from the live minutes.
   const ui=read('src/modules/meetings/MeetingsWorkspace.tsx');
-  assert.match(ui,/src="\/kenya-coat-of-arms\.png" alt="Coat of Arms of Kenya"/);
-  assert.match(ui,/src="\/psc-logo\.png" alt="Public Service Commission logo"/);
-  assert.match(ui,/Preview A4 ↗/);
-  assert.match(ui,/@media print/);
+  const routes=read('backend/src/meetings/meetings-routes.js');
+  assert.match(ui,/Download the minutes as a PSC-branded PDF\./);
+  assert.match(routes,/latest\.content = await liveMinutesContent\(req\.params\.id\)/);
 });
 test('Approved meeting PDF uses paired coat of arms and PSC logo without changing other PDF defaults',()=>{
   const pdf=read('backend/src/task-report-pdf.js');

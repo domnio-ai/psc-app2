@@ -15,7 +15,8 @@ import {AlignmentType,Document as WordDocument,HeadingLevel,ImageRun,Packer,Para
 import {z} from 'zod'
 import {config} from './config.js'
 import {authenticate,authorize,createToken,isManagementRole,roles} from './auth.js'
-import {assignmentTaskScope,canManageAssignment,canManageKnowledge as canManageKnowledgeScope,canManageResearch,canManageUser,canOverseeUser,immediateOversightReviewers,immediateSupervisorForUser,isImmediateSupervisorOf,isOperationalOversightRole,isOrganisationScopeRole,isTeamScopeRole,managedUserIds,reportingOversightManagerIds,userApprovedLeaveConflict} from './scope.js'
+import {assignmentTaskScope,canAccessAssignment,canManageAssignment,canManageKnowledge as canManageKnowledgeScope,canManageResearch,canManageUser,canOverseeUser,immediateOversightReviewers,immediateSupervisorForUser,isImmediateSupervisorOf,isOperationalOversightRole,isOrganisationScopeRole,isTeamScopeRole,managedUserIds,reportingOversightManagerIds,userApprovedLeaveConflict} from './scope.js'
+import {assignmentDocumentRole,resolvedAssignmentLead} from './assignment-report-role.js'
 import {audit} from './audit.js'
 import {query,transaction} from './db.js'
 import {mailStatus,sendMail} from './mailer.js'
@@ -51,8 +52,15 @@ import {buildAssignmentDraftSnapshot,buildTaskDraftSnapshot,buildTaskReportDraft
 import {emitMessageEventToUser,emitMessageEventToUsers,isMessageUserOnline,messagePresenceSnapshot,registerMessageRealtimeClient,setMessagePresence} from './messages/realtime.js'
 import {registerRichMessagingRoutes} from './messages/rich-messaging.js'
 import {registerLeaveManagementRoutes} from './users/leave-management.js'
+import {submitDocumentForReview,decideDocumentReview,decisionFromBody,notifyReviewerChange,archiveDocument,restoreDocument,withdrawDocument,sendReviewError} from './document-review/workflow.js'
+import {syncDocumentReviewReminders,notifyDocument} from './document-review/notifications.js'
 
 import {registerMeetingsRoutes} from './meetings/meetings-routes.js'
+import {ASSET_MAX_BYTES,ASSET_TYPES,inlineLiveDocumentImages,registerLiveDocumentAssetAccess,registerLiveDocumentRoutes} from './live-documents/routes.js'
+import {createSnapshot,findAssignmentReportDocumentId,findResearchReportDocumentId,findTaskReportDocumentId} from './live-documents/document-service.js'
+import {writeLiveSectionsBack} from './live-documents/assignment-report-migration.js'
+import {writeResearchSectionsBack} from './live-documents/research-report-migration.js'
+import {flushLiveDocument} from './live-documents/store-flush.js'
 
 const escapeHtml=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 
@@ -149,6 +157,8 @@ const limitResetPassword=createAuthRateLimitMiddlewareFor(authRateLimiter,'reset
 const limitChangePassword=createAuthRateLimitMiddlewareFor(authRateLimiter,'changePassword',req=>req.user.id)
 app.use(helmet())
 app.use(cors({origin(origin,callback){if(!origin||config.frontendOrigins.includes(origin))return callback(null,true);callback(new Error('This browser origin is not permitted to access APP2.'))},exposedHeaders:['Content-Disposition']}))
+// Live document images read with an asset token (<img> cannot send the bearer token); before the bearer gate below.
+registerLiveDocumentAssetAccess(app)
 // Authenticate every raw-upload route before any parser buffers the request body.
 installProtectedRawUploadHandling(app,{
   authenticate,
@@ -157,6 +167,8 @@ installProtectedRawUploadHandling(app,{
     '/api/meetings/:id/attachments':express.raw({type:'application/octet-stream',limit:`${Math.min(config.maxUploadMb,18)}mb`}),
   },
 })
+// Live document image uploads (png/jpeg/gif/webp, 25 MB), parsed only after authentication.
+app.use('/api/documents/:id/assets',authenticate,express.raw({type:ASSET_TYPES,limit:ASSET_MAX_BYTES}))
 const standardJsonBodyParser=express.json({limit:'1mb'})
 // Rich report HTML can include embedded images; keep the request budget aligned
 // with the bounded per-section schema instead of rejecting valid larger drafts.
@@ -491,16 +503,6 @@ const title = hasExplicitTitle
   </article></body></html>`
   return {title,html}
 }
-const canAccessAssignment=async(user,id)=>isOrganisationScopeRole(user.role)||isTeamScopeRole(user.role)&&await canManageAssignment(user,id)||(await query(`SELECT 1
-  FROM assignments a
-  WHERE a.id=$1
-    AND EXISTS(
-      SELECT 1
-      FROM assignment_members am
-      WHERE am.assignment_id=a.id
-        AND am.user_id=$2
-    )
-  LIMIT 1`,[id,user.id])).rowCount>0
 const isEligibleAssignmentTaskReviewer=async(assignmentId,ownerId,reviewerId)=>{
   if(!ownerId||!reviewerId||ownerId===reviewerId)return false
   const reviewer=(await query("SELECT id FROM users WHERE id=$1 AND active=TRUE AND role<>'System Admin'",[reviewerId])).rows[0]
@@ -719,7 +721,7 @@ const requireDocumentReadBeforeDecision=async(user,id)=>{
   if(await hasViewedCurrentKnowledgeVersion(user,id))return true
   throw Object.assign(new Error('Open and read the current document version before recording a review decision.'),{statusCode:409})
 }
-const rejectDuplicateKnowledgeUpload=async(req,res,next)=>{try{if(!Buffer.isBuffer(req.body)||!req.body.length)return next();const incoming=crypto.createHash('sha256').update(req.body).digest('hex');const duplicate=(await query('SELECT v.id version_id,v.version_number,v.created_at upload_date,k.id document_id,k.title FROM knowledge_versions v JOIN knowledge_items k ON k.id=v.knowledge_id WHERE v.sha256_hash=$1 LIMIT 1',[incoming])).rows[0];if(duplicate)return res.status(409).json({error:`This exact file is already stored as Ã¢â‚¬Å“${duplicate.title}Ã¢â‚¬Â (version ${duplicate.version_number}).`,duplicate:{...duplicate,sha256_hash:incoming}});const candidates=(await query('SELECT v.stored_name,v.storage_path,v.version_number,v.id version_id,v.created_at upload_date,k.id document_id,k.title FROM knowledge_versions v JOIN knowledge_items k ON k.id=v.knowledge_id WHERE v.sha256_hash IS NULL AND v.size_bytes=$1',[req.body.length])).rows;for(const candidate of candidates){try{const bytes=await fs.readFile(resolveDocumentPath(candidate.storage_path||candidate.stored_name));if(crypto.createHash('sha256').update(bytes).digest('hex')===incoming)return res.status(409).json({error:`This exact file is already stored as Ã¢â‚¬Å“${candidate.title}Ã¢â‚¬Â (version ${candidate.version_number}).`,duplicate:{...candidate,sha256_hash:incoming}})}catch{}}req.documentHash=incoming;next()}catch(error){next(error)}}
+const rejectDuplicateKnowledgeUpload=async(req,res,next)=>{try{if(!Buffer.isBuffer(req.body)||!req.body.length)return next();const incoming=crypto.createHash('sha256').update(req.body).digest('hex');const duplicate=(await query('SELECT v.id version_id,v.version_number,v.created_at upload_date,k.id document_id,k.title FROM knowledge_versions v JOIN knowledge_items k ON k.id=v.knowledge_id WHERE v.sha256_hash=$1 LIMIT 1',[incoming])).rows[0];if(duplicate)return res.status(409).json({error:`This exact file is already stored as “${duplicate.title}” (version ${duplicate.version_number}).`,duplicate:{...duplicate,sha256_hash:incoming}});const candidates=(await query('SELECT v.stored_name,v.storage_path,v.version_number,v.id version_id,v.created_at upload_date,k.id document_id,k.title FROM knowledge_versions v JOIN knowledge_items k ON k.id=v.knowledge_id WHERE v.sha256_hash IS NULL AND v.size_bytes=$1',[req.body.length])).rows;for(const candidate of candidates){try{const bytes=await fs.readFile(resolveDocumentPath(candidate.storage_path||candidate.stored_name));if(crypto.createHash('sha256').update(bytes).digest('hex')===incoming)return res.status(409).json({error:`This exact file is already stored as “${candidate.title}” (version ${candidate.version_number}).`,duplicate:{...candidate,sha256_hash:incoming}})}catch{}}req.documentHash=incoming;next()}catch(error){next(error)}}
 app.post('/api/knowledge',authenticate,rejectDuplicateKnowledgeUpload)
 app.post('/api/knowledge/:id/versions',authenticate,rejectDuplicateKnowledgeUpload)
 app.get('/api/knowledge/versions/:versionId/download',authenticate,async(req,res,next)=>{try{const row=(await query('SELECT knowledge_id FROM knowledge_versions WHERE id=$1',[req.params.versionId])).rows[0];if(!row)return res.status(404).json({error:'Document version not found.'});if(!await canDownloadKnowledge(req.user,row.knowledge_id))return res.status(403).json({error:'You do not have download permission for this document.'});next()}catch(error){next(error)}})
@@ -859,7 +861,7 @@ app.post('/api/documents/:id/governance-review',
         await client.query(
           `INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
            VALUES($1,'Repository governance review completed',$2,'knowledge',$3)`,
-          [userId,`â€œ${current.title}â€ review outcome: ${v.outcome}${nextDate?`. Next review: ${nextDate}`:''}.`,current.id]
+          [userId,`“${current.title}” review outcome: ${v.outcome}${nextDate?`. Next review: ${nextDate}`:''}.`,current.id]
         )
       }
       return row
@@ -1312,6 +1314,8 @@ registerResearchRequestRoutes(app,{validate})
 registerWorkPlanRoutes(app,{validate})
 registerReportImportRoutes(app)
 registerLeaveManagementRoutes(app,{authenticate,validate})
+// Live report exports reuse the app's Word and PDF builders (defined further down).
+registerLiveDocumentRoutes(app,{exportReport:(format,{title,metadata,sections})=>format==='pdf'?buildPscTaskFinalPdf(title,metadata,sections):buildDocx(title,metadata,sections,{preserveRichContent:true})})
 app.get('/api/auth/login-directory',async(_req,res,next)=>{try{if(!config.exposeLoginDirectory)return res.json([]);res.set('Cache-Control','no-store');res.json((await query('SELECT name,email,role FROM users WHERE active=TRUE ORDER BY name,email')).rows)}catch(error){next(error)}})
 app.post('/api/auth/login',validate(loginSchema),limitLogin,async(req,res,next)=>{try{const result=await query(`SELECT u.id,u.name,u.email,u.password_hash,u.role,u.division,u.status,u.active,u.token_version,u.must_change_password,u.supervisor_id,
   supervisor.name supervisor_name,supervisor.role supervisor_role
@@ -1479,7 +1483,7 @@ LEFT JOIN LATERAL(
 WHERE $1::boolean OR a.created_by=ANY($2::uuid[]) OR EXISTS(SELECT 1 FROM assignment_members mine WHERE mine.assignment_id=a.id AND mine.user_id=ANY($2::uuid[])) OR EXISTS(SELECT 1 FROM assignment_tasks st WHERE st.assignment_id=a.id AND(st.owner_id=ANY($2::uuid[]) OR st.reviewer_id=ANY($2::uuid[])))
 GROUP BY a.id,creator.name,ral.project_id,rp.title,ral.relation_type,task_state.total_tasks,task_state.completed_tasks,task_state.accepted_reports,final_report.id,final_report.status
 ORDER BY a.created_at DESC`,[all,scopeIds]);res.json(result.rows)}catch(error){next(error)}})
-app.post('/api/assignments',authenticate,authorize('System Admin','Director','Deputy Director','Deputy Director','Assistant Director'),validate(assignmentSchema),async(req,res,next)=>{try{const {title,description,objective,scope,instructions,expectedOutput,division,startDate,dueDate,priority}=req.validated;const requestedMembers=[...new Set(req.validated.memberIds)];const leadId=req.validated.leadId||requestedMembers[0]||null;const memberIds=leadId?[leadId,...requestedMembers.filter(id=>id!==leadId)]:requestedMembers;if(memberIds.length&&startDate&&dueDate){for(const memberId of memberIds){const leave=await userApprovedLeaveConflict(memberId,startDate,dueDate);if(leave)return res.status(409).json({error:`${leave.leave_type_name} is approved for a selected team member from ${leave.start_date.toISOString().slice(0,10)} to ${leave.end_date.toISOString().slice(0,10)}. Reassign the work period or choose another available team member.`})}}if(isTeamScopeRole(req.user.role)){const allowed=await managedUserIds(req.user);if(memberIds.some(id=>!allowed.includes(id)))return res.status(403).json({error:'You may allocate assignments only within your reporting subtree.'})}const created=await transaction(async client=>{if(memberIds.length){const activeMembers=Number((await client.query('SELECT COUNT(*)::int total FROM users WHERE id=ANY($1::uuid[]) AND active=TRUE',[memberIds])).rows[0].total);if(activeMembers!==memberIds.length)throw Object.assign(new Error('Choose only active APP2 users for the assignment team.'),{statusCode:400})}const result=await client.query('INSERT INTO assignments(title,description,objective,scope,instructions,expected_output,division,start_date,due_date,priority,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *',[title,description,objective,scope,instructions,expectedOutput,division,startDate||null,dueDate||null,priority,req.user.id]);for(const id of memberIds)await client.query('INSERT INTO assignment_members(assignment_id,user_id,member_role) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[result.rows[0].id,id,id===leadId?'Lead':'Contributor']);if(memberIds.length)await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT id,CASE WHEN id=$4::uuid THEN 'You are leading a new assignment' ELSE 'New assignment' END,$1,'assignment',$2 FROM users WHERE id=ANY($3::uuid[]) AND active=TRUE",[`You have been assigned to Ã¢â‚¬Å“${title}Ã¢â‚¬Â${dueDate?` due ${dueDate}`:''}.${leadId?' The accountable lead is identified in the Assignment Overview.':''}`,result.rows[0].id,memberIds,leadId]);await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[result.rows[0].id,req.user.id,'CREATED',JSON.stringify({title,memberIds,leadId,directAssignment:memberIds.length===0})]);await audit(client,req.user.id,'ASSIGNMENT_CREATED','assignment',result.rows[0].id,{title,memberIds,leadId,directAssignment:memberIds.length===0});
+app.post('/api/assignments',authenticate,authorize('System Admin','Director','Deputy Director','Deputy Director','Assistant Director'),validate(assignmentSchema),async(req,res,next)=>{try{const {title,description,objective,scope,instructions,expectedOutput,division,startDate,dueDate,priority}=req.validated;const requestedMembers=[...new Set(req.validated.memberIds)];const leadId=req.validated.leadId||requestedMembers[0]||null;const memberIds=leadId?[leadId,...requestedMembers.filter(id=>id!==leadId)]:requestedMembers;if(memberIds.length&&startDate&&dueDate){for(const memberId of memberIds){const leave=await userApprovedLeaveConflict(memberId,startDate,dueDate);if(leave)return res.status(409).json({error:`${leave.leave_type_name} is approved for a selected team member from ${leave.start_date.toISOString().slice(0,10)} to ${leave.end_date.toISOString().slice(0,10)}. Reassign the work period or choose another available team member.`})}}if(isTeamScopeRole(req.user.role)){const allowed=await managedUserIds(req.user);if(memberIds.some(id=>!allowed.includes(id)))return res.status(403).json({error:'You may allocate assignments only within your reporting subtree.'})}const created=await transaction(async client=>{if(memberIds.length){const activeMembers=Number((await client.query('SELECT COUNT(*)::int total FROM users WHERE id=ANY($1::uuid[]) AND active=TRUE',[memberIds])).rows[0].total);if(activeMembers!==memberIds.length)throw Object.assign(new Error('Choose only active APP2 users for the assignment team.'),{statusCode:400})}const result=await client.query('INSERT INTO assignments(title,description,objective,scope,instructions,expected_output,division,start_date,due_date,priority,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *',[title,description,objective,scope,instructions,expectedOutput,division,startDate||null,dueDate||null,priority,req.user.id]);for(const id of memberIds)await client.query('INSERT INTO assignment_members(assignment_id,user_id,member_role) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[result.rows[0].id,id,id===leadId?'Lead':'Contributor']);if(memberIds.length)await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT id,CASE WHEN id=$4::uuid THEN 'You are leading a new assignment' ELSE 'New assignment' END,$1,'assignment',$2 FROM users WHERE id=ANY($3::uuid[]) AND active=TRUE",[`You have been assigned to “${title}”${dueDate?` due ${dueDate}`:''}.${leadId?' The accountable lead is identified in the Assignment Overview.':''}`,result.rows[0].id,memberIds,leadId]);await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[result.rows[0].id,req.user.id,'CREATED',JSON.stringify({title,memberIds,leadId,directAssignment:memberIds.length===0})]);await audit(client,req.user.id,'ASSIGNMENT_CREATED','assignment',result.rows[0].id,{title,memberIds,leadId,directAssignment:memberIds.length===0});
 const repositorySyncJobId=await enqueueRepositorySyncJob(client,{jobKind:'assignment_draft',entityId:result.rows[0].id,parentId:null,actor:req.user});
 return {...result.rows[0],repository_sync_job_id:repositorySyncJobId,repository_sync_status:repositorySyncJobId?'pending':'unavailable'}});const repositorySync=await runAndReadRepositorySync(created.repository_sync_job_id);res.status(201).json({...created,...repositorySync})}catch(error){next(error)}})
 app.use('/api/assignments/:id',authenticate,async(req,res,next)=>{
@@ -1513,8 +1517,8 @@ app.patch('/api/assignments/:id',authenticate,authorize('System Admin','Director
 }
 return updated});if(!result)return res.status(404).json({error:'Assignment not found.'});const repositorySync=await runAndReadRepositorySync(result.repository_sync_job_id);res.json({...result,...repositorySync})}catch(error){next(error)}})
 app.delete('/api/assignments/:id',authenticate,authorize('System Admin','Deputy Director','Assistant Director'),async(req,res,next)=>{try{if(!await canManageAssignment(req.user,req.params.id))return res.status(403).json({error:'This assignment is outside your authorised reporting scope.'});const files=(await query('SELECT stored_name FROM assignment_attachments WHERE assignment_id=$1',[req.params.id])).rows;const result=await query('DELETE FROM assignments WHERE id=$1 RETURNING id',[req.params.id]);if(!result.rowCount)return res.status(404).json({error:'Assignment not found.'});await Promise.all(files.map(file=>fs.unlink(path.resolve(config.uploadDir,file.stored_name)).catch(()=>{})));res.status(204).end()}catch(error){next(error)}})
-app.patch('/api/assignments/:id/status',authenticate,validate(z.object({status:z.enum(['Not Started','In Progress','Ready for Review','Completed','Overdue'])})),async(req,res,next)=>{try{if(!await canAccessAssignment(req.user,req.params.id))return res.status(403).json({error:'You are not assigned to this work.'});if(req.validated.status==='Completed'&&!(isManagementRole(req.user.role)||await isAssignmentContextReviewer(req.params.id,req.user.id)))return res.status(403).json({error:'Only a reviewer or manager can approve completed work.'});const result=await transaction(async client=>{const updated=(await client.query('UPDATE assignments SET status=$1,updated_at=NOW() WHERE id=$2 RETURNING *',[req.validated.status,req.params.id])).rows[0];if(updated)await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[req.params.id,req.user.id,req.validated.status==='Completed'?'APPROVED':'STATUS_CHANGED',JSON.stringify({status:req.validated.status})]);if(updated&&req.validated.status==='Completed')await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT DISTINCT user_id,'Assignment completed',$1,'assignment_completed',$2 FROM assignment_members WHERE assignment_id=$2",[`Ã¢â‚¬Å“${updated.title}Ã¢â‚¬Â has been marked completed.`,updated.id]);return updated});if(!result)return res.status(404).json({error:'Assignment not found.'});res.json(result)}catch(error){next(error)}})
-app.post('/api/assignments/:id/members',authenticate,authorize('System Admin','Deputy Director','Assistant Director'),validate(z.object({userId:z.string().uuid(),memberRole:z.enum(['Lead','Contributor','Reviewer']).default('Contributor')})),async(req,res,next)=>{try{if(!await canManageAssignment(req.user,req.params.id))return res.status(403).json({error:'This assignment is outside your authorised reporting scope.'});if(isTeamScopeRole(req.user.role)){const allowed=await managedUserIds(req.user);if(!allowed.includes(req.validated.userId))return res.status(403).json({error:'You may add only members from your reporting subtree.'})}await transaction(async client=>{if(req.validated.memberRole==='Lead')await client.query("UPDATE assignment_members SET member_role='Contributor' WHERE assignment_id=$1 AND member_role='Lead' AND user_id<>$2",[req.params.id,req.validated.userId]);await client.query('INSERT INTO assignment_members(assignment_id,user_id,member_role) VALUES($1,$2,$3) ON CONFLICT(assignment_id,user_id) DO UPDATE SET member_role=EXCLUDED.member_role',[req.params.id,req.validated.userId,req.validated.memberRole]);const assignment=(await client.query('SELECT title,due_date FROM assignments WHERE id=$1',[req.params.id])).rows[0];if(assignment)await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Assignment allocated',$2,'assignment',$3)",[req.validated.userId,`You were added to Ã¢â‚¬Å“${assignment.title}Ã¢â‚¬Â as ${req.validated.memberRole}${assignment.due_date?` (due ${assignment.due_date})`:''}.`,req.params.id]);await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[req.params.id,req.user.id,'MEMBER_ASSIGNED',JSON.stringify(req.validated)])});res.status(204).end()}catch(error){next(error)}})
+app.patch('/api/assignments/:id/status',authenticate,validate(z.object({status:z.enum(['Not Started','In Progress','Ready for Review','Completed','Overdue'])})),async(req,res,next)=>{try{if(!await canAccessAssignment(req.user,req.params.id))return res.status(403).json({error:'You are not assigned to this work.'});if(req.validated.status==='Completed'&&!(isManagementRole(req.user.role)||await isAssignmentContextReviewer(req.params.id,req.user.id)))return res.status(403).json({error:'Only a reviewer or manager can approve completed work.'});const result=await transaction(async client=>{const updated=(await client.query('UPDATE assignments SET status=$1,updated_at=NOW() WHERE id=$2 RETURNING *',[req.validated.status,req.params.id])).rows[0];if(updated)await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[req.params.id,req.user.id,req.validated.status==='Completed'?'APPROVED':'STATUS_CHANGED',JSON.stringify({status:req.validated.status})]);if(updated&&req.validated.status==='Completed')await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT DISTINCT user_id,'Assignment completed',$1,'assignment_completed',$2 FROM assignment_members WHERE assignment_id=$2",[`“${updated.title}” has been marked completed.`,updated.id]);return updated});if(!result)return res.status(404).json({error:'Assignment not found.'});res.json(result)}catch(error){next(error)}})
+app.post('/api/assignments/:id/members',authenticate,authorize('System Admin','Deputy Director','Assistant Director'),validate(z.object({userId:z.string().uuid(),memberRole:z.enum(['Lead','Contributor','Reviewer']).default('Contributor')})),async(req,res,next)=>{try{if(!await canManageAssignment(req.user,req.params.id))return res.status(403).json({error:'This assignment is outside your authorised reporting scope.'});if(isTeamScopeRole(req.user.role)){const allowed=await managedUserIds(req.user);if(!allowed.includes(req.validated.userId))return res.status(403).json({error:'You may add only members from your reporting subtree.'})}await transaction(async client=>{if(req.validated.memberRole==='Lead')await client.query("UPDATE assignment_members SET member_role='Contributor' WHERE assignment_id=$1 AND member_role='Lead' AND user_id<>$2",[req.params.id,req.validated.userId]);await client.query('INSERT INTO assignment_members(assignment_id,user_id,member_role) VALUES($1,$2,$3) ON CONFLICT(assignment_id,user_id) DO UPDATE SET member_role=EXCLUDED.member_role',[req.params.id,req.validated.userId,req.validated.memberRole]);const assignment=(await client.query('SELECT title,due_date FROM assignments WHERE id=$1',[req.params.id])).rows[0];if(assignment)await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Assignment allocated',$2,'assignment',$3)",[req.validated.userId,`You were added to “${assignment.title}” as ${req.validated.memberRole}${assignment.due_date?` (due ${assignment.due_date})`:''}.`,req.params.id]);await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[req.params.id,req.user.id,'MEMBER_ASSIGNED',JSON.stringify(req.validated)])});res.status(204).end()}catch(error){next(error)}})
 app.get('/api/assignments/:id/member-requests',authenticate,async(req,res,next)=>{try{
   if(!await canAccessAssignment(req.user,req.params.id))return res.status(403).json({error:'You cannot view team-member requests for this assignment.'})
   const rows=(await query(`SELECT r.*,requester.name requested_by_name,requested.name requested_user_name,requested.role requested_user_role,
@@ -1541,7 +1545,7 @@ app.post('/api/assignments/:id/member-requests',authenticate,validate(assignment
     if(!assignment)throw Object.assign(new Error('Assignment not found.'),{statusCode:404})
     const row=(await client.query(`INSERT INTO assignment_member_requests(assignment_id,requested_by,requested_user_id,reason)
       VALUES($1,$2,$3,$4) RETURNING *`,[req.params.id,req.user.id,candidate.id,req.validated.reason])).rows[0]
-    const requestNotificationBody=`${req.user.name} requested ${candidate.name} (${candidate.role}) for â€œ${assignment.title}â€.`
+    const requestNotificationBody=`${req.user.name} requested ${candidate.name} (${candidate.role}) for “${assignment.title}”.`
     await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Assignment team request awaiting approval',$2,'assignment_member_request',$3)",[supervisor.id,requestNotificationBody,row.id])
     for(const managerId of oversightManagerIds){if(managerId===supervisor.id)continue;await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Assignment team request awaiting approval',$2,'assignment_member_request',$3)",[managerId,requestNotificationBody,row.id])}
     await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[req.params.id,req.user.id,'MEMBER_REQUESTED',JSON.stringify({requestId:row.id,userId:candidate.id,name:candidate.name,reason:req.validated.reason})])
@@ -1563,10 +1567,10 @@ app.patch('/api/assignments/:id/member-requests/:requestId',authenticate,validat
     const decision=req.validated.decision
     if(decision==='Approved'){
       await client.query("INSERT INTO assignment_members(assignment_id,user_id,member_role) VALUES($1,$2,'Contributor') ON CONFLICT(assignment_id,user_id) DO UPDATE SET member_role=CASE WHEN assignment_members.member_role='Lead' THEN 'Lead' ELSE 'Contributor' END",[req.params.id,request.requested_user_id])
-      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Added to assignment team',$2,'assignment',$3)",[request.requested_user_id,`You were approved as a contributor to â€œ${assignment?.title||'an assignment'}â€.`,req.params.id])
+      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Added to assignment team',$2,'assignment',$3)",[request.requested_user_id,`You were approved as a contributor to “${assignment?.title||'an assignment'}”.`,req.params.id])
     }
     const updated=(await client.query('UPDATE assignment_member_requests SET status=$1,reviewed_by=$2,review_comments=$3,reviewed_at=NOW(),updated_at=NOW() WHERE id=$4 RETURNING *',[decision,req.user.id,req.validated.comments,request.id])).rows[0]
-    await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,$2,$3,'assignment_member_request',$4)",[request.requested_by,decision==='Approved'?'Assignment team request approved':'Assignment team request declined',`${decision==='Approved'?'Approved':'Declined'} for â€œ${assignment?.title||'the assignment'}â€${req.validated.comments?`: ${req.validated.comments}`:'.'}`,request.id])
+    await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,$2,$3,'assignment_member_request',$4)",[request.requested_by,decision==='Approved'?'Assignment team request approved':'Assignment team request declined',`${decision==='Approved'?'Approved':'Declined'} for “${assignment?.title||'the assignment'}”${req.validated.comments?`: ${req.validated.comments}`:'.'}`,request.id])
     await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[req.params.id,req.user.id,decision==='Approved'?'MEMBER_REQUEST_APPROVED':'MEMBER_REQUEST_REJECTED',JSON.stringify({requestId:request.id,userId:request.requested_user_id,comments:req.validated.comments})])
     await audit(client,req.user.id,decision==='Approved'?'ASSIGNMENT_MEMBER_REQUEST_APPROVED':'ASSIGNMENT_MEMBER_REQUEST_REJECTED','assignment_member_request',request.id,{assignmentId:req.params.id,userId:request.requested_user_id})
     return {kind:'updated',row:updated}
@@ -2548,6 +2552,19 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-preview',authenticate,
       previewOverride.contributionTitle=plainTaskReportText(task.contribution_title||`${task.title} - Task Report`).slice(0,300)
     }
   }
+  // A live document is previewed as it would be submitted: the stored document, after the edits
+  // held by the collab service are stored.
+  const liveDocumentId=await findTaskReportDocumentId(task.id)
+  if(liveDocumentId){
+    // A locked (submitted) document is already stored as submitted: no flush, so a reviewer can
+    // read it while the collab service is down.
+    const locked=(await query('SELECT locked FROM documents WHERE id=$1',[liveDocumentId])).rows[0]?.locked
+    if(!locked)await flushLiveDocument(liveDocumentId)
+    const state=(await query('SELECT html FROM document_state WHERE document_id=$1',[liveDocumentId])).rows[0]
+    previewOverride.reportMode='blank'
+    previewOverride.blankContent=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''))
+    previewOverride.contributionTitle=plainTaskReportText(task.contribution_title||`${task.title} - Task Report`).slice(0,300)
+  }
   res.json(buildTaskContributionReport({task,assignment,ownerName:task.owner_name,preparedBy:req.user.name||task.owner_name,override:previewOverride}))
 }catch(error){next(error)}})
 
@@ -2617,8 +2634,13 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
   }
   if(['Integrated','Accepted'].includes(v.contributionStatus))return res.status(403).json({error:'Use the formal reviewer decision workflow to approve or finalise a task report.'})
   let submissionReviewer=null
+  // A task report kept as a live document is submitted from the stored document, not from the
+  // browser's copy: the edits held by the collab service are stored first, and the text is read
+  // under the document_state row lock in the same transaction that locks the document (trigger)
+  // and takes the submit snapshot. Reviewer, PDF and snapshot therefore hold the same text.
+  const liveDocumentId=v.contributionStatus==='Ready for Integration'?await findTaskReportDocumentId(req.params.taskId):null
   if(v.contributionStatus==='Ready for Integration'){
-    const submissionText=taskReportSubmissionText(clean)
+    const submissionText=liveDocumentId||taskReportSubmissionText(clean)
     if(!submissionText)return res.status(409).json({error:'Add report content before submitting this task report.'})
     if(!current.reviewer_id)return res.status(409).json({error:'Assign a reviewer before submitting this task report.'})
     submissionReviewer=(await query('SELECT id,name,active FROM users WHERE id=$1',[current.reviewer_id])).rows[0]
@@ -2626,8 +2648,12 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
     if(current.owner_id===submissionReviewer.id||req.user.id===submissionReviewer.id)return res.status(409).json({error:'The task owner or the person completing this report cannot review the submitted version. Choose another reviewer before submission.'})
   }
   const assignment=(await query('SELECT title FROM assignments WHERE id=$1',[req.params.id])).rows[0]
-  const reportTask={...current,notes:clean.workNotes,contribution_title:clean.contributionTitle,contribution_summary:clean.contributionSummary,contribution_findings:clean.contributionFindings,contribution_recommendations:clean.contributionRecommendations,evidence_reviewed:clean.evidenceReviewed,contribution_challenges:clean.contributionChallenges,contribution_next_actions:clean.contributionNextActions,report_mode:clean.reportMode,blank_content:clean.blankContent}
-  const generated=buildTaskContributionReport({task:reportTask,assignment,ownerName:current.owner_name,preparedBy:req.user.name||current.owner_name})
+  if(liveDocumentId)await flushLiveDocument(liveDocumentId)
+  const reportFor=()=>{
+    const reportTask={...current,notes:clean.workNotes,contribution_title:clean.contributionTitle,contribution_summary:clean.contributionSummary,contribution_findings:clean.contributionFindings,contribution_recommendations:clean.contributionRecommendations,evidence_reviewed:clean.evidenceReviewed,contribution_challenges:clean.contributionChallenges,contribution_next_actions:clean.contributionNextActions,report_mode:clean.reportMode,blank_content:clean.blankContent}
+    return {reportTask,generated:buildTaskContributionReport({task:reportTask,assignment,ownerName:current.owner_name,preparedBy:req.user.name||current.owner_name})}
+  }
+  let {reportTask,generated}=reportFor()
   const row=await transaction(async client=>{
     // Re-check and lock the authoritative row inside the write transaction. A
     // delayed concurrent write must never revert a report that has been submitted.
@@ -2648,6 +2674,14 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
         throw Object.assign(new Error('The Task Report draft changed in another session. Copy any unsaved text, then reload the task before continuing.'),{statusCode:409})
       }
     }
+    if(liveDocumentId){
+      const state=(await client.query('SELECT html FROM document_state WHERE document_id=$1 FOR UPDATE',[liveDocumentId])).rows[0]
+      clean.reportMode='blank'
+      // Images are copied in: the reviewer, the version record and the PDF read it outside the editor.
+      clean.blankContent=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''),(sql,params)=>client.query(sql,params))
+      if(!taskReportSubmissionText(clean))throw Object.assign(new Error('Add report content before submitting this task report.'),{statusCode:409})
+      ;({reportTask,generated}=reportFor())
+    }
     const updated=(await client.query(`UPDATE assignment_tasks SET
       contribution_title=$1::text,contribution_summary=$2::text,contribution_findings=$3::text,contribution_recommendations=$4::text,
       evidence_reviewed=$5::text,contribution_challenges=$6::text,contribution_next_actions=$7::text,notes=$8::text,
@@ -2664,6 +2698,8 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
       WHERE id=$14 AND assignment_id=$15 AND owner_id=$16 AND status<>'Blocked' AND status<>'Completed' AND contribution_status='Draft' RETURNING *`,
       [clean.contributionTitle,clean.contributionSummary,clean.contributionFindings,clean.contributionRecommendations,clean.evidenceReviewed,clean.contributionChallenges,clean.contributionNextActions,clean.workNotes,v.contributionStatus,null,generated.html,clean.reportMode,clean.blankContent,req.params.taskId,req.params.id,locked.owner_id])).rows[0]
     if(!updated)throw Object.assign(new Error('The Task Report changed or was submitted while you were saving. Refresh the workspace before continuing.'),{statusCode:409})
+    // The trigger has locked the document in this transaction: no edit can land after this copy.
+    if(liveDocumentId)await createSnapshot(liveDocumentId,'submit',req.user.id,{client})
     await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details)VALUES($1,$2,$3,$4)',
       [req.params.id,req.user.id,v.contributionStatus==='Draft'?'TASK_CONTRIBUTION_DRAFT_SAVED':'TASK_CONTRIBUTION_UPDATED',JSON.stringify({taskId:updated.id,title:updated.title,contributionStatus:updated.contribution_status})])
     await audit(client,req.user.id,v.contributionStatus==='Draft'?'ASSIGNMENT_TASK_CONTRIBUTION_DRAFT_SAVED':'ASSIGNMENT_TASK_CONTRIBUTION_UPDATED','assignment_task',updated.id,{assignmentId:req.params.id,contributionStatus:updated.contribution_status})
@@ -2791,6 +2827,11 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-review',authenticate,v
           RETURNING *`,[req.params.taskId,req.params.id,req.user.id])).rows[0]
       }
       if(!row)throw Object.assign(new Error('This task report changed before the decision was saved. Refresh My Reviews and try again.'),{statusCode:409})
+      if(decision==='Approved'){
+        reviewStage='live-document-snapshot'
+        const liveDocumentId=await findTaskReportDocumentId(row.id,client)
+        if(liveDocumentId)await createSnapshot(liveDocumentId,'approve',req.user.id,{client})
+      }
 
       await client.query(`UPDATE task_report_versions SET status=$1,reviewed_by=$2,reviewed_at=NOW(),review_comments=$3
         WHERE task_id=$4 AND version_number=$5 AND status='Submitted'`,[decision,req.user.id,comments,row.id,Number(row.contribution_report_version||0)])
@@ -3248,7 +3289,7 @@ app.post('/api/knowledge',authenticate,async(req,res,next)=>{
   }catch(error){if(storedPath)await fs.unlink(storedPath).catch(()=>{});next(error)}
 })
 app.patch('/api/knowledge/:id',authenticate,validate(knowledgeSchema),async(req,res,next)=>{try{const existing=(await query('SELECT * FROM knowledge_items WHERE id=$1',[req.params.id])).rows[0];if(!existing)return res.status(404).json({error:'Knowledge item not found.'});if(isPrivateRepositoryDraft(existing)&&!await canAccessPrivateRepositoryDraft(req.user,existing))return res.status(403).json({error:'This private draft is limited to its owner and authorised supervisors.'});const managerForItem=isOrganisationScopeRole(req.user.role)||isTeamScopeRole(req.user.role)&&await canManageKnowledgeScope(req.user,req.params.id);if(!managerForItem&&existing.created_by!==req.user.id)return res.status(403).json({error:'You cannot edit this knowledge item.'});if(existing.status==='Published'&&!managerForItem)return res.status(403).json({error:'Only a manager can edit published knowledge.'});const {title,description,category,tags,author,documentDate}=req.validated;const updated=await transaction(async client=>{const row=(await client.query('UPDATE knowledge_items SET title=$1,description=$2,category=$3,tags=$4,author=$5,document_date=$6,updated_at=NOW() WHERE id=$7 RETURNING *',[title,description,category,[...new Set(tags.map(tag=>tag.trim()))],author||null,documentDate||null,req.params.id])).rows[0];await audit(client,req.user.id,'KNOWLEDGE_UPDATED','knowledge',req.params.id,{title,category});return row});res.json(updated)}catch(error){next(error)}})
-app.post('/api/knowledge/:id/versions',authenticate,async(req,res,next)=>{let storedPath;try{const item=(await query('SELECT * FROM knowledge_items WHERE id=$1',[req.params.id])).rows[0];if(!item)return res.status(404).json({error:'Knowledge item not found.'});if(isPrivateRepositoryDraft(item)&&!await canAccessPrivateRepositoryDraft(req.user,item))return res.status(403).json({error:'This private draft is limited to its owner and authorised supervisors.'});const managerForItem=await isKnowledgeManagerFor(req.user,req.params.id);const improvementAccess=(await query("SELECT id FROM document_improvement_assignments WHERE knowledge_id=$1 AND assignee_id=$2 AND status IN('Assigned','In Progress') LIMIT 1",[req.params.id,req.user.id])).rows[0];if(!managerForItem&&item.created_by!==req.user.id&&!improvementAccess)return res.status(403).json({error:'You cannot upload a version for this item.'});const checked=validateDocumentUpload(req.body,decodeHeader(req.headers['x-file-name']||'document.bin'),req.headers['x-file-type']);const duplicate=(await query('SELECT v.id,v.version_number,k.id document_id,k.title,v.created_at upload_date FROM knowledge_versions v JOIN knowledge_items k ON k.id=v.knowledge_id WHERE v.sha256_hash=$1',[checked.sha256])).rows[0];if(duplicate)return res.status(409).json({error:`This exact file is already stored as Ã¢â‚¬Å“${duplicate.title}Ã¢â‚¬Â (version ${duplicate.version_number}).`,duplicate:{...duplicate,sha256_hash:checked.sha256}});const stored=await storeDocument(req.body,checked.extension);storedPath=stored.absolutePath;const created=await transaction(async client=>{const locked=(await client.query('SELECT current_version FROM knowledge_items WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];const improvement=(await client.query("SELECT * FROM document_improvement_assignments WHERE knowledge_id=$1 AND status IN('Assigned','In Progress','Submitted') ORDER BY created_at DESC LIMIT 1 FOR UPDATE",[req.params.id])).rows[0];if(improvement?.status==='Submitted')throw Object.assign(new Error('This improvement is already submitted for reviewer decision. The reviewer must complete or cancel it before another version can be uploaded.'),{status:409});const number=Number((await client.query('SELECT COALESCE(MAX(version_number),0)+1 number FROM knowledge_versions WHERE knowledge_id=$1',[req.params.id])).rows[0].number);const candidate=Boolean(improvement);const row=(await client.query('INSERT INTO knowledge_versions(knowledge_id,version_number,uploader_id,original_name,stored_name,storage_path,mime_type,size_bytes,sha256_hash,notes,is_current) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id,version_number,original_name,mime_type,size_bytes,sha256_hash,is_current,notes,created_at',[req.params.id,number,req.user.id,checked.originalName,stored.storedName,stored.storagePath,checked.mimeType,req.body.length,checked.sha256,String(req.headers['x-version-notes']||'').slice(0,1000),!candidate])).rows[0];if(!candidate){await client.query("UPDATE knowledge_versions SET is_current=FALSE WHERE knowledge_id=$1 AND id<>$2",[req.params.id,row.id]);await client.query("UPDATE knowledge_items SET current_version=$1,status=CASE WHEN status='Published' THEN 'Draft' ELSE status END,approved_by=NULL,approved_at=NULL,updated_at=NOW() WHERE id=$2",[number,req.params.id])}await audit(client,req.user.id,'DOCUMENT_VERSION_UPLOADED','knowledge',req.params.id,{version:number,name:checked.originalName,sha256:checked.sha256,improvementAssignmentId:improvement?.id||null,pendingReviewerApproval:candidate});return row});res.status(201).json(created)}catch(error){if(storedPath)await fs.unlink(storedPath).catch(()=>{});if(error.status)return res.status(error.status).json({error:error.message});next(error)}})
+app.post('/api/knowledge/:id/versions',authenticate,async(req,res,next)=>{let storedPath;try{const item=(await query('SELECT * FROM knowledge_items WHERE id=$1',[req.params.id])).rows[0];if(!item)return res.status(404).json({error:'Knowledge item not found.'});if(isPrivateRepositoryDraft(item)&&!await canAccessPrivateRepositoryDraft(req.user,item))return res.status(403).json({error:'This private draft is limited to its owner and authorised supervisors.'});const managerForItem=await isKnowledgeManagerFor(req.user,req.params.id);const improvementAccess=(await query("SELECT id FROM document_improvement_assignments WHERE knowledge_id=$1 AND assignee_id=$2 AND status IN('Assigned','In Progress') LIMIT 1",[req.params.id,req.user.id])).rows[0];if(!managerForItem&&item.created_by!==req.user.id&&!improvementAccess)return res.status(403).json({error:'You cannot upload a version for this item.'});const checked=validateDocumentUpload(req.body,decodeHeader(req.headers['x-file-name']||'document.bin'),req.headers['x-file-type']);const duplicate=(await query('SELECT v.id,v.version_number,k.id document_id,k.title,v.created_at upload_date FROM knowledge_versions v JOIN knowledge_items k ON k.id=v.knowledge_id WHERE v.sha256_hash=$1',[checked.sha256])).rows[0];if(duplicate)return res.status(409).json({error:`This exact file is already stored as “${duplicate.title}” (version ${duplicate.version_number}).`,duplicate:{...duplicate,sha256_hash:checked.sha256}});const stored=await storeDocument(req.body,checked.extension);storedPath=stored.absolutePath;const created=await transaction(async client=>{const locked=(await client.query('SELECT current_version FROM knowledge_items WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];const improvement=(await client.query("SELECT * FROM document_improvement_assignments WHERE knowledge_id=$1 AND status IN('Assigned','In Progress','Submitted') ORDER BY created_at DESC LIMIT 1 FOR UPDATE",[req.params.id])).rows[0];if(improvement?.status==='Submitted')throw Object.assign(new Error('This improvement is already submitted for reviewer decision. The reviewer must complete or cancel it before another version can be uploaded.'),{status:409});const number=Number((await client.query('SELECT COALESCE(MAX(version_number),0)+1 number FROM knowledge_versions WHERE knowledge_id=$1',[req.params.id])).rows[0].number);const candidate=Boolean(improvement);const row=(await client.query('INSERT INTO knowledge_versions(knowledge_id,version_number,uploader_id,original_name,stored_name,storage_path,mime_type,size_bytes,sha256_hash,notes,is_current) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id,version_number,original_name,mime_type,size_bytes,sha256_hash,is_current,notes,created_at',[req.params.id,number,req.user.id,checked.originalName,stored.storedName,stored.storagePath,checked.mimeType,req.body.length,checked.sha256,String(req.headers['x-version-notes']||'').slice(0,1000),!candidate])).rows[0];if(!candidate){await client.query("UPDATE knowledge_versions SET is_current=FALSE WHERE knowledge_id=$1 AND id<>$2",[req.params.id,row.id]);await client.query("UPDATE knowledge_items SET current_version=$1,status=CASE WHEN status='Published' THEN 'Draft' ELSE status END,approved_by=NULL,approved_at=NULL,updated_at=NOW() WHERE id=$2",[number,req.params.id])}await audit(client,req.user.id,'DOCUMENT_VERSION_UPLOADED','knowledge',req.params.id,{version:number,name:checked.originalName,sha256:checked.sha256,improvementAssignmentId:improvement?.id||null,pendingReviewerApproval:candidate});return row});res.status(201).json(created)}catch(error){if(storedPath)await fs.unlink(storedPath).catch(()=>{});if(error.status)return res.status(error.status).json({error:error.message});next(error)}})
 app.get('/api/knowledge/:id/versions',authenticate,async(req,res,next)=>{try{if(!await canReadKnowledge(req.user,req.params.id))return res.status(403).json({error:'You cannot view this knowledge item.'});res.json((await query('SELECT v.id,v.version_number,v.original_name,v.mime_type,v.size_bytes,v.notes,v.created_at,u.name uploader_name FROM knowledge_versions v JOIN users u ON u.id=v.uploader_id WHERE v.knowledge_id=$1 ORDER BY v.version_number DESC',[req.params.id])).rows)}catch(error){next(error)}})
 app.get('/api/knowledge/versions/:versionId/download',authenticate,async(req,res,next)=>{try{
   const version=(await query(`SELECT v.*,k.status,k.created_by,k.title document_title,k.document_type,k.classification,k.author,k.category,k.directorate,k.current_version,k.updated_at,k.subject,u.name uploader_name,reviewer.name reviewer_name,
@@ -3285,10 +3326,35 @@ app.get('/api/knowledge/versions/:versionId/download',authenticate,async(req,res
   if(!res.headersSent)return res.status(503).json({error:`APP2 could not prepare this PDF. Diagnostic reference: ${diagnosticId}.`,diagnosticId})
   next(error)
 }})
-app.patch('/api/knowledge/:id/status',authenticate,validate(z.object({status:z.enum(['Draft','Pending Approval','Published','Rejected','Archived']),reason:z.string().max(1000).optional()})),async(req,res,next)=>{try{const item=(await query('SELECT * FROM knowledge_items WHERE id=$1',[req.params.id])).rows[0];if(!item)return res.status(404).json({error:'Knowledge item not found.'});if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'This document is controlled by the Imported Research reader. Record review decisions from Research Repository > Imported Research.'});const target=req.validated.status;const managerForItem=isOrganisationScopeRole(req.user.role)||isTeamScopeRole(req.user.role)&&await canManageKnowledgeScope(req.user,req.params.id);if(['Published','Rejected'].includes(target))await requireDocumentReadBeforeDecision(req.user,req.params.id);if(['Published','Rejected'].includes(target)&&(item.reviewer_id!==req.user.id||item.created_by===req.user.id))return res.status(403).json({error:'Only the assigned reviewer can approve or reject this document, and self-review is not permitted.'});if(target==='Archived'&&!managerForItem)return res.status(403).json({error:'Only a repository manager can archive knowledge.'});if(['Draft','Pending Approval'].includes(target)&&!managerForItem&&item.created_by!==req.user.id)return res.status(403).json({error:'You cannot submit this knowledge item.'});if(target==='Pending Approval'&&!item.reviewer_id)return res.status(409).json({error:'Assign a reviewer before submitting this document.'});if(target==='Pending Approval'&&item.reviewer_id===item.created_by)return res.status(409).json({error:'The document owner cannot review their own upload.'});if(target==='Published'&&item.current_version<1)return res.status(400).json({error:'Upload a document version before publishing.'});const updated=await transaction(async client=>{const approved=target==='Published';const row=(await client.query("UPDATE knowledge_items SET status=$1,is_archived=($1='Archived'),reviewed_by=CASE WHEN $1 IN('Published','Rejected') THEN $2 ELSE reviewed_by END,reviewed_at=CASE WHEN $1 IN('Published','Rejected') THEN NOW() ELSE reviewed_at END,approved_by=$3,approved_at=$4,rejection_reason=$5,updated_at=NOW() WHERE id=$6 RETURNING *",[target,req.user.id,approved?req.user.id:null,approved?new Date():null,target==='Rejected'?(req.validated.reason||'Not approved'):null,req.params.id])).rows[0];if(approved)await client.query('UPDATE knowledge_versions SET approved_by=$1,approved_at=NOW() WHERE knowledge_id=$2 AND is_current=TRUE',[req.user.id,row.id]);await audit(client,req.user.id,`DOCUMENT_${target.toUpperCase().replaceAll(' ','_')}`,'knowledge',req.params.id,{reason:req.validated.reason});if(target==='Published'&&row.felix_enabled)await enqueueFelixDocumentIndex(client,row.id,row.current_version,req.user.id);if(target==='Archived')await client.query("UPDATE felix_document_index_jobs SET status='Failed',last_error='Document archived',updated_at=NOW() WHERE knowledge_id=$1 AND status IN('Pending','Processing','Completed')",[row.id]);return row});res.json(updated)}catch(error){next(error)}})
-app.patch('/api/knowledge/:id/approve',authenticate,authorize('System Admin','Deputy Director','Reviewer'),validate(z.object({approved:z.boolean().default(true),reason:z.string().max(1000).optional()})),async(req,res,next)=>{try{
-if(!isManagementRole(req.user.role))return res.status(403).json({error:'Only an authorised manager can assign a document reviewer.'});
-if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'This document is controlled by the Imported Research reader. Approve, request revision, or reject it there.'});await requireDocumentReadBeforeDecision(req.user,req.params.id);const target=req.validated.approved?'Published':'Rejected';const updated=await transaction(async client=>{const item=(await client.query('SELECT * FROM knowledge_items WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];if(!item)return null;if(!item.reviewer_id||item.reviewer_id!==req.user.id||item.created_by===req.user.id)throw Object.assign(new Error('Only the assigned reviewer can decide this document, and self-review is not permitted.'),{statusCode:403});if(target==='Published'&&item.current_version<1)throw new Error('Upload a document version before publishing.');const row=(await client.query('UPDATE knowledge_items SET status=$1,is_archived=FALSE,reviewed_by=$2,reviewed_at=NOW(),approved_by=$3,approved_at=$4,rejection_reason=$5,updated_at=NOW() WHERE id=$6 RETURNING *',[target,req.user.id,target==='Published'?req.user.id:null,target==='Published'?new Date():null,target==='Rejected'?(req.validated.reason||'Not approved'):null,req.params.id])).rows[0];if(target==='Published')await client.query('UPDATE knowledge_versions SET approved_by=$1,approved_at=NOW() WHERE knowledge_id=$2 AND is_current=TRUE',[req.user.id,row.id]);await audit(client,req.user.id,target==='Published'?'DOCUMENT_APPROVED':'DOCUMENT_REJECTED','knowledge',req.params.id,{reason:req.validated.reason});if(target==='Published'&&row.felix_enabled)await enqueueFelixDocumentIndex(client,row.id,row.current_version,req.user.id);return row});if(!updated)return res.status(404).json({error:'Knowledge item not found.'});res.json(updated)}catch(error){next(error)}})
+// Document review workflow handlers, shared by every route that submits or decides a document.
+const documentReviewBody=req=>req.validated||req.body||{}
+const documentSubmitHandler=async(req,res,next)=>{try{
+  if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'Imported research is submitted and resubmitted only from its Research Repository reader.'})
+  const item=(await query('SELECT * FROM knowledge_items WHERE id=$1',[req.params.id])).rows[0]
+  if(item&&isPrivateRepositoryDraft(item)&&!await canAccessPrivateRepositoryDraft(req.user,item))return res.status(403).json({error:'This private draft is limited to its owner and authorised supervisors.'})
+  const canManage=await isKnowledgeManagerFor(req.user,req.params.id)
+  res.json(await transaction(client=>submitDocumentForReview(client,{user:req.user,knowledgeId:req.params.id,canManage,reviewDueDate:documentReviewBody(req).reviewDueDate,audit})))
+}catch(error){sendReviewError(error,res,next)}}
+const documentDecisionHandler=fixed=>async(req,res,next)=>{try{
+  const body=documentReviewBody(req)
+  const decision=fixed||decisionFromBody(body)
+  if(!decision)return res.status(400).json({error:'Choose approve, request changes or reject.'})
+  if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'This document is controlled by the Imported Research reader. Approve, request revision, or reject it there.'})
+  await requireDocumentReadBeforeDecision(req.user,req.params.id)
+  res.json(await transaction(client=>decideDocumentReview(client,{user:req.user,knowledgeId:req.params.id,decision,comments:body.comments??body.reason??'',audit,
+    onPublished:(c,row)=>enqueueFelixDocumentIndex(c,row.id,row.current_version,req.user.id)})))
+}catch(error){sendReviewError(error,res,next)}}
+app.patch('/api/knowledge/:id/status',authenticate,validate(z.object({status:z.enum(['Draft','Pending Approval','Changes Requested','Published','Rejected','Archived']),reason:z.string().max(1000).optional(),reviewDueDate:z.string().max(10).optional()})),async(req,res,next)=>{try{
+  // One entry point for clients that set a status directly; each status goes through the review workflow.
+  const target=req.validated.status
+  if(target==='Pending Approval')return documentSubmitHandler(req,res,next)
+  if(['Published','Changes Requested','Rejected'].includes(target)){req.validated={decision:{Published:'approve','Changes Requested':'changes',Rejected:'reject'}[target],comments:req.validated.reason||''};return documentDecisionHandler()(req,res,next)}
+  if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'This document is controlled by the Imported Research reader. Record review decisions from Research Repository > Imported Research.'})
+  const managerForItem=isOrganisationScopeRole(req.user.role)||isTeamScopeRole(req.user.role)&&await canManageKnowledgeScope(req.user,req.params.id)
+  if(target==='Archived'){if(!managerForItem)return res.status(403).json({error:'Only a repository manager can archive knowledge.'});return res.json(await transaction(client=>archiveDocument(client,{user:req.user,knowledgeId:req.params.id,reason:req.validated.reason,audit})))}
+  res.json(await transaction(client=>withdrawDocument(client,{user:req.user,knowledgeId:req.params.id,canManage:managerForItem,audit})))
+}catch(error){sendReviewError(error,res,next)}})
+app.patch('/api/knowledge/:id/approve',authenticate,authorize('System Admin','Deputy Director','Reviewer'),validate(z.object({approved:z.boolean().default(true),reason:z.string().max(1000).optional()})),(req,_res,next)=>{req.validated={decision:decisionFromBody({approved:req.validated.approved}),comments:req.validated.reason||''};next()},documentDecisionHandler())
 app.post('/api/knowledge/:id/assignments',authenticate,validate(z.object({assignmentId:z.string().uuid()})),async(req,res,next)=>{try{const itemManager=await isKnowledgeManagerFor(req.user,req.params.id);if(!itemManager&&!await canReadKnowledge(req.user,req.params.id))return res.status(403).json({error:'You cannot manage this repository document.'});if(!await canAccessAssignment(req.user,req.validated.assignmentId))return res.status(403).json({error:'You cannot link this assignment.'});await transaction(async client=>{await client.query('INSERT INTO knowledge_assignment_links(knowledge_id,assignment_id,linked_by) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[req.params.id,req.validated.assignmentId,req.user.id]);await audit(client,req.user.id,'KNOWLEDGE_ASSIGNMENT_LINKED','knowledge',req.params.id,{assignmentId:req.validated.assignmentId})});res.status(204).end()}catch(error){next(error)}})
 app.delete('/api/knowledge/:id/assignments/:assignmentId',authenticate,async(req,res,next)=>{try{const itemManager=await isKnowledgeManagerFor(req.user,req.params.id);if(!itemManager&&!await canReadKnowledge(req.user,req.params.id))return res.status(403).json({error:'You cannot manage this repository document.'});if(!await canAccessAssignment(req.user,req.params.assignmentId))return res.status(403).json({error:'You cannot unlink this assignment.'});await transaction(async client=>{await client.query('DELETE FROM knowledge_assignment_links WHERE knowledge_id=$1 AND assignment_id=$2',[req.params.id,req.params.assignmentId]);await audit(client,req.user.id,'KNOWLEDGE_ASSIGNMENT_UNLINKED','knowledge',req.params.id,{assignmentId:req.params.assignmentId})});res.status(204).end()}catch(error){next(error)}})
 app.get('/api/knowledge/:id/downloads',authenticate,authorize('System Admin','Deputy Director'),async(req,res,next)=>{try{res.json((await query('SELECT d.id,d.downloaded_at,v.version_number,v.original_name,u.name user_name FROM knowledge_downloads d JOIN knowledge_versions v ON v.id=d.version_id JOIN users u ON u.id=d.user_id WHERE d.knowledge_id=$1 ORDER BY d.downloaded_at DESC',[req.params.id])).rows)}catch(error){next(error)}})
@@ -4556,29 +4622,6 @@ app.get('/api/research-document-templates/:id/download',authenticate,async(req,r
 app.get('/api/document-templates/:id/download',authenticate,async(req,res,next)=>{try{const assignmentId=z.string().uuid().parse(String(req.query.assignmentId||''));if(!await canAccessAssignment(req.user,assignmentId))return res.status(403).json({error:'You cannot download a template for this assignment.'});const [template,assignment]=await Promise.all([query("SELECT * FROM document_templates WHERE id=$1 AND context='Assignment' AND active=TRUE AND governance_status IN('Standard','Approved')",[req.params.id]),query(`SELECT a.*,lead.name lead_name FROM assignments a LEFT JOIN assignment_members am ON am.assignment_id=a.id AND am.member_role='Lead' LEFT JOIN users lead ON lead.id=am.user_id WHERE a.id=$1 LIMIT 1`,[assignmentId])]);const t=template.rows[0],a=assignment.rows[0];if(!t||!a)return res.status(404).json({error:'Approved template or assignment not found.'});const html=wordDocument(t.name,{Organization:'Public Service Commission','Report Type':t.template_key==='assignment-final-report'?'Final Assignment Report':t.name,'Assignment Reference':`ASG-${a.id.replace(/[^a-f0-9]/gi,'').slice(0,6).toUpperCase()}`,'Assignment Title':a.title,Division:a.division||'Not specified','Assignment Lead':a.lead_name||'Unassigned','Reporting Period':`${new Date(a.created_at).toISOString().slice(0,10)} to ${a.due_date||'Open'}`,Classification:'INTERNAL',Status:'DRAFT',Date:new Date().toISOString().slice(0,10),'Template Version':String(t.version)},t.sections.map(section=>({...section,content:''})));res.setHeader('Content-Type','application/msword; charset=utf-8');res.setHeader('Content-Disposition',`attachment; filename="${t.template_key}-v${t.version}.doc"`);res.send(html)}catch(error){next(error)}})
 
 /* APP2_GENERATED_DOCUMENT_CORE_API_V1 */
-const resolvedAssignmentLead=async(assignmentId)=>(await query(`SELECT u.id,u.name,u.email,am.member_role
-  FROM assignment_members am JOIN users u ON u.id=am.user_id
-  WHERE am.assignment_id=$1::uuid
-  ORDER BY CASE WHEN LOWER(TRIM(am.member_role))='lead' THEN 0 ELSE 1 END,am.assigned_at,am.user_id
-  LIMIT 1`,[assignmentId])).rows[0]||null
-const assignmentDocumentRole=async(user,document)=>{
-  if(document?.context==='Assignment'&&document?.context_id&&await canManageAssignment(user,document.context_id))return 'Manager'
-  if(document?.context!=='Assignment'||!document?.context_id||!user?.id)return null
-  const membership=(await query(`SELECT member_role FROM assignment_members WHERE assignment_id=$1::uuid AND user_id=$2::uuid LIMIT 1`,[document.context_id,user.id])).rows[0]
-  const memberRole=String(membership?.member_role||'').trim().toLowerCase()
-  if(memberRole==='lead')return 'Lead'
-  if(memberRole==='reviewer')return 'Reviewer'
-  const namedLead=await resolvedAssignmentLead(document.context_id)
-  const normalizeIdentity=value=>String(value||'').trim().replace(/\s+/g,' ').toLowerCase()
-  if(namedLead&&(namedLead.id===user.id||(normalizeIdentity(namedLead.name)===normalizeIdentity(user.name)&&await canAccessAssignment(user,document.context_id))))return 'Lead'
-  const legacy=(await query(`SELECT a.created_by,
-    (SELECT COUNT(*)::int FROM assignment_members am WHERE am.assignment_id=a.id AND am.member_role='Lead') lead_count,
-    (SELECT am.user_id FROM assignment_members am WHERE am.assignment_id=a.id ORDER BY am.assigned_at,am.user_id LIMIT 1) fallback_lead_id
-    FROM assignments a WHERE a.id=$1::uuid`,[document.context_id])).rows[0]
-  if(legacy&&Number(legacy.lead_count||0)===0&&(legacy.fallback_lead_id===user.id||(!legacy.fallback_lead_id&&legacy.created_by===user.id)))return 'Lead'
-  if(memberRole)return 'Contributor'
-  return null
-}
 const loadGeneratedDocumentAccess=async(user,id)=>{
   const document=(await query(`SELECT d.*,t.name template_name,t.template_key,t.governance_status template_status,a.title assignment_title,
     creator.name created_by_name,reviewer.name reviewer_name,submitter.name submitted_by_name,approver.name approved_by_name
@@ -4672,6 +4715,7 @@ app.patch('/api/generated-documents/:id/sections/:sectionId',authenticate,valida
   if(!allowed)return res.status(403).json({error:'You cannot edit this report.'})
   if(['Submitted','Under Review','Approved','Final'].includes(document.status))return lockedWorkspaceResponse(res,{domain:'Assignment report',status:document.status,version:document.version,reviewer:document.reviewer_name||null})
   const role=document.context==='Assignment'?await assignmentDocumentRole(req.user,document):null
+  if(document.context==='Assignment'&&await findAssignmentReportDocumentId(document.id))return res.status(409).json({error:'This report is edited in the live editor. Reload it to keep editing.',code:'LIVE_DOCUMENT'})
   const section=(await query('SELECT * FROM generated_document_sections WHERE id=$1::uuid AND document_id=$2::uuid',[req.params.sectionId,document.id])).rows[0]
   if(!section)return res.status(404).json({error:'Report section not found.'})
   if(document.context==='Assignment'&&!['Lead','Manager'].includes(role)&&document.created_by!==req.user.id&&section.owner_id!==req.user.id)return res.status(403).json({error:'Only the section owner, report author, Assignment Lead or manager can edit this section.'})
@@ -4864,8 +4908,20 @@ app.post('/api/assignment-reports/:id/submit',authenticate,validate(z.object({re
   if(reviewer.id===req.user.id)return res.status(409).json({error:'The report author/submitting officer cannot review their own report.'})
   const assignmentLead=await resolvedAssignmentLead(document.context_id)
   if(!assignmentLead||!await isEligibleAssignmentTaskReviewer(document.context_id,assignmentLead.id,reviewer.id))return res.status(409).json({error:"Choose an assignment member, the Assignment Lead's immediate supervisor, or another active member of that supervisor's team."})
+  // A live report: the reviewer must see exactly what was submitted, including edits not yet stored.
+  const liveDocumentId=await findAssignmentReportDocumentId(document.id)
+  if(liveDocumentId)await flushLiveDocument(liveDocumentId)
   const result=await transaction(async client=>{
+    const current=(await client.query('SELECT status FROM generated_documents WHERE id=$1::uuid FOR UPDATE',[document.id])).rows[0]
+    if(!current||!['Draft','Revised','Changes Requested','Rejected'].includes(current.status))throw Object.assign(new Error('This report was submitted or changed in another session. Reload it before continuing.'),{status:409})
     await assertNoOpenReportComments(client,'assignment',document.id)
+    if(liveDocumentId){
+      // Held until commit: no store can land between this copy and the lock the status change sets.
+      const state=(await client.query('SELECT html FROM document_state WHERE document_id=$1 FOR UPDATE',[liveDocumentId])).rows[0]
+      // Images are copied in: the reviewer, the version record and the exports read it outside the editor.
+      const html=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''),(sql,params)=>client.query(sql,params))
+      await writeLiveSectionsBack(client,document.id,html,req.user.id)
+    }
     const sections=(await client.query('SELECT section_key,title,section_order,content,completion,section_status,owner_id FROM generated_document_sections WHERE document_id=$1::uuid ORDER BY section_order',[document.id])).rows
     const imported=(await client.query(`SELECT id,version_number,original_name,mime_type,size_bytes,sha256_hash,status
       FROM assignment_report_imports WHERE document_id=$1::uuid AND is_current=TRUE ORDER BY version_number DESC LIMIT 1`,[document.id])).rows[0]||null
@@ -4884,6 +4940,8 @@ app.post('/api/assignment-reports/:id/submit',authenticate,validate(z.object({re
       submitted_by=$3::uuid,submitted_at=NOW(),updated_at=NOW() WHERE id=$4::uuid RETURNING *`,
       [reviewer.id,req.validated.reviewDueDate||null,req.user.id,document.id])).rows[0]
     if(imported)await client.query("UPDATE assignment_report_imports SET status='Submitted' WHERE id=$1::uuid",[imported.id])
+    // The trigger has locked the live document in this transaction: no edit can land after this copy.
+    if(liveDocumentId)await createSnapshot(liveDocumentId,'submit',req.user.id,{client})
     await client.query(`INSERT INTO generated_document_reviews(document_id,version_number,reviewer_id,decision,comments)
       VALUES($1::uuid,$2::integer,$3::uuid,'Submitted',$4::text)`,[document.id,document.version,reviewer.id,req.validated.comments])
     await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
@@ -4901,6 +4959,7 @@ app.post('/api/assignment-reports/:id/apply-template',authenticate,validate(z.ob
   const role=await assignmentDocumentRole(req.user,document)
   if(!allowed||!['Lead','Manager'].includes(role))return res.status(403).json({error:'Only the Assignment Lead or an authorised manager can change the report template.'})
   if(!['Draft','Revised','Changes Requested','Rejected'].includes(document.status))return res.status(409).json({error:'The report template can only be changed while the report is editable.'})
+  if(await findAssignmentReportDocumentId(document.id))return res.status(409).json({error:'This report is edited in the live editor: change its template there.',code:'LIVE_DOCUMENT'})
   const template=(await query("SELECT * FROM document_templates WHERE id=$1 AND context='Assignment' AND active=TRUE AND governance_status IN('Standard','Approved') AND template_key NOT LIKE 'task-%'",[req.validated.templateId])).rows[0]
   if(!template)return res.status(404).json({error:'Approved Assignment template not found.'})
   const current=(await query('SELECT section_key,content FROM generated_document_sections WHERE document_id=$1',[document.id])).rows
@@ -4993,6 +5052,7 @@ app.post('/api/assignment-reports/:id/sections/:sectionId/tasks/:taskId',authent
   const role=await assignmentDocumentRole(req.user,document)
   if(!allowed||!['Lead','Manager'].includes(role))return res.status(403).json({error:'Only the Assignment Team Lead or a manager can add task reports.'})
   if(['Submitted','Under Review','Approved','Final'].includes(document.status))return res.status(409).json({error:'This assignment report is not editable.'})
+  if(await findAssignmentReportDocumentId(document.id))return res.status(409).json({error:'This report is edited in the live editor: copy the task report into it there.',code:'LIVE_DOCUMENT'})
   const result=await transaction(async client=>{
     const section=(await client.query('SELECT * FROM generated_document_sections WHERE id=$1 AND document_id=$2 FOR UPDATE',[req.params.sectionId,document.id])).rows[0]
     if(!section)throw Object.assign(new Error('Report section not found.'),{status:404})
@@ -5427,6 +5487,7 @@ app.post(
       if(!isManager&&!isLead){
         return res.status(403).json({error:'Only the Research Lead or an authorised research manager can apply a report template.'})
       }
+      if(await findResearchReportDocumentId(req.params.id))return res.status(409).json({error:'This report is edited in the live editor: change its template there.',code:'LIVE_DOCUMENT'})
 
       const latest=(await query(
         "SELECT status FROM research_report_versions WHERE project_id=$1 ORDER BY version_number DESC LIMIT 1",
@@ -5703,6 +5764,7 @@ app.patch(
           error:'Report section was not found.'
         })
       }
+      if(await findResearchReportDocumentId(req.params.id))return res.status(409).json({error:'This report is edited in the live editor. Reload it to keep editing.',code:'LIVE_DOCUMENT'})
       const latestSubmission=(await query("SELECT status FROM research_report_versions WHERE project_id=$1 AND status IN('Submitted','Approved','Rejected') ORDER BY version_number DESC LIMIT 1",[req.params.id])).rows[0]
       if(latestSubmission?.status==='Submitted'&&(req.validated.content!==undefined||req.validated.title!==undefined||req.validated.ownerId!==undefined||req.validated.reviewerId!==undefined||req.validated.status!==undefined))return res.status(409).json({error:'This submitted research report version is locked while it is under review. Record the decision on the submitted version instead of editing sections.'})
       if(latestSubmission?.status==='Approved'&&(req.validated.content!==undefined||req.validated.title!==undefined||req.validated.status!==undefined))return res.status(409).json({error:'The approved research report is locked.'})
@@ -5883,7 +5945,9 @@ app.post('/api/research/:id/report/submit',authenticate,validate(z.object({title
     UNION ALL SELECT u.id,u.name,rc.role,1 FROM research_collaborators rc JOIN users u ON u.id=rc.user_id WHERE rc.project_id=$2
     UNION ALL SELECT u.id,u.name,COALESCE(rr.review_role,'Formal Reviewer'),2 FROM research_reviewers rr JOIN users u ON u.id=rr.reviewer_id WHERE rr.project_id=$2 AND rr.active=TRUE
     ORDER BY role_order,name`,[project.lead_id,project.id])).rows
-  if(!sections.some(section=>String(section.content||'').trim()))return res.status(409).json({error:'Write and save report content before submission.'})
+  const liveDocumentId=await findResearchReportDocumentId(project.id)
+  if(liveDocumentId)await flushLiveDocument(liveDocumentId)
+  if(!liveDocumentId&&!sections.some(section=>String(section.content||'').trim()))return res.status(409).json({error:'Write and save report content before submission.'})
   const active=(await query("SELECT id,status FROM research_report_versions WHERE project_id=$1 AND status='Submitted' ORDER BY version_number DESC LIMIT 1",[project.id])).rows[0]
   if(active)return res.status(409).json({error:'A research report version is already awaiting reviewer decision.'})
   const row=await transaction(async client=>{
@@ -5896,14 +5960,25 @@ app.post('/api/research/:id/report/submit',authenticate,validate(z.object({title
     const latestVersion=(await client.query('SELECT id,status,version_number FROM research_report_versions WHERE project_id=$1 ORDER BY version_number DESC LIMIT 1 FOR UPDATE',[project.id])).rows[0]
     if(latestVersion?.status==='Submitted')throw Object.assign(new Error('A research report version is already awaiting reviewer decision.'),{statusCode:409})
     if(latestVersion?.status==='Approved')throw Object.assign(new Error('The latest research report version is approved and must proceed to final publication.'),{statusCode:409})
+    let submittedSections=sections
+    if(liveDocumentId){
+      // Held until commit: no store can land between this copy and the lock the new version sets.
+      const state=(await client.query('SELECT html FROM document_state WHERE document_id=$1 FOR UPDATE',[liveDocumentId])).rows[0]
+      const html=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''),(sql,params)=>client.query(sql,params))
+      await writeResearchSectionsBack(client,project.id,html,req.user.id)
+      submittedSections=(await client.query('SELECT id,section_key,title,content,section_order,status,owner_id,reviewer_id FROM research_report_sections WHERE project_id=$1 ORDER BY section_order',[project.id])).rows
+      if(!submittedSections.some(section=>String(section.content||'').replace(/<[^>]+>/g,' ').trim()))throw Object.assign(new Error('Write report content before submission.'),{statusCode:409})
+    }
     const latest=(await client.query('SELECT COALESCE(MAX(version_number),0)::int n FROM research_report_versions WHERE project_id=$1',[project.id])).rows[0]
     const previous=(await client.query("SELECT id FROM research_report_versions WHERE project_id=$1 AND status IN('Changes Requested','Rejected') ORDER BY version_number DESC LIMIT 1",[project.id])).rows[0]
     const sources=(await client.query('SELECT source_type,title,author,publisher,publication_date,url,identifier FROM research_sources WHERE project_id=$1 ORDER BY created_at,title',[project.id])).rows
-    const snapshotJson=JSON.stringify({team,sections,sources})
+    const snapshotJson=JSON.stringify({team,sections:submittedSections,sources})
     const created=(await client.query(`INSERT INTO research_report_versions(project_id,version_number,title,report_snapshot,created_by,status,reviewer_id,submitted_by,submitted_at,parent_version_id,snapshot_sha256)
       VALUES($1,$2,$3,$4::jsonb,$5,'Submitted',$6,$5,NOW(),$7,encode(digest(convert_to($4::jsonb::text,'UTF8'),'sha256'),'hex')) RETURNING *`,[project.id,latest.n+1,req.validated.title,snapshotJson,req.user.id,reviewer.id,previous?.id||null])).rows[0]
     await client.query("UPDATE research_projects SET status='Under Review',updated_at=NOW() WHERE id=$1",[project.id])
     await client.query("UPDATE research_report_sections SET status='Ready for Review',reviewer_id=$2,updated_at=NOW() WHERE project_id=$1 AND content<>''",[project.id,reviewer.id])
+    // The new version's trigger has locked the live document in this transaction.
+    if(liveDocumentId)await createSnapshot(liveDocumentId,'submit',req.user.id,{client})
     await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id)VALUES($1,'Research report awaiting review',$2,'research',$3)",[reviewer.id,`Version ${created.version_number} of “${project.title}” is ready for your review.`,project.id])
     await client.query('INSERT INTO research_activity(project_id,user_id,action,details)VALUES($1,$2,$3,$4)',[project.id,req.user.id,'REPORT_SUBMITTED_FOR_REVIEW',JSON.stringify({versionId:created.id,versionNumber:created.version_number,reviewerId:reviewer.id})])
     await audit(client,req.user.id,'RESEARCH_REPORT_SUBMITTED','research_report_version',created.id,{projectId:project.id,versionNumber:created.version_number,reviewerId:reviewer.id})
@@ -6446,8 +6521,7 @@ app.get('/api/document-reviewers',authenticate,async(req,res,next)=>{try{
       AND($2::boolean OR id=ANY($3::uuid[]))
     ORDER BY name`,[req.user.id,all,scoped||[]])).rows)
 }catch(error){next(error)}})
-app.post('/api/document-reviews/:id/submit',authenticate,async(req,res,next)=>{try{
-if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'Imported research is submitted and resubmitted only from its Research Repository reader.'});const manager=await isKnowledgeManagerFor(req.user,req.params.id);const updated=await transaction(async client=>{const item=(await client.query('SELECT * FROM knowledge_items WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];if(!item||item.created_by!==req.user.id&&!manager)return null;if(!item.reviewer_id)throw Object.assign(new Error('Assign a reviewer before submitting this document.'),{statusCode:409});if(item.reviewer_id===item.created_by)throw Object.assign(new Error('The document owner cannot review their own upload.'),{statusCode:409});await client.query("UPDATE knowledge_items SET status='Pending Approval',approved_by=NULL,approved_at=NULL,rejection_reason=NULL,updated_at=NOW() WHERE id=$1",[item.id]);await client.query("INSERT INTO document_reviews(knowledge_id,reviewer_id,actor_id,action,comments) VALUES($1,$2,$3,$4,'Submitted for review')",[item.id,item.reviewer_id,req.user.id,item.reviewer_id?'RESUBMITTED':'SUBMITTED']);await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Document awaiting review',$2,'knowledge',$3)",[item.reviewer_id,`Ã¢â‚¬Å“${item.title}Ã¢â‚¬Â has been submitted for your review.`,item.id]);await audit(client,req.user.id,'DOCUMENT_SUBMITTED','knowledge',item.id,{});return item});if(!updated)return res.status(404).json({error:'Document not found or you cannot submit it.'});res.json(updated)}catch(error){next(error)}})
+app.post('/api/document-reviews/:id/submit',authenticate,validate(z.object({reviewDueDate:z.string().max(10).optional()}).passthrough()),documentSubmitHandler)
 app.get('/api/document-reviews',authenticate,async(req,res,next)=>{
   try{
     const teamScope=isTeamScopeRole(req.user.role)
@@ -6513,33 +6587,8 @@ app.get('/api/document-reviews',authenticate,async(req,res,next)=>{
 })
 app.patch('/api/document-reviews/:id/assign',authenticate,validate(z.object({reviewerId:z.string().uuid()})),async(req,res,next)=>{try{
 if(!isManagementRole(req.user.role))return res.status(403).json({error:'Only an authorised manager can assign a document reviewer.'});
-if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'Imported research reviewers are assigned contextually from Research Repository, not the generic document review queue.'});if(!await isKnowledgeManagerFor(req.user,req.params.id))return res.status(403).json({error:'This document is outside your management scope.'});if(isTeamScopeRole(req.user.role)){const ids=await managedUserIds(req.user);if(!ids.includes(req.validated.reviewerId))return res.status(403).json({error:'Choose a reviewer from your reporting subtree.'})}const updated=await transaction(async client=>{const current=(await client.query('SELECT id,title,created_by,reviewer_id,status FROM knowledge_items WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];if(!current)return null;if(req.validated.reviewerId===current.created_by)throw Object.assign(new Error('The document owner cannot be assigned as reviewer.'),{statusCode:400});const reviewer=(await client.query("SELECT id,name FROM users WHERE id=$1 AND active=TRUE",[req.validated.reviewerId])).rows[0];if(!reviewer)throw Object.assign(new Error('Choose an active user within the permitted management scope.'),{statusCode:400});const item=(await client.query('UPDATE knowledge_items SET reviewer_id=$1,updated_at=NOW() WHERE id=$2 RETURNING *',[reviewer.id,req.params.id])).rows[0];await client.query("INSERT INTO document_reviews(knowledge_id,reviewer_id,actor_id,action,comments) VALUES($1,$2,$3,'ASSIGNED',$4)",[item.id,reviewer.id,req.user.id,`Assigned to ${reviewer.name}`]);await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Document review assigned',$2,'knowledge',$3)",[reviewer.id,`You have been assigned to review Ã¢â‚¬Å“${item.title}Ã¢â‚¬Â.`,item.id]);await audit(client,req.user.id,current.reviewer_id&&current.reviewer_id!==reviewer.id?'DOCUMENT_REVIEW_REASSIGNED':'DOCUMENT_REVIEW_ASSIGNED','knowledge',item.id,{reviewerId:reviewer.id,previousReviewerId:current.reviewer_id||null});return {...item,reviewer_name:reviewer.name}});if(!updated)return res.status(404).json({error:'Document not found.'});res.json(updated)}catch(error){next(error)}})
-app.post('/api/document-reviews/:id/decision',authenticate,validate(z.object({approved:z.boolean(),comments:z.string().max(2000).default('')})),async(req,res,next)=>{
-  try{
-    if(!req.validated.approved&&!req.validated.comments.trim())return res.status(400).json({error:'Explain what must be corrected before rejecting.'})
-    await requireDocumentReadBeforeDecision(req.user,req.params.id)
-    const result=await transaction(async client=>{
-      const item=(await client.query('SELECT * FROM knowledge_items WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0]
-      if(!item)return {kind:'missing'}
-      const improvement=(await client.query("SELECT id FROM document_improvement_assignments WHERE knowledge_id=$1 AND status='Submitted' ORDER BY created_at DESC LIMIT 1",[item.id])).rows[0]
-      if(improvement)return {kind:'improvement-pending'}
-      if(item.status!=='Pending Approval')return {kind:'conflict'}
-      if(!item.reviewer_id||item.reviewer_id!==req.user.id)return {kind:'forbidden'};if(item.created_by===req.user.id)return {kind:'self-review'}
-      const status=req.validated.approved?'Published':'Rejected'
-      const row=(await client.query('UPDATE knowledge_items SET status=$1,approved_by=$2,approved_at=$3,rejection_reason=$4,updated_at=NOW() WHERE id=$5 RETURNING *',[status,req.validated.approved?req.user.id:null,req.validated.approved?new Date():null,req.validated.approved?null:req.validated.comments,item.id])).rows[0]
-      await client.query('INSERT INTO document_reviews(knowledge_id,reviewer_id,actor_id,action,comments) VALUES($1,$2,$3,$4,$5)',[item.id,item.reviewer_id,req.user.id,req.validated.approved?'APPROVED':'REJECTED',req.validated.comments])
-      await client.query('INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,$2,$3,$4,$5)',[item.created_by,req.validated.approved?'Document approved':'Document returned for correction',req.validated.approved?`Ã¢â‚¬Å“${item.title}Ã¢â‚¬Â has been approved and published.`:`Ã¢â‚¬Å“${item.title}Ã¢â‚¬Â was rejected: ${req.validated.comments}`,'knowledge',item.id])
-      await audit(client,req.user.id,req.validated.approved?'KNOWLEDGE_PUBLISHED':'KNOWLEDGE_REJECTED','knowledge',item.id,{comments:req.validated.comments})
-      if(req.validated.approved)await enqueueFelixDocumentIndex(client,row.id,row.current_version,req.user.id)
-      return {kind:'updated',row}
-    })
-    if(result.kind==='missing')return res.status(404).json({error:'Document not found.'})
-    if(result.kind==='improvement-pending')return res.status(409).json({error:'This version belongs to an active improvement. Review it from the assigned improvement workflow so approval publishes the submitted version.'})
-    if(result.kind==='conflict')return res.status(409).json({error:'Only pending documents can be reviewed.'})
-    if(result.kind==='forbidden')return res.status(403).json({error:'Only the reviewer assigned to this document can record the decision.'});if(result.kind==='self-review')return res.status(403).json({error:'You cannot review your own repository document.'})
-    res.json(result.row)
-  }catch(error){next(error)}
-})
+if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'Imported research reviewers are assigned contextually from Research Repository, not the generic document review queue.'});if(!await isKnowledgeManagerFor(req.user,req.params.id))return res.status(403).json({error:'This document is outside your management scope.'});if(isTeamScopeRole(req.user.role)){const ids=await managedUserIds(req.user);if(!ids.includes(req.validated.reviewerId))return res.status(403).json({error:'Choose a reviewer from your reporting subtree.'})}const updated=await transaction(async client=>{const current=(await client.query('SELECT id,title,created_by,reviewer_id,status FROM knowledge_items WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0];if(!current)return null;if(req.validated.reviewerId===current.created_by)throw Object.assign(new Error('The document owner cannot be assigned as reviewer.'),{statusCode:400});const reviewer=(await client.query("SELECT id,name FROM users WHERE id=$1 AND active=TRUE",[req.validated.reviewerId])).rows[0];if(!reviewer)throw Object.assign(new Error('Choose an active user within the permitted management scope.'),{statusCode:400});const item=(await client.query('UPDATE knowledge_items SET reviewer_id=$1,updated_at=NOW() WHERE id=$2 RETURNING *',[reviewer.id,req.params.id])).rows[0];await client.query("INSERT INTO document_reviews(knowledge_id,reviewer_id,actor_id,action,comments) VALUES($1,$2,$3,'ASSIGNED',$4)",[item.id,reviewer.id,req.user.id,`Assigned to ${reviewer.name}`]);await notifyReviewerChange(client,{user:req.user,item,previousReviewerId:current.reviewer_id,reviewerName:reviewer.name});await audit(client,req.user.id,current.reviewer_id&&current.reviewer_id!==reviewer.id?'DOCUMENT_REVIEW_REASSIGNED':'DOCUMENT_REVIEW_ASSIGNED','knowledge',item.id,{reviewerId:reviewer.id,previousReviewerId:current.reviewer_id||null});return {...item,reviewer_name:reviewer.name}});if(!updated)return res.status(404).json({error:'Document not found.'});res.json(updated)}catch(error){next(error)}})
+app.post('/api/document-reviews/:id/decision',authenticate,validate(z.object({decision:z.enum(['approve','changes','reject']).optional(),approved:z.boolean().optional(),comments:z.string().max(2000).default('')})),documentDecisionHandler())
 app.get('/api/document-reviews/:id/history',authenticate,async(req,res,next)=>{try{if(!await canReadKnowledge(req.user,req.params.id))return res.status(403).json({error:'You cannot view this review history.'});res.json((await query('SELECT r.id,r.action,r.comments,r.created_at,actor.name actor_name,reviewer.name reviewer_name FROM document_reviews r JOIN users actor ON actor.id=r.actor_id LEFT JOIN users reviewer ON reviewer.id=r.reviewer_id WHERE r.knowledge_id=$1 ORDER BY r.created_at DESC',[req.params.id])).rows)}catch(error){next(error)}})
 app.get('/api/dashboard/team/:userId/workload',authenticate,async(req,res,next)=>{
   try{
@@ -6990,7 +7039,7 @@ app.get('/api/dashboard',authenticate,async(req,res,next)=>{
         FROM assignment_tasks t JOIN assignments a ON a.id=t.assignment_id LEFT JOIN users owner ON owner.id=t.owner_id
         WHERE t.reviewer_id=$1 AND t.archived_at IS NULL AND t.contribution_status='Ready for Integration'
         UNION ALL
-        SELECT v.id,p.title || ' â€” Approved Research Report' title,v.status,NULL::date due_date,COALESCE(v.reviewed_at,v.submitted_at,v.created_at) updated_at,'Research' review_context,p.id context_id,p.title context_title,submitter.name owner_name,COALESCE(submitter.division,lead.division) team_name,'Research Report' review_kind,'Finalization' type
+        SELECT v.id,p.title || ' — Approved Research Report' title,v.status,NULL::date due_date,COALESCE(v.reviewed_at,v.submitted_at,v.created_at) updated_at,'Research' review_context,p.id context_id,p.title context_title,submitter.name owner_name,COALESCE(submitter.division,lead.division) team_name,'Research Report' review_kind,'Finalization' type
         FROM research_report_versions v JOIN research_projects p ON p.id=v.project_id LEFT JOIN users submitter ON submitter.id=v.submitted_by LEFT JOIN users lead ON lead.id=p.lead_id
         WHERE v.reviewed_by=$1 AND v.status='Approved' AND p.status<>'Completed'
           AND NOT EXISTS(SELECT 1 FROM knowledge_items k JOIN repository_entity_links l ON l.knowledge_id=k.id AND l.entity_type='research' AND l.entity_id=p.id WHERE k.document_type='Research Final Report' AND k.status='Published' AND COALESCE(k.is_archived,FALSE)=FALSE)
@@ -7221,7 +7270,7 @@ app.get('/api/dashboard',authenticate,async(req,res,next)=>{
 
         SELECT
           v.id::text id,
-          p.title || ' â€” Version ' || v.version_number::text title,
+          p.title || ' — Version ' || v.version_number::text title,
           v.status,
           v.reviewed_at,
           'Research' review_context,
@@ -7296,6 +7345,7 @@ app.get('/api/dashboard',authenticate,async(req,res,next)=>{
           CASE
             WHEN decision_event.action='APPROVED' THEN 'Approved'
             WHEN decision_event.action='REJECTED' THEN 'Rejected'
+            WHEN decision_event.action='CHANGES_REQUESTED' THEN 'Changes Requested'
           END status,
           decision_event.created_at reviewed_at,
           'Knowledge' review_context,
@@ -7308,7 +7358,7 @@ app.get('/api/dashboard',authenticate,async(req,res,next)=>{
         JOIN document_reviews decision_event
           ON decision_event.knowledge_id=k.id
           AND decision_event.actor_id=$1
-          AND decision_event.action IN('APPROVED','REJECTED')
+          AND decision_event.action IN('APPROVED','REJECTED','CHANGES_REQUESTED')
 
         UNION ALL
 
@@ -7527,7 +7577,7 @@ app.get('/api/dashboard',authenticate,async(req,res,next)=>{
             FROM notifications n WHERE n.user_id=$3
             UNION ALL
             SELECT ra.id::text id,'Research activity' title,
-              p.title||' â€” '||INITCAP(REPLACE(LOWER(ra.action),'_',' ')) body,
+              p.title||' — '||INITCAP(REPLACE(LOWER(ra.action),'_',' ')) body,
               'research' entity_type,p.id::text entity_id,ra.created_at
             FROM research_activity ra JOIN research_projects p ON p.id=ra.project_id
             WHERE ${researchScope}
@@ -7671,7 +7721,7 @@ app.get('/api/dashboard/completed-work',authenticate,async(req,res,next)=>{
 const syncRepositoryGovernanceNotifications=async(client,userId)=>{
   await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
     SELECT $1,'Repository review due soon',
-      'â€œ'||k.title||'â€ is due for governance review on '||TO_CHAR(COALESCE(k.next_review_at,k.review_due_at),'DD Mon YYYY')||'.',
+      '“'||k.title||'” is due for governance review on '||TO_CHAR(COALESCE(k.next_review_at,k.review_due_at),'DD Mon YYYY')||'.',
       'knowledge',k.id
     FROM knowledge_items k
     WHERE(k.created_by=$1 OR k.reviewer_id=$1)
@@ -7685,7 +7735,7 @@ const syncRepositoryGovernanceNotifications=async(client,userId)=>{
 
   await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
     SELECT $1,'Repository review overdue',
-      'â€œ'||k.title||'â€ was due for governance review on '||TO_CHAR(COALESCE(k.next_review_at,k.review_due_at),'DD Mon YYYY')||'. Action is required.',
+      '“'||k.title||'” was due for governance review on '||TO_CHAR(COALESCE(k.next_review_at,k.review_due_at),'DD Mon YYYY')||'. Action is required.',
       'knowledge',k.id
     FROM knowledge_items k
     WHERE(k.created_by=$1 OR k.reviewer_id=$1)
@@ -7699,7 +7749,7 @@ const syncRepositoryGovernanceNotifications=async(client,userId)=>{
 
   await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
     SELECT $1,'Repository disposition action due',
-      'â€œ'||k.title||'â€ has reached its retention/disposition review date.',
+      '“'||k.title||'” has reached its retention/disposition review date.',
       'knowledge',k.id
     FROM knowledge_items k
     WHERE(k.created_by=$1 OR k.reviewer_id=$1)
@@ -7712,7 +7762,7 @@ const syncRepositoryGovernanceNotifications=async(client,userId)=>{
 
   await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
     SELECT $1,'Repository improvement overdue',
-      'The improvement assignment for â€œ'||k.title||'â€ was due on '||TO_CHAR(i.due_date,'DD Mon YYYY')||'.',
+      'The improvement assignment for “'||k.title||'” was due on '||TO_CHAR(i.due_date,'DD Mon YYYY')||'.',
       'knowledge',k.id
     FROM document_improvement_assignments i
     JOIN knowledge_items k ON k.id=i.knowledge_id
@@ -7728,7 +7778,7 @@ const syncRepositoryGovernanceNotifications=async(client,userId)=>{
 
   await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
     SELECT $1,'Record superseded',
-      'â€œ'||k.title||'â€ is now a historical record because a newer approved record supersedes it.',
+      '“'||k.title||'” is now a historical record because a newer approved record supersedes it.',
       'knowledge',k.id
     FROM knowledge_items k
     WHERE(k.created_by=$1 OR k.reviewer_id=$1)
@@ -7795,6 +7845,7 @@ app.get('/api/notifications',authenticate,async(req,res,next)=>{
     await transaction(async client=>{
       await syncResearchNotificationsForUser(client,req.user.id)
       await syncTaskDeadlineNotifications(client,req.user.id)
+      await syncDocumentReviewReminders(client,req.user.id)
       await syncRepositoryGovernanceNotifications(client,req.user.id)
       if(isOperationalOversightRole(req.user.role)){
         await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id,priority,action,target_workspace,notification_category,email_eligible,next_email_attempt_at)
@@ -7814,12 +7865,12 @@ app.get('/api/notifications',authenticate,async(req,res,next)=>{
             AND($2::boolean OR r.requested_by=ANY($3::uuid[]))
             AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.user_id=$1 AND n.entity_type='assignment_member_request' AND n.entity_id=r.id::text AND n.title='Assignment team request awaiting approval')`,[req.user.id,directorateWide,oversightScope||[]])
       }
-      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT am.user_id,'Assigned task','You are assigned to Ã¢â‚¬Å“'||a.title||'Ã¢â‚¬Â ('||a.status||')'||CASE WHEN a.due_date IS NOT NULL THEN ', due '||TO_CHAR(a.due_date,'DD Mon YYYY') ELSE '' END||'.','assignment',a.id FROM assignments a JOIN assignment_members am ON am.assignment_id=a.id WHERE am.user_id=$1 AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.user_id=am.user_id AND n.entity_id=a.id::text AND n.title IN('Assigned task','New assignment','Assignment allocated'))",[req.user.id])
-      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT am.user_id,'Assignment status update','Ã¢â‚¬Å“'||a.title||'Ã¢â‚¬Â is now '||a.status||'.','assignment_status',a.id FROM assignments a JOIN assignment_members am ON am.assignment_id=a.id WHERE am.user_id=$1 AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.user_id=am.user_id AND n.entity_id=a.id::text AND n.title='Assignment status update' AND n.body='Ã¢â‚¬Å“'||a.title||'Ã¢â‚¬Â is now '||a.status||'.')",[req.user.id])
-      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT am.user_id,'Assignment completed','Ã¢â‚¬Å“'||a.title||'Ã¢â‚¬Â has been completed and retained in your activity history.','assignment_completed',a.id FROM assignments a JOIN assignment_members am ON am.assignment_id=a.id WHERE am.user_id=$1 AND a.status='Completed' AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.user_id=am.user_id AND n.entity_id=a.id::text AND n.title='Assignment completed')",[req.user.id])
-      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT am.user_id,'Assignment due soon','Ã¢â‚¬Å“'||a.title||'Ã¢â‚¬Â is due on '||TO_CHAR(a.due_date,'DD Mon YYYY')||'. Please review and update its progress.','assignment_due',a.id FROM assignments a JOIN assignment_members am ON am.assignment_id=a.id WHERE am.user_id=$1 AND a.status NOT IN('Completed','Overdue') AND a.due_date BETWEEN CURRENT_DATE AND CURRENT_DATE+2 AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.user_id=am.user_id AND n.entity_id=a.id::text AND n.title='Assignment due soon' AND n.body LIKE '%'||TO_CHAR(a.due_date,'DD Mon YYYY')||'%')",[req.user.id])
-      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT am.user_id,'Assignment overdue','Ã¢â‚¬Å“'||a.title||'Ã¢â‚¬Â was due on '||TO_CHAR(a.due_date,'DD Mon YYYY')||'. Immediate action is required.','assignment_overdue',a.id FROM assignments a JOIN assignment_members am ON am.assignment_id=a.id WHERE am.user_id=$1 AND a.status!='Completed' AND a.due_date<CURRENT_DATE AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.user_id=am.user_id AND n.entity_id=a.id::text AND n.title='Assignment overdue' AND n.body LIKE '%'||TO_CHAR(a.due_date,'DD Mon YYYY')||'%')",[req.user.id])
-      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT $1,'Previously approved notice','Ã¢â‚¬Å“'||a.title||'Ã¢â‚¬Â was approved and published on the Notice Board.','notice',a.id FROM alerts a WHERE a.status='Published' AND(a.audience_role IS NULL OR a.audience_role=$2) AND(a.expires_at IS NULL OR a.expires_at>NOW()) AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.user_id=$1 AND n.entity_type='notice' AND n.entity_id=a.id::text)",[req.user.id,req.user.role])
+      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT am.user_id,'Assigned task','You are assigned to “'||a.title||'” ('||a.status||')'||CASE WHEN a.due_date IS NOT NULL THEN ', due '||TO_CHAR(a.due_date,'DD Mon YYYY') ELSE '' END||'.','assignment',a.id FROM assignments a JOIN assignment_members am ON am.assignment_id=a.id WHERE am.user_id=$1 AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.user_id=am.user_id AND n.entity_id=a.id::text AND n.title IN('Assigned task','New assignment','Assignment allocated'))",[req.user.id])
+      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT am.user_id,'Assignment status update','“'||a.title||'” is now '||a.status||'.','assignment_status',a.id FROM assignments a JOIN assignment_members am ON am.assignment_id=a.id WHERE am.user_id=$1 AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.user_id=am.user_id AND n.entity_id=a.id::text AND n.title='Assignment status update' AND n.body='“'||a.title||'” is now '||a.status||'.')",[req.user.id])
+      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT am.user_id,'Assignment completed','“'||a.title||'” has been completed and retained in your activity history.','assignment_completed',a.id FROM assignments a JOIN assignment_members am ON am.assignment_id=a.id WHERE am.user_id=$1 AND a.status='Completed' AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.user_id=am.user_id AND n.entity_id=a.id::text AND n.title='Assignment completed')",[req.user.id])
+      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT am.user_id,'Assignment due soon','“'||a.title||'” is due on '||TO_CHAR(a.due_date,'DD Mon YYYY')||'. Please review and update its progress.','assignment_due',a.id FROM assignments a JOIN assignment_members am ON am.assignment_id=a.id WHERE am.user_id=$1 AND a.status NOT IN('Completed','Overdue') AND a.due_date BETWEEN CURRENT_DATE AND CURRENT_DATE+2 AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.user_id=am.user_id AND n.entity_id=a.id::text AND n.title='Assignment due soon' AND n.body LIKE '%'||TO_CHAR(a.due_date,'DD Mon YYYY')||'%')",[req.user.id])
+      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT am.user_id,'Assignment overdue','“'||a.title||'” was due on '||TO_CHAR(a.due_date,'DD Mon YYYY')||'. Immediate action is required.','assignment_overdue',a.id FROM assignments a JOIN assignment_members am ON am.assignment_id=a.id WHERE am.user_id=$1 AND a.status!='Completed' AND a.due_date<CURRENT_DATE AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.user_id=am.user_id AND n.entity_id=a.id::text AND n.title='Assignment overdue' AND n.body LIKE '%'||TO_CHAR(a.due_date,'DD Mon YYYY')||'%')",[req.user.id])
+      await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT $1,'Previously approved notice','“'||a.title||'” was approved and published on the Notice Board.','notice',a.id FROM alerts a WHERE a.status='Published' AND(a.audience_role IS NULL OR a.audience_role=$2) AND(a.expires_at IS NULL OR a.expires_at>NOW()) AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.user_id=$1 AND n.entity_type='notice' AND n.entity_id=a.id::text)",[req.user.id,req.user.role])
     })
     await syncImportantNotificationReminders()
     void deliverPendingNotificationEmails().catch(error=>console.error('Notification email delivery failed:',error?.message||error))
@@ -7842,10 +7893,10 @@ app.patch('/api/notifications/archive-read',authenticate,async(req,res,next)=>{t
 app.delete('/api/notifications/read',authenticate,async(req,res,next)=>{try{const result=await query('DELETE FROM notifications WHERE user_id=$1 AND read_at IS NOT NULL',[req.user.id]);res.json({deleted:result.rowCount})}catch(error){next(error)}})
 app.get('/api/document-deletion-requests',authenticate,async(req,res,next)=>{try{const scoped=isTeamScopeRole(req.user.role)?await managedUserIds(req.user):[];const all=isOrganisationScopeRole(req.user.role);res.json((await query(`SELECT dr.*,requester.name requested_by_name,reviewer.name reviewed_by_name FROM document_deletion_requests dr JOIN users requester ON requester.id=dr.requested_by LEFT JOIN users reviewer ON reviewer.id=dr.reviewed_by LEFT JOIN knowledge_items k ON k.id=dr.knowledge_id WHERE $1 OR dr.requested_by=$2 OR($3::boolean AND(k.created_by=ANY($4::uuid[]) OR k.reviewer_id=ANY($4::uuid[]) OR k.approved_by=ANY($4::uuid[]))) ORDER BY CASE dr.status WHEN 'Pending' THEN 0 ELSE 1 END,dr.created_at DESC`,[all,req.user.id,isTeamScopeRole(req.user.role),scoped])).rows)}catch(error){next(error)}})
 
-app.post('/api/documents/:id/deletion-requests',authenticate,validate(z.object({reason:z.string().min(5).max(2000)})),async(req,res,next)=>{try{if(!await canReadKnowledge(req.user,req.params.id))return res.status(403).json({error:'You cannot request deletion of this document.'});const created=await transaction(async client=>{const item=(await client.query('SELECT id,title,status FROM knowledge_items WHERE id=$1',[req.params.id])).rows[0];if(!item)return null;const row=(await client.query('INSERT INTO document_deletion_requests(knowledge_id,knowledge_title,requested_by,reason)VALUES($1,$2,$3,$4)RETURNING *',[item.id,item.title,req.user.id,req.validated.reason.trim()])).rows[0];await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id)SELECT id,'Document deletion approval required',$1,'document_deletion_request',$2 FROM users WHERE active=TRUE AND role IN('System Admin','Deputy Director') AND id<>$3",[`Deletion has been requested for Ã¢â‚¬Å“${item.title}Ã¢â‚¬Â: ${req.validated.reason.trim()}`,row.id,req.user.id]);await audit(client,req.user.id,'DOCUMENT_DELETION_REQUESTED','knowledge',item.id,{requestId:row.id,title:item.title,reason:req.validated.reason.trim()});return row});if(!created)return res.status(404).json({error:'Document not found.'});res.status(201).json(created)}catch(error){if(error.code==='23505')return res.status(409).json({error:'A deletion request is already awaiting a manager decision for this document.'});next(error)}})
+app.post('/api/documents/:id/deletion-requests',authenticate,validate(z.object({reason:z.string().min(5).max(2000)})),async(req,res,next)=>{try{if(!await canReadKnowledge(req.user,req.params.id))return res.status(403).json({error:'You cannot request deletion of this document.'});const created=await transaction(async client=>{const item=(await client.query('SELECT id,title,status FROM knowledge_items WHERE id=$1',[req.params.id])).rows[0];if(!item)return null;const row=(await client.query('INSERT INTO document_deletion_requests(knowledge_id,knowledge_title,requested_by,reason)VALUES($1,$2,$3,$4)RETURNING *',[item.id,item.title,req.user.id,req.validated.reason.trim()])).rows[0];await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id)SELECT id,'Document deletion approval required',$1,'document_deletion_request',$2 FROM users WHERE active=TRUE AND role IN('System Admin','Deputy Director') AND id<>$3",[`Deletion has been requested for “${item.title}”: ${req.validated.reason.trim()}`,row.id,req.user.id]);await audit(client,req.user.id,'DOCUMENT_DELETION_REQUESTED','knowledge',item.id,{requestId:row.id,title:item.title,reason:req.validated.reason.trim()});return row});if(!created)return res.status(404).json({error:'Document not found.'});res.status(201).json(created)}catch(error){if(error.code==='23505')return res.status(409).json({error:'A deletion request is already awaiting a manager decision for this document.'});next(error)}})
 
-app.post('/api/document-deletion-requests/:id/decision',authenticate,authorize('System Admin','Deputy Director'),validate(z.object({approved:z.boolean(),comments:z.string().max(2000).default('')})),async(req,res,next)=>{try{const target=(await query('SELECT knowledge_id FROM document_deletion_requests WHERE id=$1',[req.params.id])).rows[0];if(!target)return res.status(404).json({error:'Deletion request not found.'});if(target.knowledge_id&&!await isKnowledgeManagerFor(req.user,target.knowledge_id))return res.status(403).json({error:'This deletion request is outside your management scope.'});const result=await transaction(async client=>{const request=(await client.query('SELECT dr.*,k.id document_id,k.title document_title FROM document_deletion_requests dr LEFT JOIN knowledge_items k ON k.id=dr.knowledge_id WHERE dr.id=$1 FOR UPDATE OF dr',[req.params.id])).rows[0];if(!request)return {kind:'missing'};if(request.status!=='Pending')return {kind:'conflict'};if(!req.validated.approved){const row=(await client.query("UPDATE document_deletion_requests SET status='Rejected',reviewed_by=$1,review_comments=$2,reviewed_at=NOW()WHERE id=$3 RETURNING *",[req.user.id,req.validated.comments.trim(),request.id])).rows[0];await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id)VALUES($1,'Document deletion rejected',$2,'document_deletion_request',$3)",[request.requested_by,`Your request to delete Ã¢â‚¬Å“${request.knowledge_title}Ã¢â‚¬Â was rejected${req.validated.comments.trim()?`: ${req.validated.comments.trim()}`:'.'}`,request.id]);await audit(client,req.user.id,'DOCUMENT_DELETION_REJECTED','knowledge',request.knowledge_id,{requestId:request.id,comments:req.validated.comments});return {kind:'rejected',row,files:[]}}
-      if(!request.document_id)return {kind:'missing-document'};const files=(await client.query('SELECT stored_name FROM knowledge_versions WHERE knowledge_id=$1',[request.document_id])).rows;await client.query("UPDATE document_deletion_requests SET status='Approved',reviewed_by=$1,review_comments=$2,reviewed_at=NOW()WHERE id=$3",[req.user.id,req.validated.comments.trim(),request.id]);await audit(client,req.user.id,'DOCUMENT_DELETION_APPROVED','knowledge',request.document_id,{requestId:request.id,title:request.knowledge_title,versions:files.length,comments:req.validated.comments});await client.query('DELETE FROM knowledge_items WHERE id=$1',[request.document_id]);await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id)VALUES($1,'Document deletion approved',$2,'document_deletion_request',$3)",[request.requested_by,`Ã¢â‚¬Å“${request.knowledge_title}Ã¢â‚¬Â and all stored versions were deleted after manager approval.`,request.id]);return {kind:'approved',row:{...request,status:'Approved'},files}});if(result.kind==='missing')return res.status(404).json({error:'Deletion request not found.'});if(result.kind==='conflict')return res.status(409).json({error:'This deletion request has already been decided.'});if(result.kind==='missing-document')return res.status(409).json({error:'The document is already unavailable.'});if(result.kind==='approved')await Promise.all(result.files.map(file=>fs.unlink(path.resolve(config.uploadDir,file.stored_name)).catch(()=>{})));res.json(result.row)}catch(error){next(error)}})
+app.post('/api/document-deletion-requests/:id/decision',authenticate,authorize('System Admin','Deputy Director'),validate(z.object({approved:z.boolean(),comments:z.string().max(2000).default('')})),async(req,res,next)=>{try{const target=(await query('SELECT knowledge_id FROM document_deletion_requests WHERE id=$1',[req.params.id])).rows[0];if(!target)return res.status(404).json({error:'Deletion request not found.'});if(target.knowledge_id&&!await isKnowledgeManagerFor(req.user,target.knowledge_id))return res.status(403).json({error:'This deletion request is outside your management scope.'});const result=await transaction(async client=>{const request=(await client.query('SELECT dr.*,k.id document_id,k.title document_title FROM document_deletion_requests dr LEFT JOIN knowledge_items k ON k.id=dr.knowledge_id WHERE dr.id=$1 FOR UPDATE OF dr',[req.params.id])).rows[0];if(!request)return {kind:'missing'};if(request.status!=='Pending')return {kind:'conflict'};if(!req.validated.approved){const row=(await client.query("UPDATE document_deletion_requests SET status='Rejected',reviewed_by=$1,review_comments=$2,reviewed_at=NOW()WHERE id=$3 RETURNING *",[req.user.id,req.validated.comments.trim(),request.id])).rows[0];await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id)VALUES($1,'Document deletion rejected',$2,'document_deletion_request',$3)",[request.requested_by,`Your request to delete “${request.knowledge_title}” was rejected${req.validated.comments.trim()?`: ${req.validated.comments.trim()}`:'.'}`,request.id]);await audit(client,req.user.id,'DOCUMENT_DELETION_REJECTED','knowledge',request.knowledge_id,{requestId:request.id,comments:req.validated.comments});return {kind:'rejected',row,files:[]}}
+      if(!request.document_id)return {kind:'missing-document'};const files=(await client.query('SELECT stored_name FROM knowledge_versions WHERE knowledge_id=$1',[request.document_id])).rows;await client.query("UPDATE document_deletion_requests SET status='Approved',reviewed_by=$1,review_comments=$2,reviewed_at=NOW()WHERE id=$3",[req.user.id,req.validated.comments.trim(),request.id]);await audit(client,req.user.id,'DOCUMENT_DELETION_APPROVED','knowledge',request.document_id,{requestId:request.id,title:request.knowledge_title,versions:files.length,comments:req.validated.comments});await client.query('DELETE FROM knowledge_items WHERE id=$1',[request.document_id]);await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id)VALUES($1,'Document deletion approved',$2,'document_deletion_request',$3)",[request.requested_by,`“${request.knowledge_title}” and all stored versions were deleted after manager approval.`,request.id]);return {kind:'approved',row:{...request,status:'Approved'},files}});if(result.kind==='missing')return res.status(404).json({error:'Deletion request not found.'});if(result.kind==='conflict')return res.status(409).json({error:'This deletion request has already been decided.'});if(result.kind==='missing-document')return res.status(409).json({error:'The document is already unavailable.'});if(result.kind==='approved')await Promise.all(result.files.map(file=>fs.unlink(path.resolve(config.uploadDir,file.stored_name)).catch(()=>{})));res.json(result.row)}catch(error){next(error)}})
 
 app.get('/api/repository/origins',authenticate,async(req,res,next)=>{try{
   const management=isManagementRole(req.user.role)
@@ -8055,12 +8106,24 @@ app.get('/api/documents/:id/preview',authenticate,async(req,res,next)=>{try{
   res.json({type:'extracted-text',content:extracted?.extracted_text||'',status:extracted?.extraction_status||'Pending',filename:version.original_name})
 }catch(error){next(error)}})
 app.get('/api/documents/:id/download',authenticate,async(req,res,next)=>{try{const version=(await query('SELECT id,original_name FROM knowledge_versions WHERE knowledge_id=$1 AND is_current=TRUE',[req.params.id])).rows[0];if(!version)return res.status(404).json({error:'Current document version not found.'});req.params.versionId=version.id;res.redirect(307,`/api/knowledge/versions/${version.id}/download`)}catch(error){next(error)}})
-const documentWorkflow=(status,action)=>async(req,res,next)=>{try{const item=(await query('SELECT * FROM knowledge_items WHERE id=$1',[req.params.id])).rows[0];if(!item)return res.status(404).json({error:'Document not found.'});if(isPrivateRepositoryDraft(item)&&!await canAccessPrivateRepositoryDraft(req.user,item))return res.status(403).json({error:'This private draft is limited to its owner and authorised supervisors.'});if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'This document is controlled by the Imported Research reader until that review path is completed.'});if(status==='Published'){const improvement=(await query("SELECT id FROM document_improvement_assignments WHERE knowledge_id=$1 AND status IN('Assigned','In Progress','Submitted') ORDER BY created_at DESC LIMIT 1",[req.params.id])).rows[0];if(improvement)return res.status(409).json({error:'This document has an active improvement. The assigned improvement reviewer must review and complete that version before it can be published.'})}const manager=isOrganisationScopeRole(req.user.role)||isTeamScopeRole(req.user.role)&&await canManageKnowledgeScope(req.user,req.params.id);if(['Published','Rejected'].includes(status))await requireDocumentReadBeforeDecision(req.user,req.params.id);if(['Published','Rejected'].includes(status)&&(item.reviewer_id!==req.user.id||item.created_by===req.user.id))return res.status(403).json({error:'Only the assigned reviewer can approve or reject this document, and self-review is not permitted.'});if(status==='Archived'&&!manager)return res.status(403).json({error:'Only a repository manager can archive knowledge.'});if(status==='Pending Approval'&&!manager&&item.created_by!==req.user.id)return res.status(403).json({error:'You cannot submit this document.'});if(status==='Pending Approval'&&!item.reviewer_id)return res.status(409).json({error:'Assign a reviewer before submitting this document.'});if(status==='Pending Approval'&&item.reviewer_id===item.created_by)return res.status(409).json({error:'The document owner cannot review their own upload.'});const reason=String(req.body?.reason||'').slice(0,1000);const row=await transaction(async client=>{const updated=(await client.query("UPDATE knowledge_items SET status=$1,is_archived=($1='Archived'),rejection_reason=CASE WHEN $1='Rejected' THEN $2 ELSE NULL END,reviewed_by=CASE WHEN $1 IN('Published','Rejected') THEN $3 ELSE reviewed_by END,reviewed_at=CASE WHEN $1 IN('Published','Rejected') THEN NOW() ELSE reviewed_at END,approved_by=CASE WHEN $1='Published' THEN $3 ELSE NULL END,approved_at=CASE WHEN $1='Published' THEN NOW() ELSE NULL END,updated_at=NOW()WHERE id=$4 RETURNING *",[status,reason,req.user.id,item.id])).rows[0];if(status==='Published')await client.query('UPDATE knowledge_versions SET approved_by=$1,approved_at=NOW() WHERE knowledge_id=$2 AND is_current=TRUE',[req.user.id,item.id]);await audit(client,req.user.id,action,'knowledge',item.id,{reason});if(status==='Published'&&updated.felix_enabled)await enqueueFelixDocumentIndex(client,item.id,item.current_version,req.user.id);if(status==='Archived')await client.query("UPDATE felix_document_index_jobs SET status='Failed',last_error='Document archived',updated_at=NOW()WHERE knowledge_id=$1",[item.id]);return updated});res.json(row)}catch(error){next(error)}}
-app.post('/api/documents/:id/submit',authenticate,documentWorkflow('Pending Approval','DOCUMENT_SUBMITTED'))
-app.post('/api/documents/:id/approve',authenticate,documentWorkflow('Published','DOCUMENT_APPROVED'))
-app.post('/api/documents/:id/reject',authenticate,documentWorkflow('Rejected','DOCUMENT_REJECTED'))
-app.post('/api/documents/:id/archive',authenticate,documentWorkflow('Archived','DOCUMENT_ARCHIVED'))
-app.post('/api/documents/:id/restore',authenticate,authorize('System Admin','Director','Deputy Director','Assistant Director'),async(req,res,next)=>{try{if(!await isKnowledgeManagerFor(req.user,req.params.id))return res.status(403).json({error:'This document is outside your management scope.'});const row=await transaction(async client=>{const updated=(await client.query("UPDATE knowledge_items SET status='Draft',is_archived=FALSE,approved_by=NULL,approved_at=NULL,updated_at=NOW()WHERE id=$1 RETURNING *",[req.params.id])).rows[0];if(updated)await audit(client,req.user.id,'DOCUMENT_RESTORED','knowledge',req.params.id,{});return updated});if(!row)return res.status(404).json({error:'Document not found.'});res.json(row)}catch(error){next(error)}})
+// Older document routes share the review workflow with /api/document-reviews, so the same state
+// rules, history and notifications apply whichever route is called.
+app.post('/api/documents/:id/submit',authenticate,documentSubmitHandler)
+app.post('/api/documents/:id/approve',authenticate,documentDecisionHandler('approve'))
+app.post('/api/documents/:id/reject',authenticate,documentDecisionHandler('reject'))
+app.post('/api/documents/:id/archive',authenticate,async(req,res,next)=>{try{
+  const item=(await query('SELECT * FROM knowledge_items WHERE id=$1',[req.params.id])).rows[0]
+  if(!item)return res.status(404).json({error:'Document not found.'})
+  if(isPrivateRepositoryDraft(item)&&!await canAccessPrivateRepositoryDraft(req.user,item))return res.status(403).json({error:'This private draft is limited to its owner and authorised supervisors.'})
+  if(await activeExternalResearchForKnowledge(req.params.id))return res.status(409).json({error:'This document is controlled by the Imported Research reader until that review path is completed.'})
+  const manager=isOrganisationScopeRole(req.user.role)||isTeamScopeRole(req.user.role)&&await canManageKnowledgeScope(req.user,req.params.id)
+  if(!manager)return res.status(403).json({error:'Only a repository manager can archive knowledge.'})
+  res.json(await transaction(client=>archiveDocument(client,{user:req.user,knowledgeId:req.params.id,reason:req.body?.reason,audit})))
+}catch(error){sendReviewError(error,res,next)}})
+app.post('/api/documents/:id/restore',authenticate,authorize('System Admin','Director','Deputy Director','Assistant Director'),async(req,res,next)=>{try{
+  if(!await isKnowledgeManagerFor(req.user,req.params.id))return res.status(403).json({error:'This document is outside your management scope.'})
+  res.json(await transaction(client=>restoreDocument(client,{user:req.user,knowledgeId:req.params.id,audit})))
+}catch(error){sendReviewError(error,res,next)}})
 app.post('/api/documents/:id/felix/:mode',authenticate,authorize('System Admin','Director','Deputy Director','Assistant Director'),async(req,res,next)=>{try{if(!['enable','disable'].includes(req.params.mode))return res.status(404).json({error:'Unknown Felix action.'});if(!await isKnowledgeManagerFor(req.user,req.params.id))return res.status(403).json({error:'This document is outside your management scope.'});const enabled=req.params.mode==='enable';const row=await transaction(async client=>{const updated=(await client.query('UPDATE knowledge_items SET felix_enabled=$1,updated_at=NOW()WHERE id=$2 RETURNING *',[enabled,req.params.id])).rows[0];if(!updated)return null;await audit(client,req.user.id,enabled?'DOCUMENT_FELIX_ENABLED':'DOCUMENT_FELIX_DISABLED','knowledge',updated.id,{});if(enabled&&updated.status==='Published'&&!updated.is_archived)await enqueueFelixDocumentIndex(client,updated.id,updated.current_version,req.user.id);if(!enabled)await client.query("UPDATE felix_document_index_jobs SET status='Failed',last_error='Felix disabled',updated_at=NOW()WHERE knowledge_id=$1",[updated.id]);return updated});if(!row)return res.status(404).json({error:'Document not found.'});res.json(row)}catch(error){next(error)}})
 app.post('/api/documents/:id/felix/reindex',authenticate,authorize('System Admin','Deputy Director'),async(req,res,next)=>{try{
   if(!await isKnowledgeManagerFor(req.user,req.params.id))return res.status(403).json({error:'This document is outside your management scope.'})
@@ -8405,8 +8468,8 @@ app.post('/api/documents/:id/improvements',authenticate,validate(documentImprove
       VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
       [document.id,req.validated.assigneeId,req.validated.reviewerId,req.user.id,req.validated.improvementType,req.validated.reason,req.validated.dueDate,document.current_version||1])).rows[0]
     await client.query("UPDATE knowledge_items SET records_lifecycle_state='Under Improvement',reviewer_id=$1,updated_at=NOW() WHERE id=$2",[req.validated.reviewerId,document.id])
-    await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Document improvement assigned',$2,'knowledge',$3)",[req.validated.assigneeId,`You have been assigned to improve â€œ${document.title}â€.`,document.id])
-    await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Document improvement reviewer assigned',$2,'knowledge',$3)",[req.validated.reviewerId,`You are the reviewer for the improvement of â€œ${document.title}â€.`,document.id])
+    await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Document improvement assigned',$2,'knowledge',$3)",[req.validated.assigneeId,`You have been assigned to improve “${document.title}”.`,document.id])
+    await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) VALUES($1,'Document improvement reviewer assigned',$2,'knowledge',$3)",[req.validated.reviewerId,`You are the reviewer for the improvement of “${document.title}”.`,document.id])
     await audit(client,req.user.id,'DOCUMENT_IMPROVEMENT_ASSIGNED','knowledge',document.id,{assignmentId:row.id,assigneeId:req.validated.assigneeId,reviewerId:req.validated.reviewerId,type:req.validated.improvementType,dueDate:req.validated.dueDate})
     return row
   })
@@ -8908,7 +8971,7 @@ registerBudgetRoutes(app,{validate,canAccessAssignment,canAccessResearch})
 registerStaffTrainingRoutes(app,{validate})
 
 app.use((_req,res)=>res.status(404).json({error:'API endpoint not found.'}))
-app.use((error,_req,res,_next)=>{console.error(error);const status=Number(error.statusCode||error.status)||500;res.status(status).json({error:status>=500&&config.environment==='production'?'The service could not complete your request.':error.message})})
+app.use((error,_req,res,_next)=>{console.error(error);const status=Number(error.statusCode||error.status)||500;res.status(status).json({error:status>=500&&status!==503&&config.environment==='production'?'The service could not complete your request.':error.message})})
 // APP2_REPOSITORY_SYNC_OUTBOX_R2
 // Primary domain data and a Repository-sync job are committed in the same DB transaction.
 // Repository rendering runs after commit, so renderer/storage failures cannot roll back user work.

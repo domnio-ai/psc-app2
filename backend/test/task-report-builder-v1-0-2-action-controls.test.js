@@ -7,17 +7,10 @@ const editor = fs.readFileSync("src/modules/report-editor/App2LexicalReportEdito
 const html = fs.readFileSync("src/modules/report-editor/reportHtml.ts", "utf8");
 const css = fs.readFileSync("src/modules/tasks/task-report-workspace.css", "utf8");
 
-test("Task Report Builder V1.0.2 exposes persistent Save and Preview actions", () => {
-  assert.match(workspace, /task-report-primary-actions/);
-  assert.match(workspace, /task-report-save-primary/);
-  assert.match(workspace, /task-report-preview-primary/);
-  assert.match(workspace, /onClick=\{handleSaveDraft\}/);
-  assert.match(workspace, /onClick=\{handlePreview\}/);
-});
-
 test("Task Report Builder V1.0.2 removes duplicate task Save and Preview controls", () => {
-  assert.match(workspace, /editMode && props\.workspaceVariant !== "task-report"/);
-  assert.match(workspace, /props\.workspaceVariant !== "task-report" && \(/);
+  // One Save Draft (sectioned reports without a live document) and one Preview, in the top bar.
+  assert.match(workspace, /editMode && !live && !isTaskReport && \(/);
+  assert.equal((workspace.match(/className="doc-preview-button"/g) || []).length, 1);
 });
 
 test("indent/outdent are supported for paragraphs and lists without a separate editor extension", () => {

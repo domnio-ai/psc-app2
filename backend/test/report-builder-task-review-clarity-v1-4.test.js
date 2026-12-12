@@ -13,25 +13,7 @@ const css = fs.readFileSync(
   'utf8'
 );
 
-test('task review ribbon has one task-specific readiness summary', () => {
-  assert.match(workspace, /className="task-report-review-meta"/);
-  assert.match(workspace, /Reviewer<\/small>/);
-  assert.match(workspace, /Structure<\/small>/);
-});
-
-test('generic readiness contract is excluded from task reports', () => {
-  assert.match(
-    workspace,
-    /props\.onSubmitForReview && props\.workspaceVariant !== "task-report"/,
-  );
-  assert.match(workspace, /className="report-readiness-contract"/);
-});
-
 test('Task Report submit workflow is whole-document and reviewer controlled', () => {
-  assert.match(
-    workspace,
-    /\(props\.workspaceVariant === "task-report" \|\|\s*props\.canSubmitForReview\) &&\s*props\.onSubmitForReview/,
-  );
   assert.match(
     workspace,
     /props\.workspaceVariant === "task-report"\s*\?\s*hasBlankDocumentContent/,

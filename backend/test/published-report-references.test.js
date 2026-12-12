@@ -74,7 +74,7 @@ test("Assignment and Research finalizers draw references from governed records o
   const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
   assert.match(app, /SELECT source_type,title,author,publication_year,publisher,url,identifier,citation_style FROM generated_document_references WHERE document_id=\$1::uuid/);
   assert.match(app, /const sources=\(await client\.query\('SELECT source_type,title,author,publisher,publication_date,url,identifier FROM research_sources/);
-  assert.match(app, /JSON\.stringify\(\{team,sections,sources\}\)/);
+  assert.match(app, /JSON\.stringify\(\{team,sections:submittedSections,sources\}\)/);
   assert.match(app, /buildReportReferencesSection\(\[\.\.\.\(approvedSnapshot\.sources\|\|\[\]\),\.\.\.linkedKnowledgeReferences\]\)/);
   assert.match(app, /SELECT title,author,document_date,source_url FROM knowledge_items WHERE id=ANY\(\$1::uuid\[\]\) AND status='Published'/);
   assert.match(app, /\.\.\.linkedKnowledgeReferences/);

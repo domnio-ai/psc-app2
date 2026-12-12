@@ -59,10 +59,14 @@ const recoverEscapedTaskReportMarkup = (value) => {
     .replace(/&(?:amp;)*(?:#0*39;|apos;)/gi, "'");
 };
 
-export const sanitizeTaskReportHtml = (value) => sanitizeHtml(recoverEscapedTaskReportMarkup(value), {
+const TASK_REPORT_SANITIZE_OPTIONS = {
   allowedTags: ALLOWED_TAGS,
   allowedAttributes: {
     "*": ["style", "class", "data-app2-indent"],
+    // Live report document structure (backend/src/live-documents/schema).
+    section: ["data-report-section", "data-section-id", "data-template-key"],
+    h2: ["data-section-title"],
+    span: ["data-comment-id"],
     a: ["href", "title", "target", "rel"],
     img: ["src", "alt", "title", "width", "height", "style"],
     table: ["data-orientation"],
@@ -97,6 +101,23 @@ export const sanitizeTaskReportHtml = (value) => sanitizeHtml(recoverEscapedTask
   exclusiveFilter: (frame) => frame.tag === "img" && (
     !frame.attribs.src || /^data:image\/svg\+xml/i.test(frame.attribs.src)
   ),
+};
+
+export const sanitizeTaskReportHtml = (value) => sanitizeHtml(
+  recoverEscapedTaskReportMarkup(value),
+  TASK_REPORT_SANITIZE_OPTIONS,
+).trim();
+
+// HTML kept on a live document's versions, for display: the task report allow-list without the
+// escaped-markup recovery. A migrated report's first version is its original stored HTML, which
+// may hold data: images.
+export const sanitizeStoredReportHtml = (value) => sanitizeHtml(String(value ?? ""), TASK_REPORT_SANITIZE_OPTIONS).trim();
+
+// Same allow-list for HTML rendered from a live report document. It skips the escaped-markup
+// recovery (serialised text such as "&lt;p&gt;" must stay text) and allows no data: images.
+export const sanitizeLiveDocumentHtml = (value) => sanitizeHtml(String(value ?? ""), {
+  ...TASK_REPORT_SANITIZE_OPTIONS,
+  allowedSchemesByTag: { img: ["https"] },
 }).trim();
 
 const decodeHtmlEntity = (entity) => {

@@ -120,6 +120,12 @@ body :where(button.review, [class*="review-action"]):not(.exec-command-centre *)
   background: var(--app2-violet-gradient);
 }
 
+body :where(button.request-changes):not(.exec-command-centre *) {
+  color: #7a4a00;
+  border-color: rgba(218,146,29,.38);
+  background: var(--app2-amber-gradient);
+}
+
 body :where(button.danger, button.reject, .danger-link):not(.exec-command-centre *) {
   color: #a72d40;
   border-color: rgba(191,55,70,.30);

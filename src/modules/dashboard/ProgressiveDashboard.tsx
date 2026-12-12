@@ -8,6 +8,7 @@ import {
  toggleDashboardWorkspacePin,
 } from './dashboardNavigationMemory';
 import DashboardCommandPalette from './DashboardCommandPalette';
+import {notificationAgo} from '../notifications/notificationPresentation';
 import {
  AlarmClock, Bell, BriefcaseBusiness, CalendarDays, ChartColumn, ClipboardCheck, FileText, FlaskConical,
  ListChecks, Megaphone, Presentation, RefreshCw, Users, type LucideIcon,
@@ -145,18 +146,6 @@ export default function ProgressiveDashboard({
  const visibleCounts=resolvedCounts&&attentionFilterLabels?Object.fromEntries(attentionFilterLabels.map(label=>[label,resolvedCounts[label]||0])):resolvedCounts;
  return <section className={`pulse-dashboard ${!module?'pulse-dashboard-home':'pulse-dashboard-module'}`} aria-label="Progressive dashboard">
   <a className="pulse-skip-link" href="#pulse-dashboard-content">Skip to dashboard content</a>
-  {module&&<nav className="pulse-breadcrumb pulse-command-bar" aria-label="Dashboard breadcrumb">
-    <div className="pulse-command-path">
-      <button onClick={()=>choose('')}>Dashboard</button>
-      {module&&<><span>›</span><span>{module}</span></>}
-    </div>
-    <div className="pulse-command-status">
-      <span className="pulse-live-dot" aria-hidden="true"/>
-      <small>{data.scope} · Updated {new Date(data.generatedAt).toLocaleTimeString()}</small>
-      <DashboardCommandPalette workspaces={authorisedWorkspaces} records={commandRecords} labelForWorkspace={commandWorkspaceLabel} onInspectWorkspace={choose} onOpenWorkspace={openFullWorkspace} onOpenRecord={openCommandRecord}/>
-      <button onClick={onRefresh}>Refresh</button>
-    </div>
-  </nav>}
 
   {error&&<p className="pulse-refresh-warning" role="alert">Refresh failed. Showing the last successful snapshot. {repairDisplayText(error)}</p>}
 
@@ -257,11 +246,19 @@ export default function ProgressiveDashboard({
     <div className="pulse-module-overview dashboard-task-subtree dashboard-drilldown-home">
       <header className="pulse-module-hero module-command-centre-head dashboard-task-subtree-head dashboard-drilldown-head">
         <div>
+          <nav className="pulse-module-breadcrumb" aria-label="Dashboard breadcrumb">
+            <button type="button" onClick={()=>choose('')}>Dashboard</button>
+            <i aria-hidden="true">›</i>
+            <b aria-current="page">{module==='Research Repository'?'Research Workspace':module}</b>
+          </nav>
           <span>{moduleMeta[module]?.eyebrow||'Workspace'}</span>
           <h1>{module==='Research Repository'?'Research Workspace':module}</h1>
-          <p>{moduleMeta[module]?.description||'Explore this workspace by status or category.'} <strong>{data.scope}</strong> scope.</p>
+          <p>{moduleMeta[module]?.description||'Explore this workspace by status or category'}.</p>
+          <div className="pulse-module-scope"><i className="pulse-live-dot" aria-hidden="true"/>Scope: {data.scope} · Updated {new Date(data.generatedAt).toLocaleTimeString('en-KE',{hour:'2-digit',minute:'2-digit'})}</div>
         </div>
         <div className="pulse-module-actions">
+          <DashboardCommandPalette workspaces={authorisedWorkspaces} records={commandRecords} labelForWorkspace={commandWorkspaceLabel} onInspectWorkspace={choose} onOpenWorkspace={openFullWorkspace} onOpenRecord={openCommandRecord}/>
+          <button type="button" onClick={onRefresh}>Refresh</button>
           <button className="pulse-pin-workspace" type="button" onClick={()=>toggleWorkspacePin(module)} aria-pressed={navigationMemory.pinnedWorkspaces.includes(module)}>{navigationMemory.pinnedWorkspaces.includes(module)?'Unpin workspace':'Pin workspace'}</button>
           <button className="pulse-full-workspace" onClick={()=>onNavigate(module==='Needs My Attention'?'Reviews & Approvals':module)}>Open full workspace <span aria-hidden="true">→</span></button>
         </div>
@@ -354,5 +351,5 @@ export default function ProgressiveDashboard({
 export function PulseBell({data,arrival,onOpen,onNavigate}:{data:PulseData|null;arrival:boolean;onOpen:(id:string)=>void;onNavigate:()=>void}){
  const [open,setOpen]=useState(false);
  useEffect(()=>{if(!open)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false)};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[open]);
- return <div className="pulse-bell"><button className={`notification-button ${arrival?'pulse-arrival':''}`} aria-label={`Notifications, ${data?.unread.length||0} unread`} aria-expanded={open} onClick={()=>setOpen(!open)}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{!!data?.unread.length&&<b>{data.unread.length}</b>}</button>{arrival&&<span className="pulse-announcement" role="status">New activity received</span>}{open&&<section className="pulse-inbox" aria-label="Notifications"><header><strong>Notifications</strong><span className="pulse-inbox-count">{data?.unread.length||0} unread</span><button onClick={()=>setOpen(false)} aria-label="Close notifications">×</button></header><div className="pulse-inbox-list">{data?.unread.slice(0,8).map(n=><button className="pulse-inbox-item" key={n.id} onClick={()=>{setOpen(false);onOpen(n.id)}}><strong>{repairDisplayText(n.title)}</strong><span>{repairDisplayText(n.body)}</span></button>)}{!data?.unread.length&&<p>You’re up to date.</p>}</div><button className="pulse-inbox-footer" onClick={()=>{setOpen(false);onNavigate()}}>Open notification centre{(data?.unread.length||0)>8?` (${data?.unread.length})`:''}</button></section>}</div>
+ return <div className="pulse-bell"><button className={`notification-button ${arrival?'pulse-arrival':''}`} aria-label={`Notifications, ${data?.unread.length||0} unread`} aria-expanded={open} onClick={()=>setOpen(!open)}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{!!data?.unread.length&&<b>{data.unread.length}</b>}</button>{arrival&&<span className="pulse-announcement" role="status">New activity received</span>}{open&&<section className="pulse-inbox" aria-label="Notifications"><header><strong>Notifications</strong><span className="pulse-inbox-count">{data?.unread.length||0} unread</span><button onClick={()=>setOpen(false)} aria-label="Close notifications">×</button></header><div className="pulse-inbox-list">{data?.unread.slice(0,8).map(n=><button className="pulse-inbox-item" key={n.id} onClick={()=>{setOpen(false);onOpen(n.id)}}><strong>{repairDisplayText(n.title)}</strong><span>{repairDisplayText(n.body)}</span><time dateTime={n.created_at}>{notificationAgo(n.created_at)}</time></button>)}{!data?.unread.length&&<p>You’re up to date.</p>}</div><button className="pulse-inbox-footer" onClick={()=>{setOpen(false);onNavigate()}}>Open notification centre{(data?.unread.length||0)>8?` (${data?.unread.length})`:''}</button></section>}</div>
 }

@@ -4,7 +4,7 @@ import test from "node:test";
 import { sanitizeTaskReportHtml } from "../src/task-report-formatting.js";
 
 const read = (path) => fs.readFileSync(path, "utf8");
-const research = read("src/modules/research/components/ResearchReportWorkspace.tsx");
+const research = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
 const assignment = read("src/modules/assignments/components/AssignmentReportBuilder.tsx");
 const sharedWorkspace = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
 const taskMapping = read("src/modules/tasks/taskReportOrchestration.ts");
@@ -19,16 +19,16 @@ const repositoryReaderCss = read("src/modules/repository/repository-reader-docum
 const meetingRepositoryFormatter = read("backend/src/task-report-formatting.js");
 
 test("Research closes only after saving the live rich-text editor value", () => {
-  const closeStart = research.indexOf("const closeWorkspace = () =>");
-  const closeEnd = research.indexOf("const applyTemplate", closeStart);
+  // The shared frame's close: unsaved changes are saved first; a failed save keeps it open.
+  const closeStart = research.indexOf("const requestClose = async () =>");
+  const closeEnd = research.indexOf("const runFullReportPreview", closeStart);
   assert.ok(closeStart >= 0 && closeEnd > closeStart);
   const close = research.slice(closeStart, closeEnd);
-  const saveIndex = close.indexOf("props.onSave(currentValue())");
-  assert.ok(saveIndex >= 0);
+  const genericStart = close.indexOf("if (!editMode || !hasUnsavedChanges())");
+  const saveIndex = close.indexOf("await saveDraftAndRemember()", genericStart);
+  assert.ok(genericStart >= 0 && saveIndex > genericStart);
   assert.ok(close.indexOf("props.onClose()", saveIndex) > saveIndex);
-  assert.match(close, /result === false/);
-  assert.match(close, /workspace remains open/);
-  assert.equal((research.match(/onClick=\{closeWorkspace\}/g) || []).length, 2);
+  assert.match(close, /The workspace remains open/);
 });
 
 test("Task and Assignment workspaces save their latest editor values before closing or previewing", () => {
@@ -165,7 +165,6 @@ test("Task Report autosave is debounced, serialized, and requires server confirm
   assert.match(sharedWorkspace, /autoSaveTimerRef/);
   assert.match(sharedWorkspace, /autoSaveInFlightRef/);
   assert.match(sharedWorkspace, /const scheduleTaskReportAutoSave = \(delay = 1500\)/);
-  assert.match(sharedWorkspace, /Draft changes save automatically after a short pause/);
   assert.match(sharedWorkspace, /autoSave: true/);
   assert.match(app, /saved\.persistence_status !== "saved"/);
   assert.match(app, /save response did not contain the latest Task Report content/);

@@ -49,16 +49,6 @@ test("submit action explains blockers instead of exposing a disabled stop cursor
   assert.match(workspace, /Add report content to submit/);
 });
 
-test("Task Report command deck has one compact readiness surface", () => {
-  const workspace = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
-  const css = read("src/modules/tasks/task-report-workspace.css");
-  assert.match(workspace, /className="task-report-governance-bar"/);
-  assert.match(workspace, /className="task-report-review-meta"/);
-  assert.doesNotMatch(workspace, /className="task-report-progress-compact"/);
-  assert.match(css, /grid-template-rows: 36px 56px !important/);
-  assert.match(css, /\.task-report-progress-compact\s*\{\s*display: none !important;/s);
-});
-
 test("submitted Task Report preview consumes the immutable snapshot", () => {
   const backend = read("backend/src/app.js");
   assert.match(backend, /SELECT html_snapshot,report_snapshot\s+FROM task_report_versions/s);

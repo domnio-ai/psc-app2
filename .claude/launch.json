@@ -8,6 +8,12 @@
       "port": 8000
     },
     {
+      "name": "app2-collab",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "backend", "run", "collab"],
+      "port": 8010
+    },
+    {
       "name": "app2-frontend",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--", "--host", "127.0.0.1", "--port", "5173", "--strictPort"],

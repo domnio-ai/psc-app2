@@ -31,7 +31,8 @@ test('task reports compare as one document when written as a whole document, oth
 test('the compare dialog is available in the three editors and the assignment reader',()=>{
   assert.match(read('src/modules/assignments/components/AssignmentReportBuilder.tsx'),/versionCompare=\{\{ area: "assignment", id: report\.id \}\}/);
   assert.match(read('src/modules/tasks/TaskReportSectionPanel.tsx'),/versionCompare=\{taskId \? \{ area: "task", id: taskId \} : undefined\}/);
-  assert.match(read('src/modules/research/components/ResearchReportWorkspace.tsx'),/<ReportVersionCompare area="research" id=\{props\.versionCompareId\}/);
+  // Research reports use the shared frame, which passes the report's own area to the compare view.
+  assert.match(read('src/App.tsx'),/versionCompare=\{\{ area: "research", id: selectedResearch\.id \}\}/);
   assert.match(read('src/modules/assignments/components/AssignmentReportReader.tsx'),/<ReportVersionCompare area="assignment" id=\{document\.id\}/);
   const dialog=read('src/modules/report-editor/ReportVersionCompare.tsx');
   // Words are marked only inside paragraphs that are mostly the same.

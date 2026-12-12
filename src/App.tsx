@@ -41,6 +41,7 @@ import {
   CompletedWorkResponse,
   type DocumentDeletionRequest,
   type DocumentItem,
+  type DocumentReviewDecision,
   type DocumentImprovementAssignment,
   type RepositoryRelationship,
   type DocumentProtectionPolicy,
@@ -69,6 +70,10 @@ import {
 } from "./api";
 const CalendarView = lazy(() => import("./CalendarView"));
 const MeetingsWorkspace = lazy(() => import("./modules/meetings/MeetingsWorkspace"));
+// Every report (task, assignment, research) is edited in the same frame.
+const TaskSectionWorkspace = lazy(() => import("./modules/assignments/components/TaskSectionWorkspace"));
+const LiveResearchReport = lazy(() => import("./modules/research/components/LiveResearchReport"));
+const MemosPanel = lazy(() => import("./modules/memos/MemosPanel"));
 const UserLeaveManagement = lazy(() => import("./modules/users/UserLeaveManagement"));
 const NotificationCenter = lazy(() => import("./NotificationCenter"));
 const StaffTrainingRegister = lazy(() => import("./modules/users/StaffTrainingRegister"));
@@ -126,7 +131,6 @@ import ThemeProvider from "./components/ThemeProvider";
 import { readDeviceThemePreferences, writeDeviceThemePreferences, themeLabel, type ThemeMode, type AccentColor } from "./theme-preferences";
 import DateInputPolicy from "./DateInputPolicy";
 import WorkspaceHeader from "./components/WorkspaceHeader";
-import ResearchReportWorkspace from "./modules/research/components/ResearchReportWorkspace";
 import ResearchReportLockedPanel from "./modules/research/components/ResearchReportLockedPanel";
 import ResearchReportPreviewModal from "./modules/research/components/ResearchReportPreviewModal";
 import { normalizeResearchReportSnapshot } from "./modules/research/utils/normalizeResearchReportSnapshot";
@@ -1116,6 +1120,7 @@ export default function App() {
     reviewerId: "",
   });
   const [documentReviewerOptions, setDocumentReviewerOptions] = useState<ApiUser[]>([]);
+  const [knowledgeReviewDueDate, setKnowledgeReviewDueDate] = useState("");
   const [repositoryOrigins, setRepositoryOrigins] = useState<
     RepositoryOrigin[]
   >([]);
@@ -4488,8 +4493,8 @@ export default function App() {
         ? delegatedReportEditor
           ? `You are completing ${task.owner_name || "the task owner"}'s Task Report. Your changes and submission will be recorded under your account.`
           : taskHasReportDraft(task)
-            ? "Continue your saved task report. Save Draft and Preview Report before submission."
-            : "Task report ready. Start writing, then Save Draft and Preview Report before submission."
+            ? "Continue your task report. Every change is saved as you type; preview it before submission."
+            : "Task report ready. Start writing (every change is saved as you type), then preview it before submission."
         : task.contribution_status === "Ready for Integration"
           ? `Submitted report locked. ${task.reviewer_name || "The assigned reviewer"} is responsible for the next decision.`
           : task.contribution_status === "Integrated"
@@ -5055,6 +5060,18 @@ export default function App() {
     return headings.length >= 2 || /<[a-z][\s\S]*>/i.test(value) || /\u00c3\u00a2/.test(value);
   };
 
+  /** The people on a task report: its owner, the owner's manager and the reviewer. */
+  const taskReportPeople = (
+    task: { owner_id?: string | null; owner_name?: string | null; reviewer_id?: string | null; reviewer_name?: string | null },
+    members: { id: string; name: string; supervisor_id?: string | null; supervisor_name?: string | null }[] = [],
+  ) => {
+    const owner = members.find((member) => member.id === task.owner_id);
+    return [
+      task.owner_id ? { id: String(task.owner_id), name: task.owner_name || owner?.name || "Report owner", role: "Owner" } : null,
+      owner?.supervisor_id ? { id: String(owner.supervisor_id), name: owner.supervisor_name || "Manager", role: "Manager" } : null,
+      task.reviewer_id ? { id: String(task.reviewer_id), name: task.reviewer_name || "Reviewer", role: "Reviewer" } : null,
+    ].filter((person): person is { id: string; name: string; role: string } => Boolean(person));
+  };
   const taskReportSafeTitle = (candidate: unknown): string => {
     const value = String(candidate ?? "").trim();
     if (!taskReportTitleNeedsRepair(value)) return value;
@@ -5142,11 +5159,16 @@ export default function App() {
   const taskReportMissingSectionKeys: string[] = [];
   const taskReportMissingSectionNames: string[] = [];
 
+  // A task report of an assignment task is a live document (TaskReportSectionPanel's `live`):
+  // its text is not in this state; the workspace checks it and the server submits the stored
+  // document, refusing an empty one. Other reports keep the check on their own text.
+  const taskReportIsLive = Boolean(user?.id && token && (selectedAssignmentTask?.assignment_id || selectedAssignmentId));
   const taskReportSubmissionReady =
     authorizedTaskReviewers.length > 0 &&
-    taskReportPlainText(
-      taskReportSectionValue(taskReportSectionModal?.key || "workCompleted") || "",
-    ).trim().length > 0;
+    (taskReportIsLive ||
+      taskReportPlainText(
+        taskReportSectionValue(taskReportSectionModal?.key || "workCompleted") || "",
+      ).trim().length > 0);
 
   const setTaskReportSectionValue = (key: string, value: string) => {
     const migrateRichTitleToDocument = key === "title" && taskReportContainsRichMedia(value);
@@ -7006,7 +7028,7 @@ export default function App() {
         label: "Creating secure APP2 record",
         state: "active",
       });
-      await api.submitKnowledge(token, created.id);
+      await api.submitKnowledge(token, created.id, knowledgeReviewDueDate || undefined);
       setKnowledgeUploadProgress({
         progress: 45,
         label: "Awaiting document review",
@@ -7037,9 +7059,10 @@ export default function App() {
         felixEnabled: true,
         reviewerId: "",
       });
+      setKnowledgeReviewDueDate("");
       setKnowledgeUploadStep(1);
       setKnowledgeNotice(
-        "Upload complete and submitted to the assigned reviewer. Felix remains separate until approval.",
+        "Upload complete and submitted to the assigned reviewer, who has been notified. Felix remains separate until approval.",
       );
     } catch (error) {
       setKnowledgeUploadProgress({
@@ -8061,7 +8084,7 @@ export default function App() {
     if (
       isPrivateRepositoryDraft(item) ||
       isArchivedOperationalDraft(item) ||
-      ["Draft", "Rejected"].includes(item.status)
+      ["Draft", "Changes Requested", "Rejected"].includes(item.status)
     ) return "Drafts";
     if (item.status === "Published") return "Published";
     if (source.includes("assignment") || linkTypes.some((type) => type.includes("assignment")))
@@ -8152,7 +8175,7 @@ export default function App() {
       const matchesStatus =
         documentStatus === "All" ||
         (documentStatus === "Drafts & changes"
-          ? ["Draft", "Rejected"].includes(item.status)
+          ? ["Draft", "Changes Requested"].includes(item.status)
           : item.status === documentStatus);
 
       const matchesSource =
@@ -8393,7 +8416,7 @@ export default function App() {
   const refreshReviews = async () => {
     setReviewRows((await api.documentReviews(token)).map(normalizeDocument));
   };
-  const reviewDocumentAction = async (approved: boolean) => {
+  const reviewDocumentAction = async (decision: DocumentReviewDecision) => {
     if (!reviewDocument) return;
     if (!reviewDocument.reviewer_id) {
       setDocumentNotice("Assign an explicit reviewer before a review decision can be recorded.");
@@ -8403,21 +8426,31 @@ export default function App() {
       await api.decideDocumentReview(
         token,
         reviewDocument.id,
-        approved,
+        decision,
         rejectionReason,
       );
       await Promise.all([refreshDocuments(), refreshReviews()]);
       setKnowledgeRows(await api.knowledge(token));
       await resolveActionNotifications("document", reviewDocument.id);
-      const outcome = approved ? "Document approved and published. The author has been notified." : "Document rejected and returned for correction. The author has been notified.";
-      setDocumentNotice(outcome);
-      setWorkflowDecision({
-        title: approved ? "Document approved" : "Document rejected",
-        outcome,
-        nextAction: approved
-          ? "No further review action is required. The approved record is published in the Document Repository."
-          : "The document author must correct the record and submit a new version for review. The rejected version remains in the audit history.",
-      });
+      const decisionCopy = {
+        approve: {
+          title: "Document approved",
+          outcome: "Document approved and published. The author has been notified.",
+          nextAction: "No further review action is required. The approved record is published in the Document Repository.",
+        },
+        changes: {
+          title: "Changes requested",
+          outcome: "Document sent back for changes. The author has been notified with your comments.",
+          nextAction: "The author corrects the document and submits it again. It comes back to you for review, and the earlier decision stays in the review history.",
+        },
+        reject: {
+          title: "Document rejected",
+          outcome: "Document rejected. The author has been notified with your reason.",
+          nextAction: "The document will not be published and cannot be resubmitted. The decision stays in the review history.",
+        },
+      }[decision];
+      setDocumentNotice(decisionCopy.outcome);
+      setWorkflowDecision(decisionCopy);
       setReviewDocument(null);
       setReviewDocumentReadId(null);
       setRejectionReason("");
@@ -11182,7 +11215,7 @@ export default function App() {
                 allCount={documentRows.length}
                 publishedCount={documentRows.filter((item) => item.status === "Published").length}
                 reviewCount={documentRows.filter((item) => item.status === "Pending Approval").length}
-                draftChangesCount={documentRows.filter((item) => ["Draft", "Rejected"].includes(item.status)).length}
+                draftChangesCount={documentRows.filter((item) => ["Draft", "Changes Requested"].includes(item.status)).length}
                 archivedCount={documentRows.filter((item) => item.status === "Archived").length}
                 shownCount={filteredDocuments.length}
                 searchIcon={<Icon name="search" />}
@@ -11191,6 +11224,12 @@ export default function App() {
                 onStatusChange={setDocumentStatus}
                 onSearchChange={setDocumentSearch}
               />
+
+              {token && user?.id && (
+                <Suspense fallback={<div className="report-loading">Loading memos...</div>}>
+                  <MemosPanel token={token} currentUserId={user.id} currentUserName={user.name || ""} />
+                </Suspense>
+              )}
 
               <details className="repository-administration-hub">
                 <summary>
@@ -13154,6 +13193,18 @@ export default function App() {
                       <small>Self-review is blocked. The reviewer validates the uploaded record before publication.</small>
                     </label>
 
+                    <label className="repository-review-due-field">
+                      Review due by
+                      <input
+                        type="date"
+                        value={knowledgeReviewDueDate}
+                        min={new Date().toISOString().slice(0, 10)}
+                        disabled={knowledgeUploading}
+                        onChange={(event) => setKnowledgeReviewDueDate(event.target.value)}
+                      />
+                      <small>Leave empty for seven days from submission. The reviewer is reminded two days before and when it is overdue.</small>
+                    </label>
+
                     <label className="setting-toggle repository-felix-toggle">
                       <input
                         type="checkbox"
@@ -14030,17 +14081,23 @@ export default function App() {
                 <li>
                   <b>Record a decision</b>
                   <span>
-                    Approve to publish, or explain the correction required when
-                    rejecting.
+                    Approve to publish. Request changes to send it back to the
+                    owner to fix and resubmit. Reject only when it should not be
+                    published at all; a rejected document cannot be resubmitted.
                   </span>
                 </li>
               </ol>
+              {reviewDocument.review_due_date && (
+                <p className="review-due-note">
+                  Review due {new Date(`${String(reviewDocument.review_due_date).slice(0, 10)}T12:00:00`).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}
+                </p>
+              )}
               <label>
-                Reviewer comments / rejection reason
+                Reviewer comments
                 <textarea
                   value={rejectionReason}
                   onChange={(event) => setRejectionReason(event.target.value)}
-                  placeholder="Add review notes. A reason is required when rejecting."
+                  placeholder="Add review notes. Comments are required when requesting changes or rejecting."
                 />
               </label>
               <button type="button" className="app2-paste-button" onClick={() => {
@@ -14051,19 +14108,30 @@ export default function App() {
               <div className="review-actions">
                 <button
                   className="approve"
+                  title={whyDisabled(reviewDocumentReadId !== reviewDocument.id, [true, "Open and read the current version first."])}
                   data-tooltip="Publish the approved document and record you as its reviewer."
                   disabled={reviewDocumentReadId !== reviewDocument.id}
-                  onClick={() => reviewDocumentAction(true)}
+                  onClick={() => reviewDocumentAction("approve")}
                 >
                   Approve & publish
                 </button>
                 <button
-                  className="reject"
-                  data-tooltip="Return the document to its owner with your correction instructions."
+                  className="request-changes"
+                  title={whyDisabled(reviewDocumentReadId !== reviewDocument.id || !rejectionReason.trim(), [reviewDocumentReadId !== reviewDocument.id, "Open and read the current version first."], [!rejectionReason.trim(), "Write what must be corrected in Reviewer comments."])}
+                  data-tooltip="Send the document back to its owner to fix and resubmit."
                   disabled={reviewDocumentReadId !== reviewDocument.id || !rejectionReason.trim()}
-                  onClick={() => reviewDocumentAction(false)}
+                  onClick={() => reviewDocumentAction("changes")}
                 >
-                  Reject with reason
+                  Request changes
+                </button>
+                <button
+                  className="reject"
+                  title={whyDisabled(reviewDocumentReadId !== reviewDocument.id || !rejectionReason.trim(), [reviewDocumentReadId !== reviewDocument.id, "Open and read the current version first."], [!rejectionReason.trim(), "Write the reason for rejecting in Reviewer comments."])}
+                  data-tooltip="Reject the document. It will not be published and cannot be resubmitted."
+                  disabled={reviewDocumentReadId !== reviewDocument.id || !rejectionReason.trim()}
+                  onClick={() => reviewDocumentAction("reject")}
+                >
+                  Reject
                 </button>
               </div>
             </section>
@@ -14197,7 +14265,7 @@ export default function App() {
               }
               window.setTimeout(() => {
                 const builder = document.querySelector<HTMLElement>(
-                  ".research-report-workspace",
+                  ".doc-shell",
                 );
                 builder?.scrollIntoView({ behavior: "smooth", block: "start" });
                 builder?.querySelector<HTMLElement>("select, textarea, button")?.focus({
@@ -14760,330 +14828,52 @@ export default function App() {
             />
             )}
 
-            {!researchReportIsLocked && researchSectionWorkspaceMode && selectedReportSection && (
-              <ResearchReportWorkspace
-                versionCompareId={selectedResearch.id}
-                key={selectedReportSection.id}
-                title={selectedReportSection.title}
-                reportTitle={`${selectedResearch.title} — Research Report`}
-                mode={researchSectionWorkspaceMode}
-                workspaceVariant="research-report"
-                status={
-                  selectedReportSection.status === "Approved"
-                    ? "Final"
-                    : selectedReportSection.status === "Ready for Review"
-                      ? "In Review"
-                      : "Draft"
-                }
-                value={reportContent}
-                busy={reportSaving}
-                canEditSection={canEditSelectedResearchSection}
-                sectionOwnerName={selectedResearchSectionAccess?.owner_name ?? selectedReportSection.owner_name}
-                readOnlyReason={selectedResearchSectionAccess?.reason}
-                contextTitle={`${selectedResearch.title} — Research Report`}
-                linkedWorkLabel="Attach assignment"
-                linkedWorkPlaceholder="Choose assignment"
-                linkedWorkActionLabel="Attach to"
-                linkedWorkItems={(selectedResearch.assignments || []).map((assignment) => ({
-                  id: assignment.id,
-                  title: assignment.title,
-                  status: assignment.status,
-                }))}
-                onInsertLinkedWorkItem={async (assignmentId) => {
-                  if (researchReportIsLocked) {
-                    throw new Error(`This submitted report is locked while ${researchReportLockReviewerName} reviews it.`);
-                  }
-                  const documents = await api.generatedDocuments(
-                    token,
-                    "Assignment",
-                    assignmentId,
-                  );
-                  const source =
-                    documents.find((item) => item.status === "Final") ||
-                    documents.find((item) => item.status === "Approved");
-                  if (!source) {
-                    setResearchWorkspaceNotice(
-                      "That assignment has no approved or final report to attach.",
-                    );
-                    throw new Error(
-                      "That assignment has no approved or final report to attach.",
-                    );
-                  }
-                  if (reportContent.includes(`data-assignment-report-id="${source.id}"`)) {
-                    throw new Error(
-                      "This assignment report is already linked to the selected section.",
-                    );
-                  }
-                  const full = await api.generatedDocument(token, source.id);
-                  const assignment = (selectedResearch.assignments || []).find(
-                    (item) => item.id === assignmentId,
-                  );
-                  const imported = full.sections
-                    .filter((item) => item.content.trim())
-                    .map(
-                      (item) =>
-                        `<h3>${item.title}</h3>${item.content}`,
-                    )
-                    .join("<hr>");
-                  const updatedContent = `${reportContent}${reportContent ? "<hr>" : ""}<section data-assignment-report-id="${source.id}" data-assignment-id="${assignmentId}"><h2>Assignment contribution: ${assignment?.title || source.title}</h2><p><strong>Source report:</strong> ${source.reference} · ${source.status}</p>${imported}</section>`;
-                  await api.updateResearchReportSection(token, selectedResearch.id, selectedReportSection.id, {
-                    content: updatedContent,
-                    status: "In Progress",
-                    ownerId: selectedReportSection.owner_id,
-                    reviewerId: selectedReportSection.reviewer_id,
-                  });
-                  const refreshed = await api.researchReport(token, selectedResearch.id);
-                  setResearchReport(refreshed);
-                  const current = refreshed.find((section) => section.id === selectedReportSection.id);
-                  if (current) setSelectedReportSection(current);
-                  setReportContent(current?.content || updatedContent);
-                  setResearchWorkspaceNotice(
-                    `${assignment?.title || "Assignment"} linked and saved in ${selectedReportSection.title}.`,
-                  );
-                }}
-                reportTemplateOptions={researchTemplateLibrary.map((template) => ({
-                  key: template.template_key,
-                  name: template.name,
-                  description: template.description,
-                  sectionCount: template.section_count,
-                }))}
-                onApplyReportTemplate={async (templateKey) => {
-                  if (researchReportIsLocked) {
-                    throw new Error(`This submitted report is locked while ${researchReportLockReviewerName} reviews it.`);
-                  }
-                  const template = researchTemplateLibrary.find(
-                    (item) => item.template_key === templateKey,
-                  );
-                  if (!template) {
-                    throw new Error("The selected research template could not be found.");
-                  }
-
-                  const saved = await saveResearchSectionDraft(undefined, false);
-                  if (!saved) {
-                    throw new Error("Save the current section before changing the report template.");
-                  }
-
-                  const hasDraftContent = researchReport.some((section) =>
-                    Boolean(section.content.trim()),
-                  );
-                  if (
-                    hasDraftContent &&
-                    !(await confirmAction({ title: `Apply the “${template.name}” outline?`, message: "Matching section content is kept where possible. Sections that are not in the new template are removed.", confirmLabel: "Apply outline", tone: "danger" }))
-                  ) {
-                    throw new Error("Template change cancelled.");
-                  }
-
-                  const result = await api.applyResearchReportTemplate(
-                    token,
-                    selectedResearch.id,
-                    {
-                      templateKey: template.template_key,
-                      replaceExisting: hasDraftContent,
-                    },
-                  );
-                  const refreshed = await api.researchReport(
-                    token,
-                    selectedResearch.id,
-                  );
-                  const nextSections = refreshed.length
-                    ? refreshed
-                    : result.sections;
-
-                  setResearchReport(nextSections);
-                  const nextSection = nextSections[0] || null;
-                  setSelectedReportSection(nextSection);
-                  setReportContent(nextSection?.content || "");
-                  setResearchWorkspaceNotice(
-                    `${result.template.name} applied. Report Outline updated to ${nextSections.length} section${nextSections.length === 1 ? "" : "s"}.`,
-                  );
-                }}
-                templateOptions={researchDocumentTemplates
-                  .filter(
-                    (template) => template.governance_status === "Approved",
-                  )
-                  .map((template) => ({
-                    id: template.id,
-                    name: template.name,
-                    description: template.description,
-                    sections: template.sections,
-                  }))}
-                sectionNumber={
-                  researchReport.findIndex(
-                    (section) => section.id === selectedReportSection.id,
-                  ) + 1
-                }
-                sectionCount={researchReport.length}
-                currentSectionId={selectedReportSection.id}
-                outlineSections={researchReport.map((section) => ({
-                  id: section.id,
-                  title: section.title,
-                  status: section.status,
-                }))}
-                canGoPrevious={
-                  researchReport.findIndex(
-                    (section) => section.id === selectedReportSection.id,
-                  ) > 0
-                }
-                canGoNext={
-                  researchReport.findIndex(
-                    (section) => section.id === selectedReportSection.id,
-                  ) <
-                  researchReport.length - 1
-                }
-                reviewerOptions={researchReportReviewerOptions}
-                canSubmitForReview={!researchReportIsLocked && (isManager || selectedResearch.lead_id === user?.id || isResearchReportBuilder)}
-                submissionReady={Boolean(researchReport.length) && researchReport.every((section) => Boolean(section.content.trim()))}
-                readySectionCount={researchReport.filter((section) => Boolean(section.content.trim())).length}
-                totalSectionCount={researchReport.length}
-                onChange={setReportContent}
-                closeLabel="Return to Research"
-                saveLabel="Save Draft & Return to Research"
-                onPreviewReport={async (latestValue) => {
-                  const contentToPreview =
-                    typeof latestValue === "string" ? latestValue : reportContent;
-                  const localPreviewSection = { ...selectedReportSection, content: contentToPreview };
-                  setReportContent(contentToPreview);
-                  setSelectedReportSection(localPreviewSection);
-                  setResearchReport((current) => current.map((section) =>
-                    section.id === localPreviewSection.id ? { ...section, content: contentToPreview } : section));
-                  setResearchReportPreviewWarning("");
-
-                  // A preview must not be blocked by a save failure. Keep the current editor
-                  // content visible, but explicitly label it as unsaved and do not export it.
-                  const saved = await saveResearchSectionDraft(contentToPreview, false);
-                  if (!saved) {
-                    const reason = researchSectionSaveErrorRef.current || "The save request failed without a detailed error.";
-                    const warning = `PREVIEW ONLY — this section was not saved to APP2. The preview uses the current editor content. Save error: ${reason}`;
-                    setResearchReportPreviewWarning(warning);
-                    setResearchWorkspaceNotice(warning);
-                    setResearchReportPreviewOpen(true);
-                    return;
-                  }
-
-                  // saveResearchSectionDraft performs the read-back; retain the exact content
-                  // just previewed in case that refresh was briefly stale.
-                  setResearchReport((current) => current.map((section) =>
-                    section.id === localPreviewSection.id ? { ...section, content: contentToPreview } : section));
-                  setResearchReportPreviewWarning("");
-                  setResearchReportPreviewOpen(true);
-                }}
-                onProceedForReview={async (latestValue) => {
-                  const contentToSubmit =
-                    typeof latestValue === "string" ? latestValue : reportContent;
-                  setReportContent(contentToSubmit);
-                  const saved = await saveResearchSectionDraft(contentToSubmit, false);
-                  if (!saved) {
-                    setResearchWorkspaceNotice(
-                      "Save the current report section before proceeding to review.",
-                    );
-                    return;
-                  }
-                  setResearchSectionWorkspaceMode(null);
-                  setResearchTab("Review");
-                  window.history.replaceState({}, "", `/research/${selectedResearch.id}/review`);
-                  setTimeout(() => {
-                    document
-                      .querySelector(".research-submit-review-section")
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }, 80);
-                }}
-                onClose={() => {
-                  setResearchSectionWorkspaceMode(null);
-                  setResearchTab("Overview");
-                  window.history.replaceState({}, "", `/research/${selectedResearch.id}/overview`);
-                }}
-                onAutoSave={async (latestValue) => {
-                  // Background save of this section only: no repository version and no
-                  // reload of the editor, so text typed while it runs is never replaced.
-                  if (researchReportIsLocked || researchSectionWorkspaceMode !== "edit") return false;
-                  const researchId = selectedResearch.id;
-                  const section = selectedReportSection;
-                  try {
-                    await api.updateResearchReportSection(token, researchId, section.id, {
-                      content: latestValue,
-                      status: latestValue.trim() ? "In Progress" : "Draft",
-                      ownerId: section.owner_id,
-                      reviewerId: section.reviewer_id,
-                      persistDraft: false,
+            {!researchReportIsLocked && researchSectionWorkspaceMode && user && (
+              <Suspense fallback={<div className="report-loading">Loading report editor…</div>}>
+                <LiveResearchReport
+                  key={selectedResearch.id}
+                  token={token}
+                  projectId={selectedResearch.id}
+                  projectTitle={selectedResearch.title}
+                  leadName={selectedResearch.lead_name}
+                  currentUserId={user.id || ""}
+                  currentUserName={user.name || ""}
+                  templates={builderTemplates}
+                  reviewers={researchReportReviewerOptions}
+                  canSubmit={isManager || selectedResearch.lead_id === user.id || isResearchReportBuilder}
+                  onClose={() => {
+                    setResearchSectionWorkspaceMode(null);
+                    setResearchTab("Overview");
+                    window.history.replaceState({}, "", `/research/${selectedResearch.id}/overview`);
+                    void api.researchReport(token, selectedResearch.id).then(setResearchReport).catch(() => {});
+                  }}
+                  onSubmit={async (reviewerId) => {
+                    const reviewerName =
+                      researchReportReviewerOptions.find((candidate) => candidate.id === reviewerId)?.name || "the assigned reviewer";
+                    if (!(await confirmAction({
+                      title: "Submit this research report for review?",
+                      message: `“${selectedResearch.title}” goes to ${reviewerName} for review.`,
+                      consequences: submitConsequences(reviewerName),
+                      acknowledge: "I understand the report locks once submitted.",
+                      confirmLabel: "Submit for review",
+                    }))) throw Object.assign(new Error("Submission cancelled."), { cancelled: true });
+                    const assigned = (selectedResearch.reviewers || []).map((reviewer) => reviewer.reviewer_id);
+                    if (!assigned.includes(reviewerId)) {
+                      await api.updateResearchReviewers(token, selectedResearch.id, [...new Set([...assigned, reviewerId])]);
+                    }
+                    await api.submitResearchReport(token, selectedResearch.id, {
+                      title: `${selectedResearch.title} — Research Report`,
+                      reviewerId,
                     });
-                    setResearchReport((current) => current.map((item) =>
-                      item.id === section.id ? { ...item, content: latestValue } : item));
-                    return true;
-                  } catch {
-                    return false;
-                  }
-                }}
-                onSave={async (latestValue) => {
-                  if (researchReportIsLocked) {
-                    throw new Error(`This submitted report is locked while ${researchReportLockReviewerName} reviews it.`);
-                  }
-                  const contentToSave =
-                    typeof latestValue === "string" ? latestValue : reportContent;
-                  setReportContent(contentToSave);
-                  if (!(await saveResearchSectionDraft(contentToSave, true))) {
-                    const reason = researchSectionSaveErrorRef.current || "The save request failed without a detailed error.";
-                    throw new Error(`The Research section could not be saved. ${reason} The Report Builder remains open.`);
-                  }
-                  const syncResult = researchRepositorySyncResultRef.current;
-                  const pending = Boolean(syncResult?.status && syncResult.status !== "done");
-                  return {
-                    saved: true,
-                    message: pending
-                      ? (syncResult?.message || "Research section saved; Repository synchronization is queued for automatic retry.")
-                      : `Draft saved to Document Repository${syncResult?.version ? ` (version ${syncResult.version})` : ""}.`,
-                  };
-                }}
-                onPrevious={async (latestValue) => {
-                  const index = researchReport.findIndex(
-                    (section) => section.id === selectedReportSection.id,
-                  );
-                  const previous = researchReport[index - 1];
-                  const contentToSave =
-                    typeof latestValue === "string" ? latestValue : reportContent;
-                  if (!previous) return;
-                  if (
-                    researchSectionWorkspaceMode === "edit" && !(await (async () => { const access = await loadResearchSectionAccess(selectedResearch.id, selectedReportSection.id); if (!access.can_edit) { if (contentToSave === selectedReportSection.content && !researchReportPreviewWarning) return true; researchSectionSaveErrorRef.current = access.reason || "Section access is denied or unverified."; setResearchWorkspaceNotice((access.reason || "Section access is denied or unverified.") + " Unsaved content has been kept open; navigation was cancelled."); return false; } return Boolean(await saveResearchSectionDraft(contentToSave, false)); })())
-                  ) {
-                    throw new Error("Save failed, so the previous section was not opened.");
-                  }
-                  await loadResearchSectionAccess(selectedResearch.id, previous.id);
-                  setSelectedReportSection(previous);
-                  setReportContent(previous.content || "");
-                }}
-                onNext={async (latestValue) => {
-                  const index = researchReport.findIndex(
-                    (section) => section.id === selectedReportSection.id,
-                  );
-                  const next = researchReport[index + 1];
-                  const contentToSave =
-                    typeof latestValue === "string" ? latestValue : reportContent;
-                  if (!next) return;
-                  if (
-                    researchSectionWorkspaceMode === "edit" && !(await (async () => { const access = await loadResearchSectionAccess(selectedResearch.id, selectedReportSection.id); if (!access.can_edit) { if (contentToSave === selectedReportSection.content && !researchReportPreviewWarning) return true; researchSectionSaveErrorRef.current = access.reason || "Section access is denied or unverified."; setResearchWorkspaceNotice((access.reason || "Section access is denied or unverified.") + " Unsaved content has been kept open; navigation was cancelled."); return false; } return Boolean(await saveResearchSectionDraft(contentToSave, false)); })())
-                  ) {
-                    throw new Error("Save failed, so the next section was not opened.");
-                  }
-                  await loadResearchSectionAccess(selectedResearch.id, next.id);
-                  setSelectedReportSection(next);
-                  setReportContent(next.content || "");
-                }}
-                onSelectSection={async (sectionId, latestValue) => {
-                  const next = researchReport.find(
-                    (section) => section.id === sectionId,
-                  );
-                  if (!next || next.id === selectedReportSection.id) return;
-                  const contentToSave =
-                    typeof latestValue === "string" ? latestValue : reportContent;
-                  if (
-                    researchSectionWorkspaceMode === "edit" && !(await (async () => { const access = await loadResearchSectionAccess(selectedResearch.id, selectedReportSection.id); if (!access.can_edit) { if (contentToSave === selectedReportSection.content && !researchReportPreviewWarning) return true; researchSectionSaveErrorRef.current = access.reason || "Section access is denied or unverified."; setResearchWorkspaceNotice((access.reason || "Section access is denied or unverified.") + " Unsaved content has been kept open; navigation was cancelled."); return false; } return Boolean(await saveResearchSectionDraft(contentToSave, false)); })())
-                  ) {
-                    throw new Error("Save failed, so the selected section was not opened.");
-                  }
-                  await loadResearchSectionAccess(selectedResearch.id, next.id);
-                  setSelectedReportSection(next);
-                  setReportContent(next.content || "");
-                }}
-              />
+                    setResearchReportVersions(await api.researchReportVersions(token, selectedResearch.id));
+                    setResearchReport(await api.researchReport(token, selectedResearch.id));
+                    const projects = await api.research(token);
+                    setResearchRows(projects);
+                    setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
+                    setNotifications(await api.notifications(token));
+                  }}
+                />
+              </Suspense>
             )}
 
             <ResearchEvidencePanel
@@ -16239,6 +16029,15 @@ export default function App() {
                               previewBusy={assignmentTaskReportPreviewBusy}
                               reviewControls={renderTaskReviewDecision()}
                               onOpenSubmittedReport={openSavedAssignmentTaskContributionReport}
+                              liveReport={
+                                user?.id && token && (selectedAssignmentTask.assignment_id || selectedAssignmentId)
+                                  ? {
+                                      assignmentId: String(selectedAssignmentTask.assignment_id || selectedAssignmentId),
+                                      token,
+                                      user: { id: user.id, name: user.name || "" },
+                                    }
+                                  : undefined
+                              }
                             />
                           </Suspense>
                         )}
@@ -16250,14 +16049,26 @@ export default function App() {
                             <Suspense fallback={<div className="report-loading">Loading report section...</div>}>
                               <TaskReportSectionPanel
                                 taskId={selectedAssignmentTask.id}
+                                live={
+                                  user?.id && token && (selectedAssignmentTask.assignment_id || selectedAssignmentId)
+                                    ? {
+                                        assignmentId: String(selectedAssignmentTask.assignment_id || selectedAssignmentId),
+                                        token,
+                                        user: { id: user.id, name: user.name || "" },
+                                        onSelectReviewer: selectAssignmentTaskReviewer,
+                                      }
+                                    : undefined
+                                }
                                 previewOpen={assignmentTaskReportPreviewOpen}
+                                people={taskReportPeople(selectedAssignmentTask, selectedAssignmentRecord?.members)}
                                 key={`${selectedAssignmentTask.id}-${taskReportSectionModal.key}`}
                                 sectionKey={taskReportSectionModal.key}
                                 currentReviewerId={selectedAssignmentTask.reviewer_id}
                                 sectionTitle={taskReportSectionName(taskReportSectionModal.key)}
-                                reportTitle={taskReportSafeTitle(assignmentTaskWorkspaceForm.contributionTitle)}
+                                // A live report is the task's report: its title is the task's.
+                                reportTitle={selectedAssignmentTask.title || taskReportSafeTitle(assignmentTaskWorkspaceForm.contributionTitle)}
                                 
-                                contextTitle={`${selectedAssignmentRecord?.title || selectedAssignment || "Assignment"} — ${selectedAssignmentTask.title}`}
+                                contextTitle={selectedAssignmentRecord?.title || selectedAssignment || "Assignment"}
                                 reportDocumentMode={taskReportDocumentMode}
                                 documentFrameMeta={{
                                   reference: selectedAssignmentTask.id,

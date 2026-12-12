@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "e2e": "playwright test"
   },
   "dependencies": {
+    "@hocuspocus/provider": "4.9.0",
     "@lexical/code": "0.52.0",
     "@lexical/history": "0.52.0",
     "@lexical/html": "0.52.0",
@@ -20,6 +22,17 @@
     "@lexical/selection": "0.52.0",
     "@lexical/table": "0.52.0",
     "@lexical/utils": "0.52.0",
+    "@tiptap/core": "3.35.1",
+    "@tiptap/extension-collaboration": "3.35.1",
+    "@tiptap/extension-collaboration-caret": "3.35.1",
+    "@tiptap/extension-image": "3.35.1",
+    "@tiptap/extension-table": "3.35.1",
+    "@tiptap/extension-text-align": "3.35.1",
+    "@tiptap/extension-unique-id": "3.35.1",
+    "@tiptap/pm": "3.35.1",
+    "@tiptap/react": "3.35.1",
+    "@tiptap/starter-kit": "3.35.1",
+    "@tiptap/y-tiptap": "3.3.2",
     "@vitejs/plugin-react": "^5.0.4",
     "lexical": "0.52.0",
     "lucide-react": "^1.85.0",
@@ -27,9 +40,12 @@
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "typescript": "~5.9.3",
-    "vite": "^7.3.7"
+    "vite": "^7.3.7",
+    "y-indexeddb": "9.0.12",
+    "yjs": "13.6.33"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65",
     "@types/react": "^19.1.16",
     "@types/react-dom": "^19.1.9"
   },

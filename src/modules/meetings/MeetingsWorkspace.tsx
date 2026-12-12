@@ -16,6 +16,7 @@ import "./meetings-command-centre.css";
 import "./meetings-schedule.css";
 import LiveMeetingRoom from "./live/LiveMeetingRoom";
 import { LockedNotice, confirmAction, submitConsequences } from "../../components/ConfirmAction";
+import LiveMeetingMinutes from "./LiveMeetingMinutes";
 
 type Props = {
   token: string;
@@ -173,6 +174,7 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
   const [actionForm, setActionForm] = useState({ title: "", description: "", ownerId: "", dueDate: "", assignmentTaskId: "" });
   const [actionLinkSelections, setActionLinkSelections] = useState<Record<string, string>>({});
   const [minutesText, setMinutesText] = useState("");
+  const [minutesEditorOpen, setMinutesEditorOpen] = useState(false);
   const minutesEditorRef = useRef<App2LexicalReportEditorHandle | null>(null);
   const minutesPreviewFrameRef = useRef<HTMLIFrameElement | null>(null);
   const minutesEditRevisionRef = useRef(0);
@@ -602,25 +604,8 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
         setNotice(`Attendance saved. Minutes are ${minute.status.toLowerCase()} and were left unchanged to preserve the review/official record.`);
         return;
       }
-      const currentContent = minutesText.trim() ? minutesText : minute.content;
-      const syncedContent = replaceMinutesAttendanceSection(currentContent, updated.participants);
-      setMinutesText(syncedContent);
-      if (syncedContent !== minute.content) {
-        setMinutesSaveState("saving");
-        try {
-          const saved = await meetingsApi.saveMinutes(token, selected.id, syncedContent);
-          const fresh = await meetingsApi.detail(token, selected.id);
-          setSelected(fresh);
-          setMinutesText(fresh.minutes?.content || syncedContent);
-          setMinutesSavedAt(saved.updated_at || new Date().toISOString());
-          setMinutesSaveState("saved");
-        } catch (syncError) {
-          setMinutesSaveState("error");
-          setNotice(`Attendance was saved, but minutes synchronisation failed: ${syncError instanceof Error ? syncError.message : "the updated minutes could not be saved"}. Your editor content remains available; save the minutes again before submission.`);
-          return;
-        }
-      }
-      setNotice("Attendance saved and synchronised to the minutes draft. Discussion notes and decisions were retained.");
+      // The minutes are edited in the live editor: attendance there is updated by whoever edits them.
+      setNotice("Attendance saved. Update the Attendance section in the minutes if it needs to change.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Participant could not be updated.");
     } finally {
@@ -1294,14 +1279,19 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
 
           {tab === "Minutes" && <div className="meeting-panel minutes-panel">
             <div className="minutes-toolbar minutes-workflow-toolbar" aria-label="Minutes workflow actions">
-              <button type="button" onClick={() => void generateMinutes()}>Generate / regenerate draft</button>
-              <button title={whyDisabled(!canEditMinutes || minutesSaveState === "saving", [minutesSaveState === "saving", "Please wait: saving."], [!canEditMinutes, "Only the minute taker can edit these minutes."])} type="button" className="meetings-primary" disabled={!canEditMinutes || minutesSaveState === "saving"} onClick={() => void saveMinutes()}>
-                {minutesSaveState === "saving" ? "Saving…" : "Save draft"}
-              </button>
-              <button type="button" className="meetings-primary" onClick={openMinutesPreviewWindow} title="Open a formatted A4 report in a separate window">Preview A4 ↗</button>
-              <button type="button" onClick={() => setShowMinutesPreview(open => !open)} aria-expanded={showMinutesPreview} aria-controls="meeting-minutes-a4-preview">
-                {showMinutesPreview ? "Hide inline preview" : "Inline preview"}
-              </button>
+              <button type="button" className="meetings-primary" disabled={!selected.minutes} title={selected.minutes ? "Open the minutes in the shared editor" : "Generate the draft minutes first."} onClick={() => setMinutesEditorOpen(true)}>Open minutes</button>
+              <button
+                type="button"
+                disabled={Boolean(selected.minutes && ["Draft", "Returned"].includes(selected.minutes.status))}
+                title={selected.minutes && ["Draft", "Returned"].includes(selected.minutes.status) ? "These draft minutes are edited in the minutes editor." : undefined}
+                onClick={() => void generateMinutes()}
+              >{selected.minutes?.status === "Approved" ? "Start a new version" : selected.minutes ? "Generate / regenerate draft" : "Generate draft minutes"}</button>
+              <button
+                type="button"
+                disabled={!selected.minutes}
+                title={!selected.minutes ? "Generate the minutes first." : "Download the minutes as a PSC-branded PDF."}
+                onClick={() => void downloadMinutesPdf()}
+              >Download PDF</button>
               {selected.minutes?.status === "Draft" && selected.reviewer_id && <button type="button" onClick={() => void submitMinutes()}>Submit for review</button>}
               {selected.minutes?.status === "Submitted" && selected.reviewer_id === currentUser.id && <>
                 <button type="button" className="meetings-primary" onClick={() => void decideMinutes("Approved")}>Approve & publish</button>
@@ -1322,13 +1312,7 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
             <div className="minutes-state minutes-workflow-state" aria-live="polite">
               <span>Status: <b>{selected.minutes?.status || "Not generated"}</b></span>
               <span>Reviewer: <b>{selected.minutes?.reviewer_name || selected.reviewer_name || "Not assigned"}</b></span>
-              <span className={`meeting-minutes-save-state is-${minutesSaveState}`}>
-                {minutesSaveState === "saving" ? "Saving to meeting record…" :
-                  minutesSaveState === "unsaved" ? "Unsaved changes" :
-                  minutesSaveState === "error" ? "Save failed" :
-                  minutesSavedAt ? "Draft saved" : "No saved draft yet"}
-              </span>
-              <small>{minutesSavedAt ? `Last saved ${new Date(minutesSavedAt).toLocaleString("en-KE")}` : "No saved draft yet"}</small>
+              {selected.minutes && <span>Version: <b>v{selected.minutes.version_no}</b></span>}
             </div>
 
             {selected.minutes && ["Draft", "Returned", "Submitted"].includes(selected.minutes.status) && (
@@ -1372,103 +1356,15 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
               </section>
             )}
 
-            <div className="meeting-minutes-authoring-layout">
-              <section className="meeting-minutes-editor-column" aria-label="Meeting minutes authoring">
-                <div className="meeting-minutes-pane-heading">
-                  <div className="meeting-minutes-heading-copy">
-                    <span className="meeting-minutes-eyebrow">PSC · MEETING RECORD</span>
-                    <h4>{selected.title} — Minutes</h4>
-                    <p>Write, format and save the official record here. Save the draft before sending it to the assigned reviewer.</p>
-                  </div>
-                  <span className="meeting-minutes-paper-label">PSC · Official record</span>
-<div className="meeting-minutes-preview-actions">
-                    <button
-                      type="button"
-                      disabled={!selected.minutes || ["unsaved", "saving", "error"].includes(minutesSaveState)}
-                      title={!selected.minutes ? "Save or generate minutes first." : ["unsaved", "saving", "error"].includes(minutesSaveState) ? "Save the latest minutes before PDF export." : "Download the current saved minutes version as a PSC-branded PDF."}
-                      onClick={() => void downloadMinutesPdf()}
-                    >Download PDF</button>
-                  </div>
-                </div>
-
-                <div className="meeting-minutes-formatting-toolbar" role="toolbar" aria-label="Minutes document formatting">
-                  <div className="meeting-minutes-tool-group" role="group" aria-label="History">
-                    <button type="button" title="Undo" aria-label="Undo" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("undo")}>↶</button>
-                    <button type="button" title="Redo" aria-label="Redo" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("redo")}>↷</button>
-                  </div>
-                  <span className="meeting-minutes-tool-divider" aria-hidden="true" />
-                  <div className="meeting-minutes-tool-group" role="group" aria-label="Text emphasis">
-                    <button type="button" title="Bold" aria-label="Bold" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("bold")}><b>B</b></button>
-                    <button type="button" title="Italic" aria-label="Italic" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("italic")}><i>I</i></button>
-                    <button type="button" title="Underline" aria-label="Underline" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("underline")}><u>U</u></button>
-                    <button type="button" title="Strikethrough" aria-label="Strikethrough" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("strikeThrough")}><s>S</s></button>
-                    <button type="button" title="Clear formatting" aria-label="Clear formatting" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("removeFormat")}>Tx</button>
-                  </div>
-                  <span className="meeting-minutes-tool-divider" aria-hidden="true" />
-                  <label className="meeting-minutes-tool-select">Style
-                    <select aria-label="Paragraph style" disabled={!canEditMinutes} defaultValue="p" onChange={event => { runMinutesEditorCommand("formatBlock", event.currentTarget.value); event.currentTarget.value = "p"; }}>
-                      <option value="p">Paragraph</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option><option value="blockquote">Quote</option>
-                    </select>
-                  </label>
-                  <label className="meeting-minutes-tool-select">Size
-                    <select aria-label="Font size" disabled={!canEditMinutes} defaultValue="12" onChange={event => { runMinutesEditorCommand("fontSize", event.currentTarget.value); event.currentTarget.value = "12"; }}>
-                      <option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="14">14</option><option value="16">16</option><option value="18">18</option><option value="24">24</option>
-                    </select>
-                  </label>
-                  <label className="meeting-minutes-tool-select">Font
-                    <select aria-label="Font family" disabled={!canEditMinutes} defaultValue="Arial" onChange={event => { runMinutesEditorCommand("fontName", event.currentTarget.value); event.currentTarget.value = "Arial"; }}>
-                      <option value="Arial">Arial</option><option value="Calibri">Calibri</option><option value="Georgia">Georgia</option><option value="Times New Roman">Times New Roman</option>
-                    </select>
-                  </label>
-                  <span className="meeting-minutes-tool-divider" aria-hidden="true" />
-                  <div className="meeting-minutes-tool-group" role="group" aria-label="Lists and layout">
-                    <button type="button" title="Bulleted list" aria-label="Bulleted list" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("insertUnorderedList")}>• List</button>
-                    <button type="button" title="Numbered list" aria-label="Numbered list" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("insertOrderedList")}>1. List</button>
-                    <button type="button" title="Align left" aria-label="Align left" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("justifyLeft")}>⇤</button>
-                    <button type="button" title="Centre" aria-label="Centre" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("justifyCenter")}>≡</button>
-                    <button type="button" title="Align right" aria-label="Align right" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("justifyRight")}>⇥</button>
-                    <button type="button" title="Indent" aria-label="Indent" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("indent")}>→</button>
-                    <button type="button" title="Outdent" aria-label="Outdent" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("outdent")}>←</button>
-                    <button type="button" title="Insert table" aria-label="Insert table" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("insertTable")}>▦ Table</button>
-                    <button type="button" title="Insert link" aria-label="Insert link" disabled={!canEditMinutes} onClick={() => { const href = window.prompt("Enter a web address or email link"); if (href) runMinutesEditorCommand("createLink", href); }}>Link</button>
-                    <button type="button" title="Remove link" aria-label="Remove link" disabled={!canEditMinutes} onClick={() => runMinutesEditorCommand("unlink")}>Unlink</button>
-                  </div>
-                </div>
-
-                <div className="meeting-minutes-quick-tools" role="toolbar" aria-label="Insert minutes sections">
-                  <span className="meeting-minutes-tools-label">Insert section</span>
-                  <button title={whyDisabled(!canEditMinutes, [!canEditMinutes, "Only the minute taker can edit these minutes."])} type="button" disabled={!canEditMinutes} onClick={() => appendMinutesSection("<h2>Discussion record</h2><p><br></p>")}>Discussion</button>
-                  <button title={whyDisabled(!canEditMinutes, [!canEditMinutes, "Only the minute taker can edit these minutes."])} type="button" disabled={!canEditMinutes} onClick={() => appendMinutesSection("<h2>Decisions</h2><p><br></p>")}>Decisions</button>
-                  <button title={whyDisabled(!canEditMinutes, [!canEditMinutes, "Only the minute taker can edit these minutes."])} type="button" disabled={!canEditMinutes} onClick={() => appendMinutesSection("<h2>Actions and follow-up</h2><table><thead><tr><th>Action</th><th>Owner</th><th>Due date</th><th>Status</th></tr></thead><tbody><tr><td><br></td><td><br></td><td><br></td><td>Open</td></tr></tbody></table>")}>Action table</button>
-                  <button title={whyDisabled(!canEditMinutes, [!canEditMinutes, "Only the minute taker can edit these minutes."])} type="button" disabled={!canEditMinutes} onClick={() => appendMinutesSection("<h2>Next meeting</h2><p>Date, time and venue to be confirmed.</p>")}>Next meeting</button>
-                </div>
-
-                <div className="meeting-minutes-editor-canvas">
-                  <App2LexicalReportEditor
-                    ref={minutesEditorRef}
-                    value={minutesContentToEditorHtml(minutesText)}
-                    onChange={handleMinutesEditorChange}
-                    onImmediateChange={handleMinutesEditorImmediateChange}
-                    ariaLabel="Meeting minutes rich text editor"
-                    className="meeting-minutes-report-editor"
-                    editable={canEditMinutes}
-                  />
-                </div>
-
-                {showMinutesPreview && <section id="meeting-minutes-a4-preview" className="meeting-minutes-live-preview" aria-label="A4 document preview">
-                  <header className="meeting-minutes-preview-heading">
-                    <div><strong>A4 document preview</strong><span>Print-ready layout · preview does not change the saved draft</span></div>
-                    <div className="meeting-minutes-preview-actions">
-                      <button type="button" onClick={printMinutesPreview}>Print</button>
-                      <button type="button" onClick={() => setShowMinutesPreview(false)}>Close preview</button>
-                    </div>
-                  </header>
-                  <div className="meeting-minutes-preview-panel">
-                    <iframe ref={minutesPreviewFrameRef} className="meeting-minutes-preview-frame" title="Live meeting minutes A4 preview" sandbox="allow-same-origin allow-modals" referrerPolicy="no-referrer" srcDoc={buildMinutesPreviewDocument(minutesText)} />
-                  </div>
-                </section>}
-              </section>
-            </div>
+            <section className="meeting-minutes-live-card" aria-label="Meeting minutes">
+              <span className="meeting-minutes-eyebrow">PSC · MEETING RECORD</span>
+              <h4>{selected.title} — Minutes</h4>
+              <p>{!selected.minutes
+                ? "Generate the draft minutes from the meeting record, then open them to write the official record together."
+                : selected.can_manage && canEditMinutes
+                  ? "The minutes open in the shared editor, like reports: everyone who manages this meeting edits them together, and every change is saved as it is typed."
+                  : "Open the minutes to read them in the shared editor."}</p>
+            </section>
           </div>}
 
           {tab === "Decisions & Actions" && <div className="meeting-panel decision-grid">
@@ -1528,10 +1424,10 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
                 <p>{selected.minutes?.status === "Submitted"
                   ? "Minutes are awaiting reviewer decision. Approval will publish the official version."
                   : selected.minutes?.status === "Returned"
-                    ? "The minutes were returned for correction. Save the corrected draft and resubmit it for approval."
+                    ? "The minutes were returned for correction. Correct them in the minutes editor and resubmit them for approval."
                     : selected.minutes?.status === "Approved"
                       ? "The approval is recorded, but the Repository receipt is missing. The recorded approver or an authorised meeting manager can reconcile publication from this screen."
-                      : "Save the draft here to persist it in the meeting record. It will not appear in Repository as an official document until the authorised reviewer approves it."}</p>
+                      : "The draft is kept in the meeting record as it is written. It will not appear in Repository as an official document until the authorised reviewer approves it."}</p>
                 {canReconcileApprovedMinutes && <button title={whyDisabled(repositoryPublishBusy, [repositoryPublishBusy, "Please wait: checking the Repository."])} type="button" disabled={repositoryPublishBusy} onClick={() => void reconcileApprovedMinutesPublication()}>{repositoryPublishBusy ? "Checking Repository…" : "Retry approved publication"}</button>}
               </div>
             )}
@@ -1539,6 +1435,33 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
           {tab === "Audit" && <div className="meeting-panel meetings-empty">Meeting audit events are already recorded server-side. A dedicated institutional timeline will be surfaced in the next integration stage.</div>}
         </section>
       )}
+
+      {minutesEditorOpen && selected && <LiveMeetingMinutes
+        token={token}
+        meetingId={selected.id}
+        meetingTitle={selected.title}
+        chairName={selected.chair_name || selected.created_by_name || undefined}
+        reviewerName={selected.minutes?.reviewer_name || selected.reviewer_name || undefined}
+        versionLabel={selected.minutes ? `v${selected.minutes.version_no}` : undefined}
+        currentUserId={currentUser.id}
+        currentUserName={currentUser.name}
+        reviewers={users.filter(u => u.id !== selected.created_by && u.id !== currentUser.id).map(u => ({ id: u.id, name: u.name, role: u.role }))}
+        canSubmit={Boolean(selected.can_manage)}
+        onClose={() => { setMinutesEditorOpen(false); void refresh(); }}
+        onSubmit={async (reviewerId) => {
+          const reviewerName = users.find((user) => user.id === reviewerId)?.name || selected.reviewer_name || null;
+          if (!(await confirmAction({
+            title: "Submit these minutes for review?",
+            message: `The minutes for “${selected.title}” go to ${reviewerName || "the reviewer"} for review.`,
+            consequences: submitConsequences(reviewerName).map((line) => line.replace("The report locks", "The minutes lock").replace("returns it", "returns them").replace("recall it", "recall them")),
+            acknowledge: "I understand the minutes lock once submitted.",
+            confirmLabel: "Submit for review",
+          }))) throw Object.assign(new Error("Submission cancelled."), { cancelled: true });
+          await meetingsApi.submitMinutes(token, selected.id, reviewerId);
+          setSelected(await meetingsApi.detail(token, selected.id));
+          setNotice("Minutes submitted for review.");
+        }}
+      />}
 
       {liveOpen && selected && <LiveMeetingRoom token={token} meeting={selected} currentUser={currentUser} users={users} onClose={() => setLiveOpen(false)} onChanged={(fresh) => { setSelected(fresh); setMeetings(rows => rows.map(row => row.id === fresh.id ? { ...row, ...fresh } : row)); }} />}
 

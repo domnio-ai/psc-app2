@@ -507,7 +507,7 @@ const navItems: [IconName, string][] = [
 ];
 
 // Sidebar items that open as a Dashboard drill-down first ("Open full workspace" goes further).
-const SIDEBAR_DASHBOARD_SCREENS = ['Assignments','Tasks','Research Repository','Reviews & Approvals','Reports & Analytics','Document Repository','Notice Board','Calendar','Team & Users'];
+const SIDEBAR_DASHBOARD_SCREENS = ['Assignments','Tasks','Research Repository','Reviews & Approvals','Document Repository','Notice Board','Calendar','Team & Users'];
 
 const navGroups: { label: string; items: string[] }[] = [
   { label: "Main", items: ["Dashboard"] },
@@ -753,8 +753,8 @@ const workspaceMeta: Record<
     icon: "announce",
   },
   "Reports & Analytics": {
-    title: "Reports",
-    subtitle: "Review live operational and management information.",
+    title: "Reports & Analytics",
+    subtitle: "Where work stands, at a glance.",
     icon: "reports",
   },
   "AI Researcher": {

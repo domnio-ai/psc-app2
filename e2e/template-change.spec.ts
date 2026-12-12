@@ -222,6 +222,7 @@ test.describe.serial("template change and version history", () => {
       await loginAs(page, seed, who);
       await openTaskReport(page, TASK_TITLE, "Saved", { asManager: who === "manager" });
       const target = (await documentTemplate()) === templateB ? templateA : templateB;
+      await page.getByText("Template and structure").click();
       await page.getByRole("combobox", { name: "Document template" }).selectOption(target);
       const dialog = page.getByRole("dialog", { name: "Change template" });
       await dialog.getByRole("button", { name: "Change template" }).click();

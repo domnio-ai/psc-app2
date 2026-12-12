@@ -81,7 +81,7 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
         <header className="public-request-head">
           <div>
             <small>PUBLIC SERVICE COMMISSION · RESEARCH DEPARTMENT</small>
-            <h2 id="public-request-title">Contact the Research Department</h2>
+            <h2 id="public-request-title">Talk to us</h2>
             <p>Ask us to research a question, propose a study, or give feedback. The Research Department reads every submission.</p>
           </div>
           <button type="button" className="public-request-close" aria-label="Close" onClick={onClose}>×</button>

@@ -1,10 +1,12 @@
 /* Public research request (sign-in page): the call-to-action card and its form window. */
-.login-public-request.login-public-request{margin-top:22px;padding:18px 20px;border-radius:14px;background:linear-gradient(160deg,#fffaf0,#f6e7bf);border:1px solid #e2c46c;border-left:5px solid #d9a93a;display:grid;gap:8px;max-width:520px;text-align:left;color:#14301f;box-shadow:0 10px 28px rgba(0,0,0,.28)}
-.login-public-request.login-public-request strong{font-size:17px;color:#123524;font-weight:700}
-.login-public-request.login-public-request p{margin:0;font-size:14px;color:#2c4a3a;opacity:1;font-weight:500}
-.login-public-request.login-public-request button{justify-self:start;padding:10px 18px;border-radius:10px;border:1px solid #145234;background:#1d6b45;color:#ffffff;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(20,60,40,.3)}
-.login-public-request.login-public-request button:hover{background:#17593a}
-.login-public-request.login-public-request button:focus-visible{outline:3px solid #f3d27a;outline-offset:2px}
+/* "Talk to us": the last row of the vision / mission / values box on the sign-in page. */
+.login-purpose .login-talk:not(#eg){display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:16px}
+.login-purpose .login-talk:not(#eg) span{grid-column:1}
+.login-purpose .login-talk:not(#eg) p{grid-column:1}
+.login-purpose .login-talk:not(#eg) button{grid-column:2;grid-row:1 / span 2;padding:8px 18px;border-radius:999px;border:1px solid #f5b544;background:rgba(245,181,68,.12);color:#ffe3a8;font-weight:650;font-size:14px;cursor:pointer;white-space:nowrap;box-shadow:none}
+.login-purpose .login-talk:not(#eg) button:hover{background:#f5b544;color:#1d2a20}
+.login-purpose .login-talk:not(#eg) button:focus-visible{outline:2px solid #ffe3a8;outline-offset:2px}
+@media(max-width:520px){.login-purpose .login-talk:not(#eg){grid-template-columns:1fr}.login-purpose .login-talk:not(#eg) button{grid-column:1;grid-row:auto;justify-self:start;margin-top:8px}}
 .public-request-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:rgba(8,26,18,.55);backdrop-filter:blur(3px)}
 .public-request{width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto;border-radius:16px;background:#fff;color:#15221c;box-shadow:0 24px 60px rgba(8,30,20,.4)}
 .public-request-head{position:relative;overflow:hidden;display:flex;justify-content:space-between;gap:16px;padding:22px 24px 18px;background:linear-gradient(115deg,#0b3b28 0%,#0f4d34 48%,#1d5c38 100%);border-bottom:4px solid #c8962a;color:#fff}

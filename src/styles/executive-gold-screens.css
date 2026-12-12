@@ -2842,7 +2842,9 @@ html[data-theme="executive-gold"] .login-directory-status span { display: block;
 @media (max-width: 900px) {
   html[data-theme="executive-gold"] .login-page:not(#eg) { grid-template-columns: minmax(0, 1fr) !important; gap: 14px !important; padding: 12px !important; }
   html[data-theme="executive-gold"] .login-brand:not(#eg) { padding: 28px 24px !important; border-radius: 20px !important; }
-  html[data-theme="executive-gold"] .login-purpose { display: none !important; }
+  /* Small screens: keep only the "Talk to us" row of the vision / mission / values box. */
+  html[data-theme="executive-gold"] .login-purpose > :not(.login-talk) { display: none !important; }
+  html[data-theme="executive-gold"] .login-purpose > .login-talk:not(#eg) { border-top: 0 !important; }
   html[data-theme="executive-gold"] .login-card:not(#eg) { margin: 0 !important; padding: 22px 20px !important; }
 }
 @media (prefers-reduced-motion: reduce) {

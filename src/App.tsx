@@ -8662,11 +8662,7 @@ export default function App() {
             <article><span>OUR VISION</span><strong>A values-driven, citizen-centric public service.</strong></article>
             <article><span>OUR MISSION</span><p>To ensure an efficient, effective, ethical and inclusive public service for delivery of quality services to the citizenry.</p></article>
             <div><span>CORE VALUES</span><p>{["Integrity","Transparency & Accountability","Innovation & Agility","Diversity, Equity & Inclusivity","Responsiveness","Teamwork"].map(value=><b key={value}>{value}</b>)}</p></div>
-          </div>
-          <div className="login-public-request">
-            <strong>Research requests, proposals and feedback</strong>
-            <p>Ministries, counties, institutions and members of the public can ask the Commission to research a question, propose a study, or give feedback on our research. No account is needed.</p>
-            <button type="button" onClick={() => setPublicRequestOpen(true)}>Contact the Research Department</button>
+            <div className="login-talk"><span>TALK TO US</span><p>Research questions, ideas or feedback. No account needed.</p><button type="button" onClick={() => setPublicRequestOpen(true)}>Talk to us</button></div>
           </div>
         </section>
         <section className="login-card">

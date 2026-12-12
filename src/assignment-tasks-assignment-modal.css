@@ -428,22 +428,6 @@
 
 
 /* Full task assignment workflow */
-.assign-task-primary {
-  min-height: 40px;
-  padding: 0 16px;
-  border:1px solid rgba(219,170,55,.45);
-  border-radius:10px;
-  background:rgba(219,170,55,.14);
-  color:#f5d984;
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.assign-task-primary:hover {
-  background:rgba(219,170,55,.20);
-}
 
 .task-assignment-backdrop {
   position: fixed;
@@ -1097,19 +1081,6 @@
   color: var(--text-secondary);
   font-size: 12px;
   line-height: 1.35;
-}
-
-.tasks-minimal-list .task-delivery-path-label {
-  display: block;
-  width: fit-content;
-  margin-top: 5px;
-  padding: 2px 7px;
-  border: 1px solid color-mix(in srgb, var(--info) 34%, var(--border-default));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--info) 7%, var(--surface-primary));
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 750;
 }
 
 .task-assignment-modal-simple .task-field :is(input, select, textarea) {

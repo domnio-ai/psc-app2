@@ -173,12 +173,11 @@ test("Task Report autosave is debounced, serialized, and requires server confirm
   assert.match(app, /autoSave: saveOptions\?\.autoSave/);
 });
 
-test("Assignment Overview exposes newly assigned tasks in the universal popup pattern", () => {
-  const overview = read("src/modules/assignments/components/AssignmentOverview.tsx");
-  assert.match(overview, /myAssignedTasks = assignmentTasks\.filter\(\(task: any\) => task\.owner_id === currentUserId/);
-  assert.match(overview, /ASSIGNED TO ME/);
-  assert.match(overview, /New and active tasks assigned to you/);
-  assert.match(overview, /createPortal\(/);
-  assert.match(overview, /Open exact task/);
-  assert.match(overview, /onOpenTask\(task\)/);
+test("the assignment Tasks step lists the viewer's own tasks first and marks them", () => {
+  // The old overview popup became the step page's Tasks step (spec 2026-12-11).
+  const page = read("src/modules/assignments/steps/AssignmentStepPage.tsx");
+  assert.match(page, /const mineFirst = \[\.\.\.tasks\]/);
+  assert.match(page, /task\.owner_id === props\.viewerId/);
+  assert.match(page, />Yours</);
+  assert.match(page, /onClick=\{\(\) => props\.onOpenTask\(task\)\}/);
 });

@@ -1,4 +1,9 @@
+import { useMemo, useState } from "react";
 import type { ApiAssignment } from "../../api";
+import { listCounters } from "../workflow/steps/listCounters.ts";
+import { assignmentsForScope, type SidebarScope } from "../workflow/steps/workScopeRows.ts";
+import { assignmentRowState } from "../workflow/steps/listRows.ts";
+import { ListCounters, matchesListFilter, type ListFilter } from "../workflow/steps/RecordList";
 import AssignmentsPortfolio from "./AssignmentsPortfolio";
 import "./assignments-control-centre-entry.css";
 import "./assignments-dashboard-standard.css";
@@ -9,7 +14,10 @@ type Props = {
   active: boolean;
   canCreate: boolean;
   currentUserName: string;
+  viewerId: string;
   rows: ApiAssignment[];
+  /** The sidebar tab: My work lists the assignments the person is on, Manage team all of them. */
+  workScope?: SidebarScope;
   notice: string;
   onCreate: () => void;
   onOpen: (assignment: ApiAssignment) => void | Promise<void>;
@@ -22,7 +30,9 @@ export default function AssignmentsControlCentreEntry({
   active,
   canCreate,
   currentUserName,
-  rows,
+  viewerId,
+  rows: allRows,
+  workScope = "team",
   notice,
   onCreate,
   onOpen,
@@ -30,6 +40,11 @@ export default function AssignmentsControlCentreEntry({
   onDelete,
   onUpdateStatus,
 }: Props) {
+  const [filter, setFilter] = useState<ListFilter>(null);
+  const rows = useMemo(() => assignmentsForScope(allRows, workScope, viewerId), [allRows, workScope, viewerId]);
+  const states = useMemo(() => new Map(rows.map((row) => [row.id, assignmentRowState(row, viewerId)])), [rows, viewerId]);
+  const counts = useMemo(() => listCounters(rows, (row) => states.get(row.id)!), [rows, states]);
+  const shownRows = filter ? rows.filter((row) => matchesListFilter(filter, states.get(row.id)!)) : rows;
   if (!active) return null;
 
   return (
@@ -45,8 +60,10 @@ export default function AssignmentsControlCentreEntry({
         </div>
       )}
 
+      <ListCounters counts={counts} filter={filter} onFilter={setFilter} label="Assignment counters" />
+
       <AssignmentsPortfolio
-        rows={rows}
+        rows={shownRows}
         currentUserName={currentUserName}
         isManager={canCreate}
         notice={notice}

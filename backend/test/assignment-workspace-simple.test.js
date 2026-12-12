@@ -5,7 +5,6 @@ import test from 'node:test'
 const frontend=readFileSync(new URL('../../src/App.tsx',import.meta.url),'utf8')
 const workspaceShell=readFileSync(new URL('../../src/modules/assignments/components/AssignmentWorkspaceShell.tsx',import.meta.url),'utf8')
 const assignmentEditor=readFileSync(new URL('../../src/modules/assignments/components/AssignmentEditorModal.tsx',import.meta.url),'utf8')
-const assignmentReview=readFileSync(new URL('../../src/modules/assignments/components/AssignmentReviewPanel.tsx',import.meta.url),'utf8')
 const assignmentReports=readFileSync(new URL('../../src/modules/assignments/components/AssignmentReportsPanel.tsx',import.meta.url),'utf8')
 const assignmentOverviewState=readFileSync(new URL('../../src/modules/assignments/utils/deriveAssignmentOverview.ts',import.meta.url),'utf8')
 const api=readFileSync(new URL('../../src/api.ts',import.meta.url),'utf8')
@@ -53,7 +52,6 @@ test('assignment creation honours the management hierarchy and validates active 
 test('the assigned reviewer controls approval and final publication',()=>{
   assert.match(backend,/Only the reviewer assigned to this Final Assignment Report can record the formal review decision/)
   assert.match(backend,/if\(document\.reviewer_id!==req\.user\.id\)return res\.status\(403\).*assigned reviewer.*generate the approved final report/)
-  assert.match(assignmentReview,/const reviewerCanDecide = Boolean\([\s\S]*report && report\.reviewer_id === currentUserId/)
   assert.match(assignmentReports,/Waiting for \{primaryReport\.reviewer_name \|\| "reviewer"\}/)
 })
 

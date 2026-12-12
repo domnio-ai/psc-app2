@@ -11,15 +11,6 @@
   font-size: 12px;
 }
 
-.app2-lexical-editor-engine-loading {
-  min-height: 320px;
-  display: grid;
-  place-items: center;
-  border: 1px solid #d6dee8;
-  background: #ffffff;
-  color: #40536b;
-}
-
 .app2-lexical-editor-engine .app2-lexical-document {
   min-height: 720px;
   width: 100%;
@@ -97,7 +88,6 @@
 }
 
 /* Phase 4C — shared A4-safe table presentation */
-.app2-lexical-editor-engine .app2-lexical-document .table-scrollable-wrapper,
 .app2-lexical-editor-engine .app2-lexical-document [data-lexical-table-scroll] {
   width: 100%;
   max-width: 100%;
@@ -129,7 +119,6 @@
   background: #f4f6f9;
 }
 @media print {
-  .app2-lexical-editor-engine .app2-lexical-document .table-scrollable-wrapper,
   .app2-lexical-editor-engine .app2-lexical-document [data-lexical-table-scroll] {
     overflow: visible;
   }

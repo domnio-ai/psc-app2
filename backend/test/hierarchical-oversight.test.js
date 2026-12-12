@@ -88,7 +88,10 @@ test('team managers can grant named document access only inside their reporting 
   const start=backend.indexOf("app.put('/api/documents/:id/protection'")
   const end=backend.indexOf("app.post('/api/documents/:id/print-event'",start)
   const route=backend.slice(start,end)
-  assert.match(route,/if\(isTeamScopeRole\(req\.user\.role\)\)/)
+  // Team-scope managers grant named access only inside their subtree; a document's creator (not a
+  // manager) may also protect it, and every protection setting narrows access.
+  assert.match(route,/if\(isTeamScopeRole\(req\.user\.role\)&&isManagementRole\(req\.user\.role\)\)/)
+  assert.match(route,/canEditDocumentProtection\(req\.user,req\.params\.id\)/)
   assert.match(route,/const allowed=await managedUserIds\(req\.user\)/)
   assert.match(route,/activeUsers\.some\(id=>!allowed\.includes\(id\)\)/)
 })

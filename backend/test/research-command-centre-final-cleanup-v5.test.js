@@ -16,10 +16,9 @@ test('Research workspace uses one unified list instead of duplicate status secti
   assert.doesNotMatch(entry,/\$\{group\.status\} Research/)
 })
 
-test('operational cards remain the status drill-down mechanism',()=>{
-  assert.match(entry,/onSelectFilter=\{\(filter, title\) =>/)
-  assert.match(entry,/setStatus\(filter\)/)
-  assert.match(entry,/status === "Current" \? "Current research"/)
+test('status filter and counters remain the drill-down mechanism',()=>{
+  assert.match(entry,/onFilter=\{setListFilter\}/)
+  assert.match(entry,/status === "Current" && !currentResearchWorkflowStatuses/)
 })
 
 test('result count explains that all visible records belong to the selected scope',()=>{

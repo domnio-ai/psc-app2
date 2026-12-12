@@ -5,7 +5,6 @@
 
 button:not(#app2-button-legacy-override),
 [role="button"]:not(#app2-button-legacy-override),
-a.app-action:not(#app2-button-legacy-override),
 a.button:not(#app2-button-legacy-override) {
   background-image: none !important;
   font-family: "Segoe UI", Arial, sans-serif !important;
@@ -14,24 +13,19 @@ a.button:not(#app2-button-legacy-override) {
   text-shadow: none !important;
 }
 
-button:not(#app2-button-legacy-override) :is(strong, b),
-[role="button"]:not(#app2-button-legacy-override) :is(strong, b),
-a.app-action:not(#app2-button-legacy-override) :is(strong, b),
-a.button:not(#app2-button-legacy-override) :is(strong, b) {
+button:not(#app2-button-legacy-override) :is(strong, b), [role="button"]:not(#app2-button-legacy-override) :is(strong, b), a.button:not(#app2-button-legacy-override) :is(strong, b) {
   font-weight: 500 !important;
   letter-spacing: normal !important;
 }
 
 button:not(#app2-button-legacy-override):not(:disabled):not([aria-disabled="true"]),
 [role="button"]:not(#app2-button-legacy-override):not([aria-disabled="true"]),
-a.app-action:not(#app2-button-legacy-override):not([aria-disabled="true"]),
 a.button:not(#app2-button-legacy-override):not([aria-disabled="true"]) {
   box-shadow: 0 1px 2px color-mix(in srgb, var(--text-primary) 12%, transparent) !important;
 }
 
 button:not(#app2-button-legacy-override):hover:not(:disabled):not([aria-disabled="true"]),
 [role="button"]:not(#app2-button-legacy-override):hover:not([aria-disabled="true"]),
-a.app-action:not(#app2-button-legacy-override):hover:not([aria-disabled="true"]),
 a.button:not(#app2-button-legacy-override):hover:not([aria-disabled="true"]) {
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--accent-primary) 24%, transparent),
@@ -47,8 +41,7 @@ button:not(#app2-button-legacy-override):is(
   [class*="create-"],
   [class*="save-"]
 ):not(:disabled),
-.workspace-next-action button:not(#app2-button-legacy-override):not(:disabled),
-.research-next-action button:not(#app2-button-legacy-override):not(:disabled) {
+  .research-next-action button:not(#app2-button-legacy-override):not(:disabled) {
   border-color: var(--button-primary-bg, var(--accent-primary)) !important;
   background: var(--button-primary-bg, var(--accent-primary)) !important;
   background-image: none !important;
@@ -65,8 +58,7 @@ button:not(#app2-button-legacy-override):is(
   [class*="create-"],
   [class*="save-"]
 ):hover:not(:disabled),
-.workspace-next-action button:not(#app2-button-legacy-override):hover:not(:disabled),
-.research-next-action button:not(#app2-button-legacy-override):hover:not(:disabled) {
+  .research-next-action button:not(#app2-button-legacy-override):hover:not(:disabled) {
   border-color: var(--primary-hover, var(--button-primary-bg, var(--accent-primary))) !important;
   background: var(--primary-hover, var(--button-primary-bg, var(--accent-primary))) !important;
   color: var(--button-primary-text, var(--text-primary)) !important;

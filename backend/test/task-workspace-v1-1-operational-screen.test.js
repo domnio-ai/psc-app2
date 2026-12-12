@@ -1,19 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-const header=fs.readFileSync("src/modules/assignments/components/AssignmentTaskWorkspaceHeader.tsx","utf8");
+// The old screen was replaced by the step workspace (spec 2026-12-11); these checks now read the step page.
+const header=fs.readFileSync("src/modules/workflow/steps/taskSteps.ts","utf8")+fs.readFileSync("src/modules/tasks/steps/TaskStepPage.tsx","utf8");
 const access=fs.readFileSync("src/modules/tasks/TaskReportAccessPanel.tsx","utf8");
 const screen=fs.readFileSync("src/modules/tasks/task-workspace-screen2-v5.css","utf8");
 const report=fs.readFileSync("src/modules/tasks/task-report-work-v5.css","utf8");
 
 test("Task V1.1 makes unassigned and reviewer-pending states explicit",()=>{
-  assert.match(header,/Owner assignment required/);
-  assert.match(header,/Reviewer resolution required/);
-  assert.match(header,/task-header-operational-gate/);
-  assert.match(header,/Pending owner assignment/);
+  assert.match(header,/check\("owner", "block", Boolean\(f\.ownerId\), "Choose who owns this task"/);
+  assert.match(header,/check\("reviewer", "block", Boolean\(f\.reviewerId\), "Choose a reviewer"/);
+  assert.match(header,/A manager or the assignment lead sets the owner and reviewer\./);
 });
 test("Task V1.1 removes ambiguous Attach report wording",()=>{
-  assert.match(header,/Attach evidence/);
+  assert.match(header,/\+ Attach a document/);
   assert.doesNotMatch(header,/\+ Attach report/);
 });
 test("Task V1.1 report access supports the current blank-body and compact-progress layouts",()=>{

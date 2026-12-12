@@ -26,7 +26,7 @@ test('anyone who can open the record sees the budget; the lead and managers chan
 });
 
 test('the budget panel appears on the assignment and research overviews',()=>{
-  assert.match(read('src/modules/assignments/components/AssignmentOverview.tsx'),/<BudgetPanel entityType="assignment" entityId=\{selectedAssignmentRecord\.id\} \/>/);
+  assert.match(read('src/modules/assignments/steps/AssignmentStepPage.tsx'),/<BudgetPanel entityType="assignment" entityId=\{assignment\.id\}/);
   assert.match(read('src/modules/research/overview/ResearchOverviewHome.tsx'),/<BudgetPanel entityType="research" entityId=\{project\.id\} \/>/);
   const panel=read('src/modules/budgets/BudgetPanel.tsx');
   assert.match(panel,/remaining < 0 \? "Over budget" : "Remaining"/);

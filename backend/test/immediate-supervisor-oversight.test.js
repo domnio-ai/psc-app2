@@ -6,7 +6,6 @@ const backend=readFileSync(new URL('../src/app.js',import.meta.url),'utf8')
 const scope=readFileSync(new URL('../src/scope.js',import.meta.url),'utf8')
 const frontend=readFileSync(new URL('../../src/App.tsx',import.meta.url),'utf8')
 const researchWizard=readFileSync(new URL('../../src/modules/research/components/ResearchCreationWizard.tsx',import.meta.url),'utf8')
-const assignmentTasks=readFileSync(new URL('../../src/modules/assignments/components/AssignmentTasksPanel.tsx',import.meta.url),'utf8')
 
 test('review oversight is derived from the immediate reporting line',()=>{
   assert.match(scope,/export async function immediateSupervisorForUser/)
@@ -37,5 +36,4 @@ test('assignment task reviewers are limited to the assignee team scope',()=>{
   assert.match(frontend,/api\.assignmentReviewerCandidates/)
   assert.match(frontend,/<option value="">Select reviewer<\/option>/)
   assert.match(frontend,/assignmentReportReviewerCandidates/)
-  assert.match(assignmentTasks,/Workstream ·/)
 })

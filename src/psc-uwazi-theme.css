@@ -535,10 +535,6 @@ html[data-theme="psc-uwazi"] :is(.app-attention-notice,.assignment-review-return
 }
 
 /* ---------- Notifications: readable rows ---------- */
-html[data-theme="psc-uwazi"] .actionable-notification-list>article{color:var(--text-primary)!important;opacity:1!important;filter:none!important}
-html[data-theme="psc-uwazi"] .actionable-notification-list .notification-summary strong{color:var(--text-primary)!important;opacity:1!important}
-html[data-theme="psc-uwazi"] .actionable-notification-list .notification-summary :is(small,time){color:var(--text-secondary)!important;opacity:1!important}
-html[data-theme="psc-uwazi"] .actionable-notification-list>article:hover{background-color:var(--interaction-hover-bg)!important;color:var(--text-primary)!important}
 /* ---------- One band per screen: the workspace header ---------- */
 html[data-theme="psc-uwazi"] .workspace-header:not(#uw){margin:0 0 18px;padding:16px 22px calc(16px + 4px)}
 html[data-theme="psc-uwazi"] .workspace-header .breadcrumbs ol:not(#uw){margin:0 0 10px;color:var(--uw-band-muted)}
@@ -711,8 +707,6 @@ html[data-theme="psc-uwazi"] .task-workspace-modal-header .task-header-popover :
    off, and undo / redo use a font that draws their arrows. */
 html[data-theme="psc-uwazi"] .section-workspace-shell[data-workspace-variant="task-report"]>header h2:not(#uw):not(#uw2){display:none!important}
 html[data-theme="psc-uwazi"] .section-workspace-shell[data-workspace-variant="task-report"]>header>div>p:not(#uw):not(#uw2){margin:0!important;font-family:var(--uw-font-heading)!important;font-size:18px!important;line-height:1.25;color:var(--uw-band-text)!important;-webkit-text-fill-color:var(--uw-band-text)!important}
-html[data-theme="psc-uwazi"] .section-workspace-shell[data-workspace-variant="task-report"]:has(>.task-report-governance-bar)>header .section-workspace-feedback:not(#uw):not(#uw2){display:none!important}
-html[data-theme="psc-uwazi"] .section-window-actions:has(>.section-return-button)>button[aria-label="Close section workspace"]:not(#uw):not(#uw2){display:none!important}
 html[data-theme="psc-uwazi"] .section-workspace-shell[data-workspace-variant="task-report"] .task-report-review-meta strong:not(#uw):not(#uw2){white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
 html[data-theme="psc-uwazi"] .section-workspace-shell[data-workspace-variant="task-report"] .task-report-governance-bar select:not(#uw):not(#uw2){font-size:13px!important}
 html[data-theme="psc-uwazi"] .section-workspace-shell[data-workspace-variant="task-report"] .history-tools>button:not(#uw):not(#uw2){font-family:"Segoe UI Symbol","Segoe UI","Noto Sans Symbols 2","Apple Symbols",sans-serif!important;font-size:16px!important;line-height:1}

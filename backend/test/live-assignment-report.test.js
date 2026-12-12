@@ -169,6 +169,16 @@ test('assignment reports on live documents', async (t) => {
       assert.equal(saved.data.code, 'LIVE_DOCUMENT')
     })
 
+    await t.test('a draft export is made from the live report, not the old section table', async () => {
+      const { tokens, report, sections, users } = await setup()
+      const { data } = await open(report.id, tokens.owner)
+      const edited = editedState(await storedState(db.pool, data.id), doc(section(sections.findings, 'Findings', `${LONG}Typed after a template change.`)))
+      await service.storeDocumentState(data.id, edited, [users.owner.id])
+      const exported = await call('GET', `/api/generated-documents/${report.id}/export?format=doc`, { token: tokens.owner })
+      assert.equal(exported.status, 200)
+      assert.match(new TextDecoder().decode(exported.data), /Typed after a template change/)
+    })
+
     await t.test('submit writes the live sections back, locks the report and keeps a submit snapshot', async () => {
       const { tokens, report, sections, users } = await setup()
       const { data } = await open(report.id, tokens.owner)

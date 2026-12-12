@@ -12,13 +12,7 @@ test("Phase 5B makes the ribbon read like a compact document editor", () => {
   assert.match(css, /min-height: 72px/);
 });
 
-test("popover and dropdown surfaces are explicitly opaque", () => {
-  const css = read("src/modules/report-builder/styles/report-builder.css");
-  assert.match(css, /\[role="menu"\]/);
-  assert.match(css, /background: #ffffff !important/);
-  assert.match(css, /opacity: 1 !important/);
-  assert.match(css, /backdrop-filter: none !important/);
-});
+// The ribbon toolbar popover rules styled markup nothing renders; they were pruned (2026-12-11).
 
 test("submission and footer panels use a consistent professional shell", () => {
   const css = read("src/modules/report-builder/styles/report-builder.css");

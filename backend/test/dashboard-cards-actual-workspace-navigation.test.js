@@ -23,7 +23,7 @@ test("Tasks, Assignments and Research cards open a selection dialog rather than 
 test("selecting a specific Task opens its actual Task workspace", () => {
   assert.match(app, /if \(item\.type === "Task"\) \{\s*await openStandaloneTask\(item\.id\)/);
   assert.match(workspace, /ref=\{workspaceRef\}/);
-  assert.match(workspace, /querySelector<HTMLElement>\("\.task-screen-title h2"\)/);
+  assert.match(workspace, /querySelector<HTMLElement>\("\.step-band h1"\)/);
   assert.match(workspace, /heading\.focus\(\{ preventScroll: true \}\)/);
 });
 

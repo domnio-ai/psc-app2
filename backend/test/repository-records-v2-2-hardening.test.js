@@ -18,7 +18,7 @@ test('record workspace gives clear next-action and review-due guidance',()=>{
 test('manager and ordinary-user governance remain visibly separated',()=>{
   assert.match(workspace,/Manager-controlled governance/)
   assert.match(workspace,/isManager&&detail\.record\.status!=="Archived"/)
-  assert.match(workspace,/Protection is controlled by authorised management/)
+  assert.match(workspace,/Only the document's creator or a manager in scope can change its protection/)
 })
 
 test('advanced search exposes active filters and removable saved views',()=>{

@@ -39,8 +39,9 @@ test('reviewer selection is saved by its picker and preview reads the saved assi
 });
 
 test('task overview exposes operational task details', () => {
-  const header = read('src/modules/assignments/components/AssignmentTaskWorkspaceHeader.tsx');
-  assert.match(header, /TASK OVERVIEW/);
+  // The task header became the step page's Brief (spec 2026-12-11).
+  const header = read('src/modules/tasks/steps/TaskStepPage.tsx');
+  assert.match(header, /\["Purpose", task\.task_purpose/);
   assert.match(header, /task\.task_purpose/);
   assert.match(header, /task\.specific_instructions/);
   assert.match(header, /task\.expected_findings/);

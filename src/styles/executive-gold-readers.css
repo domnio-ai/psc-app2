@@ -137,12 +137,6 @@ html[data-theme="executive-gold"] .find-replace-tools input:not(#eg) {
   background: #fff !important;
   font-size: 13px;
 }
-html[data-theme="executive-gold"] .find-status {
-  min-width: 90px;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--ws-ink-3, #5f6b66);
-}
 html[data-theme="executive-gold"] .inline-link-editor {
   display: inline-flex;
   align-items: center;

@@ -5,7 +5,8 @@ import test from 'node:test'
 const backend=readFileSync(new URL('../src/app.js',import.meta.url),'utf8')
 const schema=readFileSync(new URL('../src/schema.sql',import.meta.url),'utf8')
 const frontend=readFileSync(new URL('../../src/App.tsx',import.meta.url),'utf8')
-const overview=readFileSync(new URL('../../src/modules/assignments/components/AssignmentOverview.tsx',import.meta.url),'utf8')
+// The assignment overview became the step page (spec 2026-12-11).
+const overview=readFileSync(new URL('../../src/modules/assignments/steps/AssignmentStepPage.tsx',import.meta.url),'utf8')
 
 test('assignment team requests are persisted and uniquely pending per person',()=>{
   assert.match(schema,/CREATE TABLE IF NOT EXISTS assignment_member_requests/)
@@ -32,6 +33,6 @@ test('the request remains available from ASSIGNMENT governance and the overview 
   assert.doesNotMatch(frontend,/Need another officer\? Request an additional team member/)
   assert.match(frontend,/Request an additional member/)
   assert.match(frontend,/Request an additional assignment team member/)
-  assert.match(overview,/Request member/)
-  assert.match(overview,/TEAM REQUEST · PENDING/)
+  assert.match(overview,/\+ Request a member/)
+  assert.match(overview,/Team request · pending/)
 })

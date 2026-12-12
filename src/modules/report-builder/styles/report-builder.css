@@ -120,8 +120,7 @@
 }
 
 .app2-report-builder .ribbon-group button,
-.app2-report-builder .ribbon-group select,
-.app2-report-builder .workspace-linked-work select {
+.app2-report-builder .ribbon-group select {
   background: #ffffff !important;
   background-image: none !important;
   color: #172033 !important;
@@ -176,24 +175,6 @@
 }
 
 /* Linked-work controls remain compact but use solid, readable surfaces. */
-.app2-report-builder .workspace-linked-work {
-  background: transparent !important;
-}
-
-.app2-report-builder .workspace-linked-work > span {
-  color: #ffffff !important;
-  -webkit-text-fill-color: #ffffff !important;
-  font-size: 12px !important;
-  font-weight: 800 !important;
-}
-
-.app2-report-builder .workspace-linked-work button:not(:disabled) {
-  border: 1px solid rgba(255,255,255,.32) !important;
-  background: #ffffff !important;
-  background-image: none !important;
-  color: #17324d !important;
-  -webkit-text-fill-color: #17324d !important;
-}
 
 /* Hard floor for user-facing Report Builder control typography. */
 .app2-report-builder :is(
@@ -306,21 +287,7 @@
   line-height: 1.2 !important;
 }
 
-.app2-report-builder .section-workspace-feedback {
-  display: inline-flex !important;
-  align-items: center !important;
-  max-width: 260px !important;
-  margin-left: 8px !important;
-  padding: 3px 7px !important;
-  border: 1px solid rgba(255,255,255,.24) !important;
-  border-radius: 999px !important;
-  background: rgba(255,255,255,.11) !important;
-  color: #ffffff !important;
-  font-size: 12px !important;
-}
-
-.app2-report-builder .section-workspace-state,
-.app2-report-builder .section-window-actions {
+.app2-report-builder .section-workspace-state {
   display: flex !important;
   align-items: center !important;
   gap: 5px !important;
@@ -331,7 +298,6 @@
   display: none !important;
 }
 
-.app2-report-builder .section-editability,
 .app2-report-builder .section-status {
   display: inline-flex !important;
   align-items: center !important;
@@ -342,70 +308,14 @@
   font-weight: 800 !important;
 }
 
-.app2-report-builder .section-editability.editable {
-  background: #c7f0d3 !important;
-  color: #0a5323 !important;
-}
-
-.app2-report-builder .section-editability.readonly {
-  background: #e8edf3 !important;
-  color: #344054 !important;
-}
-
 .app2-report-builder .section-status {
   border: 1px solid rgba(255,255,255,.34) !important;
   background: rgba(255,255,255,.13) !important;
   color: #ffffff !important;
 }
 
-.app2-report-builder .section-window-actions button,
-.app2-report-builder .section-return-button {
-  min-height: 30px !important;
-  height: 30px !important;
-  padding: 4px 9px !important;
-  border: 1px solid rgba(255,255,255,.32) !important;
-  border-radius: 7px !important;
-  background: rgba(255,255,255,.14) !important;
-  color: #ffffff !important;
-  font-size: 12px !important;
-  font-weight: 750 !important;
-  opacity: 1 !important;
-  filter: none !important;
-}
-
 
 /* Linked task insertion stays inside the fixed title row. */
-.app2-report-builder .workspace-linked-work {
-  display: flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  min-width: 0 !important;
-  max-width: min(930px, 65vw) !important;
-  height: 32px !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  overflow: hidden !important;
-  white-space: nowrap !important;
-}
-
-.app2-report-builder .workspace-linked-work > span,
-.app2-report-builder .workspace-linked-work select,
-.app2-report-builder .workspace-linked-work button {
-  font-size: 12px !important;
-}
-
-.app2-report-builder .workspace-linked-work select {
-  height: 30px !important;
-  min-height: 30px !important;
-  max-width: 330px !important;
-}
-
-.app2-report-builder .workspace-linked-work button {
-  min-height: 30px !important;
-  height: 30px !important;
-  opacity: 1 !important;
-  filter: none !important;
-}
 
 
 /* ============================================================
@@ -1272,17 +1182,10 @@
 }
 
 .app2-report-builder .ribbon-tabs,
-.app2-report-builder .ribbon-toolbar,
 .app2-report-builder .assignment-report-readiness,
 .app2-report-builder .assignment-report-submit-inline {
   background: var(--rb-surface) !important;
   border-color: var(--rb-border) !important;
-}
-
-.app2-report-builder .ribbon-toolbar {
-  gap: 8px;
-  padding: 8px 10px;
-  box-shadow: inset 0 -1px 0 var(--rb-border);
 }
 
 .app2-report-builder .ribbon-group {
@@ -1510,14 +1413,6 @@
   box-shadow: 0 -2px 0 #2f80ed inset;
 }
 
-.app2-report-builder .ribbon-toolbar {
-  display: flex;
-  align-items: stretch;
-  flex-wrap: wrap;
-  min-height: 72px;
-  border-radius: 0 0 10px 10px;
-}
-
 .app2-report-builder .ribbon-group {
   display: grid;
   grid-auto-flow: column;
@@ -1554,47 +1449,6 @@
 .app2-report-builder .table-tools,
 .app2-report-builder .image-tools {
   background: #fbfcfe;
-}
-
-.app2-report-builder .ribbon-toolbar :is(
-  [role="menu"],
-  [role="listbox"],
-  .popover,
-  .dropdown-menu,
-  .menu-popover
-) {
-  position: relative;
-  z-index: 100;
-  background: #ffffff !important;
-  color: #172033 !important;
-  border: 1px solid #d6dee8 !important;
-  border-radius: 8px;
-  box-shadow: 0 12px 28px rgba(18, 38, 63, 0.16);
-  opacity: 1 !important;
-  backdrop-filter: none !important;
-}
-
-.app2-report-builder .ribbon-toolbar :is(
-  [role="menu"] button,
-  [role="listbox"] button,
-  .popover button,
-  .dropdown-menu button,
-  .menu-popover button
-) {
-  width: 100%;
-  justify-content: flex-start;
-  background: #ffffff !important;
-  color: #172033 !important;
-}
-
-.app2-report-builder .ribbon-toolbar :is(
-  [role="menu"] button,
-  [role="listbox"] button,
-  .popover button,
-  .dropdown-menu button,
-  .menu-popover button
-):hover {
-  background: #f4f6f9 !important;
 }
 
 .app2-report-builder .assignment-report-submit-inline {
@@ -1638,10 +1492,6 @@
 }
 
 @media (max-width: 1180px) {
-  .app2-report-builder .ribbon-toolbar {
-    overflow-x: hidden;
-    flex-wrap: wrap;
-  }
 
   .app2-report-builder .ribbon-group {
     flex: 0 1 auto;
@@ -2222,15 +2072,6 @@
   font-weight: 700 !important;
   line-height: 1 !important;
   white-space: nowrap !important;
-}
-
-.app2-report-builder
-  .section-word-toolbar[data-active-tab="Review"]
-  > .editing-tools
-  > button.active-view {
-  background: #eef5ff !important;
-  border-color: #8eb7e8 !important;
-  color: #174f91 !important;
 }
 
 .app2-report-builder

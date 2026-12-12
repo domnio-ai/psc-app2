@@ -6,8 +6,9 @@ const backend=fs.readFileSync("backend/src/app.js","utf8");
 const ui=fs.readFileSync("src/modules/tasks/TasksWorkspaceEntry.tsx","utf8");
 const api=fs.readFileSync("src/api.ts","utf8");
 const workflow=fs.readFileSync("src/modules/tasks/taskWorkspaceWorkflow.ts","utf8");
-const statusPanel=fs.readFileSync("src/modules/tasks/TaskWorkflowStatusPanel.tsx","utf8");
-const footer=fs.readFileSync("src/modules/tasks/TaskWorkspaceFooter.tsx","utf8");
+// The old screen was replaced by the step workspace (spec 2026-12-11); these checks now read the step page.
+const statusPanel=fs.readFileSync("src/modules/workflow/steps/taskSteps.ts","utf8")+fs.readFileSync("src/modules/workflow/steps/StepWorkspace.tsx","utf8");
+const footer=fs.readFileSync("src/modules/tasks/steps/TaskStepPage.tsx","utf8");
 
 test("authorised manager assignee pool drives direct assignment and approvals",()=>{
   assert.match(api,/assignmentTaskAssignableUsers/);
@@ -37,21 +38,21 @@ test("generic Task editing cannot mark a Task complete",()=>{
   assert.match(workflow,/TaskWorkspaceAction = "save" \| "start"/);
   assert.doesNotMatch(workflow,/action === "complete"/);
   assert.match(backend,/if\(v\.status==='Completed'\)return res\.status\(409\)/);
-  assert.match(footer,/completion is recorded only after the approved final report/);
+  assert.match(footer,/The approved final report is complete\./);
 });
 
 test("submission is immutable, review-controlled and workspace-locking",()=>{
   assert.match(backend,/INSERT INTO task_report_versions\(task_id,version_number,report_snapshot,html_snapshot,snapshot_sha256,status,submitted_by,reviewer_id\)/);
   assert.match(backend,/TASK_REPORT_SUBMITTED_TO_REVIEWER/);
   assert.match(backend,/\['Ready for Integration','Integrated','Accepted'\]\.includes\(task\.contribution_status\)/);
-  assert.match(statusPanel,/Submitted · locked for reviewer/);
+  assert.match(statusPanel,/Waiting for \$\{name\(f\.reviewerName, "the reviewer"\)\} to review/);
 });
 
 test("review supports approval, changes and rejection",()=>{
   assert.match(backend,/TASK_REPORT_APPROVED/);
   assert.match(backend,/TASK_REPORT_CHANGES_REQUESTED/);
   assert.match(backend,/TASK_REPORT_REJECTED/);
-  assert.match(statusPanel,/Changes requested/);
+  assert.match(statusPanel,/Returned for changes/);
 });
 
 test("Repository publication is still the only Task completion gate",()=>{

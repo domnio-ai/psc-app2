@@ -37,6 +37,8 @@ export async function openTaskReport(
   } else {
     await page.locator("article.standalone-task-row", { hasText: `TASK: ${taskTitle}` }).getByRole("button", { name: "Continue Work" }).click();
   }
+  // The task opens on its step page; the report lives on the Draft step.
+  await page.getByRole("navigation", { name: "Steps" }).getByRole("button", { name: /^Draft,/ }).click();
   await page.getByRole("button", { name: /^(Start|Continue) Task Report$/ }).first().click();
   const status = page.getByTestId("live-document-status");
   if (expectedStatus !== null) await expect(status).toHaveText(expectedStatus);

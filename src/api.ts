@@ -83,6 +83,17 @@ export type ApiAssignment = {
     supervisor_role?: string | null;
   }[];
 };
+/** Step workspaces: computed counts the assignment list rows carry (spec 5.4). */
+export type AssignmentListCounts = {
+  tasks_without_owner_count?: number;
+  tasks_without_reviewer_count?: number;
+  task_reports_approved_count?: number;
+  task_reports_unfinalised_count?: number;
+  late_task_count?: number;
+  final_report_started?: boolean;
+  final_report_reviewer_id?: string | null;
+  final_report_reviewer_name?: string | null;
+};
 export type ApiAssignmentSection = {
   id: string;
   assignment_id: string;
@@ -209,6 +220,8 @@ export type ApiAssignmentTask = {
   repository_draft_version?: number | null;
   persistence_status?: "saved";
   persistence_warning?: string;
+  /** Step workspaces: a live task report exists or older structured report text was written. */
+  report_started?: boolean;
   created_at: string;
   updated_at: string;
   archived_at?: string | null;
@@ -490,6 +503,12 @@ export type ResearchProject = {
     priority: "Low" | "Normal" | "High" | "Critical";
     status: "Pending" | "In Progress" | "Completed";
   }[];
+};
+/** Step workspaces: computed fields the research list and detail rows carry (spec 5.4). */
+export type ResearchListCounts = {
+  latest_report_status?: "Draft" | "Submitted" | "Changes Requested" | "Approved" | "Rejected" | null;
+  evidence_count?: number;
+  report_started?: boolean;
 };
 export type ResearchMilestoneTask = {
   id: string;
@@ -2240,6 +2259,13 @@ export const api = {
       { method: "PATCH", body: JSON.stringify(input) },
       token,
     ),
+  /** The assignment lead (or a manager) edits the brief's text only. */
+  updateAssignmentBrief: (
+    token: string,
+    id: string,
+    input: { description?: string; objective?: string; scope?: string; instructions?: string; expectedOutput?: string },
+  ) =>
+    request<ApiAssignment>(`/assignments/${id}/brief`, { method: "PATCH", body: JSON.stringify(input) }, token),
   deleteAssignment: (token: string, id: string) =>
     request<void>(`/assignments/${id}`, { method: "DELETE" }, token),
   updateStatus: (token: string, id: string, status: string) =>

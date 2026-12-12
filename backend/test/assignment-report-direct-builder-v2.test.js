@@ -8,7 +8,8 @@ const read=(rel)=>fs.readFileSync(path.join(root,rel),'utf8')
 const surfaces=read('src/modules/assignments/components/AssignmentReportSurfaces.tsx')
 const reportsPanel=read('src/modules/assignments/components/AssignmentReportsPanel.tsx')
 const app=read('src/App.tsx')
-const entry=read('src/modules/assignments/AssignmentWorkspaceEntry.tsx')
+// The assignment workspace is now the step page (spec 2026-12-11).
+const entry=read('src/modules/assignments/steps/AssignmentStepPage.tsx')
 
 test('Reports tab exposes the latest editable Final Assignment Report draft',()=>{
   assert.match(reportsPanel,/const draftStage = Boolean\(/)

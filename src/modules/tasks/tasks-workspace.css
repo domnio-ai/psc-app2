@@ -19,10 +19,6 @@
    Outer App2 workspace shell already says TASKS.
    ========================================================= */
 
-.tasks-control-centre .tasks-control-head {
-  display: none !important;
-}
-
 
 /* =========================================================
    NAVIGATION FIRST
@@ -96,159 +92,6 @@
    Small status indicators, not giant dashboard cards.
    ========================================================= */
 
-.tasks-control-centre .tasks-summary {
-  display: grid;
-
-  grid-template-columns:
-    repeat(4, minmax(0, 1fr));
-
-  gap: 5px;
-
-  margin: 0;
-}
-
-
-.tasks-control-centre .tasks-summary-card {
-  position: relative;
-
-  display: grid;
-
-  grid-template-columns: auto 1fr;
-  grid-template-areas:
-    "value label"
-    "value note";
-
-  column-gap: 8px;
-
-  align-items: center;
-
-  min-width: 0;
-  min-height: 45px;
-
-  padding: 6px 9px;
-
-  border: 1px solid var(--border-default);
-  border-radius: 7px;
-
-  background: var(--surface-primary) !important;
-
-  color: var(--text-primary);
-
-  text-align: left;
-
-  cursor: pointer;
-
-  box-shadow: none !important;
-
-  transition:
-    border-color 0.14s ease,
-    background 0.14s ease;
-}
-
-
-.tasks-control-centre .tasks-summary-card::before {
-  content: "";
-
-  position: absolute;
-
-  inset: 5px auto 5px 0;
-
-  width: 2px;
-
-  border-radius: 2px;
-
-  background: var(--accent-primary);
-}
-
-
-.tasks-control-centre .tasks-summary-card.primary,
-.tasks-control-centre .tasks-summary-card.warning,
-.tasks-control-centre .tasks-summary-card.review,
-.tasks-control-centre .tasks-summary-card.approval {
-  background: var(--surface-primary) !important;
-}
-
-
-.tasks-control-centre .tasks-summary-card.warning::before {
-  background: var(--warning);
-}
-
-
-.tasks-control-centre .tasks-summary-card:hover:not(:disabled) {
-  border-color:
-    color-mix(
-      in srgb,
-      var(--accent-primary) 42%,
-      var(--border-default)
-    );
-
-  background:
-    color-mix(
-      in srgb,
-      var(--accent-primary) 2%,
-      var(--surface-primary)
-    ) !important;
-}
-
-
-.tasks-control-centre .tasks-summary-card:disabled {
-  opacity: 0.48;
-  cursor: default;
-}
-
-
-.tasks-control-centre .tasks-summary-card strong {
-  grid-area: value;
-
-  display: block;
-
-  margin: 0;
-
-  color: var(--text-primary);
-
-  font-size: 18px;
-  line-height: 1;
-
-  font-weight: 800;
-}
-
-
-.tasks-control-centre .tasks-summary-card small {
-  grid-area: label;
-
-  display: block;
-
-  margin: 0;
-
-  color: var(--text-primary);
-
-  font-size: 12px;
-  line-height: 1.1;
-
-  font-weight: 800;
-
-  letter-spacing: 0.02em;
-}
-
-
-.tasks-control-centre .tasks-summary-card span {
-  grid-area: note;
-
-  display: block;
-
-  margin: 1px 0 0;
-
-  overflow: hidden;
-
-  color: var(--text-muted);
-
-  font-size: 12px;
-  line-height: 1.15;
-
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 
 /* =========================================================
    GUIDANCE
@@ -285,31 +128,6 @@
       var(--accent-primary) 2%,
       var(--surface-primary)
     );
-}
-
-
-.tasks-control-centre .tasks-view-guide-icon {
-  display: grid;
-
-  place-items: center;
-
-  width: 19px;
-  height: 19px;
-
-  border-radius: 50%;
-
-  background:
-    color-mix(
-      in srgb,
-      var(--accent-primary) 12%,
-      var(--surface-secondary)
-    );
-
-  color: var(--accent-primary);
-
-  font-size: 12px;
-
-  font-weight: 900;
 }
 
 
@@ -1227,11 +1045,6 @@
 
 @media (max-width: 1100px) {
 
-  .tasks-control-centre .tasks-summary {
-    grid-template-columns:
-      repeat(2, minmax(0, 1fr));
-  }
-
   .tasks-control-centre .standalone-task-row {
     grid-template-columns: 1fr;
   }
@@ -1244,10 +1057,6 @@
 
 
 @media (max-width: 700px) {
-
-  .tasks-control-centre .tasks-summary {
-    grid-template-columns: 1fr;
-  }
 
   .tasks-control-centre .tasks-filters {
     grid-template-columns: 1fr;

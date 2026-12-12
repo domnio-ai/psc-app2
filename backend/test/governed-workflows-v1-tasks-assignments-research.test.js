@@ -5,9 +5,10 @@ import fs from "node:fs";
 const model=fs.readFileSync("src/modules/workflow/governedWorkflowModel.ts","utf8");
 const strip=fs.readFileSync("src/modules/workflow/GovernedWorkflowStrip.tsx","utf8");
 const css=fs.readFileSync("src/modules/workflow/governed-workflow-strip.css","utf8");
-const task=fs.readFileSync("src/modules/tasks/TaskWorkflowStatusPanel.tsx","utf8");
+// The old screen was replaced by the step workspace (spec 2026-12-11); these checks now read the step page.
+const task=fs.readFileSync("src/modules/tasks/steps/TaskStepPage.tsx","utf8");
 const taskWorkflow=fs.readFileSync("src/modules/tasks/taskWorkspaceWorkflow.ts","utf8");
-const assignment=fs.readFileSync("src/modules/assignments/components/AssignmentWorkflowGuide.tsx","utf8");
+const assignment=fs.readFileSync("src/modules/assignments/steps/AssignmentStepPage.tsx","utf8");
 const research=fs.readFileSync("src/modules/research/components/ResearchReviewHandoffPanel.tsx","utf8");
 
 test("Governed Workflow V1 defines one shared five-stage lifecycle",()=>{
@@ -16,8 +17,8 @@ test("Governed Workflow V1 defines one shared five-stage lifecycle",()=>{
   assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);
 });
 test("Task workflow uses shared lifecycle without weakening publication governance",()=>{
-  assert.match(task,/GovernedWorkflowStrip/);
-  assert.match(task,/taskGovernedStageIndex/);
+  assert.match(task,/<StepWorkspace/);
+  assert.match(task,/taskFlow\(/);
   assert.match(model,/contributionStatus === "Accepted"/);
   assert.match(model,/contributionStatus === "Integrated"/);
   assert.match(model,/contributionStatus === "Ready for Integration"/);
@@ -25,10 +26,9 @@ test("Task workflow uses shared lifecycle without weakening publication governan
   assert.doesNotMatch(taskWorkflow,/action === "complete"/);
 });
 test("Assignment workflow uses shared lifecycle and preserves workspace navigation",()=>{
-  assert.match(assignment,/GovernedWorkflowStrip/);
-  assert.match(assignment,/assignmentGovernedStageIndex/);
-  assert.match(assignment,/onNavigate\(stageTabs\[index\] \|\| "Overview", source\)/);
-  assert.match(assignment,/NEXT ACTION/);
+  assert.match(assignment,/<StepWorkspace/);
+  assert.match(assignment,/assignmentFlow\(/);
+  assert.match(assignment,/onStepChange/);
 });
 test("Research formal review uses shared lifecycle and preserves locked review actions",()=>{
   assert.match(research,/GovernedWorkflowStrip/);

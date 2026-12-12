@@ -42,10 +42,6 @@
 .task-workspace-screen .task-report-work-outline > div > span {display:grid;gap:1px;min-width:0}
 .task-workspace-screen .task-report-work-outline strong {font-size:10px;line-height:1.25}
 .task-workspace-screen .task-report-work-outline small {font-size:9px;color:var(--text-secondary,#626b78)}
-.task-workspace-screen .task-report-work-outline .is-drafted {
-  border-color:color-mix(in srgb,var(--app2-green,#2b975c) 34%,var(--border-default,#d8dce3));
-  border-left-color:var(--app2-green,#2b975c);background:var(--app2-green-gradient)
-}
 .task-workspace-screen .task-report-work-next {
   display:grid;align-content:start;gap:7px;min-height:0;padding:11px;
   border:1px solid color-mix(in srgb,var(--task-accent,#b8860b) 26%,var(--border-default,#d8dce3));
@@ -222,13 +218,6 @@
 .task-workspace-screen .task-report-work-outline strong {
   font-size: 11px !important;
   font-weight: 700 !important;
-}
-.task-workspace-screen .task-report-work-outline .is-drafted {
-  border-color: color-mix(in srgb, var(--app2-green, #2b975c) 22%, var(--border-default, #d8dce3)) !important;
-  border-left-color: color-mix(in srgb, var(--app2-green, #2b975c) 60%, var(--border-default, #d8dce3)) !important;
-}
-.task-workspace-screen .task-report-work-outline .is-drafted small {
-  display: none !important;
 }
 .task-workspace-screen .task-report-work-next {
   position: static !important;

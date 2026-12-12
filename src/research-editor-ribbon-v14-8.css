@@ -89,7 +89,6 @@
 }
 
 /* Review's preview action is visually obvious. */
-.section-word-toolbar[data-active-tab="Review"]>.editing-tools button.active-view,
 .section-word-toolbar[data-active-tab="Review"]>.editing-tools button:last-of-type{
   font-weight:850!important;
 }

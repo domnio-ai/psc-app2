@@ -133,7 +133,6 @@
 .research-plan-panel>p,
 .research-milestones-panel .history-list>div,
 .research-source-list article,
-.workspace-generated-documents>button,
 .research-supporting-documents>summary,
 .research-reviewer-management,
 .research-link-assignment,
@@ -362,8 +361,6 @@
   .research-workspace>section{padding-inline:14px!important}
   .research-portfolio-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .research-portfolio-toolbar{grid-template-columns:1fr!important}
-  .research-grid.list-view>article{grid-template-columns:1fr!important;grid-template-areas:none!important}
-  .research-grid.list-view>article>*{grid-area:auto!important}
 }
 
 @media(max-width:560px){
@@ -469,17 +466,7 @@
 .research-portfolio-toolbar .assignment-view-switch button.active{border-color:var(--rr-accent)!important;background:color-mix(in srgb,var(--rr-accent) 10%,var(--rr-surface))!important;color:var(--rr-accent)!important}
 
 /* ---------- Workspace research list ---------- */
-.research-grid.list-view{display:grid!important;grid-template-columns:1fr!important;gap:10px!important;width:100%!important;min-width:0!important}
-.research-grid.list-view>article{
-  display:grid!important;
-  grid-template-columns:minmax(220px,.9fr) minmax(300px,1.35fr) minmax(210px,.72fr) minmax(170px,.5fr)!important;
-  align-items:stretch!important;column-gap:0!important;row-gap:0!important;
-  width:100%!important;min-width:0!important;min-height:108px!important;margin:0!important;padding:0!important;
-  overflow:hidden!important;border:1px solid var(--rr-divider)!important;border-radius:8px!important;
-  background:var(--rr-surface)!important;box-shadow:none!important;transform:none!important
-}
-.research-grid.list-view>article:hover{border-color:var(--rr-border-strong)!important;background:var(--rr-row-hover)!important;transform:none!important}
-.research-record-identity,.research-record-brief,.research-grid.list-view>article>dl,.research-grid.list-view>article>.research-card-actions{
+.research-record-identity,.research-record-brief{
   min-width:0!important;padding:15px 16px!important
 }
 .research-record-identity{display:flex!important;align-items:flex-start!important;justify-content:center!important;flex-direction:column!important;gap:8px!important;border-right:1px solid var(--rr-divider)!important}
@@ -492,48 +479,11 @@
 }
 .research-record-brief>span{display:block!important;overflow:hidden!important;color:var(--rr-muted)!important;font-size:12px!important;line-height:1.35!important;text-overflow:ellipsis!important;white-space:nowrap!important}
 .research-record-brief>span>b{margin-right:6px!important;color:var(--rr-text)!important;font-size:12px!important}
-.research-grid.list-view>article>dl{
-  display:grid!important;align-content:center!important;grid-template-columns:1fr!important;gap:9px!important;
-  margin:0!important;border:0!important;border-right:1px solid var(--rr-divider)!important
-}
-.research-grid.list-view>article>dl>div{min-width:0!important}
-.research-grid.list-view>article dt{margin:0!important;color:var(--rr-muted)!important;font-size:12px!important;font-weight:750!important;text-transform:uppercase!important;letter-spacing:.06em!important}
-.research-grid.list-view>article dd{margin:2px 0 0!important;color:var(--rr-text)!important;font-size:14px!important;font-weight:750!important;line-height:1.35!important;overflow-wrap:anywhere!important}
-.research-grid.list-view>article>.research-card-actions{
-  display:flex!important;align-items:center!important;justify-content:center!important;min-width:0!important;margin:0!important
-}
-.research-grid.list-view>article>.research-card-actions>*:not(.research-open-workspace){display:none!important}
-.research-grid.list-view>article>h4,.research-grid.list-view>article>h4+p,.research-grid.list-view>article>.research-collaborators{display:none!important}
-.research-grid.list-view .research-open-workspace{
-  display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;
-  width:100%!important;min-width:0!important;max-width:190px!important;min-height:40px!important;padding:8px 12px!important;
-  border:1px solid var(--rr-accent)!important;border-radius:8px!important;background:var(--rr-accent)!important;color:var(--rr-accent-text)!important;
-  font-size:14px!important;font-weight:800!important;white-space:nowrap!important;box-shadow:none!important
-}
 .research-status{position:static!important;display:inline-flex!important;align-items:center!important;width:max-content!important;max-width:100%!important;min-height:25px!important;padding:3px 8px!important;border-radius:999px!important;font-size:12px!important;font-weight:800!important;line-height:1.2!important;text-transform:uppercase!important;white-space:nowrap!important}
 
 /* ---------- Card view ---------- */
-.research-grid.card-view{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))!important;gap:12px!important}
-.research-grid.card-view>article{display:flex!important;flex-direction:column!important;min-height:330px!important;padding:16px!important;border:1px solid var(--rr-divider)!important;border-radius:8px!important;background:var(--rr-surface)!important;box-shadow:none!important}
-.research-grid.card-view>article:hover{border-color:var(--rr-border-strong)!important;background:var(--rr-row-hover)!important}
-.research-grid.card-view .research-record-identity{gap:8px!important;padding:0 0 12px!important;border:0!important;border-bottom:1px solid var(--rr-divider)!important}
-.research-grid.card-view .research-record-identity h3{margin:0!important;font-size:18px!important}
-.research-grid.card-view .research-record-brief{gap:7px!important;padding:14px 0!important;border:0!important}
-.research-grid.card-view .research-record-brief>span{white-space:normal!important}
-.research-grid.card-view>article>dl{display:grid!important;grid-template-columns:1fr 1fr!important;gap:10px!important;margin:0!important;padding:12px 0!important;border-block:1px solid var(--rr-divider)!important}
-.research-grid.card-view .research-card-actions{margin-top:auto!important}
 
 /* ---------- Imported research list ---------- */
-.external-research-list{display:grid!important;gap:10px!important}
-.external-research-row{
-  display:grid!important;grid-template-columns:minmax(280px,1.7fr) minmax(150px,.8fr) minmax(160px,.85fr) minmax(150px,.8fr) auto!important;
-  gap:16px!important;align-items:center!important;min-width:0!important;padding:14px 16px!important;border:1px solid var(--rr-border)!important;
-  border-radius:10px!important;background:var(--rr-surface)!important
-}
-.external-research-row h3{margin:0 0 4px!important;color:var(--rr-text)!important;font-size:16px!important;line-height:1.3!important;overflow-wrap:anywhere!important}
-.external-research-row p,.external-research-row small,.external-research-row dt{color:var(--rr-muted)!important}
-.external-research-row dd{color:var(--rr-text)!important}
-.external-research-row button{min-height:40px!important;padding:8px 12px!important;border:1px solid var(--rr-accent)!important;border-radius:8px!important;background:var(--rr-accent)!important;color:var(--rr-accent-text)!important;font-size:13px!important;font-weight:800!important;white-space:nowrap!important}
 
 /* ---------- Project workspace ---------- */
 .research-workspace{background:var(--rr-bg)!important;color:var(--rr-text)!important}
@@ -556,7 +506,6 @@
 
 /* ---------- Responsive ---------- */
 @media(max-width:1180px){
-  .research-grid.list-view>article{grid-template-columns:minmax(210px,.9fr) minmax(250px,1.2fr) minmax(190px,.75fr) minmax(150px,.5fr)!important}
   .research-portfolio-toolbar{grid-template-columns:minmax(260px,1fr) 180px auto!important}
   .research-portfolio-toolbar>strong{grid-column:1/-1!important;justify-self:end!important}
 }
@@ -580,9 +529,6 @@
   .research-portfolio-toolbar{gap:9px!important;margin-bottom:9px!important;padding:9px 11px!important}
   .research-portfolio-toolbar input,.research-portfolio-toolbar select{min-height:36px!important;padding-block:6px!important}
   .research-portfolio-toolbar .assignment-view-switch button{min-height:36px!important;padding:6px 10px!important}
-  .research-grid.list-view{gap:8px!important}
-  .research-grid.list-view>article{min-height:86px!important;padding:10px 13px!important}
-  .research-grid.list-view .research-open-workspace{min-height:38px!important}
 }
 @media(max-width:900px){
   .research-management-view .research-repository-head{grid-template-columns:1fr!important;align-items:start!important}
@@ -590,13 +536,6 @@
   .research-portfolio-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .research-portfolio-toolbar{grid-template-columns:1fr 180px!important}
   .research-portfolio-toolbar .assignment-view-switch{justify-self:start!important}
-  .research-grid.list-view>article{grid-template-columns:1fr 1fr!important}
-  .research-grid.list-view .research-record-identity{grid-column:1!important;border-bottom:1px solid var(--rr-divider)!important}
-  .research-grid.list-view .research-record-brief{grid-column:2!important;border-right:0!important;border-bottom:1px solid var(--rr-divider)!important}
-  .research-grid.list-view>article>dl{grid-column:1!important;border-right:1px solid var(--rr-divider)!important}
-  .research-grid.list-view>article>.research-card-actions{grid-column:2!important}
-  .external-research-row{grid-template-columns:1fr 1fr!important}
-  .external-research-row>button{justify-self:start!important}
 }
 @media(max-width:620px){
   .research-management-view .research-repository-head{padding:14px!important}
@@ -607,12 +546,6 @@
   .research-repository-mode button{white-space:normal!important}
   .research-portfolio-toolbar{grid-template-columns:1fr!important}
   .research-portfolio-toolbar>strong{grid-column:auto!important;justify-self:start!important}
-  .research-grid.list-view>article{display:flex!important;flex-direction:column!important;align-items:stretch!important}
-  .research-grid.list-view>article>*{grid-column:auto!important;grid-row:auto!important}
-  .research-grid.list-view .research-record-identity,.research-grid.list-view .research-record-brief,.research-grid.list-view>article>dl{border-right:0!important;border-bottom:1px solid var(--rr-divider)!important}
-  .research-grid.list-view>article>.research-card-actions{width:100%!important;justify-content:stretch!important}
-  .research-grid.list-view .research-open-workspace{max-width:none!important;width:100%!important}
-  .external-research-row{grid-template-columns:1fr!important}
 }
 
 /* ---------- v6: source decision before workspace + visible external import ---------- */

@@ -174,38 +174,7 @@
 }
 
 /* Users + Team Management R2.9 — manager approvals action center */
-.approval-action-center{padding:12px 14px 14px;gap:10px}
-.approval-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
-.approval-summary article{display:grid;gap:3px;padding:10px 11px;border:1px solid var(--border-default);border-radius:9px;background:var(--surface-secondary)}
-.approval-summary span{font-size:11px;font-weight:750;color:var(--text-secondary)}
-.approval-summary strong{font-size:21px;line-height:1.05}
-.approval-summary small{font-size:10px;line-height:1.3;color:var(--text-secondary)}
-.approval-action-center>header,.approval-history>header{display:flex;justify-content:space-between;align-items:end;gap:10px;padding:4px 0 0;border:0;background:transparent}
-.approval-action-center>header h4,.approval-history>header h4{margin:0 0 2px;font-size:13px}
-.approval-action-center>header span,.approval-history>header span{font-size:11px;color:var(--text-secondary)}
 .approval-queue{display:grid;gap:8px}
-.leave-approvals .approval-request{display:grid;grid-template-columns:1fr;gap:8px;padding:10px 11px;background:var(--surface-primary)}
-.approval-request-main{display:grid;grid-template-columns:minmax(180px,.9fr) minmax(240px,1.2fr) minmax(120px,.55fr);gap:12px;align-items:center}
-.approval-person,.approval-dates,.approval-urgency{display:grid;gap:2px;min-width:0}
-.approval-person span,.approval-dates span,.approval-dates small,.approval-urgency small{font-size:11px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.approval-urgency{justify-items:start}
-.approval-urgency>span{display:inline-flex;padding:4px 7px;border:1px solid var(--border-default);border-radius:999px;font-size:10px;font-weight:800;color:var(--text-primary);background:var(--surface-secondary)}
-.approval-urgency>span.urgent{border-color:var(--yellow);background:color-mix(in srgb,var(--yellow) 16%,var(--surface-primary))}
-.approval-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.8fr);gap:12px;padding:9px 10px;border:1px solid var(--border-default);border-radius:8px;background:var(--surface-secondary)}
-.approval-detail p{margin:4px 0 0;color:var(--text-secondary);line-height:1.4}
-.approval-detail label{display:grid;gap:5px;font-size:11px;font-weight:700}
-.approval-detail textarea{min-height:68px;resize:vertical}
-.approval-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}
-.approval-actions button{min-height:32px;padding:6px 9px}
-.approval-history{display:grid;gap:7px;margin-top:3px;padding-top:8px;border-top:1px solid var(--border-default)}
-.approval-history-list{display:grid;gap:6px}
-.approval-history-list article{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 10px;border:1px solid var(--border-default);border-radius:8px;background:var(--surface-primary)}
-.approval-history-list article>div{display:grid;gap:2px;min-width:0}
-.approval-history-list article>div:last-child{text-align:right;justify-items:end}
-.approval-history-list span,.approval-history-list small{font-size:10px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.approval-history-list b{font-size:11px}
-@media(max-width:1050px){.approval-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.approval-request-main{grid-template-columns:1fr 1fr}.approval-urgency{grid-column:1/-1;grid-template-columns:auto auto;align-items:center;justify-content:start;gap:8px}.approval-detail{grid-template-columns:1fr}}
-@media(max-width:680px){.approval-summary{grid-template-columns:1fr}.approval-request-main{grid-template-columns:1fr}.approval-urgency{grid-column:auto}.approval-actions{justify-content:stretch}.approval-actions button{flex:1 1 130px}.approval-history-list article{align-items:start;flex-direction:column}.approval-history-list article>div:last-child{text-align:left;justify-items:start}}
 
 .public-holiday-admin{
   display:grid;gap:12px;margin:14px 0;padding:16px;

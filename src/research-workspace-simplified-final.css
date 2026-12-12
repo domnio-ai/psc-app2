@@ -177,10 +177,6 @@
   accent-color: var(--rw-primary) !important;
 }
 
-.research-workspace > .workspace-screen-navigation {
-  display: none !important;
-}
-
 .research-workspace-stepper {
   position: sticky !important;
   top: 0 !important;

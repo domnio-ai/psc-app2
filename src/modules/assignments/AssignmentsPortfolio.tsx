@@ -1,3 +1,5 @@
+import { StepDots } from "../workflow/steps/StepWorkspace";
+import { assignmentRowState } from "../workflow/steps/listRows.ts";
 import { useState } from "react";
 import type { ApiAssignment } from "../../api";
 import {
@@ -373,6 +375,7 @@ export default function AssignmentsPortfolio({
                           >
                             <small>{assignmentRef(item.id)}</small>
                             <strong>{item.title}</strong>
+                            <StepDots flow={assignmentRowState(item, "").flow} />
                           </button>
                           <span>{item.division}</span>
                           <span>
@@ -463,6 +466,7 @@ export default function AssignmentsPortfolio({
                           >
                             {item.title}
                           </button>
+                          <StepDots flow={assignmentRowState(item, "").flow} />
                           <p>{item.description || "No description provided."}</p>
                           <dl>
                             <div><dt>Status</dt><dd>{assignmentDisplayStatus(item)}</dd></div>

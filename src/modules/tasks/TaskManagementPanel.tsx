@@ -52,8 +52,9 @@ export default function TaskManagementPanel({
   onChange,
 }: Props) {
   return (
-    <details className="task-management-card task-management-compact">
-      <summary>Edit task details</summary>
+    // The task page's own "Edit task details" section wraps this: no second, collapsed one inside,
+    // so a Fix that opens it finds the field it asked for.
+    <div className="task-management-card task-management-compact">
 
       <div className="task-management-grid">
         <label className="wide">
@@ -184,6 +185,6 @@ export default function TaskManagementPanel({
           />
         </label>
       </div>
-    </details>
+    </div>
   );
 }

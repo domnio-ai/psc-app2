@@ -817,33 +817,15 @@
 
 
 /* Reports module surfaces inherit the selected App2 theme. */
-.reports-page,
-.reports-workspace,
-.reports-intelligence,
-.reports-header,
-.reports-toolbar,
-.reports-filter,
 .report-panel,
-.analytics-panel,
 .report-card,
 .report-section,
 .report-builder,
-.quality-panel,
-.governance-panel{
+.quality-panel{
   background-color:var(--surface-primary)!important;
   background-image:none!important;
   border-color:var(--border-default)!important;
   color:var(--text-primary)!important;
-}
-
-.reports-page :is(h1,h2,h3,h4,strong,b),
-.reports-workspace :is(h1,h2,h3,h4,strong,b){
-  color:var(--text-primary)!important;
-}
-
-.reports-page :is(p,small,span,label),
-.reports-workspace :is(p,small,span,label){
-  color:var(--text-secondary);
 }
 
 

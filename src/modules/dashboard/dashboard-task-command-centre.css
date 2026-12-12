@@ -39,53 +39,6 @@
 }
 
 /* Shared Dashboard command bar. */
-.pulse-dashboard .pulse-command-bar {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 46px;
-  margin: 0 0 10px;
-  padding: 6px 8px;
-  border: 1px solid var(--dash-border);
-  border-radius: 11px;
-  background:
-    linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--dash-blue) 5%, var(--dash-card)),
-      var(--dash-card)
-    );
-  box-shadow: var(--app2-shadow-card, 0 5px 16px rgba(31,38,48,.045));
-}
-
-.pulse-dashboard .pulse-command-path,
-.pulse-dashboard .pulse-command-status {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.pulse-dashboard .pulse-command-path button,
-.pulse-dashboard .pulse-command-status > button {
-  min-height: 36px;
-  padding: 6px 10px;
-  border: 1px solid var(--dash-border);
-  border-radius: 8px;
-  background: var(--dash-card);
-  color: var(--dash-text);
-  font-size: 12px;
-  font-weight: 780;
-  touch-action: manipulation;
-}
-
-.pulse-dashboard .pulse-command-status small {
-  color: var(--dash-muted);
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
 
 .pulse-dashboard .pulse-live-dot {
   width: 8px;
@@ -288,26 +241,6 @@
     var(--app2-shadow-card, 0 7px 20px rgba(31,38,48,.055));
 }
 
-.dashboard-task-command-home .pulse-card-first-guidance {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 7px 10px;
-  border: 1px solid var(--dash-border);
-  border-radius: 10px;
-  background:
-    linear-gradient(90deg,
-      color-mix(in srgb, var(--dash-blue) 4%, var(--dash-card)),
-      var(--dash-card));
-  color: var(--dash-muted);
-  font-size: 11px;
-}
-
-.dashboard-task-command-home .pulse-card-first-guidance strong {
-  color: var(--dash-text);
-}
-
 /* Landing-only responsive/accessibility */
 @media (max-width: 1320px) {
   .dashboard-task-command-home .dashboard-task-command-kpis {
@@ -316,14 +249,9 @@
 }
 @media (max-width: 760px) {
   .pulse-dashboard { padding: 8px; }
-  .pulse-dashboard .pulse-command-bar,
   .dashboard-task-command-home .dashboard-task-command-head {
     align-items: stretch;
     flex-direction: column;
-  }
-  .pulse-dashboard .pulse-command-status {
-    justify-content: flex-start;
-    flex-wrap: wrap;
   }
   .dashboard-task-command-head .pulse-card-first-scope { width: fit-content; }
   .dashboard-task-command-home .dashboard-task-command-kpis {

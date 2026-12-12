@@ -328,7 +328,6 @@ html[data-theme="executive-gold"] :is(.research-report-titlebar, .section-worksp
 }
 html[data-theme="executive-gold"] :is(.research-report-titlebar, .section-workspace-backdrop [class*="titlebar"], .section-workspace-backdrop [class*="title-bar"]) button:not(#eg):hover { border-color: rgba(245, 181, 68, .7) !important; background: rgba(245, 181, 68, .18) !important; }
 html[data-theme="executive-gold"] :is(.research-report-titlebar, .section-workspace-backdrop [class*="titlebar"]) .report-label:not(#eg) { border: 1px solid rgba(255, 255, 255, .22) !important; background: rgba(255, 255, 255, .1) !important; color: #f2f5f3 !important; }
-html[data-theme="executive-gold"] :is(.research-report-titlebar, .section-workspace-backdrop [class*="titlebar"]) .report-label.editable-label:not(#eg) { border-color: rgba(140, 220, 180, .5) !important; background: rgba(23, 106, 67, .45) !important; color: #e3f5ea !important; }
 
 /* Read-only report readers (assignment, research, task): record title bar */
 html[data-theme="executive-gold"] :is(.assignment-report-reader, [class*="report-reader"]:not([class*="backdrop"])) > header:not(#eg) {

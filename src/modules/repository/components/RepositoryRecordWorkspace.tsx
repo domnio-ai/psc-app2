@@ -4,7 +4,9 @@ import WorkflowNextActionDialog from "../../../components/WorkflowNextActionDial
 import "../../../components/workflow-next-action.css";
 import { api, type DocumentItem, type RepositoryRecordDetail, type RepositoryRetentionSchedule, type FelixRecordContext, type RepositoryRecordAssurance } from "../../../api";
 
-type Props={token:string;document:DocumentItem;isManager:boolean;documents:DocumentItem[];onClose:()=>void;onChanged:()=>Promise<void>};
+type Props={token:string;document:DocumentItem;isManager:boolean;documents:DocumentItem[];onClose:()=>void;onChanged:()=>Promise<void>;
+  /** Opens the protection editor; given when the viewer created the document or manages it. */
+  onEditProtection?:()=>void};
 type Tab="Overview"|"Assurance"|"Versions"|"Relationships"|"Protection"|"Review & Retention"|"Audit"|"Felix";
 
 const daysUntil=(value?:string|null)=>{
@@ -20,7 +22,7 @@ const humanDue=(days:number|null)=>{
   return new Intl.DateTimeFormat("en-KE",{dateStyle:"medium"}).format(new Date(Date.now()+days*86400000));
 };
 
-export default function RepositoryRecordWorkspace({token,document,isManager,documents,onClose,onChanged}:Props){
+export default function RepositoryRecordWorkspace({token,document,isManager,documents,onClose,onChanged,onEditProtection}:Props){
   const[tab,setTab]=useState<Tab>("Overview");
   const[detail,setDetail]=useState<RepositoryRecordDetail|null>(null);
   const[schedules,setSchedules]=useState<RepositoryRetentionSchedule[]>([]);
@@ -195,7 +197,9 @@ export default function RepositoryRecordWorkspace({token,document,isManager,docu
             detail.protection?.allow_print===false?"Print blocked":"Print allowed",
             detail.protection?.watermark?"Watermarked":"Standard preview",
           ].join(" · ")}</span>
-          <small>{isManager?"Change policy from More → Protection & access.":"Protection is controlled by authorised management."}</small>
+          {onEditProtection
+            ?<button type="button" className="step-primary repository-protection-edit" onClick={onEditProtection}>Change protection</button>
+            :<small>Only the document's creator or a manager in scope can change its protection.</small>}
         </div>
         <details className="repository-protection-details">
           <summary>Protection details</summary>

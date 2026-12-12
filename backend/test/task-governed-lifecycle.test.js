@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs'
 
 const app=readFileSync(new URL('../src/app.js',import.meta.url),'utf8')
 const workflow=readFileSync(new URL('../../src/modules/tasks/taskWorkspaceWorkflow.ts',import.meta.url),'utf8')
-const footer=readFileSync(new URL('../../src/modules/tasks/TaskWorkspaceFooter.tsx',import.meta.url),'utf8')
+// The old screen was replaced by the step workspace (spec 2026-12-11); these checks now read the step page.
+const footer=readFileSync(new URL('../../src/modules/tasks/steps/TaskStepPage.tsx',import.meta.url),'utf8')
 const mainApp=readFileSync(new URL('../../src/App.tsx',import.meta.url),'utf8')
 
 test('generic task workspace cannot complete a task',()=>{
@@ -31,5 +32,5 @@ test('repository publication is the task completion gate',()=>{
   assert.ok(completeIndex > publishIndex, 'Task completion must occur after Repository publication')
   assert.match(app,/contribution_status='Accepted',[\s\S]*status='Completed',[\s\S]*progress=100/)
   assert.match(app,/finalDocumentType:'Task Final Report'/)
-  assert.match(footer,/approved final report is generated[\s\S]*published to the Repository/)
+  assert.match(footer,/The approved final report is complete\./)
 })

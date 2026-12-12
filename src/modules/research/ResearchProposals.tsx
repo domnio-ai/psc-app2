@@ -70,6 +70,12 @@ export default function ResearchProposals({ token, userId, userRole, onOpenProje
           <p>{info?.canPropose
             ? `Write a concept note for new research. ${info.approver ? `${info.approver.name}, your Deputy Director,` : "A Deputy Director"} approves it, returns it for changes or declines it. Approved proposals become research projects in Planning, with you as lead.`
             : "Proposals from Researchers and Assistant Directors come to their Deputy Director. Approving one creates the research project in Planning, led by the proposer."}</p>
+          {!info?.canPropose && (
+            <p className="proposal-who-proposes">
+              To start a proposal, a Researcher or Assistant Director signs in and uses <strong>Propose research</strong> on this tab.
+              {userRole ? ` Your role (${userRole}) reviews and decides proposals rather than writing them.` : ""}
+            </p>
+          )}
         </div>
         {info?.canPropose && <button type="button" className="rec-primary" onClick={() => setEditing("new")}>Propose research</button>}
       </div>

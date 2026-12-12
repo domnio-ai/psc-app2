@@ -54,3 +54,15 @@ export const deriveTaskAssigneeOptions = (
     name: member.name,
     role: member.role,
   }));
+
+/** Keeps the task's current person in a menu even when the list behind it is not loaded (a task
+ *  opened from the Tasks page), so the menu shows them and saving cannot clear them. */
+export const withCurrentPerson = <T extends { id: string; name: string }>(
+  options: T[],
+  id: string | null | undefined,
+  name: string | null | undefined,
+  extra: Omit<T, "id" | "name">,
+): T[] =>
+  !id || options.some((option) => option.id === id)
+    ? options
+    : [{ ...(extra as object), id, name: name || "Current person" } as T, ...options];

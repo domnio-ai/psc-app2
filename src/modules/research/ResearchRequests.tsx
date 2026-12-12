@@ -1,6 +1,7 @@
 import { whyDisabled } from "../../components/whyDisabled";
 import { useEffect, useMemo, useState } from "react";
 import { api, type ResearchRequest, type ResearchRequestInput } from "../../api";
+import PublicSubmissionsPanel from "./PublicSubmissionsPanel";
 
 // Feature 6: research requests from ministries and other bodies, logged by PSC staff on the
 // requester's behalf and triaged by a Deputy Director, Director or System Admin.
@@ -73,6 +74,7 @@ export default function ResearchRequests({ onCount, onOpenProposals }: Props) {
         </div>
         <button type="button" className="rec-primary" onClick={() => setLogging(true)}>Log a request</button>
       </div>
+      {canTriage && <PublicSubmissionsPanel onLogged={() => void load()} />}
 
       <div className="rec-toolbar">
         <div className="proposal-views" role="group" aria-label="Request view">

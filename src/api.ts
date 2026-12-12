@@ -574,6 +574,13 @@ export type ResearchActivity = {
   user_name: string | null;
   created_at: string;
 };
+/** A research request or proposal sent from the public form on the sign-in page. */
+export type PublicResearchSubmission = {
+  id: string; reference: string; kind: "Proposal" | "Request"; title: string; description: string;
+  organisation: string; submitter_name: string; email: string; phone: string;
+  status: "New" | "Logged" | "Declined"; decision_note: string; decided_by_name?: string | null;
+  decided_at?: string | null; request_reference?: string | null; created_at: string;
+};
 /** A template's look: font for the body text, colour of section headings and of rules and accents. */
 export type TemplateStyle = { fontFamily?: string; headingColour?: string; accentColour?: string };
 export type DocumentTemplate = {
@@ -3264,6 +3271,15 @@ export const api = {
       {},
       token,
     ),
+  /** The sign-in page's public research request form (no account). */
+  submitPublicResearchRequest: (input: Record<string, unknown>) =>
+    request<{ reference: string }>("/public/research-submissions", { method: "POST", body: JSON.stringify(input) }),
+  publicResearchSubmissions: () =>
+    request<PublicResearchSubmission[]>("/public-research-submissions", {}, storedSessionToken()),
+  logPublicResearchSubmission: (id: string) =>
+    request<{ requestReference: string }>(`/public-research-submissions/${id}/log`, { method: "POST" }, storedSessionToken()),
+  declinePublicResearchSubmission: (id: string, note: string) =>
+    request<{ ok: boolean }>(`/public-research-submissions/${id}/decline`, { method: "POST", body: JSON.stringify({ note }) }, storedSessionToken()),
   updateDocumentTemplate: (
     token: string,
     id: string,

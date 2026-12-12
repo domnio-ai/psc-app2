@@ -87,7 +87,7 @@ export async function saveResearchDraftRepositoryVersion({client,project,actor,a
     const priorIdentical=(await client.query(`SELECT id,version_number FROM knowledge_versions
       WHERE knowledge_id=$1 AND sha256_hash=$2 ORDER BY version_number DESC LIMIT 1`,[existing.id,artifact.sha256])).rows[0]||null
     if(priorIdentical){
-      await client.query('UPDATE knowledge_versions SET is_current=(id=$2) WHERE knowledge_id=$1',[existing.id,priorIdentical.id])
+      await client.query('UPDATE knowledge_versions SET is_current=FALSE WHERE knowledge_id=$1 AND is_current=TRUE AND id<>$2',[existing.id,priorIdentical.id]);await client.query('UPDATE knowledge_versions SET is_current=TRUE WHERE id=$1',[priorIdentical.id])
       await client.query('UPDATE knowledge_items SET current_version=$2,updated_at=NOW() WHERE id=$1',[existing.id,Number(priorIdentical.version_number)])
       return {documentId:existing.id,version:Number(priorIdentical.version_number),versionCreated:false,restoredVersion:true}
     }

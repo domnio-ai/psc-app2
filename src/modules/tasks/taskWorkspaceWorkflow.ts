@@ -1,3 +1,4 @@
+import { taskDateValue } from "./taskDates";
 import type { ApiAssignmentTask } from "../../api";
 
 export type TaskWorkspaceAction = "save" | "start";
@@ -64,8 +65,10 @@ export function buildTaskStartPayload(
     priority: task.priority || "Normal",
     status: "In Progress",
     progress: Math.max(0, Math.min(100, Number(task.progress || 0))),
-    startDate: today,
-    dueDate: null,
+    // Keep the task's own dates: a manager starting the task must not clear its due date. The
+    // server accepts an unchanged date even when it has passed.
+    startDate: taskDateValue(task.start_date) || today,
+    dueDate: taskDateValue(task.due_date) || null,
     notes: task.notes || "",
     expectedContribution: task.expected_contribution || "",
     assignmentPart: task.assignment_part || "",

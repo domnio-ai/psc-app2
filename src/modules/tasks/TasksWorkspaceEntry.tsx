@@ -23,6 +23,7 @@ import type { TaskDashboardShortcut } from "./taskDashboardShortcut";
 
 import "./tasks-command-centre-v5.css";
 import { showActionToast } from "../../components/actionToast";
+import { taskDateText } from "./taskDates";
 type Props = {
   token: string;
   active: boolean;
@@ -108,7 +109,10 @@ const emptyApproval = (): ApprovalDraft => ({
 const emptyDirectAssignment = () => ({
   assignmentId: "",
   title: "",
+  purpose: "",
   description: "",
+  instructions: "",
+  expectedOutput: "Task Report",
   ownerId: "",
   priority: "Normal",
   startDate: today(),
@@ -504,6 +508,10 @@ export default function TasksWorkspaceEntry({
   const taskWizardGaps = taskWizardMissing(directAssignDraft);
   const submitDirectAssignment = async () => {
     if (!directAssignDraft.assignmentId || !directAssignDraft.title.trim() || !directAssignDraft.ownerId) return;
+    if (taskWizardGaps[0].length) {
+      setDirectAssignError(`Still needed: ${taskWizardGaps[0].join(", ")}.`);
+      return;
+    }
     if (!directAssignDraft.startDate || !directAssignDraft.dueDate || directAssignDraft.dueDate < directAssignDraft.startDate) {
       setDirectAssignError("Choose a task start date and a due date on or after the start date.");
       return;
@@ -515,6 +523,9 @@ export default function TasksWorkspaceEntry({
       const created = await api.createAssignmentTask(token, directAssignDraft.assignmentId, {
         title: directAssignDraft.title.trim(),
         description: directAssignDraft.description.trim(),
+        taskPurpose: directAssignDraft.purpose.trim(),
+        specificInstructions: directAssignDraft.instructions.trim(),
+        expectedOutput: directAssignDraft.expectedOutput,
         ownerId: directAssignDraft.ownerId,
         priority: directAssignDraft.priority,
         status: "Not Started",
@@ -1039,7 +1050,10 @@ export default function TasksWorkspaceEntry({
             <>
               <label>Assignment<select required value={directAssignDraft.assignmentId} onChange={(event) => { setDirectAssignError(""); setDirectAssignableUsers([]); setDirectAssignDraft((current) => ({ ...current, assignmentId: event.target.value, ownerId: "" })); }}><option value="">Choose assignment</option>{managerAssignments.map((assignment) => <option key={assignment.id} value={assignment.id}>{assignment.title}</option>)}</select></label>
               <label>Task title<input required minLength={2} value={directAssignDraft.title} onChange={(event) => setDirectAssignDraft((current) => ({ ...current, title: event.target.value }))} /></label>
-              <label>Description<textarea value={directAssignDraft.description} onChange={(event) => setDirectAssignDraft((current) => ({ ...current, description: event.target.value }))} /></label>
+              <label>Purpose<textarea required placeholder="Why this task is needed and what it should achieve." value={directAssignDraft.purpose} onChange={(event) => setDirectAssignDraft((current) => ({ ...current, purpose: event.target.value }))} /></label>
+              <label>Description of the work<textarea required placeholder="What the owner should do." value={directAssignDraft.description} onChange={(event) => setDirectAssignDraft((current) => ({ ...current, description: event.target.value }))} /></label>
+              <label>Specific instructions <small>(optional)</small><textarea placeholder="Sources, standards or limits to follow." value={directAssignDraft.instructions} onChange={(event) => setDirectAssignDraft((current) => ({ ...current, instructions: event.target.value }))} /></label>
+              <label>Expected output<select value={directAssignDraft.expectedOutput} onChange={(event) => setDirectAssignDraft((current) => ({ ...current, expectedOutput: event.target.value }))}>{["Task Report", "Assessment", "Analysis", "Recommendations", "Data Summary", "Meeting Report", "Field Visit Report", "Policy Brief"].map((item) => <option key={item}>{item}</option>)}</select></label>
             </>
           )}
           {taskWizardStep === 1 && (
@@ -1058,10 +1072,13 @@ export default function TasksWorkspaceEntry({
             <dl className="wizard-check">
               <CheckRow label="Assignment" value={managerAssignments.find((item) => item.id === directAssignDraft.assignmentId)?.title} onChange={() => setTaskWizardStep(0)} />
               <CheckRow label="Title" value={directAssignDraft.title} onChange={() => setTaskWizardStep(0)} />
+              <CheckRow label="Purpose" value={directAssignDraft.purpose} onChange={() => setTaskWizardStep(0)} />
               <CheckRow label="Description" value={directAssignDraft.description} onChange={() => setTaskWizardStep(0)} />
+              {directAssignDraft.instructions.trim() && <CheckRow label="Instructions" value={directAssignDraft.instructions} onChange={() => setTaskWizardStep(0)} />}
+              <CheckRow label="Expected output" value={directAssignDraft.expectedOutput} onChange={() => setTaskWizardStep(0)} />
               <CheckRow label="Owner" value={directAssignmentOwners.find((member) => member.id === directAssignDraft.ownerId)?.name} onChange={() => setTaskWizardStep(1)} />
               <CheckRow label="Priority" value={directAssignDraft.priority} onChange={() => setTaskWizardStep(2)} />
-              <CheckRow label="Dates" value={`${directAssignDraft.startDate} – ${directAssignDraft.dueDate}`} onChange={() => setTaskWizardStep(2)} />
+              <CheckRow label="Dates" value={`${taskDateText(directAssignDraft.startDate)} – ${taskDateText(directAssignDraft.dueDate)}`} onChange={() => setTaskWizardStep(2)} />
             </dl>
           )}
         </WizardShell>

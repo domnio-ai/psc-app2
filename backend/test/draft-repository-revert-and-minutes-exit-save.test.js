@@ -12,7 +12,10 @@ const read=(p)=>fs.readFileSync(path.join(root,p),'utf8');
 test('private draft saves restore an identical earlier version instead of duplicating its hash',()=>{
   const src=read('backend/src/private-draft-repository.js');
   assert.match(src,/WHERE knowledge_id=\$1\s+AND sha256_hash=\$2/);
-  assert.match(src,/SET is_current=\(id=\$2\)/);
+  // Two statements: clear the current version, then mark the earlier one current (one statement
+  // flipping both rows can briefly hold two current versions, which the unique index refuses).
+  assert.match(src,/SET is_current=FALSE WHERE knowledge_id=\$1 AND is_current=TRUE AND id<>\$2/);
+  assert.match(src,/SET is_current=TRUE WHERE id=\$1/);
   assert.match(src,/restoredVersion: true/);
   const restore=src.indexOf('priorIdentical');
   const insert=src.indexOf('INSERT INTO knowledge_versions(');
@@ -22,7 +25,8 @@ test('private draft saves restore an identical earlier version instead of duplic
 test('research draft saves restore an identical earlier version instead of duplicating its hash',()=>{
   const src=read('backend/src/research-draft-repository.js');
   assert.match(src,/WHERE knowledge_id=\$1 AND sha256_hash=\$2/);
-  assert.match(src,/SET is_current=\(id=\$2\)/);
+  assert.match(src,/SET is_current=FALSE WHERE knowledge_id=\$1 AND is_current=TRUE AND id<>\$2/);
+  assert.match(src,/SET is_current=TRUE WHERE id=\$1/);
   assert.match(src,/restoredVersion:true/);
 });
 

@@ -125,7 +125,13 @@ export default function TaskStepPage(props: Props) {
         : undefined;
       detail = props.canSetOwnerAndReviewer ? "" : "A manager or the assignment lead sets the owner and reviewer.";
     } else if (task.status === "Not Started") {
-      primary = { label: "Start task", onClick: props.onStartTask, disabledReason: whyDisabled(props.busy, [props.busy, "Please wait: the last action is still finishing."]) };
+      // The owner starts the task; an authorised manager may start it for them.
+      primary = {
+        label: next.mine ? "Start task" : `Start task for ${task.owner_name || "the owner"}`,
+        onClick: props.onStartTask,
+        disabledReason: whyDisabled(props.busy, [props.busy, "Please wait: the last action is still finishing."]),
+        forEveryone: Boolean(props.canSetOwnerAndReviewer),
+      };
     }
   } else if (flow.current === "draft") {
     detail = props.latestReview?.action === "TASK_REPORT_CHANGES_REQUESTED" ? "Your reviewer asked for changes. Revise the report and submit it again." : `When the report is ready, submit it to ${task.reviewer_name || "your reviewer"}.`;

@@ -33,7 +33,9 @@ test('supervisor approval form requires a valid task start/due date pair', () =>
 });
 
 test('updating an existing Task retains the backward-compatible schema for legacy records', () => {
-  assert.match(backend, /app\.patch\('\/api\/assignments\/:id\/tasks\/:taskId',authenticate,validate\(assignmentTaskSchema\)/);
+  // Edits accept an existing past date unchanged; only a newly entered past date is refused.
+  assert.match(backend, /app\.patch\('\/api\/assignments\/:id\/tasks\/:taskId',authenticate,validate\(assignmentTaskUpdateSchema\)/);
+  assert.match(backend, /const pastDate=newPastDate\(req\.validated,\{startDate:current\.start_date,dueDate:current\.due_date\}\)/);
   assert.match(backend, /startDate:governedDate\.default\(null\),[\s\S]*dueDate:governedDate\.default\(null\)/);
   assert.match(backend, /const assignmentTaskSchema=assignmentTaskBaseSchema\.superRefine\(governedDatePair\)/);
 });

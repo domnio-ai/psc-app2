@@ -33,6 +33,11 @@ import {
 import { useLiveDocument, type LiveSession, type Peer } from "./useLiveDocument";
 import "./live-document.css";
 
+/** Formatting at the cursor or selection, for the toolbar's lit-up states. */
+export type LiveDocumentFormats = {
+  bold: boolean; italic: boolean; underline: boolean; strike: boolean; superscript: boolean; subscript: boolean;
+  bulletList: boolean; orderedList: boolean; align: "left" | "center" | "right" | "justify";
+};
 export type { FindResult, LiveDocumentSection, LiveDocumentStatus };
 
 export type LiveDocumentEditorHandle = {
@@ -70,6 +75,8 @@ type LiveDocumentEditorProps = {
   token: string;
   onStatus?: (status: LiveDocumentStatus) => void;
   onSectionsChange?: (sections: LiveDocumentSection[]) => void;
+  /** The formatting at the cursor or selection, for lighting up the toolbar as Word does. */
+  onFormatsChange?: (formats: LiveDocumentFormats) => void;
   /** Whether any section has text beyond its title, reported when that changes. */
   onHasTextChange?: (hasText: boolean) => void;
   /** Who else has the document open, reported when that or their section changes. */
@@ -295,6 +302,7 @@ export default function LiveDocumentEditor({
   token,
   onStatus,
   onSectionsChange,
+  onFormatsChange,
   onHasTextChange,
   onPeersChange,
   statusBar = true,
@@ -351,6 +359,33 @@ export default function LiveDocumentEditor({
     editorRef.current = next;
     setEditor(next);
   }, []);
+
+  // The formatting at the cursor, reported when it changes (selection moves or text is formatted).
+  const onFormatsRef = useRef(onFormatsChange);
+  onFormatsRef.current = onFormatsChange;
+  useEffect(() => {
+    if (!editor) return;
+    let last = "";
+    const report = () => {
+      const align = (["center", "right", "justify"] as const).find((value) => editor.isActive({ textAlign: value })) || "left";
+      const formats: LiveDocumentFormats = {
+        bold: editor.isActive("bold"), italic: editor.isActive("italic"), underline: editor.isActive("underline"),
+        strike: editor.isActive("strike"), superscript: editor.isActive("superscript"), subscript: editor.isActive("subscript"),
+        bulletList: editor.isActive("bulletList"), orderedList: editor.isActive("orderedList"), align,
+      };
+      const key = JSON.stringify(formats);
+      if (key === last) return;
+      last = key;
+      onFormatsRef.current?.(formats);
+    };
+    report();
+    editor.on("selectionUpdate", report);
+    editor.on("transaction", report);
+    return () => {
+      editor.off("selectionUpdate", report);
+      editor.off("transaction", report);
+    };
+  }, [editor]);
 
   // Sections for the outline, reported when they change.
   const onSectionsRef = useRef(onSectionsChange);

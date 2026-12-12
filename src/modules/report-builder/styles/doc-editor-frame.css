@@ -703,3 +703,7 @@ html body .app2-report-builder .doc-shell > footer button:not(#doc):not(#doc2) {
 .doc-tools .doc-colour-swatch{width:22px;height:22px;min-width:0;padding:0;border:1px solid rgba(0,0,0,.2);border-radius:4px;cursor:pointer}
 .doc-tools .doc-colour-swatch:hover,.doc-tools .doc-colour-swatch:focus-visible{outline:2px solid #10365f;outline-offset:1px}
 .doc-tools .doc-colour-clear{grid-column:1/-1;min-width:0;padding:4px 6px;font-size:12px;background:#f3f6f9;color:#10365f;border:1px solid #c9d2dc;border-radius:6px}
+
+/* Toolbar buttons light up when their formatting is on at the cursor, as in Word. */
+html body .doc-tools button.is-on,html body .doc-tools button[aria-pressed="true"]{background:#dcefe3 !important;border-color:#136343 !important;color:#0b3b28 !important;box-shadow:inset 0 0 0 1px #136343 !important}
+.doc-colour-panel{z-index:3000 !important}

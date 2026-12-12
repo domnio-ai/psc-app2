@@ -201,6 +201,7 @@ import {
 import {
   deriveTaskAssigneeOptions,
   deriveTaskReviewerOptions,
+  withCurrentPerson,
 } from "./modules/tasks/taskManagementOptions";
 import {
   taskDateValue,
@@ -218,6 +219,8 @@ import AssignmentWorkspaceContext from "./modules/assignments/components/Assignm
 import { deriveAssignmentOverview } from "./modules/assignments/utils/deriveAssignmentOverview";
 import ReviewsApprovalsWorkspace from "./modules/reviews/ReviewsApprovalsWorkspace";
 const TemplateManager = lazy(() => import("./modules/settings/TemplateManager"));
+const PublicResearchRequest = lazy(() => import("./modules/public/PublicResearchRequest"));
+import "./modules/public/public-research-request.css";
 import {
   displayFileName,
   normalizeDocument,
@@ -1810,6 +1813,8 @@ export default function App() {
   const [settingsData, setSettingsData] = useState<SettingsResponse | null>(
     null,
   );
+  // The public research request form on the sign-in page.
+  const [publicRequestOpen, setPublicRequestOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<
     "General" | "Themes" | "Email Notifications" | "Report templates" | "Maintenance" | "Updates"
   >("General");
@@ -4458,15 +4463,12 @@ export default function App() {
       return;
     }
 
-    if (route === "open-workspace") {
-      await openAssignmentTaskWorkspace(task, true);
-      return;
-    }
-
     let reportTask = task;
 
-    if (task.status === "Not Started") {
-      setAssignmentNotice("Starting task and opening your report...");
+    // Opening the report to write it starts the task, for its owner or an authorised manager,
+    // so the task never stays "Not Started" while its report is being written.
+    if (task.status === "Not Started" && (task.owner_id === user?.id || canManageTaskOwner(task))) {
+      setAssignmentNotice("Starting task and opening the report...");
       try {
         const updated = await api.updateAssignmentTask(
           token,
@@ -4486,6 +4488,8 @@ export default function App() {
         setAssignmentTasks(tasks);
         setAssignmentHistory(history);
         reportTask = tasks.find((row) => row.id === task.id) || updated;
+        setSelectedAssignmentTask(reportTask);
+        setAssignmentTaskWorkspaceForm(mapTaskToWorkspaceForm(reportTask, taskReportPlainText, taskDateValue));
       } catch (error) {
         setAssignmentNotice(
           error instanceof Error
@@ -4494,6 +4498,11 @@ export default function App() {
         );
         return;
       }
+    }
+
+    if (route === "open-workspace") {
+      await openAssignmentTaskWorkspace(reportTask, true);
+      return;
     }
 
     await openAssignmentTaskWorkspace(reportTask, true);
@@ -4607,6 +4616,8 @@ export default function App() {
     return "blank";
   };
 
+  // Set when the person cancels the "Submit this task report?" confirmation.
+  const submitCancelledRef = useRef(false);
   const saveAssignmentTaskContribution = async (
     statusOverride?: TaskContributionStatus,
     sectionOverride?: { key: string; value: string },
@@ -4626,6 +4637,8 @@ export default function App() {
         acknowledge: "I understand the report locks once submitted.",
         confirmLabel: "Submit to reviewer",
       });
+      // Cancelling is not a failure: the submit handler sees the flag and shows no error.
+      submitCancelledRef.current = !confirmed;
       if (!confirmed) return false;
     }
     // Explicit Task Report writes are serialized and revision-checked.
@@ -8602,6 +8615,11 @@ export default function App() {
             <article><span>OUR MISSION</span><p>To ensure an efficient, effective, ethical and inclusive public service for delivery of quality services to the citizenry.</p></article>
             <div><span>CORE VALUES</span><p>{["Integrity","Transparency & Accountability","Innovation & Agility","Diversity, Equity & Inclusivity","Responsiveness","Teamwork"].map(value=><b key={value}>{value}</b>)}</p></div>
           </div>
+          <div className="login-public-request">
+            <strong>Have a research question for the Commission?</strong>
+            <p>Ministries, counties, institutions and members of the public can send a research request or proposal. No account is needed.</p>
+            <button type="button" onClick={() => setPublicRequestOpen(true)}>Send a research request</button>
+          </div>
         </section>
         <section className="login-card">
           <div className="login-time">
@@ -8676,6 +8694,11 @@ export default function App() {
             </div>
           )}
         </section>
+        {publicRequestOpen && (
+          <Suspense fallback={null}>
+            <PublicResearchRequest onClose={() => setPublicRequestOpen(false)} />
+          </Suspense>
+        )}
         {passwordMode === "forgot" && (
           <div className="modal-backdrop">
             <section
@@ -15284,12 +15307,14 @@ export default function App() {
                             <Suspense fallback={<div className="report-loading">Loading task controls...</div>}>
                               <TaskManagementPanel
                                 form={assignmentTaskWorkspaceForm}
-                                reviewerOptions={deriveTaskReviewerOptions(
+                                // A task opened from the Tasks page has no assignment record loaded: use the
+                                // owner's own staff record, and always keep the current owner and reviewer.
+                                reviewerOptions={withCurrentPerson(deriveTaskReviewerOptions(
                                   userRows,
-                                  selectedAssignmentRecord?.members || [],
+                                  selectedAssignmentRecord?.members || userRows.filter((row) => row.id === assignmentTaskWorkspaceForm.ownerId),
                                   assignmentTaskWorkspaceForm.ownerId,
-                                )}
-                                assigneeOptions={deriveTaskAssigneeOptions(selectedAssignmentRecord?.members || [])}
+                                ), selectedAssignmentTask.reviewer_id, selectedAssignmentTask.reviewer_name, {})}
+                                assigneeOptions={withCurrentPerson(deriveTaskAssigneeOptions(selectedAssignmentRecord?.members || []), selectedAssignmentTask.owner_id, selectedAssignmentTask.owner_name, { role: "Task owner" })}
                                 onChange={(field, value) =>
                                   setAssignmentTaskWorkspaceForm((current) => ({ ...current, [field]: value }))
                                 }
@@ -15580,6 +15605,10 @@ export default function App() {
                                       },
                                       { throwOnError: true },
                                     );
+                                  if (!submitted && submitCancelledRef.current) {
+                                    submitCancelledRef.current = false;
+                                    return;
+                                  }
                                   if (!submitted) {
                                     throw new Error(
                                       "The TASK Report could not be submitted to the selected reviewer. Check the error shown in the task workspace and try again.",

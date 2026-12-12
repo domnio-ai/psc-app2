@@ -20,7 +20,7 @@ import "../../tasks/task-report-workspace.css";
 import "./assignment-report-workspace.css";
 import "../../report-builder/styles/doc-editor-frame.css";
 import "../../report-builder/styles/report-page-outline.css";
-import type { LiveDocumentEditorHandle, LiveDocumentPeer, LiveDocumentSection, LiveDocumentUser } from "../../live-document/LiveDocumentEditor";
+import type { LiveDocumentEditorHandle, LiveDocumentFormats, LiveDocumentPeer, LiveDocumentSection, LiveDocumentUser } from "../../live-document/LiveDocumentEditor";
 import { statusTone, type LiveDocumentStatus } from "../../live-document/ConnectionStatus";
 import { userColour } from "../../live-document/userColour";
 import { reportEditorAdapter } from "../../live-document/reportEditorAdapter";
@@ -218,6 +218,9 @@ export default function TaskSectionWorkspace(props: Props) {
   } = props;
   const live = props.liveDocument;
   const liveHandleRef = useRef<LiveDocumentEditorHandle | null>(null);
+  // Formatting at the cursor: lights up the toolbar buttons as Word does.
+  const [formats, setFormats] = useState<LiveDocumentFormats | null>(null);
+  const on = (key: keyof LiveDocumentFormats) => Boolean(formats && formats[key] === true);
   const [liveSections, setLiveSections] = useState<LiveDocumentSection[]>([]);
   const [liveTemplateChoice, setLiveTemplateChoice] = useState<string | null>(null);
   const [versionsOpen, setVersionsOpen] = useState(false);
@@ -1873,14 +1876,14 @@ export default function TaskSectionWorkspace(props: Props) {
               </select>
             )}
             <span className="doc-tools-divider" aria-hidden="true" />
-            <button type="button" aria-label="Bold" title="Bold (Ctrl+B)" data-format-button="bold" onMouseDown={keepSelection} onClick={() => command("bold")}><b>B</b></button>
-            <button type="button" aria-label="Italic" title="Italic (Ctrl+I)" data-format-button="italic" onMouseDown={keepSelection} onClick={() => command("italic")}><i>I</i></button>
-            <button type="button" aria-label="Underline" title="Underline (Ctrl+U)" data-format-button="underline" onMouseDown={keepSelection} onClick={() => command("underline")}><u>U</u></button>
-            <button type="button" aria-label="Strikethrough" title="Strikethrough" data-format-button="strikethrough" onMouseDown={keepSelection} onClick={() => command("strikeThrough")}><s>S</s></button>
+            <button type="button" aria-label="Bold" title="Bold (Ctrl+B)" data-format-button="bold" aria-pressed={on("bold")} className={on("bold") ? "is-on" : undefined} onMouseDown={keepSelection} onClick={() => command("bold")}><b>B</b></button>
+            <button type="button" aria-label="Italic" title="Italic (Ctrl+I)" data-format-button="italic" aria-pressed={on("italic")} className={on("italic") ? "is-on" : undefined} onMouseDown={keepSelection} onClick={() => command("italic")}><i>I</i></button>
+            <button type="button" aria-label="Underline" title="Underline (Ctrl+U)" data-format-button="underline" aria-pressed={on("underline")} className={on("underline") ? "is-on" : undefined} onMouseDown={keepSelection} onClick={() => command("underline")}><u>U</u></button>
+            <button type="button" aria-label="Strikethrough" title="Strikethrough" data-format-button="strikethrough" aria-pressed={on("strike")} className={on("strike") ? "is-on" : undefined} onMouseDown={keepSelection} onClick={() => command("strikeThrough")}><s>S</s></button>
             {live && (
               <>
-                <button type="button" aria-label="Superscript" title="Superscript" onMouseDown={keepSelection} onClick={() => command("superscript")}>x<sup>2</sup></button>
-                <button type="button" aria-label="Subscript" title="Subscript" onMouseDown={keepSelection} onClick={() => command("subscript")}>x<sub>2</sub></button>
+                <button type="button" aria-label="Superscript" title="Superscript" aria-pressed={on("superscript")} className={on("superscript") ? "is-on" : undefined} onMouseDown={keepSelection} onClick={() => command("superscript")}>x<sup>2</sup></button>
+                <button type="button" aria-label="Subscript" title="Subscript" aria-pressed={on("subscript")} className={on("subscript") ? "is-on" : undefined} onMouseDown={keepSelection} onClick={() => command("subscript")}>x<sub>2</sub></button>
                 <ColourMenu label="Text colour" icon={<span className="doc-colour-icon">A</span>} colours={TEXT_COLOURS} clearLabel="Automatic" onPick={(hex) => command("textColour", hex)} keepSelection={keepSelection} />
                 <ColourMenu label="Highlight" icon={<span className="doc-colour-icon doc-highlight-icon">ab</span>} colours={HIGHLIGHT_COLOURS} clearLabel="No highlight" onPick={(hex) => command("highlight", hex)} keepSelection={keepSelection} />
               </>
@@ -1903,20 +1906,19 @@ export default function TaskSectionWorkspace(props: Props) {
               </span>
             )}
             <span className="doc-tools-divider" aria-hidden="true" />
-            <button type="button" aria-label="Bulleted list" title="Bulleted list" data-format-button="bullet" onMouseDown={keepSelection} onClick={() => command("insertUnorderedList")}>••</button>
-            <button type="button" aria-label="Numbered list" title="Numbered list" data-format-button="number" onMouseDown={keepSelection} onClick={() => command("insertOrderedList")}>1.</button>
+            <button type="button" aria-label="Bulleted list" title="Bulleted list" data-format-button="bullet" aria-pressed={on("bulletList")} className={on("bulletList") ? "is-on" : undefined} onMouseDown={keepSelection} onClick={() => command("insertUnorderedList")}>••</button>
+            <button type="button" aria-label="Numbered list" title="Numbered list" data-format-button="number" aria-pressed={on("orderedList")} className={on("orderedList") ? "is-on" : undefined} onMouseDown={keepSelection} onClick={() => command("insertOrderedList")}>1.</button>
             <button type="button" aria-label="Decrease indent" title="Decrease indent" onMouseDown={keepSelection} onClick={() => command("outdent")}>⇤</button>
             <button type="button" aria-label="Increase indent" title="Increase indent" onMouseDown={keepSelection} onClick={() => command("indent")}>⇥</button>
             <select
               aria-label="Alignment"
-              title="Alignment"
-              value=""
+              title="Alignment: applies to the paragraph with the cursor"
+              value={formats ? { left: "justifyLeft", center: "justifyCenter", right: "justifyRight", justify: "justifyFull" }[formats.align] : ""}
               onChange={(event) => {
                 if (event.target.value) command(event.target.value);
-                event.target.value = "";
               }}
             >
-              <option value="">Align</option>
+              <option value="" disabled>Align</option>
               <option value="justifyLeft">Left</option>
               <option value="justifyCenter">Centre</option>
               <option value="justifyRight">Right</option>
@@ -2404,6 +2406,7 @@ export default function TaskSectionWorkspace(props: Props) {
                     user={live.user}
                     ariaLabel={`${reportTitle || title || "Report"} editor`}
                     onSectionsChange={setLiveSections}
+                    onFormatsChange={setFormats}
                     onStatus={setLiveStatus}
                     onPeersChange={setLivePeers}
                     statusBar={false}
@@ -2602,20 +2605,34 @@ function ColourMenu({ label, icon, colours, clearLabel, onPick, keepSelection }:
 }) {
   const [open, setOpen] = useState(false);
   const [last, setLast] = useState(colours[colours.length > 6 ? 4 : 0]?.hex || "");
+  // The toolbar scrolls sideways and would clip a panel hanging below it, so the panel floats
+  // at the button's position on screen.
+  const anchor = useRef<HTMLSpanElement | null>(null);
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const rect = anchor.current?.getBoundingClientRect();
+    if (rect) setPlace({ top: rect.bottom + 6, left: Math.min(rect.left, window.innerWidth - 220) });
+    const close = (event: MouseEvent) => { if (!anchor.current?.contains(event.target as Node)) setOpen(false); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", close); window.removeEventListener("keydown", onKey); };
+  }, [open]);
   const pick = (hex: string) => {
     if (hex) setLast(hex);
     setOpen(false);
     onPick(hex);
   };
   return (
-    <span className="doc-colour-menu">
+    <span className="doc-colour-menu" ref={anchor}>
       <button type="button" aria-label={`${label}: ${colours.find((colour) => colour.hex === last)?.name || ""}`} title={`${label}: select the words first`} onMouseDown={keepSelection} onClick={() => pick(last)}>
         {icon}
         <span className="doc-colour-bar" style={{ background: last }} aria-hidden="true" />
       </button>
       <button type="button" className="doc-colour-more" aria-label={`More ${label.toLowerCase()} options`} aria-expanded={open} onMouseDown={keepSelection} onClick={() => setOpen((value) => !value)}>▾</button>
       {open && (
-        <span className="doc-colour-panel" role="menu" aria-label={label}>
+        <span className="doc-colour-panel" role="menu" aria-label={label} style={place ? { position: "fixed", top: place.top, left: place.left } : undefined}>
           {colours.map((colour) => (
             <button key={colour.hex} type="button" role="menuitem" className="doc-colour-swatch" style={{ background: colour.hex }} aria-label={colour.name} title={colour.name} onMouseDown={keepSelection} onClick={() => pick(colour.hex)} />
           ))}

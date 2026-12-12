@@ -291,11 +291,15 @@ export const savePrivateDraftRepositoryVersion = async ({
     ).rows[0] || null;
 
     if (priorIdentical) {
+      // Two steps: one statement flipping both rows can briefly hold two current versions,
+      // which the one-current-version index refuses.
       await client.query(
-        `UPDATE knowledge_versions
-         SET is_current=(id=$2)
-         WHERE knowledge_id=$1`,
+        `UPDATE knowledge_versions SET is_current=FALSE WHERE knowledge_id=$1 AND is_current=TRUE AND id<>$2`,
         [existing.id, priorIdentical.id],
+      );
+      await client.query(
+        `UPDATE knowledge_versions SET is_current=TRUE WHERE id=$1`,
+        [priorIdentical.id],
       );
       await client.query(
         `UPDATE knowledge_items

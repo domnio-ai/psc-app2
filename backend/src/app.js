@@ -37,6 +37,7 @@ import {registerReportRoutes} from './reports/report-routes.js'
 import {registerRecommendationRoutes} from './reports/recommendation-routes.js'
 import {registerResearchProposalRoutes} from './research-proposals-routes.js'
 import {registerResearchRequestRoutes} from './research-requests-routes.js'
+import {registerPublicResearchRoutes} from './public-research-routes.js'
 import {registerWorkPlanRoutes} from './work-plan-routes.js'
 import {registerReferenceLibraryRoutes} from './reference-library-routes.js'
 import {registerResearchInstrumentRoutes} from './research-instruments-routes.js'
@@ -246,11 +247,16 @@ const testEmailSchema=z.object({email:z.string().email().max(255)})
 const nairobiToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
 const governedDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/,'Choose a valid date from the date picker.').refine(value=>value>=nairobiToday(),'Date cannot be before today.').nullable()
 const optionalGovernedDate=governedDate.optional()
+// For edits: any valid date passes the schema; the route refuses only a newly entered past date,
+// so a record whose start or due date has passed can still be saved (and its task started).
+const editableDate=z.string().regex(/^\d{4}-\d{2}-\d{2}$/,'Choose a valid date from the date picker.').nullable()
+const toDay=value=>value?(value instanceof Date?value.toLocaleDateString('en-CA',{timeZone:'Africa/Nairobi'}):String(value).slice(0,10)):null
+const newPastDate=(next,stored)=>{for(const key of ['startDate','dueDate']){const value=next[key];if(value&&value<nairobiToday()&&value!==toDay(stored[key]))return `${key==='startDate'?'Start date':'Due date'}: Date cannot be before today.`}return null}
 const governedDatePair=(value,context)=>{if(value.startDate&&value.dueDate&&value.dueDate<value.startDate)context.addIssue({code:'custom',path:['dueDate'],message:'Due date cannot be before the start date.'})}
 const governedResearchDatePair=(value,context)=>{if(value.startDate&&value.endDate&&value.endDate<value.startDate)context.addIssue({code:'custom',path:['endDate'],message:'Completion date cannot be before the start date.'})}
 const assignmentBaseSchema=z.object({title:z.string().min(4).max(240),description:z.string().max(5000).default(''),objective:z.string().max(5000).default(''),scope:z.string().max(5000).default(''),instructions:z.string().max(10000).default(''),expectedOutput:z.string().min(2).max(300).default('Final Assignment Report'),division:z.string().min(2).max(160),startDate:optionalGovernedDate,dueDate:optionalGovernedDate,priority:z.enum(['Low','Normal','High','Critical']).default('Normal'),memberIds:z.array(z.string().uuid()).default([]),leadId:z.string().uuid().nullable().optional()})
 const assignmentSchema=assignmentBaseSchema.superRefine(governedDatePair)
-const assignmentUpdateSchema=assignmentBaseSchema.omit({memberIds:true,leadId:true}).superRefine(governedDatePair)
+const assignmentUpdateSchema=assignmentBaseSchema.omit({memberIds:true,leadId:true}).extend({startDate:editableDate.optional(),dueDate:editableDate.optional()}).superRefine(governedDatePair)
 const assignmentTaskBaseSchema=z.object({
   title:z.string().min(2).max(240),
   description:z.string().max(5000).default(''),
@@ -274,6 +280,7 @@ const assignmentTaskBaseSchema=z.object({
   targetSectionId:z.string().uuid().nullable().default(null)
 })
 const assignmentTaskSchema=assignmentTaskBaseSchema.superRefine(governedDatePair)
+const assignmentTaskUpdateSchema=assignmentTaskBaseSchema.extend({startDate:editableDate.default(null),dueDate:editableDate.default(null)}).superRefine(governedDatePair)
 const assignmentTaskCreationSchema=assignmentTaskBaseSchema.extend({startDate:governedDate.unwrap(),dueDate:governedDate.unwrap()}).superRefine(governedDatePair)
 const assignmentSectionStatus=z.enum(['Not Started','In Progress','Blocked','Ready for Integration','Completed'])
 const assignmentSectionBaseSchema=z.object({
@@ -1322,6 +1329,8 @@ registerReportRoutes(app,{validate,governedDate})
 registerRecommendationRoutes(app,{validate})
 registerResearchProposalRoutes(app,{validate})
 registerResearchRequestRoutes(app,{validate})
+// The sign-in page's public research request form (the only route open without signing in).
+registerPublicResearchRoutes(app,{validate,limiter:authRateLimiter})
 registerWorkPlanRoutes(app,{validate})
 registerReportImportRoutes(app)
 registerLeaveManagementRoutes(app,{authenticate,validate})
@@ -1546,7 +1555,7 @@ app.patch('/api/assignments/:id/brief',authenticate,validate(assignmentBriefSche
   res.json(updated)
 }catch(error){next(error)}})
 
-app.patch('/api/assignments/:id',authenticate,authorize('System Admin','Director','Deputy Director','Deputy Director','Assistant Director'),validate(assignmentUpdateSchema),async(req,res,next)=>{try{if(!await canManageAssignment(req.user,req.params.id))return res.status(403).json({error:'This assignment is outside your authorised reporting scope.'});const {title,description,objective,scope,instructions,expectedOutput,division,startDate,dueDate,priority}=req.validated;const result=await transaction(async client=>{const updated=(await client.query('UPDATE assignments SET title=$1,description=$2,objective=$3,scope=$4,instructions=$5,expected_output=$6,division=$7,start_date=$8,due_date=$9,priority=$10,updated_at=NOW() WHERE id=$11 RETURNING *',[title,description,objective,scope,instructions,expectedOutput,division,startDate||null,dueDate||null,priority,req.params.id])).rows[0];if(updated){
+app.patch('/api/assignments/:id',authenticate,authorize('System Admin','Director','Deputy Director','Deputy Director','Assistant Director'),validate(assignmentUpdateSchema),async(req,res,next)=>{try{if(!await canManageAssignment(req.user,req.params.id))return res.status(403).json({error:'This assignment is outside your authorised reporting scope.'});{const stored=(await query('SELECT start_date,due_date FROM assignments WHERE id=$1',[req.params.id])).rows[0];const pastDate=stored&&newPastDate(req.validated,{startDate:stored.start_date,dueDate:stored.due_date});if(pastDate)return res.status(400).json({error:pastDate})}const {title,description,objective,scope,instructions,expectedOutput,division,startDate,dueDate,priority}=req.validated;const result=await transaction(async client=>{const updated=(await client.query('UPDATE assignments SET title=$1,description=$2,objective=$3,scope=$4,instructions=$5,expected_output=$6,division=$7,start_date=$8,due_date=$9,priority=$10,updated_at=NOW() WHERE id=$11 RETURNING *',[title,description,objective,scope,instructions,expectedOutput,division,startDate||null,dueDate||null,priority,req.params.id])).rows[0];if(updated){
   await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[req.params.id,req.user.id,'UPDATED',JSON.stringify({title,division,startDate,dueDate,priority})])
   const repositorySyncJobId=await enqueueRepositorySyncJob(client,{jobKind:'assignment_draft',entityId:updated.id,parentId:null,actor:req.user});
   return {...updated,repository_sync_job_id:repositorySyncJobId,repository_sync_status:repositorySyncJobId?'pending':'unavailable'}
@@ -1948,9 +1957,10 @@ if(v.reviewerId){
     [v.reviewerId,`You are the assigned reviewer for “${created.title}” in “${assignment?.title||'an assignment'}”. The review becomes actionable when the assignee submits the task contribution.`,created.id])
 }
 await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details)VALUES($1,$2,$3,$4)',[req.params.id,req.user.id,'TASK_CREATED',JSON.stringify({taskId:created.id,title:created.title,reviewerId:v.reviewerId,reviewerSource:resolvedReviewer.source,ownerAutoEnrolled})]);await syncAssignmentStatusFromTasks(client,req.params.id,req.user.id);await syncResearchMilestonesFromTasks(client,req.params.id,req.user.id);await audit(client,req.user.id,'ASSIGNMENT_TASK_CREATED','assignment_task',created.id,{assignmentId:req.params.id,title:created.title,reviewerId:v.reviewerId,reviewerSource:resolvedReviewer.source,ownerAutoEnrolled});const repositorySyncJobId=await enqueueRepositorySyncJob(client,{jobKind:'task_draft',entityId:created.id,parentId:req.params.id,actor:req.user});return {...created,repository_sync_job_id:repositorySyncJobId,repository_sync_status:repositorySyncJobId?'pending':'unavailable'}});const repositorySync=await runAndReadRepositorySync(row.repository_sync_job_id);res.status(201).json({...row,...repositorySync})}catch(error){next(error)}})
-app.patch('/api/assignments/:id/tasks/:taskId',authenticate,validate(assignmentTaskSchema),async(req,res,next)=>{try{
-const current=(await query('SELECT owner_id,reviewer_id,archived_at,contribution_status FROM assignment_tasks WHERE id=$1 AND assignment_id=$2',[req.params.taskId,req.params.id])).rows[0]
+app.patch('/api/assignments/:id/tasks/:taskId',authenticate,validate(assignmentTaskUpdateSchema),async(req,res,next)=>{try{
+const current=(await query('SELECT owner_id,reviewer_id,archived_at,contribution_status,start_date,due_date FROM assignment_tasks WHERE id=$1 AND assignment_id=$2',[req.params.taskId,req.params.id])).rows[0]
 if(!current)return res.status(404).json({error:'Task not found.'})
+{const pastDate=newPastDate(req.validated,{startDate:current.start_date,dueDate:current.due_date});if(pastDate)return res.status(400).json({error:pastDate})}
 if(current.archived_at)return res.status(409).json({error:'Archived tasks cannot be edited.'})
 const manager=isManagementRole(req.user.role)
 const taskOwner=current.owner_id===req.user.id

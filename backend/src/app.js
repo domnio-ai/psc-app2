@@ -256,6 +256,25 @@ const governedDatePair=(value,context)=>{if(value.startDate&&value.dueDate&&valu
 const governedResearchDatePair=(value,context)=>{if(value.startDate&&value.endDate&&value.endDate<value.startDate)context.addIssue({code:'custom',path:['endDate'],message:'Completion date cannot be before the start date.'})}
 const assignmentBaseSchema=z.object({title:z.string().min(4).max(240),description:z.string().max(5000).default(''),objective:z.string().max(5000).default(''),scope:z.string().max(5000).default(''),instructions:z.string().max(10000).default(''),expectedOutput:z.string().min(2).max(300).default('Final Assignment Report'),division:z.string().min(2).max(160),startDate:optionalGovernedDate,dueDate:optionalGovernedDate,priority:z.enum(['Low','Normal','High','Critical']).default('Normal'),memberIds:z.array(z.string().uuid()).default([]),leadId:z.string().uuid().nullable().optional()})
 const assignmentSchema=assignmentBaseSchema.superRefine(governedDatePair)
+// Creating an assignment needs a complete brief, a lead and dates (the same as the creation wizard),
+// so nothing created outside the wizard starts incomplete.
+const requiredText=(label,min=1)=>z.string().trim().min(min,min>1?`${label} needs at least ${min} characters.`:`${label} is required.`)
+const assignmentCreationSchema=assignmentBaseSchema.extend({
+  title:z.string().trim().min(4,'Title needs at least 4 characters.').max(240),
+  division:z.string().trim().min(2,'The division is required.').max(160),
+  // Registering completed external work files its report; it has no brief, lead or plan dates.
+  completedExternally:z.boolean().optional(),
+}).superRefine((value,context)=>{
+  governedDatePair(value,context)
+  if(value.completedExternally)return
+  const need=(ok,path,message)=>{if(!ok)context.addIssue({code:'custom',path:[path],message})}
+  need(String(value.description||'').trim(),'description','The brief is required.')
+  need(String(value.objective||'').trim(),'objective','The objective is required.')
+  need(String(value.expectedOutput||'').trim(),'expectedOutput','The expected output is required.')
+  need(value.leadId||value.memberIds.length,'leadId','Choose the assignment lead.')
+  need(value.startDate,'startDate','Choose the start date.')
+  need(value.dueDate,'dueDate','Choose the due date.')
+})
 const assignmentUpdateSchema=assignmentBaseSchema.omit({memberIds:true,leadId:true}).extend({startDate:editableDate.optional(),dueDate:editableDate.optional()}).superRefine(governedDatePair)
 const assignmentTaskBaseSchema=z.object({
   title:z.string().min(2).max(240),
@@ -281,7 +300,16 @@ const assignmentTaskBaseSchema=z.object({
 })
 const assignmentTaskSchema=assignmentTaskBaseSchema.superRefine(governedDatePair)
 const assignmentTaskUpdateSchema=assignmentTaskBaseSchema.extend({startDate:editableDate.default(null),dueDate:editableDate.default(null)}).superRefine(governedDatePair)
-const assignmentTaskCreationSchema=assignmentTaskBaseSchema.extend({startDate:governedDate.unwrap(),dueDate:governedDate.unwrap()}).superRefine(governedDatePair)
+// Creating a task needs its brief (purpose and description of the work), an owner and dates, the
+// same as the task creation wizard, so its owner can start without asking.
+const assignmentTaskCreationSchema=assignmentTaskBaseSchema.extend({
+  title:z.string().trim().min(2,'Title needs at least 2 characters.').max(240),
+  taskPurpose:z.string({error:'Say what the task is for.'}).trim().min(10,'The purpose needs at least 10 characters.').max(5000),
+  description:z.string({error:'Describe the work.'}).trim().min(10,'The description of the work needs at least 10 characters.').max(5000),
+  ownerId:z.string({error:'Choose who owns this task.'}).uuid('Choose who owns this task.'),
+  startDate:governedDate.unwrap(),
+  dueDate:governedDate.unwrap(),
+}).superRefine(governedDatePair)
 const assignmentSectionStatus=z.enum(['Not Started','In Progress','Blocked','Ready for Integration','Completed'])
 const assignmentSectionBaseSchema=z.object({
   title:z.string().trim().min(2).max(250),
@@ -1517,7 +1545,7 @@ LEFT JOIN users final_report_reviewer ON final_report_reviewer.id=final_report.r
 WHERE $1::boolean OR a.created_by=ANY($2::uuid[]) OR EXISTS(SELECT 1 FROM assignment_members mine WHERE mine.assignment_id=a.id AND mine.user_id=ANY($2::uuid[])) OR EXISTS(SELECT 1 FROM assignment_tasks st WHERE st.assignment_id=a.id AND(st.owner_id=ANY($2::uuid[]) OR st.reviewer_id=ANY($2::uuid[])))
 GROUP BY a.id,creator.name,ral.project_id,rp.title,ral.relation_type,task_state.total_tasks,task_state.completed_tasks,task_state.accepted_reports,final_report.id,final_report.status,final_report.reviewer_id,final_report_reviewer.name
 ORDER BY a.created_at DESC`,[all,scopeIds]);res.json(result.rows)}catch(error){next(error)}})
-app.post('/api/assignments',authenticate,authorize('System Admin','Director','Deputy Director','Deputy Director','Assistant Director'),validate(assignmentSchema),async(req,res,next)=>{try{const {title,description,objective,scope,instructions,expectedOutput,division,startDate,dueDate,priority}=req.validated;const requestedMembers=[...new Set(req.validated.memberIds)];const leadId=req.validated.leadId||requestedMembers[0]||null;const memberIds=leadId?[leadId,...requestedMembers.filter(id=>id!==leadId)]:requestedMembers;if(memberIds.length&&startDate&&dueDate){for(const memberId of memberIds){const leave=await userApprovedLeaveConflict(memberId,startDate,dueDate);if(leave)return res.status(409).json({error:`${leave.leave_type_name} is approved for a selected team member from ${leave.start_date.toISOString().slice(0,10)} to ${leave.end_date.toISOString().slice(0,10)}. Reassign the work period or choose another available team member.`})}}if(isTeamScopeRole(req.user.role)){const allowed=await managedUserIds(req.user);if(memberIds.some(id=>!allowed.includes(id)))return res.status(403).json({error:'You may allocate assignments only within your reporting subtree.'})}const created=await transaction(async client=>{if(memberIds.length){const activeMembers=Number((await client.query('SELECT COUNT(*)::int total FROM users WHERE id=ANY($1::uuid[]) AND active=TRUE',[memberIds])).rows[0].total);if(activeMembers!==memberIds.length)throw Object.assign(new Error('Choose only active REDESY users for the assignment team.'),{statusCode:400})}const result=await client.query('INSERT INTO assignments(title,description,objective,scope,instructions,expected_output,division,start_date,due_date,priority,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *',[title,description,objective,scope,instructions,expectedOutput,division,startDate||null,dueDate||null,priority,req.user.id]);for(const id of memberIds)await client.query('INSERT INTO assignment_members(assignment_id,user_id,member_role) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[result.rows[0].id,id,id===leadId?'Lead':'Contributor']);if(memberIds.length)await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT id,CASE WHEN id=$4::uuid THEN 'You are leading a new assignment' ELSE 'New assignment' END,$1,'assignment',$2 FROM users WHERE id=ANY($3::uuid[]) AND active=TRUE",[`You have been assigned to “${title}”${dueDate?` due ${dueDate}`:''}.${leadId?' The accountable lead is identified in the Assignment Overview.':''}`,result.rows[0].id,memberIds,leadId]);await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[result.rows[0].id,req.user.id,'CREATED',JSON.stringify({title,memberIds,leadId,directAssignment:memberIds.length===0})]);await audit(client,req.user.id,'ASSIGNMENT_CREATED','assignment',result.rows[0].id,{title,memberIds,leadId,directAssignment:memberIds.length===0});
+app.post('/api/assignments',authenticate,authorize('System Admin','Director','Deputy Director','Deputy Director','Assistant Director'),validate(assignmentCreationSchema),async(req,res,next)=>{try{const {title,description,objective,scope,instructions,expectedOutput,division,startDate,dueDate,priority}=req.validated;const requestedMembers=[...new Set(req.validated.memberIds)];const leadId=req.validated.leadId||requestedMembers[0]||null;const memberIds=leadId?[leadId,...requestedMembers.filter(id=>id!==leadId)]:requestedMembers;if(memberIds.length&&startDate&&dueDate){for(const memberId of memberIds){const leave=await userApprovedLeaveConflict(memberId,startDate,dueDate);if(leave)return res.status(409).json({error:`${leave.leave_type_name} is approved for a selected team member from ${leave.start_date.toISOString().slice(0,10)} to ${leave.end_date.toISOString().slice(0,10)}. Reassign the work period or choose another available team member.`})}}if(isTeamScopeRole(req.user.role)){const allowed=await managedUserIds(req.user);if(memberIds.some(id=>!allowed.includes(id)))return res.status(403).json({error:'You may allocate assignments only within your reporting subtree.'})}const created=await transaction(async client=>{if(memberIds.length){const activeMembers=Number((await client.query('SELECT COUNT(*)::int total FROM users WHERE id=ANY($1::uuid[]) AND active=TRUE',[memberIds])).rows[0].total);if(activeMembers!==memberIds.length)throw Object.assign(new Error('Choose only active REDESY users for the assignment team.'),{statusCode:400})}const result=await client.query('INSERT INTO assignments(title,description,objective,scope,instructions,expected_output,division,start_date,due_date,priority,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *',[title,description,objective,scope,instructions,expectedOutput,division,startDate||null,dueDate||null,priority,req.user.id]);for(const id of memberIds)await client.query('INSERT INTO assignment_members(assignment_id,user_id,member_role) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[result.rows[0].id,id,id===leadId?'Lead':'Contributor']);if(memberIds.length)await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT id,CASE WHEN id=$4::uuid THEN 'You are leading a new assignment' ELSE 'New assignment' END,$1,'assignment',$2 FROM users WHERE id=ANY($3::uuid[]) AND active=TRUE",[`You have been assigned to “${title}”${dueDate?` due ${dueDate}`:''}.${leadId?' The accountable lead is identified in the Assignment Overview.':''}`,result.rows[0].id,memberIds,leadId]);await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[result.rows[0].id,req.user.id,'CREATED',JSON.stringify({title,memberIds,leadId,directAssignment:memberIds.length===0})]);await audit(client,req.user.id,'ASSIGNMENT_CREATED','assignment',result.rows[0].id,{title,memberIds,leadId,directAssignment:memberIds.length===0});
 const repositorySyncJobId=await enqueueRepositorySyncJob(client,{jobKind:'assignment_draft',entityId:result.rows[0].id,parentId:null,actor:req.user});
 return {...result.rows[0],repository_sync_job_id:repositorySyncJobId,repository_sync_status:repositorySyncJobId?'pending':'unavailable'}});const repositorySync=await runAndReadRepositorySync(created.repository_sync_job_id);res.status(201).json({...created,...repositorySync})}catch(error){next(error)}})
 app.use('/api/assignments/:id',authenticate,async(req,res,next)=>{
@@ -4394,7 +4422,7 @@ app.delete('/api/research/:id/assignments/:assignmentId',authenticate,async(req,
   res.status(204).end()
 }catch(error){next(error)}})
 
-app.post('/api/research/:id/assignments',authenticate,validate(assignmentSchema),async(req,res,next)=>{try{
+app.post('/api/research/:id/assignments',authenticate,validate(assignmentCreationSchema),async(req,res,next)=>{try{
   const project=(await query('SELECT id,title,lead_id FROM research_projects WHERE id=$1',[req.params.id])).rows[0]
   if(!project)return res.status(404).json({error:'Research project not found.'})
   const isManager=isManagementRole(req.user.role)

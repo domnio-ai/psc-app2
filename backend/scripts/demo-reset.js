@@ -173,9 +173,24 @@ async function seed() {
     division: 'Research Department', priority: 'Normal', startDate: day(0), expectedOutput: 'Final Assignment Report',
     ...body, memberIds: members.map((member) => member.id),
   })
-  const newTask = (assignmentId, owner, body) => api(ad, 'POST', `/assignments/${assignmentId}/tasks`, {
-    ownerId: owner.id, reviewerId: ad.id, startDate: day(0), priority: 'Normal', ...body,
-  })
+  // Every task is created with its brief (purpose and description of the work), as the server requires.
+  const TASK_BRIEFS = {
+    'Map the Manual against current legislation and circulars': ['Show which provisions are out of date.', 'Compare each chapter of the Manual with current law and the HR circulars issued since 2016.'],
+    'Survey HR officers on how the Manual is used': ['Understand where officers find the Manual unclear.', 'Run an online questionnaire for HR officers in ministries and state departments and summarise the results.'],
+    'Benchmark against two comparable public services': ['Learn from how comparable public services organise their HR manuals.', 'Review the published HR manuals of two comparable public services and compare structure and coverage.'],
+    'Analyse the compliance returns': ['Measure how far institutions comply with the values and principles.', 'Analyse the compliance returns submitted by institutions and summarise the scores by value and principle.'],
+    'Verify a sample of returns through field visits': ['Check that what institutions report matches practice.', 'Visit a sample of institutions and verify the evidence behind their compliance returns.'],
+    'Tracer study of former interns': ['Find out what happened to former interns after the programme.', 'Trace a sample of former interns and record their employment outcomes and views of the programme.'],
+    'Inventory of recruitment systems in use': ['Know which recruitment systems institutions already use.', 'List the recruitment and selection systems in use across institutions, with what each one covers.'],
+    'Review data protection requirements for online recruitment': ['Make sure online recruitment meets data protection law.', 'Review the Data Protection Act, 2019 and Commission procedures for what online recruitment must provide.'],
+  }
+  const newTask = (assignmentId, owner, body) => {
+    const [purpose, description] = TASK_BRIEFS[body.title] || []
+    return api(ad, 'POST', `/assignments/${assignmentId}/tasks`, {
+      ownerId: owner.id, reviewerId: ad.id, startDate: day(0), priority: 'Normal',
+      taskPurpose: purpose, description, ...body,
+    })
+  }
   const start = (assignmentId, taskId, owner) => api(owner, 'PATCH', `/assignments/${assignmentId}/tasks/${taskId}`, {
     ...TASK_KEEP, status: 'In Progress', progress: 40,
   })
@@ -343,6 +358,7 @@ async function seed() {
     await newAssignment({
       title: 'Succession Management in County Public Service Boards',
       description: 'Assess how county public service boards plan for succession in critical positions.',
+      objective: 'Find out whether county boards have succession plans for critical positions and recommend a common approach.',
       dueDate: day(90), leadId: kipsigei.id,
     }, [kipsigei])
   })
@@ -352,6 +368,7 @@ async function seed() {
     const a = await newAssignment({
       title: 'Readiness Assessment for Digitising Public Service Recruitment',
       description: 'Assess the readiness of institutions to move recruitment and selection fully online.',
+      objective: 'Establish what systems, skills and safeguards institutions need before recruitment moves fully online.',
       dueDate: day(25), priority: 'High', leadId: juma.id,
     }, [juma, bokayo])
     const late = await newTask(a.id, juma, { title: 'Inventory of recruitment systems in use', dueDate: day(3) })

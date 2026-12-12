@@ -2,6 +2,7 @@ import { whyDisabled } from "../../../components/whyDisabled";
 import type { ApiAssignment, AssignmentInput, ResearchProject } from "../../../api";
 import { ResearchAssignmentProgress } from "../ResearchAssignmentProgress";
 import { assignmentRef } from "../../assignments/utils/assignmentFormatting";
+import { assignmentWizardMissing } from "../../assignments/steps/assignmentWizard";
 
 type AssignmentRequest = ResearchProject["assignment_requests"][number];
 type LinkedAssignment = ResearchProject["assignments"][number];
@@ -45,6 +46,22 @@ export default function ResearchRelatedAssignmentsPanel({
   onOpenAssignment,
   onUnlinkAssignment,
 }: Props) {
+  // People on this research, for the lead and the members.
+  const people = [
+    { id: project.lead_id, name: project.lead_name, role: "Lead researcher" },
+    ...project.collaborators.map((person) => ({ id: person.id, name: person.name, role: person.role })),
+  ].filter((person) => person.id);
+  // The same required fields as the assignment creation wizard (the server checks them too).
+  const stillNeeded = assignmentWizardMissing({
+    title: draft.title,
+    description: draft.description,
+    objective: draft.objective,
+    expectedOutput: draft.expectedOutput,
+    leadId: draft.leadId,
+    division: draft.division,
+    startDate: draft.startDate,
+    dueDate: draft.dueDate,
+  }).flat();
   const canManage = isManager || project.lead_id === currentUserId;
   const linkedAssignments = project.assignments || [];
   const pendingRequests = (project.assignment_requests || []).filter(
@@ -101,8 +118,27 @@ export default function ResearchRelatedAssignmentsPanel({
                 <input value={draft.division} onChange={(event) => onDraftChange({ ...draft, division: event.target.value })} />
               </label>
               <label className="wide">
-                Description
+                Brief
                 <textarea value={draft.description} onChange={(event) => onDraftChange({ ...draft, description: event.target.value })} />
+              </label>
+              <label className="wide">
+                Objective
+                <textarea value={draft.objective} onChange={(event) => onDraftChange({ ...draft, objective: event.target.value })} />
+              </label>
+              <label>
+                Expected output
+                <input value={draft.expectedOutput} onChange={(event) => onDraftChange({ ...draft, expectedOutput: event.target.value })} />
+              </label>
+              <label>
+                Lead
+                <select value={draft.leadId || ""} onChange={(event) => onDraftChange({ ...draft, leadId: event.target.value || null })}>
+                  <option value="">Choose the lead</option>
+                  {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                </select>
+              </label>
+              <label>
+                Start date
+                <input type="date" value={draft.startDate || ""} onChange={(event) => onDraftChange({ ...draft, startDate: event.target.value || null })} />
               </label>
               <label>
                 Due date
@@ -119,10 +155,7 @@ export default function ResearchRelatedAssignmentsPanel({
               </label>
               <fieldset className="wide">
                 <legend>Assignment members</legend>
-                {[
-                  { id: project.lead_id, name: project.lead_name, role: "Lead researcher" },
-                  ...project.collaborators.map((person) => ({ id: person.id, name: person.name, role: person.role })),
-                ].map((person) => (
+                {people.map((person) => (
                   <label key={person.id}>
                     <input
                       type="checkbox"
@@ -143,10 +176,11 @@ export default function ResearchRelatedAssignmentsPanel({
                   </label>
                 ))}
               </fieldset>
-              <button title={whyDisabled(creating || !draft.title.trim() || !draft.division.trim(), [creating, "Please wait: saving."], [!draft.title.trim(), "Enter a title first."], [!draft.division.trim(), "Enter the division first."])}
+              {stillNeeded.length > 0 && <p className="research-assignment-needs wide">Still needed: {stillNeeded.join(", ")}.</p>}
+              <button title={whyDisabled(creating || stillNeeded.length > 0, [creating, "Please wait: saving."], [stillNeeded.length > 0, `Still needed: ${stillNeeded.join(", ")}.`])}
                 className="research-primary-action wide"
                 type="button"
-                disabled={creating || !draft.title.trim() || !draft.division.trim()}
+                disabled={creating || stillNeeded.length > 0}
                 onClick={onCreate}
               >
                 {creating ? "Saving..." : isManager ? "Create & link assignment" : "Send to manager for approval"}

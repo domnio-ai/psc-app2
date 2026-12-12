@@ -8,8 +8,28 @@ const ui = fs.readFileSync('src/modules/tasks/TasksWorkspaceEntry.tsx', 'utf8');
 test('new direct Task creation requires start and due dates at the backend', () => {
   assert.match(backend, /const assignmentTaskBaseSchema=z\.object\(\{/);
   assert.match(backend, /const assignmentTaskSchema=assignmentTaskBaseSchema\.superRefine\(governedDatePair\)/);
-  assert.match(backend, /const assignmentTaskCreationSchema=assignmentTaskBaseSchema\.extend\(\{startDate:governedDate\.unwrap\(\),dueDate:governedDate\.unwrap\(\)\}\)\.superRefine\(governedDatePair\)/);
+  const creation = backend.slice(backend.indexOf('const assignmentTaskCreationSchema='), backend.indexOf('}).superRefine(governedDatePair)', backend.indexOf('const assignmentTaskCreationSchema=')));
+  assert.match(creation, /startDate:governedDate\.unwrap\(\)/);
+  assert.match(creation, /dueDate:governedDate\.unwrap\(\)/);
   assert.match(backend, /app\.post\('\/api\/assignments\/:id\/tasks',authenticate,validate\(assignmentTaskCreationSchema\)/);
+});
+
+test('new Task creation requires its brief and an owner at the backend', () => {
+  const creation = backend.slice(backend.indexOf('const assignmentTaskCreationSchema='), backend.indexOf('}).superRefine(governedDatePair)', backend.indexOf('const assignmentTaskCreationSchema=')));
+  assert.match(creation, /taskPurpose:z\.string\([^)]*\)\.trim\(\)\.min\(10/);
+  assert.match(creation, /description:z\.string\([^)]*\)\.trim\(\)\.min\(10/);
+  assert.match(creation, /ownerId:z\.string\([^)]*\)\.uuid\(/);
+});
+
+test('new Assignment creation requires brief, objective, output, lead and dates unless registering external work', () => {
+  const start = backend.indexOf('const assignmentCreationSchema=');
+  const creation = backend.slice(start, backend.indexOf('const assignmentTaskBaseSchema=', start));
+  assert.match(creation, /if\(value\.completedExternally\)return/);
+  for (const field of ['description', 'objective', 'expectedOutput', 'leadId', 'startDate', 'dueDate']) {
+    assert.match(creation, new RegExp(`'${field}'`), field);
+  }
+  assert.match(backend, /app\.post\('\/api\/assignments',authenticate,[^\n]*validate\(assignmentCreationSchema\)/);
+  assert.match(backend, /app\.post\('\/api\/research\/:id\/assignments',authenticate,validate\(assignmentCreationSchema\)/);
 });
 
 test('Task Request approval requires both dates and keeps due date on or after start', () => {

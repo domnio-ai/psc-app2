@@ -3,7 +3,34 @@ import { api } from "../../api";
 import { whyDisabled } from "../../components/whyDisabled";
 import "./public-research-request.css";
 
-type Kind = "Request" | "Proposal";
+type Kind = "Request" | "Proposal" | "Feedback";
+/** What each choice means, in plain words, and how the form reads for it. */
+const KINDS: Record<Kind, { label: string; hint: string; titleLabel: string; titlePlaceholder: string; bodyLabel: string; bodyPlaceholder: string }> = {
+  Request: {
+    label: "Ask us to research a question",
+    hint: "You have a question or problem and want the Commission to study it and report back.",
+    titleLabel: "Your question",
+    titlePlaceholder: "e.g. Why do technical staff leave county governments?",
+    bodyLabel: "Tell us more",
+    bodyPlaceholder: "What you want to know, why it matters and how the findings would be used.",
+  },
+  Proposal: {
+    label: "Propose a study",
+    hint: "You already have a research idea or plan and want to carry it out with, or for, the Commission.",
+    titleLabel: "Title of the study",
+    titlePlaceholder: "e.g. Staff mobility between county governments",
+    bodyLabel: "Describe the study",
+    bodyPlaceholder: "Aims, approach, who would do the work, timing and what you need from the Commission.",
+  },
+  Feedback: {
+    label: "Give feedback",
+    hint: "Comments on our research, publications or this service. Praise, corrections and suggestions are all welcome.",
+    titleLabel: "Subject",
+    titlePlaceholder: "e.g. Comments on the 2026 Values and Principles report",
+    bodyLabel: "Your feedback",
+    bodyPlaceholder: "What you would like the Research Department to know.",
+  },
+};
 const EMPTY = { kind: "Request" as Kind, title: "", description: "", organisation: "", name: "", email: "", phone: "", consent: false, website: "" };
 
 /** The sign-in page's public form: anyone can send the Commission a research request or proposal. */
@@ -25,8 +52,8 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
 
   const set = (patch: Partial<typeof EMPTY>) => setForm((current) => ({ ...current, ...patch }));
   const missing = [
-    form.title.trim().length < 5 && "a title",
-    form.description.trim().length < 20 && "a description (20 characters or more)",
+    form.title.trim().length < 5 && (form.kind === "Feedback" ? "a subject" : "a title"),
+    form.description.trim().length < 20 && (form.kind === "Feedback" ? "your feedback (20 characters or more)" : "a description (20 characters or more)"),
     form.organisation.trim().length < 2 && "your organisation",
     form.name.trim().length < 2 && "your name",
     !/^\S+@\S+\.\S+$/.test(form.email.trim()) && "a valid email address",
@@ -54,8 +81,8 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
         <header className="public-request-head">
           <div>
             <small>PUBLIC SERVICE COMMISSION · RESEARCH DEPARTMENT</small>
-            <h2 id="public-request-title">Request research from the Commission</h2>
-            <p>Send a research request or a proposal. The Research Department reviews every submission.</p>
+            <h2 id="public-request-title">Contact the Research Department</h2>
+            <p>Ask us to research a question, propose a study, or give feedback. The Research Department reads every submission.</p>
           </div>
           <button type="button" className="public-request-close" aria-label="Close" onClick={onClose}>×</button>
         </header>
@@ -72,19 +99,19 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
           <form className="public-request-form" onSubmit={submit} noValidate>
             <fieldset className="public-request-kind">
               <legend>What are you sending?</legend>
-              {(["Request", "Proposal"] as const).map((kind) => (
+              {(Object.keys(KINDS) as Kind[]).map((kind) => (
                 <label key={kind} className={form.kind === kind ? "active" : ""}>
                   <input type="radio" name="public-request-kind" checked={form.kind === kind} onChange={() => set({ kind })} />
-                  <strong>{kind === "Request" ? "A request for research" : "A research proposal"}</strong>
-                  <small>{kind === "Request" ? "Ask the Commission to study a question." : "Propose research you would like carried out or done together."}</small>
+                  <strong>{KINDS[kind].label}</strong>
+                  <small>{KINDS[kind].hint}</small>
                 </label>
               ))}
             </fieldset>
-            <label>Title
-              <input ref={firstField} value={form.title} maxLength={240} onChange={(event) => set({ title: event.target.value })} placeholder="e.g. Staff mobility between county governments" />
+            <label>{KINDS[form.kind].titleLabel}
+              <input ref={firstField} value={form.title} maxLength={240} onChange={(event) => set({ title: event.target.value })} placeholder={KINDS[form.kind].titlePlaceholder} />
             </label>
-            <label>Describe the research
-              <textarea rows={5} value={form.description} maxLength={6000} onChange={(event) => set({ description: event.target.value })} placeholder="What should be studied, why it matters and how the findings would be used." />
+            <label>{KINDS[form.kind].bodyLabel}
+              <textarea rows={5} value={form.description} maxLength={6000} onChange={(event) => set({ description: event.target.value })} placeholder={KINDS[form.kind].bodyPlaceholder} />
             </label>
             <div className="public-request-two">
               <label>Organisation

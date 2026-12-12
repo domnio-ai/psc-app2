@@ -14,7 +14,7 @@ export const publicResearchPolicy = Object.freeze({windowMs: 60 * 60 * 1000, ipL
 const MIN_FILL_MS = 4000
 
 const submitSchema = z.object({
-  kind: z.enum(['Proposal', 'Request']),
+  kind: z.enum(['Proposal', 'Request', 'Feedback']),
   title: z.string().trim().min(5, 'Give a title of at least 5 characters.').max(240),
   description: z.string().trim().min(20, 'Describe the research in at least 20 characters.').max(6000),
   organisation: z.string().trim().min(2, 'Name your organisation.').max(200),
@@ -55,7 +55,7 @@ export function registerPublicResearchRoutes(app, {validate, limiter}) {
           SELECT id,'New public research submission',$1,'public_research_submission',$2,'Normal','Research Workspace','Requests','public-research:'||$2::text||':'||id::text
           FROM users WHERE active=TRUE AND role=ANY($3::text[])
           ON CONFLICT(user_id,event_key) WHERE event_key IS NOT NULL DO NOTHING`,
-        [`${reference}: ${v.organisation} sent a research ${v.kind.toLowerCase()}: “${v.title}”.`, created.id, TRIAGE_ROLES])
+        [`${reference}: ${v.organisation} sent ${v.kind === 'Feedback' ? 'feedback' : `a research ${v.kind.toLowerCase()}`}: “${v.title}”.`, created.id, TRIAGE_ROLES])
         await audit(client, null, 'PUBLIC_RESEARCH_SUBMISSION_RECEIVED', 'public_research_submission', created.id, {reference, kind: v.kind, organisation: v.organisation})
         return created
       })
@@ -88,6 +88,7 @@ export function registerPublicResearchRoutes(app, {validate, limiter}) {
       const id = z.string().uuid().parse(req.params.id)
       const result = await transaction(async (client) => {
         const row = await loadNew(client, id)
+        if (row.kind === 'Feedback') throw Object.assign(new Error('Feedback is not a research request. Mark it as read instead.'), {statusCode: 409})
         const reference = await nextReference(client, 'RRQ', 'research_requests')
         const contact = [row.email, row.phone].filter(Boolean).join(' · ')
         const background = `${row.kind === 'Proposal' ? 'Research proposal' : 'Research request'} sent from the public form (${row.reference}).\n\n${row.description}`
@@ -104,6 +105,23 @@ export function registerPublicResearchRoutes(app, {validate, limiter}) {
       next(error)
     }
   })
+
+  // Feedback is read and noted, not logged or declined.
+  app.post('/api/public-research-submissions/:id/acknowledge', authenticate, requireTriage,
+    validate(z.object({note: z.string().trim().max(2000).default('')})), async (req, res, next) => {
+      try {
+        const id = z.string().uuid().parse(req.params.id)
+        await transaction(async (client) => {
+          const row = await loadNew(client, id)
+          await client.query("UPDATE public_research_submissions SET status='Acknowledged',decided_by=$1,decided_at=NOW(),decision_note=$2 WHERE id=$3", [req.user.id, req.validated.note, id])
+          await audit(client, req.user.id, 'PUBLIC_RESEARCH_SUBMISSION_ACKNOWLEDGED', 'public_research_submission', id, {reference: row.reference, kind: row.kind})
+        })
+        res.json({ok: true})
+      } catch (error) {
+        if (error.statusCode) return res.status(error.statusCode).json({error: error.message})
+        next(error)
+      }
+    })
 
   app.post('/api/public-research-submissions/:id/decline', authenticate, requireTriage,
     validate(z.object({note: z.string().trim().min(3, 'Say why it is declined.').max(2000)})), async (req, res, next) => {

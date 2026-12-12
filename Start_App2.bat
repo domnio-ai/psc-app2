@@ -10,7 +10,13 @@ echo ==========================================
 echo              STARTING APP2
 echo ==========================================
 echo App2 root: %APP_ROOT%
+rem Which copy of the code this is: the folder above, plus its branch and commit.
+for /f "delims=" %%B in ('git -C "%APP_ROOT%" rev-parse --abbrev-ref HEAD 2^>nul') do set "APP_BRANCH=%%B"
+for /f "delims=" %%C in ('git -C "%APP_ROOT%" log -1 --format^="%%h %%cd" --date^=format:"%%d %%b %%H:%%M" 2^>nul') do set "APP_COMMIT=%%C"
+if defined APP_BRANCH echo Code:      branch %APP_BRANCH%, commit %APP_COMMIT%
+git -C "%APP_ROOT%" diff --quiet 2>nul || echo           plus uncommitted changes in this folder
 echo.
+set "STALE_FOUND="
 
 where.exe powershell.exe >nul 2>&1
 if errorlevel 1 (
@@ -49,6 +55,7 @@ if not "%API_CHECK_RESULT%"=="0" if not "%API_CHECK_RESULT%"=="10" if not "%API_
     echo WARNING: The App2 API check failed with code %API_CHECK_RESULT%. No existing process was stopped.
     set "API_HEALTH_WARNING=1"
 )
+if "%API_CHECK_RESULT%"=="0" call :stale_check 8000 backend "App2 - API"
 if defined API_NEEDS_START start "App2 - API" /D "%APP_ROOT%\backend" cmd /k "npm start"
 
 echo Checking App2 collab service on port 8010...
@@ -61,6 +68,7 @@ if not "%COLLAB_CHECK_RESULT%"=="0" if not "%COLLAB_CHECK_RESULT%"=="10" (
     echo WARNING: The App2 collab check failed with code %COLLAB_CHECK_RESULT%. No existing process was stopped.
     set "COLLAB_WARNING=1"
 )
+if "%COLLAB_CHECK_RESULT%"=="0" call :stale_check 8010 backend "App2 - Collab"
 if defined COLLAB_NEEDS_START start "App2 - Collab" /D "%APP_ROOT%\backend" cmd /k "npm.cmd run collab"
 
 echo Felix is intentionally disabled; it will not be started by this launcher.
@@ -77,6 +85,7 @@ if "%FRONTEND_CHECK_RESULT%"=="12" (
     exit /b 1
 )
 if "%FRONTEND_CHECK_RESULT%"=="0" echo App2 Vite frontend already running.
+if "%FRONTEND_CHECK_RESULT%"=="0" call :stale_check 5173 frontend "App2 - Frontend"
 if not "%FRONTEND_CHECK_RESULT%"=="0" if not "%FRONTEND_CHECK_RESULT%"=="10" (
     echo Frontend listener check failed with code %FRONTEND_CHECK_RESULT%.
     if defined API_NEEDS_START echo The App2 - API console may still be running. Press Ctrl+C there to stop it normally if desired.
@@ -176,5 +185,29 @@ echo Collab:   ws://127.0.0.1:8010 ^(via /collab on the frontend^)
 echo Felix:    intentionally disabled
 echo ==========================================
 echo.
+if defined STALE_FOUND (
+    echo ******************************************************************
+    echo  OLD CODE IS RUNNING. One or more servers above were started before
+    echo  the latest code changes, so the app you see is out of date.
+    echo  Close the window^(s^) named above ^(or press Ctrl+C in them^), then
+    echo  run Start_App2.bat again.
+    echo ******************************************************************
+    echo.
+    pause
+)
 
+exit /b 0
+
+rem Port in use: is the process there older than the code it serves? Never stops anything.
+:stale_check
+powershell -NoProfile -ExecutionPolicy Bypass -File "%APP_ROOT%\scripts\launcher-stale-check.ps1" -Port %1 -AppRoot "%APP_ROOT%" -Kind %2
+set "STALE_RESULT=%ERRORLEVEL%"
+if "%STALE_RESULT%"=="20" (
+    echo WARNING: %~3 on port %1 is running OLD code. Close that window and run this launcher again.
+    set "STALE_FOUND=1"
+)
+if "%STALE_RESULT%"=="21" (
+    echo WARNING: %~3 on port %1 is an old build of the screens. Close that window and run this launcher again.
+    set "STALE_FOUND=1"
+)
 exit /b 0

@@ -3567,7 +3567,7 @@ export default function App() {
         const created = await api.createAssignment(
           token,
           assignmentCreationMode === "External"
-            ? { ...assignmentForm, memberIds: [] }
+            ? { ...assignmentForm, memberIds: [], completedExternally: true }
             : assignmentForm,
         );
         if (assignmentCreationMode === "External")
@@ -8664,9 +8664,9 @@ export default function App() {
             <div><span>CORE VALUES</span><p>{["Integrity","Transparency & Accountability","Innovation & Agility","Diversity, Equity & Inclusivity","Responsiveness","Teamwork"].map(value=><b key={value}>{value}</b>)}</p></div>
           </div>
           <div className="login-public-request">
-            <strong>Have a research question for the Commission?</strong>
-            <p>Ministries, counties, institutions and members of the public can send a research request or proposal. No account is needed.</p>
-            <button type="button" onClick={() => setPublicRequestOpen(true)}>Send a research request</button>
+            <strong>Research requests, proposals and feedback</strong>
+            <p>Ministries, counties, institutions and members of the public can ask the Commission to research a question, propose a study, or give feedback on our research. No account is needed.</p>
+            <button type="button" onClick={() => setPublicRequestOpen(true)}>Contact the Research Department</button>
           </div>
         </section>
         <section className="login-card">

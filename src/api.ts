@@ -142,6 +142,8 @@ export type AssignmentInput = {
   priority: string;
   memberIds: string[];
   leadId?: string | null;
+  /** Registering completed external work (no brief, lead or plan dates needed). */
+  completedExternally?: boolean;
 };
 export type ApiAttachment = {
   id: string;
@@ -586,9 +588,9 @@ export type ResearchActivity = {
 };
 /** A research request or proposal sent from the public form on the sign-in page. */
 export type PublicResearchSubmission = {
-  id: string; reference: string; kind: "Proposal" | "Request"; title: string; description: string;
+  id: string; reference: string; kind: "Proposal" | "Request" | "Feedback"; title: string; description: string;
   organisation: string; submitter_name: string; email: string; phone: string;
-  status: "New" | "Logged" | "Declined"; decision_note: string; decided_by_name?: string | null;
+  status: "New" | "Logged" | "Declined" | "Acknowledged"; decision_note: string; decided_by_name?: string | null;
   decided_at?: string | null; request_reference?: string | null; created_at: string;
 };
 /** A template's look: font for the body text, colour of section headings and of rules and accents. */
@@ -3288,6 +3290,8 @@ export const api = {
     request<PublicResearchSubmission[]>("/public-research-submissions", {}, storedSessionToken()),
   logPublicResearchSubmission: (id: string) =>
     request<{ requestReference: string }>(`/public-research-submissions/${id}/log`, { method: "POST" }, storedSessionToken()),
+  acknowledgePublicResearchSubmission: (id: string, note: string) =>
+    request<{ ok: boolean }>(`/public-research-submissions/${id}/acknowledge`, { method: "POST", body: JSON.stringify({ note }) }, storedSessionToken()),
   declinePublicResearchSubmission: (id: string, note: string) =>
     request<{ ok: boolean }>(`/public-research-submissions/${id}/decline`, { method: "POST", body: JSON.stringify({ note }) }, storedSessionToken()),
   updateDocumentTemplate: (

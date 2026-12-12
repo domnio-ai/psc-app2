@@ -277,7 +277,7 @@ jobs:
           set -euo pipefail
           docker network create app2-web-ci
           trap 'docker rm --force app2-web-ci app2-api-stub >/dev/null 2>&1 || true; docker network rm app2-web-ci >/dev/null 2>&1 || true' EXIT
-          docker run --detach --name app2-api-stub --network app2-web-ci --network-alias api node:22-alpine node -e "require('node:http').createServer((req,res)=>{res.end('stub')}).listen(8000,'0.0.0.0')"
+          docker run --detach --name app2-api-stub --network app2-web-ci --network-alias api --network-alias collab node:22-alpine node -e "require('node:http').createServer((req,res)=>{res.end('stub')}).listen(8000,'0.0.0.0')"
           docker run --detach --name app2-web-ci --network app2-web-ci --publish 18080:8080 app2-web:ci
           for attempt in $(seq 1 20); do
             if curl --fail --silent --show-error http://127.0.0.1:18080/ -o /dev/null; then

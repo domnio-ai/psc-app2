@@ -23,3 +23,15 @@ regexes = [
 paths = [
   '''^\.app2-guard/(baseline\.json|checkpoints/.+/baseline\.json|patch-sessions/.+/before-hashes\.json)$'''
 ]
+
+[[allowlists]]
+description = "Backend tests fall back to a fixed, test-only JWT secret when JWT_SECRET is unset; it signs nothing outside test runs"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+regexes = [
+  '''^\s*(?://\s*)?process\.env\.JWT_SECRET \|\|= 'test-jwt-secret[a-z0-9-]*'(?:\s*//.*)?\s*$'''
+]
+paths = [
+  '''(?:^|/)backend/test/'''
+]

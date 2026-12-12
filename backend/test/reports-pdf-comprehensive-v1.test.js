@@ -28,7 +28,7 @@ test('oversized exports fail clearly and the comprehensive PDF appends every all
 })
 
 test('PDF Studio exposes report customization and passes bounded title and paper options to the PDF renderer',()=>{
-  assert.match(reportsModule,/id:"Reports & Exports",label:"Reports & Exports"/)
+  assert.match(reportsModule,/id:"Reports & Exports",label:"Reports & exports"/)
   assert.match(dashboard,/reportCentreView==='PDF Studio & Packs'&&<><div className="report-studio-pack-grid"><ReportPdfStudio/)
   assert.match(dashboard,/idPrefix="reports-centre"/)
   assert.match(studio,/Document title/)

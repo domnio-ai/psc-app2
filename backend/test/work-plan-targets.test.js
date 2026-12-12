@@ -32,9 +32,9 @@ test('Directors, Deputy Directors and System Admins set targets; managers link w
   for (const action of ['WORK_PLAN_TARGET_CREATED','WORK_PLAN_TARGET_UPDATED','WORK_PLAN_LINK_ADDED','WORK_PLAN_LINK_REMOVED']) assert.match(routes,new RegExp(`'${action}'`));
 });
 
-test('Reports & Analytics has a Work plan tab',()=>{
+test('Reports & Analytics has a Work plan & recommendations tab',()=>{
   const module=read('src/modules/reports/ReportsModule.tsx');
-  assert.match(module,/\{id:"Work plan",label:"Work plan"\}/);
-  assert.match(module,/intelligenceTab==="Work plan"\?<WorkPlanTargets directorates=\{directorates\}\/>/);
+  assert.match(module,/\{id:"Work plan",label:"Work plan & recommendations"\}/);
+  assert.match(module,/intelligenceTab==="Work plan"\?<div className="ra-workplan"><WorkPlanTargets directorates=\{directorates\}\/>/);
   assert.match(read('src/modules/reports/WorkPlanTargets.tsx'),/return done \+ 0\.1 >= elapsed \? "On track" : "Behind";/);
 });

@@ -508,8 +508,9 @@ const navItems: [IconName, string][] = [
 ];
 
 // Sidebar items that open as a Dashboard drill-down first ("Open full workspace" goes further).
-// Assignments, Tasks and Research open their list directly (spec 2026-12-11, 5.4).
-const SIDEBAR_DASHBOARD_SCREENS = ['Reviews & Approvals','Reports & Analytics','Document Repository','Notice Board','Calendar','Team & Users'];
+// Assignments, Tasks and Research open their list directly (spec 2026-12-11, 5.4); Reports &
+// Analytics opens on its one-screen Overview.
+const SIDEBAR_DASHBOARD_SCREENS = ['Reviews & Approvals','Document Repository','Notice Board','Calendar','Team & Users'];
 
 const navGroups: { label: string; items: string[] }[] = [
   { label: "Main", items: ["Dashboard"] },
@@ -755,8 +756,8 @@ const workspaceMeta: Record<
     icon: "announce",
   },
   "Reports & Analytics": {
-    title: "Reports",
-    subtitle: "Review live operational and management information.",
+    title: "Reports & Analytics",
+    subtitle: "Where work stands, at a glance.",
     icon: "reports",
   },
   "AI Researcher": {

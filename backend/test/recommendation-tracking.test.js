@@ -36,10 +36,10 @@ test('owners are notified once, every change is audited, and overdue is computed
   assert.match(routes,/now\(\) AT TIME ZONE 'Africa\/Nairobi'/);
 });
 
-test('Reports & Analytics has a Recommendations tab with the follow-up register',()=>{
+test('Reports & Analytics shows the follow-up register on the Work plan & recommendations tab',()=>{
   const module=read('src/modules/reports/ReportsModule.tsx');
-  assert.match(module,/\{id:"Recommendations",label:"Recommendations"\}/);
-  assert.match(module,/intelligenceTab==="Recommendations"\?<RecommendationTracker token=\{token\} isManager=\{isManager\}\/>/);
+  assert.match(module,/\{id:"Work plan",label:"Work plan & recommendations"\}/);
+  assert.match(module,/intelligenceTab==="Work plan"\?<div className="ra-workplan"><WorkPlanTargets directorates=\{directorates\}\/><RecommendationTracker token=\{token\} isManager=\{isManager\}\/><\/div>/);
   const ui=read('src/modules/reports/RecommendationTracker.tsx');
   assert.match(ui,/className="recommendation-tracker"/);
   assert.match(ui,/Evidence of implementation/);

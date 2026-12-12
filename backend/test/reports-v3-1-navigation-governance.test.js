@@ -11,11 +11,10 @@ const types=read('../../src/modules/reports/types.ts');
 test('Reports V3 keeps graph-first executive navigation and governed sections',()=>{
   assert.match(module,/id:"Overview",label:"Overview"/);
   assert.match(module,/id:"Research",label:"Research"/);
-  assert.match(module,/id:"Contributions",label:isManager\?"Team \/ Contributions":"My Contributions"/);
-  assert.match(module,/id:"Completed",label:"Published"/);
-  assert.match(module,/id:"Reports & Exports",label:"Reports & Exports"/);
-  assert.match(types,/Catalogue.*PDF Studio & Packs.*Saved Views & Schedules.*Filing Printout/);
-  assert.match(dashboard,/graph-first-overview/);
+  assert.match(module,/id:"Contributions",label:isManager\?"Team":"My work"/);
+  assert.match(module,/id:"Reports & Exports",label:"Reports & exports"/);
+  assert.match(types,/Catalogue.*Published.*PDF Studio & Packs.*Saved Views & Schedules.*Filing Printout/);
+  assert.match(dashboard,/<ReportsOverview data=\{data\}/);
 });
 
 test('Reports V3 groups selected-report controls by user intent',()=>{

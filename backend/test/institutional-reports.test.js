@@ -3,11 +3,14 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 
 const read=path=>fs.readFileSync(new URL(path,import.meta.url),'utf8')
+// The Reports screen is split across the dashboard shell, the Overview and the Deeper analysis page.
+const reportPages=()=>['InstitutionalReportsDashboard','ReportsOverview','DeeperAnalysis'].map(name=>read(`../../src/modules/reports/pages/${name}.tsx`)).join(String.fromCharCode(10))
 const app=read('../src/app.js')+'\n'+read('../src/reports/report-routes.js')
 const service=read('../src/reports/institutional-intelligence.js')
 const frontend=read('../../src/modules/reports/ReportsModule.tsx')
-const dashboard=read('../../src/modules/reports/pages/InstitutionalReportsDashboard.tsx')+'\n'+read('../../src/modules/reports/components/ExecutiveVisuals.tsx')+'\n'+read('../../src/modules/reports/components/EarlyWarningAnalytics.tsx')+'\n'+read('../../src/modules/reports/components/EvidenceDrilldown.tsx')+'\n'+read('../../src/modules/reports/components/TrendIntelligence.tsx')+'\n'+read('../../src/modules/reports/utils/reportFormatting.ts')
+const dashboard=reportPages()+'\n'+read('../../src/modules/reports/components/ExecutiveVisuals.tsx')+'\n'+read('../../src/modules/reports/components/EarlyWarningAnalytics.tsx')+'\n'+read('../../src/modules/reports/components/EvidenceDrilldown.tsx')+'\n'+read('../../src/modules/reports/components/TrendIntelligence.tsx')+'\n'+read('../../src/modules/reports/utils/reportFormatting.ts')
 const css=read('../../src/institutional-reports.css')
+const overviewCharts=['DeliveryChart','StageDonut','DeadlinesChart','WorkloadChart'].map(name=>read(`../../src/modules/reports/components/charts/${name}.tsx`)).join(String.fromCharCode(10))
 const reportService=read('../src/reports/report-service.js')
 const scheduler=read('../src/reports/report-scheduler.js')
 
@@ -58,14 +61,13 @@ test('management graphics expose lifecycle, deadline risk and workload without i
   assert.match(dashboard,/function LifecycleFunnel/)
   assert.match(dashboard,/function StackedPerformance/)
   assert.match(dashboard,/Assignment lifecycle/)
-  assert.match(dashboard,/not a historical conversion rate/)
-  assert.match(dashboard,/This is workload context, not a staff ranking/)
+  assert.match(overviewCharts,/Workload context, not a staff ranking/)
   assert.match(css,/\.institutional-funnel/)
   assert.match(css,/\.stacked-performance/)
 })
 
 test('executive visual refinement prioritises management risk and contextualises gauge evidence',()=>{
-  assert.match(dashboard,/primary-kpi/)
+  assert.match(reportPages(),/ra-tile ra-tile-/)
   assert.match(dashboard,/Reference target ≥/)
   assert.match(dashboard,/Small evidence base/)
   assert.match(dashboard,/interpret that rate with the small evidence base in mind/)
@@ -87,7 +89,7 @@ test('research intelligence includes interpretation, pipeline, ageing, review an
 test('attention and charts provide traceable drill down without exposing internal ids',()=>{
   assert.match(dashboard,/TRACEABLE UNDERLYING RECORDS/)
   assert.match(dashboard,/filter\(\(\[key\]\)=>!key\.endsWith\('_id'\)&&key!==\'id\'/)
-  assert.match(dashboard,/Open evidence/)
+  assert.match(reportPages(),/onOpenAssignment\(String\(item\.id\)\)/)
 })
 
 test('report builder reuses governed report catalogue preview and existing export workflow',()=>{
@@ -157,7 +159,7 @@ test('executive decision brief is the single priority-intervention surface',()=>
   assert.match(brief,/V28 MANAGEMENT DECISION BRIEF/)
   assert.match(brief,/priorities\.slice\(0,4\)/)
   assert.doesNotMatch(dashboard,/<DecisionSupport/)
-  assert.match(dashboard,/Workflow bottleneck pressure/)
+  assert.match(overviewCharts,/Deadlines coming up/)
   assert.match(dashboard,/Operational risk matrix/)
   assert.doesNotMatch(dashboard,/Risk concentration|Management risk heatmap/)
   assert.doesNotMatch(css,/\.decision-support|\.risk-concentration/)
@@ -259,7 +261,7 @@ test('V11 management attention names the responsible team and deadline position'
   assert.match(dashboard,/Responsible team/)
   assert.match(dashboard,/attentionTeam\(item\)/)
   assert.match(dashboard,/attentionTiming\(item\.due_date\)/)
-  assert.match(dashboard,/Urgent records are shown with the accountable APP2 team/)
+  assert.match(reportPages(),/Needs your decision/)
 })
 
 test('V11 attention layout protects left labels and remains responsive',()=>{
@@ -291,7 +293,7 @@ test('V12 report HTTP routes are registered from the reports backend module',()=
 })
 
 test('V12 traceable evidence exposes deadline position in the modular detail drawer',()=>{
-  const page=read('../../src/modules/reports/pages/InstitutionalReportsDashboard.tsx')+'\n'+read('../../src/modules/reports/components/EvidenceDrilldown.tsx')
+  const page=reportPages()+'\n'+read('../../src/modules/reports/components/EvidenceDrilldown.tsx')
   assert.match(page,/Deadline position/)
   assert.match(page,/attentionTiming\(row\.due_date\)/)
   assert.match(page,/Responsible team/)
@@ -342,7 +344,7 @@ test('V14 scenarios retain responsible-team accountability and evidence strength
 
 test('V15 benchmarks actual management indicators against explicit saved targets without staff scoring',()=>{
   const target=read('../../src/modules/reports/components/TargetManagement.tsx')
-  const page=read('../../src/modules/reports/pages/InstitutionalReportsDashboard.tsx')
+  const page=reportPages()
   assert.match(target,/EXECUTIVE BENCHMARKING & TARGET MANAGEMENT/)
   assert.match(target,/MANAGEMENT_TARGET_VIEW_NAME/)
   assert.match(target,/saveReportView/)
@@ -355,7 +357,7 @@ test('V15 benchmarks actual management indicators against explicit saved targets
 
 test('V15 target management preserves governed persistence, variance context and drill down',()=>{
   const target=read('../../src/modules/reports/components/TargetManagement.tsx')
-  const page=read('../../src/modules/reports/pages/InstitutionalReportsDashboard.tsx')
+  const page=reportPages()
   assert.match(target,/__App2 Management Targets__/)
   assert.match(target,/Actual performance against declared management targets/)
   assert.match(target,/Open underlying evidence/)
@@ -367,7 +369,7 @@ test('V15 target management preserves governed persistence, variance context and
 
 test('V16 manager evidence drill-down filters authorised records without widening scope',()=>{
   const evidence=read('../../src/modules/reports/components/EvidenceDrilldown.tsx')
-  const page=read('../../src/modules/reports/pages/InstitutionalReportsDashboard.tsx')
+  const page=reportPages()
   assert.match(evidence,/Search evidence/)
   assert.match(evidence,/Responsible team/)
   assert.match(evidence,/No authorised records match the selected evidence filters/)
@@ -388,7 +390,7 @@ test('V16 evidence drill-down opens existing assignment workspace through the Re
 
 test('V17 trend intelligence is a separate Reports module using existing comparable-period data',()=>{
   const trend=read('../../src/modules/reports/components/TrendIntelligence.tsx')
-  const page=read('../../src/modules/reports/pages/InstitutionalReportsDashboard.tsx')
+  const page=reportPages()
   assert.match(trend,/V17 PERIOD-OVER-PERIOD INTELLIGENCE/)
   assert.match(trend,/data\.overview\.comparison/)
   assert.match(trend,/previous equal-length comparison period/)
@@ -410,18 +412,18 @@ test('V17 trend drill-down preserves permission-aware evidence and explains dire
 
 
 test('V18 duplicate manager attention panel is removed while the single authorised attention view remains',()=>{
-  const page=read('../../src/modules/reports/pages/InstitutionalReportsDashboard.tsx')
+  const page=reportPages()
   const brief=read('../../src/modules/reports/components/ManagementDecisionBriefModule.tsx')
   assert.doesNotMatch(page,/ManagerAttentionModule/)
-  assert.match(page,/MANAGEMENT ATTENTION/)
-  assert.match(page,/Records requiring action/)
+  assert.match(page,/Needs your decision/)
+  assert.match(page,/Overdue or due soon, earliest first/)
   assert.match(brief,/V28 MANAGEMENT DECISION BRIEF/)
   assert.doesNotMatch(css,/\.manager-attention-module/)
 })
 
 test('single management attention view reuses existing evidence drill-down without a new permission path',()=>{
-  const page=read('../../src/modules/reports/pages/InstitutionalReportsDashboard.tsx')
-  assert.match(page,/attention\.slice\(\)\.sort/)
+  const page=reportPages()
+  assert.match(page,/\[\.\.\.\(data\.attention\|\|\[\]\)\]\.sort/)
   assert.doesNotMatch(page,/ManagerAttentionModule|fetch\(/)
   assert.match(page,/setDetail\(\{title,rows\}\)/)
   assert.match(page,/EvidenceDrilldown detail=\{detail\}/)
@@ -438,7 +440,7 @@ test('data readiness checks use complete permission-scoped records and disclose 
 })
 
 test('V19 manager action tracking is modular and persists through governed report views without changing source workflow',()=>{
-  const dashboard=read('../../src/modules/reports/pages/InstitutionalReportsDashboard.tsx')
+  const dashboard=reportPages()
   const module=read('../../src/modules/reports/components/ManagerActionTrackingModule.tsx')
   assert.match(dashboard,/ManagerActionTrackingModule/)
   assert.match(module,/MANAGER_ACTION_LOG_VIEW_NAME/)
@@ -449,7 +451,7 @@ test('V19 manager action tracking is modular and persists through governed repor
 })
 
 test('V19 action history remains manager scoped and hides its storage view from normal saved report views',()=>{
-  const dashboard=read('../../src/modules/reports/pages/InstitutionalReportsDashboard.tsx')
+  const dashboard=reportPages()
   const automation=read('../../src/modules/reports/components/ReportAutomationManager.tsx')
   const module=read('../../src/modules/reports/components/ManagerActionTrackingModule.tsx')
   assert.match(dashboard,/data\.capabilities\.management&&<ManagerActionTrackingModule/)
@@ -461,7 +463,7 @@ test('V19 action history remains manager scoped and hides its storage view from 
 })
 
 test('V20 follow-up assurance is a separate Reports module over the governed V19 action log',()=>{
-  const dashboard=read('../../src/modules/reports/pages/InstitutionalReportsDashboard.tsx')
+  const dashboard=reportPages()
   const followup=read('../../src/modules/reports/components/ManagerFollowUpAssurance.tsx')
   assert.match(dashboard,/import ManagerFollowUpAssurance from '\.\.\/components\/ManagerFollowUpAssurance'/)
   assert.match(dashboard,/data\.capabilities\.management&&<ManagerFollowUpAssurance/)
@@ -496,7 +498,7 @@ test('V21 management action effectiveness is a separate analytical Reports modul
 
 test('V21 preserves authorised drill down and does not rank staff or infer causal effectiveness',()=>{
   const source=read('../../src/modules/reports/components/ManagerActionEffectiveness.tsx')
-  const dashboard=read('../../src/modules/reports/pages/InstitutionalReportsDashboard.tsx')
+  const dashboard=reportPages()
   assert.match(dashboard,/ManagerActionEffectiveness/)
   assert.match(source,/authorisedRecords/)
   assert.match(source,/onOpen/)
@@ -507,7 +509,7 @@ test('V21 preserves authorised drill down and does not rank staff or infer causa
 
 test('V22 team coverage keeps every authorised team member visible and recognises attributable contribution without staff ranking',()=>{
   const module=read('../../src/modules/reports/components/TeamMemberCoverageModule.tsx')
-  const dashboard=read('../../src/modules/reports/pages/InstitutionalReportsDashboard.tsx')
+  const dashboard=reportPages()
   assert.match(dashboard,/TeamMemberCoverageModule/)
   assert.match(dashboard,/people=\{data\.people\}/)
   assert.match(dashboard,/contributions=\{data\.contributions\|\|\[\]\}/)

@@ -30,6 +30,10 @@ type Props = {
   users: ApiUser[];
   currentUserId?: string;
   team: TeamMember[];
+  /** For an existing assignment: show only the brief or only the team. */
+  section?: "brief" | "team";
+  /** The assignment lead edits only the brief's text; title, division, dates and priority stay with managers. */
+  textOnly?: boolean;
 };
 
 export default function AssignmentEditorModal({
@@ -50,13 +54,30 @@ export default function AssignmentEditorModal({
   users,
   currentUserId,
   team,
+  section,
+  textOnly = false,
 }: Props) {
   if (!editor) return null;
 
   const isExternalNew = editor === "new" && creationMode === "External";
+  // A new governed assignment needs its whole brief. An edit needs only what the server needs
+  // (title, division, expected output): the assignment page's checks name anything still missing,
+  // and a hidden empty field must not silently block saving the team.
+  const requireBrief = editor === "new" && !isExternalNew;
   const availableMembers = team.filter(
     (member) => member.role !== "System Admin" && users.find((user) => user.id === member.id)?.active !== false,
   );
+  const editing = editor !== "new";
+  const showBrief = !(editing && section === "team");
+  const showTeam = !(editing && section === "brief");
+  // Members already on the assignment: there is no route to remove one, so they are shown as
+  // on the team rather than as a tick box that unticking would silently ignore.
+  const onTeam = new Set(editing ? editor.members.map((member) => member.id) : []);
+  // Current members come first, even those outside this manager's own team list.
+  const contributorChoices: TeamMember[] = [
+    ...(editing ? editor.members.filter((member) => member.role !== "Lead").map((member) => ({ id: member.id, name: member.name, role: member.role })) : []),
+    ...availableMembers.filter((member) => !onTeam.has(member.id) || (editing && editor.members.find((m) => m.id === member.id)?.role === "Lead")),
+  ];
   const stopPropagation = (event: MouseEvent<HTMLElement>) => event.stopPropagation();
   const patchForm = (patch: Partial<AssignmentInput>) =>
     onAssignmentFormChange((current) => ({ ...current, ...patch }));
@@ -70,7 +91,11 @@ export default function AssignmentEditorModal({
             ? creationMode === "External"
               ? "Register external assignment"
               : "Create assignment"
-            : "Edit assignment"}
+            : section === "brief"
+              ? "Edit the brief"
+              : section === "team"
+                ? "Edit the team"
+                : "Edit assignment"}
         </h2>
 
         {notice && <div className="session-message" role="alert">{notice}</div>}
@@ -84,6 +109,8 @@ export default function AssignmentEditorModal({
         )}
 
         <form onSubmit={onSubmit} noValidate={isExternalNew}>
+          {showBrief && (<>
+          {!textOnly && (<>
           <label>
             Title
             <input
@@ -93,6 +120,7 @@ export default function AssignmentEditorModal({
               minLength={4}
             />
           </label>
+          </>)}
 
           <label>
             Assignment brief
@@ -100,7 +128,7 @@ export default function AssignmentEditorModal({
               value={assignmentForm.description}
               onChange={(event) => patchForm({ description: event.target.value })}
               placeholder="Explain the background, mandate and reason for the assignment."
-              required={!isExternalNew}
+              required={requireBrief}
             />
           </label>
 
@@ -109,7 +137,7 @@ export default function AssignmentEditorModal({
               <legend>Objective and expected result</legend>
               <label>
                 Objective
-                <textarea value={assignmentForm.objective} onChange={(event) => patchForm({ objective: event.target.value })} placeholder="State the specific result this assignment must achieve." required />
+                <textarea value={assignmentForm.objective} onChange={(event) => patchForm({ objective: event.target.value })} placeholder="State the specific result this assignment must achieve." required={requireBrief} />
               </label>
               <label>
                 Scope
@@ -126,6 +154,7 @@ export default function AssignmentEditorModal({
             </fieldset>
           )}
 
+          {!textOnly && (<>
           <div className="form-pair">
             <label>
               Division
@@ -137,7 +166,7 @@ export default function AssignmentEditorModal({
             </label>
             <label>
               Start date
-              <input type="date" value={assignmentForm.startDate || ""} onChange={(event) => patchForm({ startDate: event.target.value || null })} required={!isExternalNew} />
+              <input type="date" value={assignmentForm.startDate || ""} onChange={(event) => patchForm({ startDate: event.target.value || null })} required={requireBrief} />
             </label>
             <label>
               Due date
@@ -146,11 +175,13 @@ export default function AssignmentEditorModal({
                 value={assignmentForm.dueDate || ""}
                 onChange={(event) => patchForm({ dueDate: event.target.value || null })}
                 min={assignmentForm.startDate || undefined}
-                required={!isExternalNew}
+                required={requireBrief}
               />
             </label>
           </div>
+          </>)}
 
+          {!textOnly && (<>
           <label>
             Priority
             <select
@@ -163,6 +194,8 @@ export default function AssignmentEditorModal({
               <option>Critical</option>
             </select>
           </label>
+          </>)}
+          </>)}
 
           {isExternalNew && (
             <fieldset className="external-assignment-handoff">
@@ -209,7 +242,7 @@ export default function AssignmentEditorModal({
             </fieldset>
           )}
 
-          {!isExternalNew && (
+          {!isExternalNew && showTeam && (
             <fieldset>
               <legend>Accountable lead and team</legend>
               <p className="assignment-team-guidance">
@@ -239,13 +272,13 @@ export default function AssignmentEditorModal({
               </label>
               <div className="assignment-contributor-options">
                 <strong>Contributors <small>(optional)</small></strong>
-              {availableMembers
+              {contributorChoices
                 .map((member) => (
                   <label key={member.id}>
                     <input
                       type="checkbox"
-                      checked={assignmentForm.memberIds.includes(member.id)}
-                      disabled={assignmentForm.leadId === member.id}
+                      checked={assignmentForm.memberIds.includes(member.id) || onTeam.has(member.id)}
+                      disabled={assignmentForm.leadId === member.id || onTeam.has(member.id)}
                       onChange={(event) =>
                         patchForm({
                           memberIds: event.target.checked
@@ -255,7 +288,7 @@ export default function AssignmentEditorModal({
                       }
                     />
                     {member.name}
-                    <small>{assignmentForm.leadId === member.id ? "Assignment Lead" : member.role}</small>
+                    <small>{assignmentForm.leadId === member.id ? "Assignment Lead" : onTeam.has(member.id) ? "On the team" : member.role}</small>
                   </label>
                 ))}
               </div>
@@ -274,7 +307,11 @@ export default function AssignmentEditorModal({
               ? "Processing external report..."
               : isExternalNew
                 ? "Register, Submit & Open Report"
-                : "Save assignment"}
+                : section === "brief"
+                  ? "Save the brief"
+                  : section === "team"
+                    ? "Save the team"
+                    : "Save assignment"}
           </button>
         </form>
       </section>

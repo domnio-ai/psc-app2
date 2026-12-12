@@ -11,11 +11,12 @@ const dashboardCss = fs.readFileSync(
   "utf8",
 );
 
-test("manager research portfolio defaults to authorised scope", () => {
+test("manager research portfolio defaults to authorised scope on Manage team, own research on My work", () => {
   assert.match(
     research,
-    /useState<ResearchScopeView>\(isManager \? "team" : "my"\)/,
+    /useState<ResearchScopeView>\(isManager && workScope === "team" \? "team" : "my"\)/,
   );
+  assert.match(research, /setScopeView\(workScope === "team" \? "team" : "my"\)/);
 });
 
 test("director research scope is labelled as directorate research", () => {
@@ -24,7 +25,7 @@ test("director research scope is labelled as directorate research", () => {
 });
 
 test("ordinary researchers remain on My Research", () => {
-  assert.match(research, /!isManager && scopeView === "team"/);
+  assert.match(research, /if \(isManager\) \{[^}]*\}\s*if \(scopeView === "team"\)/);
   assert.match(research, /setScopeView\("my"\)/);
 });
 
@@ -43,6 +44,6 @@ test("dashboard command centre uses App2 theme variables", () => {
 
 test("dashboard command centre retains readable operational typography", () => {
   assert.match(dashboardCss, /font-size:\s*12px/);
-  assert.match(dashboardCss, /font-size:\s*11px/);
+  // The only 11px rule styled classes no screen renders; it was pruned (2026-12-11).
   assert.doesNotMatch(dashboardCss, /font-size:\s*[0-9]px/);
 });

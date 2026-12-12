@@ -82,8 +82,7 @@ html body .app2-report-builder .section-workspace-shell > header p {
   overflow-wrap: anywhere !important;
 }
 
-html body .app2-report-builder .section-workspace-state,
-html body .app2-report-builder .section-window-actions {
+html body .app2-report-builder .section-workspace-state {
   display: flex !important;
   flex: 0 1 auto !important;
   flex-wrap: wrap !important;
@@ -95,8 +94,7 @@ html body .app2-report-builder .section-window-actions {
   white-space: normal !important;
 }
 
-html body .app2-report-builder .section-workspace-state > *,
-html body .app2-report-builder .section-window-actions > * {
+html body .app2-report-builder .section-workspace-state > * {
   flex: 0 1 auto !important;
   min-width: 0 !important;
   max-width: 100% !important;
@@ -245,8 +243,7 @@ html body .app2-report-builder .report-command-actions {
 }
 
 /* Formatting toolbar: a neutral, wrapping surface instead of a clipped strip. */
-html body .app2-report-builder .section-word-toolbar,
-html body .app2-report-builder .ribbon-toolbar {
+html body .app2-report-builder .section-word-toolbar {
   display: flex !important;
   flex-wrap: wrap !important;
   align-items: center !important;
@@ -264,17 +261,14 @@ html body .app2-report-builder .ribbon-toolbar {
 }
 
 html body .app2-report-builder .section-word-toolbar > *,
-html body .app2-report-builder .ribbon-toolbar > *,
 html body .app2-report-builder .ribbon-group {
   min-width: 0 !important;
   max-width: 100% !important;
 }
 
 html body .app2-report-builder .section-word-toolbar button,
-html body .app2-report-builder .ribbon-toolbar button,
 html body .app2-report-builder .ribbon-group button,
 html body .app2-report-builder .section-word-toolbar select,
-html body .app2-report-builder .ribbon-toolbar select,
 html body .app2-report-builder .ribbon-group select {
   min-height: 34px !important;
   max-width: 100% !important;
@@ -287,7 +281,6 @@ html body .app2-report-builder .ribbon-group select {
 }
 
 html body .app2-report-builder .section-word-toolbar button:hover,
-html body .app2-report-builder .ribbon-toolbar button:hover,
 html body .app2-report-builder .ribbon-group button:hover {
   border-color: #c7a85e !important;
   background: var(--app2-report-gold-soft) !important;
@@ -371,8 +364,7 @@ html body .app2-report-builder .app2-lexical-document table {
 
 @media (max-width: 720px) {
   html body .app2-report-builder .section-workspace-shell > header > div:first-child,
-  html body .app2-report-builder .section-workspace-state,
-  html body .app2-report-builder .section-window-actions {
+  html body .app2-report-builder .section-workspace-state {
     flex-basis: 100% !important;
     justify-content: flex-start !important;
   }

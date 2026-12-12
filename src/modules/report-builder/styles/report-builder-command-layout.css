@@ -42,11 +42,6 @@
   overflow: visible !important;
 }
 
-.app2-report-builder .workspace-template-preview,
-.app2-report-builder .workspace-import-error {
-  flex: 0 0 auto !important;
-}
-
 .app2-report-builder .section-document-stage {
   flex: 1 1 auto !important;
   min-height: 0 !important;

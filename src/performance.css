@@ -1,0 +1,21 @@
+/* Repaint costs (measured 2026-12-11): a blurred layer is re-blurred on every repaint, and an
+   endless animation repaints many times a second. With Felix's idle animations and the logo
+   float running over the blurred top bar, workspace backdrops and reader overlay, the report
+   editor and reader ran at 5-8 frames a second; without them, at about 58. Overlays keep their
+   dark tint, so what is behind them still recedes. e2e/performance.spec.ts keeps this so.
+   Loaded last, with ids in :not() so no theme rule can outrank it. */
+:root *:not(#app2-perf-a):not(#app2-perf-b):not(#app2-perf-c),
+:root *:not(#app2-perf-a):not(#app2-perf-b):not(#app2-perf-c)::before,
+:root *:not(#app2-perf-a):not(#app2-perf-b):not(#app2-perf-c)::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+:root :is(.felix-launcher, .felix-launcher *, .psc-logo-float):not(#app2-perf-a):not(#app2-perf-b):not(#app2-perf-c) {
+  animation: none !important;
+}
+
+/* A drop shadow on an animated drawing is recomputed with every frame. */
+:root .felix-launcher svg:not(#app2-perf-a):not(#app2-perf-b):not(#app2-perf-c) {
+  filter: none !important;
+}

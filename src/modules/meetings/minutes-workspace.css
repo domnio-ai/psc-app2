@@ -28,10 +28,6 @@
   display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:3px 9px;
   border:1px solid #d9dce2;border-radius:999px;background:#f7f8fa;color:#4d5867;font-size:11px;font-weight:750
 }
-.meeting-minutes-save-state.is-saved{border-color:#c9dfd0;background:#f1f8f3;color:#285d3c}
-.meeting-minutes-save-state.is-unsaved{border-color:#e7d3a3;background:#fff8e8;color:#77580f}
-.meeting-minutes-save-state.is-saving{border-color:#c9d9ec;background:#f1f6fc;color:#2b5680}
-.meeting-minutes-save-state.is-error{border-color:#edc5c5;background:#fff3f3;color:#922f2f}
 .meeting-minutes-repository-receipt{
   display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 16px;padding:14px 16px;
   border:1px solid #d8c791;border-left:4px solid #a88425;border-radius:8px;background:#fffdf7

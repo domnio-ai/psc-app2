@@ -128,9 +128,7 @@
   display: block !important;
 }
 
-.research-workspace > .workspace-primary-tabs,
-.research-workspace > .workspace-screen-navigation,
-.research-workspace > .workspace-next-action {
+.research-workspace > .workspace-primary-tabs {
   isolation: isolate;
   pointer-events: auto !important;
 }
@@ -189,9 +187,7 @@
   background: var(--surface-secondary);
 }
 
-.research-workspace > .workspace-primary-tabs > button,
-.research-workspace > .workspace-screen-navigation > button,
-.research-workspace > .workspace-next-action button {
+.research-workspace > .workspace-primary-tabs > button {
   position: relative;
   z-index: 1;
   pointer-events: auto !important;
@@ -204,7 +200,7 @@
    Presentation only: this controls what is visible for each tab and does not
    change API calls, workflow state, permissions, persistence or review logic. */
 
-.research-workspace > .research-workspace-content-boundary > :is(
+.research-workspace .research-workspace-content-boundary > :is(
   .research-reference-panel,
   .research-work-primary-grid,
   .research-work-collaboration,
@@ -221,18 +217,18 @@
   display: none !important;
 }
 
-.research-workspace[data-tab="Work"] > .research-workspace-content-boundary > :is(
+.research-workspace[data-tab="Work"] .research-workspace-content-boundary > :is(
   .research-work-primary-grid,
   .research-work-collaboration
 ) {
   display: block !important;
 }
 
-.research-workspace[data-tab="Resources"] > .research-workspace-content-boundary > .research-sources-panel {
+.research-workspace[data-tab="Resources"] .research-workspace-content-boundary > .research-sources-panel {
   display: block !important;
 }
 
-.research-workspace[data-tab="Report"] > .research-workspace-content-boundary > :is(
+.research-workspace[data-tab="Report"] .research-workspace-content-boundary > :is(
   .research-report-builder,
   .research-builder-documents-panel,
   .research-report-locked-panel
@@ -240,7 +236,7 @@
   display: block !important;
 }
 
-.research-workspace[data-tab="Review"] > .research-workspace-content-boundary > :is(
+.research-workspace[data-tab="Review"] .research-workspace-content-boundary > :is(
   .research-report-review-gate,
   .research-final-report-card,
   .research-auto-completion-note
@@ -248,13 +244,13 @@
   display: block !important;
 }
 
-.research-workspace[data-tab="Activity"] > .research-workspace-content-boundary > .research-activity-panel {
+.research-workspace[data-tab="Activity"] .research-workspace-content-boundary > .research-activity-panel {
   display: block !important;
 }
 
 /* The former generic reference and "use the Evidence tab" placeholder repeated
    information already available in the active screen and navigation. */
-.research-workspace > .research-workspace-content-boundary > :is(
+.research-workspace .research-workspace-content-boundary > :is(
   .research-reference-panel,
   .research-documents-placeholder
 ) {

@@ -135,6 +135,26 @@ test('task report workflow on a live document', async (t) => {
       assert.doesNotMatch(preview.data.title, /pasted into the title/)
     })
 
+    await t.test('a preview still opens, from the stored text, when the editor service does not answer', async () => {
+      const { users, tokens, assignmentId, taskId, document } = await setup()
+      await write(document.id, doc(section(null, 'Findings', 'stored before the editor service stalled')), users.owner.id)
+      // A collab server that is connected but never answers a store request.
+      const { default: pg } = await import('pg')
+      const stalled = new pg.Client({ connectionString: db.url, application_name: 'app2-collab-listen' })
+      await stalled.connect()
+      try {
+        await stalled.query('LISTEN document_flush')
+        const preview = await call('POST', `/api/assignments/${assignmentId}/tasks/${taskId}/contribution-preview`, { token: tokens.owner, body: {} })
+        assert.equal(preview.status, 200, JSON.stringify(preview.data))
+        assert.match(preview.data.html, /stored before the editor service stalled/)
+        const report = await call('GET', `/api/assignments/${assignmentId}/tasks/${taskId}/contribution-report`, { token: tokens.reviewer })
+        assert.equal(report.status, 200, JSON.stringify(report.data))
+        assert.match(report.data.html, /stored before the editor service stalled/)
+      } finally {
+        await stalled.end()
+      }
+    })
+
     await t.test('a submitted report carries its images: the reviewer and the PDF read it outside the editor', async () => {
       const { users, tokens, assignmentId, taskId, document, task, submit } = await setup()
       const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('png body for the report')])

@@ -53,6 +53,10 @@ async function submitFromPreview(page: Page) {
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   // The workspace (with a Submit button of its own) is aria-hidden behind the preview.
   await page.getByRole("button", { name: "Submit to Reviewer", exact: true }).click();
+  // Submitting locks the report, so it is confirmed first.
+  const confirm = page.getByRole("alertdialog", { name: "Submit this task report for review?" });
+  await confirm.getByLabel("I understand the report locks once submitted.").check();
+  await confirm.getByRole("button", { name: "Submit to reviewer", exact: true }).click();
 }
 
 const sectionBody = (page: Page, title: string) =>

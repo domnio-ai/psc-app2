@@ -9,19 +9,16 @@ const entry=read('src/modules/research/ResearchWorkspaceEntry.tsx')
 const summary=read('src/modules/research/components/ResearchPortfolioSummary.tsx')
 const css=read('src/modules/research/research-control-centre.css')
 
-test('current research card counts only governed current lifecycle states',()=>{
-  assert.match(entry,/totalWorkspaces=\{currentScopeCount\}/)
-  assert.match(entry,/currentResearchWorkflowStatuses\.has\(researchStatusOf\(item\)\)/)
-  assert.doesNotMatch(entry,/totalWorkspaces=\{scopedResearch\.length\}/)
+test('current research filter counts only governed current lifecycle states',()=>{
+  assert.match(entry,/currentResearchWorkflowStatuses\.has\(lifecycleStatus\)/)
 })
 
-test('portfolio summary cards are actual accessible buttons and apply filters',()=>{
-  assert.match(summary,/<button/)
-  assert.doesNotMatch(summary,/App2Tooltip|title=/)
-  assert.match(summary,/onSelectFilter\(item\.filter, item\.label\)/)
-  assert.match(summary,/aria-pressed=/)
-  assert.match(entry,/onSelectFilter=\{\(filter, title\) =>/)
-  assert.match(entry,/setStatus\(filter\)/)
+test('list counters are actual accessible buttons and apply filters',()=>{
+  const counters=fs.readFileSync(path.join(root,'src/modules/workflow/steps/RecordList.tsx'),'utf8')
+  assert.match(counters,/<button/)
+  assert.match(counters,/aria-pressed=/)
+  assert.match(counters,/onFilter\(filter === key \? null : key\)/)
+  assert.match(entry,/matchesListFilter\(listFilter,/)
 })
 
 test('current filter maps to all current research lifecycle states',()=>{

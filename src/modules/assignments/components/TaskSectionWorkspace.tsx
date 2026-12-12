@@ -1547,6 +1547,10 @@ export default function TaskSectionWorkspace(props: Props) {
         data-workspace-variant={props.workspaceVariant || "default"}
       >
         <header className="doc-topbar">
+          {/* A labelled way back, on the left: a lone × at the top right read as the window's own close. */}
+          <button type="button" className="doc-back-button" onClick={() => void requestClose()}>
+            ← {props.closeLabel || "Back"}
+          </button>
           <button
             type="button"
             className="doc-icon-button"
@@ -1770,23 +1774,8 @@ export default function TaskSectionWorkspace(props: Props) {
                 Proceed to Review
               </button>
             )}
-            <button
-              type="button"
-              className="doc-icon-button"
-              aria-label={maximized ? "Restore window size" : "Maximize"}
-              title={maximized ? "Restore window size" : "Maximize"}
-              onClick={toggleMaximized}
-            >
-              {maximized ? "🗗" : "🗖"}
-            </button>
-            <button
-              type="button"
-              className="doc-icon-button doc-close-button"
-              aria-label="Close section workspace"
-              title={props.closeLabel || "Close"}
-              onClick={() => void requestClose()}
-            >
-              ×
+            <button type="button" className="doc-text-button" aria-pressed={maximized} onClick={toggleMaximized}>
+              {maximized ? "Exit full screen" : "Full screen"}
             </button>
           </div>
         </header>

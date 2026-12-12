@@ -28,17 +28,15 @@ test("deadline attention derives from governed current research and one seven-da
   assert.match(status,/return "due-soon"/);
 });
 
-test("Research summary exposes current lifecycle and deadline drill downs",()=>{
-  for(const label of ["Current Research","Active","Planning","Awaiting Review","Changes Requested","Ready to Publish","Due Soon","Overdue"]){
-    assert.ok(summary.includes(label),label);
-  }
-  assert.match(entry,/dueSoon=\{dueSoonCount\}/);
-  assert.match(entry,/overdue=\{overdueCount\}/);
+test("Research list shows three counters and keeps the deadline filters",()=>{
+  // Spec 2026-12-11 5.4: the eight summary cards became Needs me / In progress / Overdue.
+  const counters=fs.readFileSync("src/modules/workflow/steps/RecordList.tsx","utf8");
+  for(const label of ["Needs me","In progress","Overdue"]) assert.ok(counters.includes(label),label);
+  assert.match(entry,/<ListCounters counts=\{researchCounts\}/);
   assert.match(entry,/status === "Due Soon"/);
   assert.match(entry,/status === "Overdue"/);
   assert.match(entry,/createPortal\(/);
   assert.match(entry,/role="dialog"/);
-  assert.match(entry,/openResearchCard\(title, filter\)/);
   assert.match(entry,/Open exact record/);
 });
 

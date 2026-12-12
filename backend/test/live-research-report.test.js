@@ -170,6 +170,18 @@ test('research reports on live documents', async (t) => {
       assert.equal(await service.documentAccess(users.owner, data.id), 'edit')
     })
 
+    await t.test('a draft PDF is made from the live report, not the old section table', async () => {
+      const { tokens, project, sections, users } = await setup()
+      const { data } = await open(project.id, tokens.owner)
+      // The live editor does not update the old table: only the live document has the text.
+      await db.pool.query("UPDATE research_report_sections SET content='' WHERE project_id=$1", [project.id])
+      const edited = editedState(await storedState(db.pool, data.id), doc(section(sections.findings, 'Findings', `${LONG}Typed after a template change.`)))
+      await service.storeDocumentState(data.id, edited, [users.owner.id])
+      const pdf = await call('GET', `/api/research/${project.id}/report/export.pdf`, { token: tokens.owner })
+      assert.equal(pdf.status, 200, JSON.stringify(pdf.data instanceof ArrayBuffer ? '' : pdf.data))
+      assert.ok(pdf.data.byteLength > 1000)
+    })
+
     await t.test('the report owner follows the research lead', async () => {
       const { tokens, project, users } = await setup()
       const { data } = await open(project.id, tokens.owner)

@@ -10,9 +10,23 @@ const ROLE_ORDER = { 'Lead author': 0, 'Co-author': 1, 'Task contributor': 2 }
 export async function documentContributors(documentId, run = query) {
   const document = (await run('SELECT id, kind, entity_id, owner_id FROM documents WHERE id=$1', [documentId])).rows[0]
   if (!document) return []
+  return collectContributors({ ownerId: document.owner_id, documentId: document.id, reportId: document.kind === 'assignment_report' ? document.entity_id : null }, run)
+}
+
+/** Contributors of an assignment report, whether or not it has been opened in the live editor:
+ *  without a live document, its author and the task reports it was assembled from. */
+export async function assignmentReportContributors(reportId, run = query) {
+  const live = (await run(`SELECT id FROM documents WHERE kind='assignment_report' AND entity_id=$1`, [reportId])).rows[0]
+  if (live) return documentContributors(live.id, run)
+  const report = (await run('SELECT created_by FROM generated_documents WHERE id=$1', [reportId])).rows[0]
+  if (!report) return []
+  return collectContributors({ ownerId: report.created_by, documentId: null, reportId }, run)
+}
+
+async function collectContributors({ ownerId, documentId, reportId }, run) {
   const [owner, editors, tasks] = await Promise.all([
-    run('SELECT id, name, role, division FROM users WHERE id=$1', [document.owner_id]),
-    run(
+    run('SELECT id, name, role, division FROM users WHERE id=$1', [ownerId]),
+    documentId ? run(
       `SELECT u.id, u.name, u.role, u.division,
               SUM(log.edit_count)::int edits, COUNT(*)::int sessions,
               MIN(log.first_edit_at) first_edit_at, MAX(log.last_edit_at) last_edit_at
@@ -20,15 +34,15 @@ export async function documentContributors(documentId, run = query) {
         WHERE log.document_id = $1
         GROUP BY u.id, u.name, u.role, u.division`,
       [documentId],
-    ),
-    document.kind === 'assignment_report'
+    ) : { rows: [] },
+    reportId
       ? run(
           `SELECT source.task_owner_id id, COALESCE(u.name, source.task_owner_name) name, u.role, u.division,
                   source.task_title, source.task_approved_at
              FROM assignment_report_sources source LEFT JOIN users u ON u.id = source.task_owner_id
             WHERE source.document_id = $1 AND source.task_owner_id IS NOT NULL
             ORDER BY source.created_at`,
-          [document.entity_id],
+          [reportId],
         )
       : { rows: [] },
   ])

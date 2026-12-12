@@ -64,18 +64,7 @@ export default function DocumentControl({ documentId, token, title, kicker, meta
         {contributors === null ? (
           <p className="doc-control-quiet">{meta.preparedBy || "Loading contributors…"}</p>
         ) : contributors.length ? (
-          <table>
-            <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Contribution</th></tr></thead>
-            <tbody>
-              {contributors.map((person) => (
-                <tr key={person.id}>
-                  <th scope="row">{person.name}{person.title && <small>{person.title}</small>}</th>
-                  <td>{person.role}</td>
-                  <td>{person.contribution}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <PreparedByTable contributors={contributors} />
         ) : (
           <p className="doc-control-quiet">{meta.preparedBy || "No contributors recorded yet."}</p>
         )}
@@ -97,4 +86,22 @@ function displayReference(reference: string | undefined, kicker: string) {
   if (!reference || !UUID.test(reference)) return reference;
   const short = reference.slice(0, 8).toUpperCase();
   return kicker === "Task report" ? `TSK-${short}` : short;
+}
+
+/** Every contributor, their role and what they did: the "Prepared by" credit. */
+export function PreparedByTable({ contributors }: { contributors: DocumentContributor[] }) {
+  return (
+    <table className="prepared-by-table">
+      <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Contribution</th></tr></thead>
+      <tbody>
+        {contributors.map((person) => (
+          <tr key={person.id}>
+            <th scope="row">{person.name}{person.title && <small>{person.title}</small>}</th>
+            <td>{person.role}</td>
+            <td>{person.contribution}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }

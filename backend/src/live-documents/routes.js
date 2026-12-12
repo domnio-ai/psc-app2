@@ -12,7 +12,7 @@ import { config } from '../config.js'
 import { query, transaction } from '../db.js'
 import { canAccessAssignment } from '../scope.js'
 import { flushLiveDocument } from './store-flush.js'
-import { documentContributors } from './contributors.js'
+import { assignmentReportContributors, documentContributors } from './contributors.js'
 import { sanitizeStoredReportHtml, sanitizeTaskReportHtml } from '../task-report-formatting.js'
 import { exportFileName, reportSectionsOfHtml } from './export.js'
 import { memoExportHeading, registerMemoRoutes } from './memo-routes.js'
@@ -23,6 +23,8 @@ import {
   documentAccess,
   findReportTemplate,
   getOrCreateAssignmentReportDocument,
+  assignmentReportAccess,
+  loadAssignmentReport,
   getOrCreateMeetingMinutesDocument,
   getOrCreateResearchReportDocument,
   getOrCreateTaskReportDocument,
@@ -348,6 +350,19 @@ export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
       const document = await getOrCreateTaskReportDocument(req.user, req.params.assignmentId, taskId, req.validated)
       const access = await documentAccess(req.user, document.id)
       res.status(existed ? 200 : 201).json(await documentView(req.user, document, access))
+    }),
+  )
+
+  // Who prepared an assignment report and what each did, for the reader's document control.
+  app.get(
+    '/api/assignment-reports/:id/contributors',
+    authenticate,
+    uuidParams,
+    route(async (req, res) => {
+      const report = await loadAssignmentReport(req.params.id)
+      if (!report) throw httpError(404, 'Report not found.')
+      if ((await assignmentReportAccess(req.user, report)) === 'none') throw httpError(403, 'You cannot open this report.')
+      res.json({ contributors: await assignmentReportContributors(report.id) })
     }),
   )
 

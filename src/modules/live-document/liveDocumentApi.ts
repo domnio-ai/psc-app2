@@ -210,3 +210,6 @@ export type DocumentContributor = {
 
 export const fetchDocumentContributors = (documentId: string, token: string) =>
   request<{ contributors: DocumentContributor[] }>(`/documents/${encodeURIComponent(documentId)}/contributors`, token);
+
+export const fetchAssignmentReportContributors = (reportId: string, token: string) =>
+  request<{ contributors: DocumentContributor[] }>(`/assignment-reports/${encodeURIComponent(reportId)}/contributors`, token);

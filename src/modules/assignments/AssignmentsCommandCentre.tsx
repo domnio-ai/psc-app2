@@ -44,7 +44,8 @@ export const assignmentMatchesCommandFocus = (
     case "Overdue":
       return active && dueState === "overdue";
     case "Awaiting Review":
-      return active && item.status === "Ready for Review";
+      // The step workflow keeps the assignment In Progress while its final report is reviewed.
+      return active && (item.status === "Ready for Review" || item.workflow_status === "Final Report Review");
     case "Final Report Pending":
       return active && item.workflow_status === "Ready for Final Report";
   }

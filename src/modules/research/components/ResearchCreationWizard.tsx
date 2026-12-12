@@ -13,6 +13,8 @@ export type ResearchFormState = {
   assignmentId: string;
   collaboratorIds: string[];
   reviewerIds: string[];
+  /** The oversight manager; empty means the Research Lead's immediate supervisor. */
+  oversightId: string;
   knowledgeIds: string[];
 };
 
@@ -25,6 +27,8 @@ type ResearchWizardTeamMember = {
   division: string;
   enabled: boolean;
   supervisorId?: string | null;
+  supervisorName?: string | null;
+  supervisorRole?: string | null;
 };
 
 type Props = {
@@ -58,6 +62,19 @@ export default function ResearchCreationWizard({
   setResearchOpen,
   setResearchCreateNotice,
 }: Props) {
+  const lead = team.find((member) => member.id === researchForm.leadId);
+  const leadSupervisorId = lead?.supervisorId || "";
+  const reviewerCandidates = leadSupervisorId
+    ? team.filter((member) =>
+        member.enabled &&
+        member.role !== "System Admin" &&
+        member.id !== researchForm.leadId &&
+        (member.id === leadSupervisorId || member.supervisorId === leadSupervisorId))
+    : [];
+  const oversightCandidates = team.filter((member) =>
+    member.enabled &&
+    member.id !== researchForm.leadId &&
+    ["Assistant Director", "Deputy Director", "Director"].includes(member.role));
   return (
     <div
       className="research-wizard-shell"
@@ -76,7 +93,7 @@ export default function ResearchCreationWizard({
           Back
         </button>
         <div>
-          <p>APP2 RESEARCH WORKSPACE</p>
+          <p>REDESY RESEARCH WORKSPACE</p>
           <h1 id="research-wizard-title">Create a research project</h1>
           <span>
             Define the mandate, appoint the team and confirm the delivery
@@ -105,8 +122,8 @@ export default function ResearchCreationWizard({
               },
               {
                 step: 2,
-                title: "Team & ownership",
-                detail: "Lead and collaborators",
+                title: "Team & oversight",
+                detail: "Lead, collaborators, reviewer and oversight",
               },
               {
                 step: 3,
@@ -266,6 +283,9 @@ export default function ResearchCreationWizard({
                         researchForm.collaboratorIds.filter(
                           (id) => id !== event.target.value,
                         ),
+                      // Reviewers and oversight follow the lead's line management: choose again.
+                      reviewerIds: [],
+                      oversightId: "",
                     })
                   }
                   required
@@ -341,38 +361,55 @@ export default function ResearchCreationWizard({
               </fieldset>
               <fieldset className="research-team-picker research-reviewer-picker-wizard">
                 <legend>
-                  Formal reviewers <small>{researchForm.reviewerIds.length} selected</small>
+                  Formal reviewers <small>{researchForm.reviewerIds.length} selected · can be changed later in Plan</small>
                 </legend>
-                <p className="research-reviewer-help">Management oversight belongs to the Research Lead&apos;s immediate supervisor. Choose that supervisor or another active officer in the supervisor&apos;s team.</p>
-                {team
-                  .filter((member) => {
-                    const lead = team.find((candidate) => candidate.id === researchForm.leadId);
-                    const supervisorId = lead?.supervisorId;
-                    return Boolean(
-                      member.enabled &&
-                      supervisorId &&
-                      member.role !== "System Admin" &&
-                      member.id !== researchForm.leadId &&
-                      (member.id === supervisorId || member.supervisorId === supervisorId),
-                    );
-                  })
-                  .map((member) => (
-                    <label key={member.id}>
-                      <input
-                        type="checkbox"
-                        checked={researchForm.reviewerIds.includes(member.id)}
-                        onChange={(event) => setResearchForm({
-                          ...researchForm,
-                          reviewerIds: event.target.checked
-                            ? [...researchForm.reviewerIds, member.id]
-                            : researchForm.reviewerIds.filter((id) => id !== member.id),
-                        })}
-                      />
-                      <b>{member.name.split(" ").map((name) => name[0]).slice(0, 2).join("").toUpperCase()}</b>
-                      <span><strong>{member.name}</strong><small>{member.role} · {member.division}</small></span>
-                    </label>
-                  ))}
+                {!lead ? (
+                  <p className="research-reviewer-help">Choose the accountable lead first: reviewers come from the lead&apos;s supervisor and that supervisor&apos;s team.</p>
+                ) : !leadSupervisorId ? (
+                  <p className="research-reviewer-help">{lead.name} has no immediate supervisor recorded, so no reviewer can be offered. Ask the System Administrator to set one under Team &amp; Users; you can then add the reviewer in Plan.</p>
+                ) : reviewerCandidates.length === 0 ? (
+                  <p className="research-reviewer-help">No eligible reviewer is available in your view. You can create the project now and add the reviewer in Plan.</p>
+                ) : (
+                  <p className="research-reviewer-help">The reviewer approves the research report. Choose {lead.name}&apos;s supervisor or another active officer in that supervisor&apos;s team.</p>
+                )}
+                {reviewerCandidates.map((member) => (
+                  <label key={member.id}>
+                    <input
+                      type="checkbox"
+                      checked={researchForm.reviewerIds.includes(member.id)}
+                      onChange={(event) => setResearchForm({
+                        ...researchForm,
+                        reviewerIds: event.target.checked
+                          ? [...researchForm.reviewerIds, member.id]
+                          : researchForm.reviewerIds.filter((id) => id !== member.id),
+                      })}
+                    />
+                    <b>{member.name.split(" ").map((name) => name[0]).slice(0, 2).join("").toUpperCase()}</b>
+                    <span><strong>{member.name}</strong><small>{member.role} · {member.division}{member.id === leadSupervisorId ? " · Lead's supervisor" : ""}</small></span>
+                  </label>
+                ))}
               </fieldset>
+              <label className="research-oversight-select">
+                Oversight manager <small>(can be changed later in Plan)</small>
+                <select
+                  value={researchForm.oversightId || leadSupervisorId || ""}
+                  disabled={!lead}
+                  onChange={(event) => setResearchForm({ ...researchForm, oversightId: event.target.value === leadSupervisorId ? "" : event.target.value })}
+                >
+                  {!leadSupervisorId && <option value="">Choose an oversight manager</option>}
+                  {leadSupervisorId && !oversightCandidates.some((member) => member.id === leadSupervisorId) && (
+                    <option value={leadSupervisorId}>
+                      {lead?.supervisorName || "Lead's supervisor"}{lead?.supervisorRole ? ` — ${lead.supervisorRole}` : ""} (lead&apos;s supervisor)
+                    </option>
+                  )}
+                  {oversightCandidates.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.name} — {member.role}{member.id === leadSupervisorId ? " (lead's supervisor)" : ""}
+                    </option>
+                  ))}
+                </select>
+                <small>The manager who follows the project&apos;s progress. By default this is the lead&apos;s immediate supervisor.</small>
+              </label>
             </section>
           )}
           {researchFormStep === 3 && (
@@ -443,7 +480,16 @@ export default function ResearchCreationWizard({
                     )?.name || "Not selected"}
                   </strong>
                   <span>
-                    {researchForm.collaboratorIds.length} collaborator{researchForm.collaboratorIds.length === 1 ? "" : "s"} · {researchForm.reviewerIds.length} reviewer{researchForm.reviewerIds.length === 1 ? "" : "s"}
+                    {researchForm.collaboratorIds.length} collaborator{researchForm.collaboratorIds.length === 1 ? "" : "s"}
+                  </span>
+                  <span>
+                    Reviewer: {researchForm.reviewerIds.map((id) => team.find((member) => member.id === id)?.name).filter(Boolean).join(", ") || "add later in Plan"}
+                  </span>
+                  <span>
+                    Oversight: {(() => {
+                      const id = researchForm.oversightId || leadSupervisorId;
+                      return team.find((member) => member.id === id)?.name || (id === leadSupervisorId ? lead?.supervisorName : "") || "not set";
+                    })()}
                   </span>
                 </div>
                 <div>

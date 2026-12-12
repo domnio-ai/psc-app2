@@ -18,6 +18,8 @@ export type DocumentView = {
   title: string;
   ownerId: string | null;
   templateId: string | null;
+  /** The template's look: body font, heading and accent colours (each optional). */
+  templateStyle?: { fontFamily?: string; headingColour?: string; accentColour?: string };
   locked: boolean;
   access: DocumentAccess;
   sections: DocumentSectionView[];
@@ -53,7 +55,7 @@ async function request<T>(path: string, token: string, init: RequestInit = {}): 
       cache: "no-store",
     });
   } catch {
-    throw new LiveDocumentApiError("APP2 could not reach its API. Your changes are kept on this computer.", 0);
+    throw new LiveDocumentApiError("REDESY could not reach its API. Your changes are kept on this computer.", 0);
   }
   if (!response.ok) {
     let message = `The request failed (${response.status}).`;
@@ -174,7 +176,7 @@ export async function exportDocument(documentId: string, token: string, format: 
       cache: "no-store",
     });
   } catch {
-    throw new LiveDocumentApiError("APP2 could not reach its API.", 0);
+    throw new LiveDocumentApiError("REDESY could not reach its API.", 0);
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null);

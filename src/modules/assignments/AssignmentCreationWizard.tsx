@@ -13,6 +13,9 @@ type Props = {
   onFormChange: Dispatch<SetStateAction<AssignmentInput>>;
   onClose: () => void;
   onSubmit: FormEventHandler<HTMLFormElement>;
+  /** When the draft was last kept (every change is kept), or null before anything is entered. */
+  draftSavedAt: string | null;
+  onDiscardDraft: () => void;
   saving: boolean;
   users: ApiUser[];
   team: { id: string; name: string; role: string }[];
@@ -21,7 +24,10 @@ type Props = {
 const dateText = (value?: string | null) =>
   value ? new Date(`${value}T00:00:00`).toLocaleDateString("en-KE", { day: "2-digit", month: "short", year: "numeric" }) : "";
 
-export default function AssignmentCreationWizard({ notice, form, onFormChange, onClose, onSubmit, saving, users, team }: Props) {
+const timeText = (value: string) =>
+  new Date(value).toLocaleTimeString("en-KE", { hour: "2-digit", minute: "2-digit" });
+
+export default function AssignmentCreationWizard({ notice, form, onFormChange, onClose, onSubmit, draftSavedAt, onDiscardDraft, saving, users, team }: Props) {
   const [step, setStep] = useState(0);
   const patch = (value: Partial<AssignmentInput>) => onFormChange((current) => ({ ...current, ...value }));
   const missing = assignmentWizardMissing(form);
@@ -39,7 +45,7 @@ export default function AssignmentCreationWizard({ notice, form, onFormChange, o
   return (
     <WizardShell
       id="assignment-wizard"
-      eyebrow="APP2 ASSIGNMENTS"
+      eyebrow="REDESY ASSIGNMENTS"
       title="Create an assignment"
       intro="Write the brief, appoint the team and set the timeline."
       steps={steps}
@@ -48,6 +54,21 @@ export default function AssignmentCreationWizard({ notice, form, onFormChange, o
       onClose={onClose}
       onSubmit={onSubmit}
       notice={notice}
+      status={
+        <div className="wizard-draft-status" role="status">
+          <span>
+            {draftSavedAt
+              ? `Draft saved at ${timeText(draftSavedAt)}. You can close this and continue later from Assignments.`
+              : "Your entries are saved as a draft as you type."}
+          </span>
+          {draftSavedAt && (
+            <>
+              <button type="button" onClick={onClose}>Save draft and close</button>
+              <button type="button" className="danger" onClick={onDiscardDraft}>Discard draft</button>
+            </>
+          )}
+        </div>
+      }
       finishLabel="Create assignment"
       busy={saving}
       busyLabel="Creating assignment..."

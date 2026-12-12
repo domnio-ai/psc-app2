@@ -165,7 +165,7 @@
     grid-template-columns: 1fr;
   }
 }
-/* APP2 Reviews Density Polish */
+/* REDESY Reviews Density Polish */
 
 .reviews-workspace-grid {
   align-items: start;
@@ -183,7 +183,7 @@
   min-height: 62px;
 }
 
-/* APP2 Reviews Canonical Theme Alignment */
+/* REDESY Reviews Canonical Theme Alignment */
 
 .reviews-workspace {
   color: var(--text-primary);
@@ -239,7 +239,7 @@
   color: var(--text-secondary);
 }
 
-/* APP2 Reviews Manager Oversight */
+/* REDESY Reviews Manager Oversight */
 
 .reviews-management-summary {
   display: grid;
@@ -270,7 +270,7 @@
   display: block;
   margin-top: 10px;
 }
-/* APP2 Reviews Priority Context */
+/* REDESY Reviews Priority Context */
 
 .reviews-workspace-list > button.overdue {
   border-inline-start: 3px solid var(--danger, #b94a48);
@@ -297,7 +297,7 @@
   color: var(--warning, #8a6500);
 }
 
-/* APP2 Reviews Compact Management Oversight */
+/* REDESY Reviews Compact Management Oversight */
 
 .reviews-management-empty-strip {
   display: flex;

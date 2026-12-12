@@ -25,7 +25,7 @@ test("Meetings V2.5 adds register sorting",()=>{
 });
 
 test("Meetings V2.5 styles remain scoped",()=>{
-  assert.match(css,/APP2 MEETINGS V2\.5/);
+  assert.match(css,/REDESY MEETINGS V2\.5/);
   assert.match(css,/meeting-lifecycle-v25/);
   assert.match(css,/meeting-participant-stats-v25/);
 });

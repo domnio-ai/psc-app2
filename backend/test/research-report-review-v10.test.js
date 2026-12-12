@@ -31,7 +31,9 @@ test('final research report requires approved complete version',()=>{
 
 test('opening the Report tab enters the section builder without bypassing review locks',()=>{
   assert.match(frontend,/if \(tab !== "Report" \|\| researchReportIsLocked\) return/)
-  assert.match(frontend,/if \(initialTab === "Report" && !versionIsLocked\)/)
+  // Only the people who write the report go straight into the editor.
+  assert.match(frontend,/if \(initialTab === "Report" && !versionIsLocked && writesReport\)/)
+  assert.match(frontend,/if \(selectedResearch\.lead_id !== user\?\.id && !isResearchReportBuilder\) return/)
   assert.match(frontend,/setResearchSectionWorkspaceMode\([\s\S]*?section\.status === "Approved" \? "review" : "edit"/)
   assert.match(frontend,/researchReportIsLocked && researchSectionWorkspaceMode/)
   assert.match(reportBuilder,/if \(!researchReport\.length && nextSections\[0\]\)\s*\{\s*await onOpenSectionEditor\(nextSections\[0\]\)/)

@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 const css=readFileSync("src/modules/messages/messages.css","utf8").replace(/\r\n/g,"\n");
 
 test("messages layout is reduced and centered",()=>{
-  assert.match(css,/APP2 MESSAGES V1 R2\.8\.3 - VISUAL POLISH \+ SAFE COMPOSER/);
+  assert.match(css,/REDESY MESSAGES V1 R2\.8\.3 - VISUAL POLISH \+ SAFE COMPOSER/);
   assert.match(css,/width:min\(100%,1220px\)/);
   assert.match(css,/grid-template-columns:260px minmax\(620px,860px\)/);
   assert.match(css,/width:min\(100%,860px\)/);

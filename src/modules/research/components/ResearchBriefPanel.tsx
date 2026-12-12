@@ -1,5 +1,6 @@
 import { whyDisabled } from "../../../components/whyDisabled";
 import type { Dispatch, SetStateAction } from "react";
+import { createPortal } from "react-dom";
 import { api, type ResearchActivity, type ResearchProject } from "../../../api";
 
 type ResearchPlanDraft = {
@@ -12,6 +13,9 @@ type ResearchPlanDraft = {
 };
 
 type Props = {
+  /** "card": only the overview card. "modal": only the brief window, mounted on every step so
+   *  Preview / Edit brief work from anywhere. Default: both. */
+  mode?: "card" | "modal";
   token: string;
   userId?: string;
   selectedResearch: ResearchProject;
@@ -114,10 +118,10 @@ export default function ResearchBriefPanel(props: Props) {
 
   return (
     <>
-      <section className="research-brief-card">
+      {props.mode !== "modal" && <section className="research-brief-card">
         <header><div><small>RESEARCH BRIEF</small><h3>Research mandate</h3><p>The summary, research question, objectives and methodology were defined when this research was created.</p></div><button type="button" onClick={openBrief}>Preview Research Brief</button></header>
-      </section>
-      {researchBriefOpen && (
+      </section>}
+      {props.mode !== "card" && researchBriefOpen && createPortal(
         <div className="research-brief-preview-backdrop" role="dialog" aria-modal="true" aria-labelledby="research-brief-preview-title">
           <div className="research-brief-preview">
             <header><div><small>RESEARCH BRIEF</small><h2 id="research-brief-preview-title">{selectedResearch.title}</h2></div><button type="button" className="brief-close" onClick={closeBrief}>Close</button></header>
@@ -145,7 +149,8 @@ export default function ResearchBriefPanel(props: Props) {
               {isManager && researchBriefEditing && <><button type="button" onClick={() => setResearchBriefEditing(false)}>Cancel</button><button title={whyDisabled(researchPlanSaving, [researchPlanSaving, "Please wait: saving."])} type="button" className="primary" disabled={researchPlanSaving} onClick={() => void saveBrief()}>{researchPlanSaving ? "Saving..." : "Save Brief"}</button></>}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

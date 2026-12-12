@@ -31,7 +31,7 @@
 @media(max-width:560px){.messages-layout{min-height:0}.messages-thread{min-height:500px}.messages-thread-scroll{padding:10px}.messages-thread-scroll article{max-width:96%}}
 
 
-/* APP2 MESSAGES V1 R2.3 - NAVIGATION + START ACTION */
+/* REDESY MESSAGES V1 R2.3 - NAVIGATION + START ACTION */
 .messages-modal{grid-template-rows:auto auto minmax(0,1fr) auto;height:min(720px,88vh);max-height:88vh}
 .messages-modal-body{min-height:0;overflow:hidden}
 .messages-modal-body .messages-user-list{height:100%;min-height:0;overflow-y:auto;overscroll-behavior:contain}
@@ -41,7 +41,7 @@
 @media(max-width:560px){.messages-modal{width:96vw;height:94vh;max-height:94vh}.messages-modal-footer{align-items:stretch;flex-direction:column}.messages-modal-footer button{width:100%}}
 
 
-/* APP2 MESSAGES V1 R2.4 - STICKY MESSAGE COMPOSER */
+/* REDESY MESSAGES V1 R2.4 - STICKY MESSAGE COMPOSER */
 .messages-thread{grid-template-rows:auto minmax(0,1fr) auto;min-height:0;overflow:hidden}
 .messages-thread-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .messages-composer{position:sticky;bottom:0;z-index:6;flex-shrink:0;background:var(--surface-primary);box-shadow:0 -10px 22px rgba(0,0,0,.07)}
@@ -51,13 +51,13 @@
 @media(max-width:560px){.messages-send-button{min-width:112px}}
 
 
-/* APP2 MESSAGES V1 R2.5 - GROUP CONVERSATION UX */
+/* REDESY MESSAGES V1 R2.5 - GROUP CONVERSATION UX */
 .messages-group-name span{display:flex;align-items:baseline;gap:5px}
 .messages-group-name span small{color:var(--text-secondary);font-size:9px;font-weight:600}
 .messages-modal-footer span{color:var(--text-secondary);font-size:10px}
 
 
-/* APP2 MESSAGES V1 R2.7 - COMPACT STATIC CHAT + GROUP MANAGEMENT */
+/* REDESY MESSAGES V1 R2.7 - COMPACT STATIC CHAT + GROUP MANAGEMENT */
 .messages-workspace{height:calc(100vh - 170px);min-height:560px;max-height:760px;overflow:hidden}
 .messages-layout{height:calc(100% - 64px);min-height:0;max-height:none;grid-template-columns:250px minmax(0,1fr);border-radius:10px}
 .messages-layout.group-info-open{grid-template-columns:235px minmax(0,1fr) 270px}
@@ -77,7 +77,7 @@
 @media(max-width:1080px){.messages-layout.group-info-open{grid-template-columns:220px minmax(0,1fr)}.messages-group-panel{position:absolute;right:0;top:0;bottom:0;z-index:12;width:280px;box-shadow:-12px 0 30px rgba(0,0,0,.14)}.messages-layout{position:relative}}
 @media(max-width:850px){.messages-workspace{height:auto;max-height:none;overflow:visible}.messages-layout{height:auto;min-height:640px}.messages-thread-tools{flex-wrap:wrap}.messages-thread-tools input{width:120px}}
 
-/* APP2 MESSAGES V1 R2.8 - REALTIME PRESENCE */
+/* REDESY MESSAGES V1 R2.8 - REALTIME PRESENCE */
 .messages-presence-dot{display:inline-block;width:7px;height:7px;margin-left:4px;border-radius:50%;vertical-align:middle;background:#777}
 .messages-presence-dot.online{background:#2f9e44;box-shadow:0 0 0 2px color-mix(in srgb,#2f9e44 18%,transparent)}
 .messages-presence-dot.away{background:#e0a800}.messages-presence-dot.offline{background:#7f8790}
@@ -86,7 +86,7 @@
 .floating-chat-typing{padding:4px 9px;color:var(--yellow);font-size:8px;font-weight:700;border-top:1px solid var(--border-default);background:var(--surface-primary)}
 
 
-/* APP2 MESSAGES V1 R2.8.2 - COMPACT VISUAL CONSOLIDATION */
+/* REDESY MESSAGES V1 R2.8.2 - COMPACT VISUAL CONSOLIDATION */
 .messages-workspace{
   height:min(690px,calc(100vh - 188px));
   min-height:500px;
@@ -162,7 +162,7 @@
 }
 
 
-/* APP2 MESSAGES V1 R2.8.3 - VISUAL POLISH + SAFE COMPOSER */
+/* REDESY MESSAGES V1 R2.8.3 - VISUAL POLISH + SAFE COMPOSER */
 .messages-workspace{
   width:min(100%,1220px);
   margin:0 auto;
@@ -285,7 +285,7 @@
 }
 
 
-/* APP2 MESSAGES V1 R2.9 - RICH MESSAGING + FINAL HARDENING */
+/* REDESY MESSAGES V1 R2.9 - RICH MESSAGING + FINAL HARDENING */
 .messages-reply-quote{display:grid;gap:2px;margin:0 0 6px;padding:6px 8px;border-left:3px solid var(--yellow);border-radius:6px;background:color-mix(in srgb,var(--yellow) 8%,var(--surface-primary))}
 .messages-reply-quote strong{font-size:8px}.messages-reply-quote span{max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-secondary);font-size:8px}
 .messages-bubble-actions{display:flex;gap:3px;margin-top:5px;opacity:.18;transition:opacity .15s ease}.messages-bubble:hover .messages-bubble-actions,.messages-bubble:focus-within .messages-bubble-actions{opacity:1}.messages-bubble-actions button{min-width:24px;height:24px;padding:0 5px;border:1px solid var(--border-default);border-radius:7px;background:var(--surface-primary);color:var(--text-primary);font-size:9px;cursor:pointer}.messages-bubble-actions button:first-child{padding:0 7px}
@@ -296,7 +296,7 @@
 @media(max-width:720px){.messages-bubble-actions{opacity:1}.messages-attachment-card{width:100%}}
 
 
-/* APP2 MESSAGES V1 R2.9.1 - COMPACT CONVERSATION LAYOUT */
+/* REDESY MESSAGES V1 R2.9.1 - COMPACT CONVERSATION LAYOUT */
 .messages-workspace{
   width:min(100%,1080px);
   height:min(590px,calc(100vh - 220px));
@@ -502,7 +502,7 @@
 }
 
 
-/* APP2 MESSAGES V1 R2.9.2 - ALWAYS-VISIBLE COMPOSER */
+/* REDESY MESSAGES V1 R2.9.2 - ALWAYS-VISIBLE COMPOSER */
 .messages-workspace{
   height:clamp(430px,calc(100dvh - 330px),620px);
   min-height:430px;
@@ -598,7 +598,7 @@
 }
 
 
-/* APP2 MESSAGES V1 R2.10 - WHATSAPP-INSPIRED INTERFACE
+/* REDESY MESSAGES V1 R2.10 - WHATSAPP-INSPIRED INTERFACE
    Structural inspiration only: App2 themes, governance and branding are preserved. */
 .messages-workspace{
   width:min(100%,1100px);
@@ -1026,7 +1026,7 @@
 }
 
 
-/* APP2 MESSAGES V1 R2.10.2 - FULL-HEIGHT CHAT SHELL FIX
+/* REDESY MESSAGES V1 R2.10.2 - FULL-HEIGHT CHAT SHELL FIX
    R2.10 removed the outer toolbar, so the old two-row workspace grid must also be removed. */
 .messages-workspace{
   display:block;
@@ -1069,7 +1069,7 @@
 }
 
 
-/* APP2 MESSAGES V1 R2.10.3 - VIEWPORT FIT + BELOW-MESSAGE REACTION BAR */
+/* REDESY MESSAGES V1 R2.10.3 - VIEWPORT FIT + BELOW-MESSAGE REACTION BAR */
 .messages-workspace{
   height:clamp(420px,calc(100dvh - 360px),560px);
   min-height:420px;
@@ -1228,7 +1228,7 @@
 }
 
 
-/* APP2 Collaboration V1 — Team Chat command-centre visual alignment */
+/* REDESY Collaboration V1 — Team Chat command-centre visual alignment */
 .team-chat-workspace{display:grid;gap:12px}
 .team-chat-command-centre{display:grid;gap:12px;padding:0;background:transparent}
 .team-chat-command-head{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:16px 18px;border:1px solid color-mix(in srgb,var(--accent-primary,#9b7a24) 34%,var(--border-default,#d8c58d));border-radius:16px;background:linear-gradient(120deg,color-mix(in srgb,#d9b24c 30%,var(--surface-primary,#fff)),color-mix(in srgb,#8f6b16 13%,var(--surface-primary,#fff)) 58%,var(--surface-primary,#fff));box-shadow:0 10px 28px rgba(62,45,8,.08)}
@@ -1256,7 +1256,7 @@
 @media(max-width:880px){.team-chat-command-head{align-items:flex-start;flex-direction:column}.team-chat-kpis{grid-template-columns:1fr}.team-chat-start{width:100%}}
 
 
-/* APP2 COLLABORATION V1.0.9 — TASK COMMAND CENTRE VISUAL PARITY */
+/* REDESY COLLABORATION V1.0.9 — TASK COMMAND CENTRE VISUAL PARITY */
 .messages-workspace.team-chat-workspace{
   height:auto!important;
   min-height:0!important;
@@ -1430,7 +1430,7 @@
 }
 
 
-/* APP2 COLLABORATION V1.0.10 — VIEWPORT-SAFE CHAT + COMMAND CENTRE POLISH */
+/* REDESY COLLABORATION V1.0.10 — VIEWPORT-SAFE CHAT + COMMAND CENTRE POLISH */
 .messages-workspace.team-chat-workspace{
   display:grid!important;
   grid-template-rows:auto auto!important;
@@ -1611,7 +1611,7 @@
 }
 
 
-/* APP2 COLLABORATION V1.0.12 â€” CONSOLIDATED SECOND HEADER */
+/* REDESY COLLABORATION V1.0.12 â€” CONSOLIDATED SECOND HEADER */
 .collaboration-header-actions{
   display:flex!important;
   align-items:center!important;
@@ -1626,7 +1626,7 @@
   }
 }
 
-/* APP2 COLLABORATION V1.0.13 â€” MOJIBAKE-SAFE TEXT BUTTONS */
+/* REDESY COLLABORATION V1.0.13 â€” MOJIBAKE-SAFE TEXT BUTTONS */
 
 /* Opaque primary action buttons: no transparency */
 .team-chat-start{
@@ -1657,7 +1657,7 @@
 }
 
 /* ============================================================
-   APP2 MESSAGING V1.0.14
+   REDESY MESSAGING V1.0.14
    LARGE GROUP MEMBER MANAGEMENT POPUP
    ============================================================ */
 
@@ -1987,7 +1987,7 @@
 }
 
 /* ============================================================
-   APP2 MESSAGING V1.0.15
+   REDESY MESSAGING V1.0.15
    WIDER MESSAGE BUBBLES + DISTINCT SURFACES + AUTO-EXPAND INPUT
    ============================================================ */
 
@@ -2109,7 +2109,7 @@
 }
 
 /* ============================================================
-   APP2 MESSAGING V1.0.16
+   REDESY MESSAGING V1.0.16
    STANDARD CHAT TYPOGRAPHY = 12PX
    ============================================================ */
 

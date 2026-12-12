@@ -30,7 +30,7 @@ test('compact headers show unique affected record counts',()=>{
 })
 
 test('compact queue CSS reduces permanent screen density',()=>{
-  assert.match(css,/APP2 REPOSITORY RECORDS MANAGEMENT V2\.5/)
+  assert.match(css,/REDESY REPOSITORY RECORDS MANAGEMENT V2\.5/)
   assert.match(css,/repository-queue-dropdown/)
   assert.match(css,/repository-queue-dropdown-body/)
   assert.match(css,/min-height:62px/)

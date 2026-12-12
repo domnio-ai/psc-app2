@@ -637,6 +637,25 @@ const inDocumentQueue = (documentId, work) => {
  * Editor ids that are not existing users are ignored, so the edit log never blocks the store.
  * Resolves once the state is committed; a failed periodic snapshot is only logged.
  */
+/**
+ * Files the report's current text in the Document Repository as a working draft. The API's
+ * repository worker renders it; one waiting job per document is enough, since it reads the
+ * latest saved text when it runs.
+ */
+async function queueRepositoryDraft(client, documentId, editorId) {
+  const waiting = await client.query(
+    "SELECT 1 FROM repository_sync_queue WHERE job_kind='live_report_draft' AND entity_id=$1 AND status IN('pending','retry') LIMIT 1",
+    [documentId],
+  )
+  if (waiting.rowCount) return
+  const editor = (await client.query('SELECT id,name,email,role FROM users WHERE id=$1', [editorId])).rows[0]
+  if (!editor) return
+  await client.query(
+    "INSERT INTO repository_sync_queue(job_kind,entity_id,parent_id,requested_by,actor_snapshot) VALUES('live_report_draft',$1,NULL,$2,$3::jsonb)",
+    [documentId, editor.id, JSON.stringify(editor)],
+  )
+}
+
 export async function storeDocumentState(documentId, state, editorUserIds = []) {
   const candidates = (editorUserIds ?? [])
     .filter((id) => typeof id === 'string' && UUID_PATTERN.test(id))
@@ -657,6 +676,7 @@ export async function storeDocumentState(documentId, state, editorUserIds = []) 
     )
     const editors = candidates.filter((id) => known.has(id))
     await writeState(client, documentId, rendered, editors.at(-1) ?? null)
+    if (editors.length) await queueRepositoryDraft(client, documentId, editors.at(-1))
     if (editors.length) {
       await client.query(
         `INSERT INTO document_edit_log(document_id, user_id, session_started_at, first_edit_at, last_edit_at, edit_count)

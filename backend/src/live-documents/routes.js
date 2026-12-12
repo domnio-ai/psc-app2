@@ -100,6 +100,10 @@ const documentView = async (user, document, access) => {
     title: document.title,
     ownerId: document.owner_id,
     templateId: document.template_id,
+    // The template's style (font, heading and accent colours) for the editor page.
+    templateStyle: document.template_id
+      ? (await query('SELECT style FROM document_templates WHERE id=$1', [document.template_id])).rows[0]?.style || {}
+      : {},
     locked: document.locked,
     access,
     sections: sections.rows.map(sectionView),

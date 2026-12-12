@@ -1,5 +1,5 @@
 /* ============================================================
-   APP2 UNIFIED REPORT BUILDER — AUTHORITATIVE PRESENTATION OWNER
+   REDESY UNIFIED REPORT BUILDER — AUTHORITATIVE PRESENTATION OWNER
    Scope root: .app2-report-builder
 
    Phase 2A rules:
@@ -2354,4 +2354,17 @@
   .app2-report-builder .task-report-builder-v1 .task-report-review-meta strong {
     white-space: normal;
   }
+}
+
+/* Submit with requirements still missing: looks unavailable, but stays clickable so a click
+   can say what is missing (the title carries the first missing item). */
+html body .app2-report-builder button.report-action-submit[aria-disabled="true"]:not(:disabled),
+html body button.report-action-submit[aria-disabled="true"]:not(:disabled) {
+  background: #d6dee8 !important;
+  background-image: none !important;
+  border-color: #8998ab !important;
+  color: #344256 !important;
+  -webkit-text-fill-color: #344256 !important;
+  box-shadow: none !important;
+  cursor: help !important;
 }

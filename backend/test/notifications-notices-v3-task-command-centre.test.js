@@ -12,7 +12,7 @@ const calendarService=fs.readFileSync("backend/src/calendar-service.js","utf8");
 const noticeMigration=fs.readFileSync("backend/migrations/20261125_02_notice_audience_acknowledgements.sql","utf8");
 
 test("Notifications V3 consolidates into Task Command Centre visual language",()=>{
-  assert.match(notifCss,/APP2 NOTIFICATIONS V3 - TASK COMMAND CENTRE CONSOLIDATION/);
+  assert.match(notifCss,/REDESY NOTIFICATIONS V3 - TASK COMMAND CENTRE CONSOLIDATION/);
   assert.match(notifCss,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
   assert.match(notifCss,/var\(--app2-blue-gradient\)/);
   assert.match(notifCss,/var\(--app2-violet-gradient\)/);
@@ -30,7 +30,7 @@ test("Notifications preserve inbox state and workflow actions",()=>{
 });
 
 test("Notices V3 uses the same command-centre family",()=>{
-  assert.match(noticeCss,/APP2 Notices V3 - Task Command Centre consolidation/);
+  assert.match(noticeCss,/REDESY Notices V3 - Task Command Centre consolidation/);
   assert.match(noticeCss,/notice-overview/);
   assert.match(noticeCss,/notice-overview-stats/);
   assert.match(noticeCss,/var\(--app2-blue-gradient\)/);

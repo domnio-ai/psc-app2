@@ -28,6 +28,8 @@ type Props = {
   onArchive: () => void | Promise<void>;
   onDelete: () => void | Promise<void>;
   onPreviewBrief: () => void;
+  /** Opens the brief ready to edit (managers) or to request a change (the lead). */
+  onEditBrief?: () => void;
   onOpenReportBuilder: () => void;
   overview: ReactNode;
   children: ReactNode;
@@ -85,10 +87,56 @@ export default function ResearchProjectWorkspaceEntry(props: Props) {
   const next = nextActionFor(researchStepDefs, flow, facts, props.viewerId);
   const mine = next.mine || (props.isManager && !["review"].includes(flow.current));
 
+  // A fix opens its step, then brings forward the thing it names: the step's page renders after
+  // the switch, so the target is looked for over the next frames.
+  const reveal = (selector: string, open?: (element: HTMLElement) => void) => {
+    let tries = 0;
+    const find = () => {
+      const element = document.querySelector<HTMLElement>(selector);
+      if (!element) {
+        if (tries++ < 30) window.requestAnimationFrame(find);
+        return;
+      }
+      open?.(element);
+      element.scrollIntoView({ behavior: "smooth", block: "center" });
+      element.classList.add("fix-highlight");
+      window.setTimeout(() => element.classList.remove("fix-highlight"), 2400);
+      const field = element.matches("input,select,textarea,button") ? element : element.querySelector<HTMLElement>("input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,button:not([disabled])");
+      field?.focus({ preventScroll: true });
+    };
+    window.requestAnimationFrame(find);
+  };
+  const openDetails = (element: HTMLElement) => {
+    const details = element.matches("details") ? element as HTMLDetailsElement : element.closest("details");
+    if (details) details.open = true;
+  };
+
   const onFix = (fix: StepFix) => {
     if (fix.step) select(fix.step as ResearchStepKey);
-    if (fix.action === "open-report") props.onOpenReportBuilder();
-    else if (fix.action === "edit-brief") props.onPreviewBrief();
+    switch (fix.action) {
+      case "open-report":
+        props.onOpenReportBuilder();
+        break;
+      case "edit-brief":
+        (props.onEditBrief || props.onPreviewBrief)();
+        break;
+      case "edit-reviewers":
+        reveal('[data-fix-target="reviewers"]');
+        break;
+      case "edit-team":
+        if (/oversight/i.test(fix.label || "")) reveal('[data-fix-target="oversight"] select');
+        else reveal(".research-overview-disclosure", openDetails);
+        break;
+      case "add-milestone":
+        reveal(".research-add-milestone", openDetails);
+        break;
+      case "open-plan":
+        reveal(".research-milestones-panel");
+        break;
+      case "add-evidence":
+        reveal(".research-repository-link-form, .research-source-form");
+        break;
+    }
   };
 
   let primary: StepPrimary | undefined;

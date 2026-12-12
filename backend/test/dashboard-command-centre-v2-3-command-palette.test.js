@@ -35,7 +35,7 @@ test("palette searches workspaces and visible records while keeping results boun
   assert.match(palette,/No authorised match/);
 });
 test("palette is compact responsive and theme-token based",()=>{
-  assert.match(css,/APP2 DASHBOARD COMMAND PALETTE V2\.3/);
+  assert.match(css,/REDESY DASHBOARD COMMAND PALETTE V2\.3/);
   assert.match(css,/max-height:min\(72vh,680px\)/);
   assert.match(css,/overflow-y:auto/);
   assert.match(css,/var\(--dash-accent\)/);

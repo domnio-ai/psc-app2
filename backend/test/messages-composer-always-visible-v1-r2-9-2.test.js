@@ -5,7 +5,7 @@ import {readFileSync} from "node:fs";
 const css=readFileSync("src/modules/messages/messages.css","utf8");
 
 test("composer remains pinned inside the visible chat surface",()=>{
-  assert.match(css,/APP2 MESSAGES V1 R2\.9\.2 - ALWAYS-VISIBLE COMPOSER/);
+  assert.match(css,/REDESY MESSAGES V1 R2\.9\.2 - ALWAYS-VISIBLE COMPOSER/);
   assert.match(css,/position:sticky/);
   assert.match(css,/bottom:0/);
   assert.match(css,/z-index:120/);

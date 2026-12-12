@@ -32,7 +32,7 @@ test('review open and decision handlers independently enforce reviewer presence'
 });
 
 test('reviewer governance states are visibly distinguished',()=>{
-  assert.match(css,/APP2 REPOSITORY V3\.1 - REVIEWER GOVERNANCE ENFORCEMENT/);
+  assert.match(css,/REDESY REPOSITORY V3\.1 - REVIEWER GOVERNANCE ENFORCEMENT/);
   assert.match(css,/repository-reviewer-state\.assigned/);
   assert.match(css,/repository-reviewer-state\.required/);
 });

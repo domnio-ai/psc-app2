@@ -31,7 +31,7 @@ test("Task V1.1 keeps existing report lifecycle calls unchanged",()=>{
   assert.match(access,/submissionReady/);
 });
 test("Task V1.1 keeps operational state styling in canonical Task stylesheets",()=>{
-  assert.match(screen,/APP2 Task Workspace V1\.1 - operational screen hierarchy/);
+  assert.match(screen,/REDESY Task Workspace V1\.1 - operational screen hierarchy/);
   assert.match(screen,/task-next-responsibility\.is-blocked/);
-  assert.match(report,/APP2 Task Workspace V1\.1 - operational report surface/);
+  assert.match(report,/REDESY Task Workspace V1\.1 - operational report surface/);
 });

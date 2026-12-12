@@ -1,4 +1,4 @@
-/* APP2 Tasks Screen 2 V5
+/* REDESY Tasks Screen 2 V5
    Task workspace header + workflow presentation only.
    No workflow, API, report, review or RBAC behavior lives here.
 */
@@ -348,7 +348,7 @@
 }
 
 
-/* APP2 Tasks V7 - functional workspace arrangement
+/* REDESY Tasks V7 - functional workspace arrangement
    Canonical task screen layout; no new stylesheet layer. */
 
 .task-workspace-screen .governed-workflow-strip {
@@ -408,7 +408,7 @@
   }
 }
 
-/* APP2 Task Workspace V1.1 - operational screen hierarchy */
+/* REDESY Task Workspace V1.1 - operational screen hierarchy */
 .task-workspace-screen .task-next-responsibility.is-blocked,
 .task-workspace-screen .task-overview-details__status.is-blocked {
   border-color:color-mix(in srgb,var(--app2-red,#bf3746) 35%,var(--border-default,#d8dce3));

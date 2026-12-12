@@ -39,7 +39,7 @@ test('Record Workspace adds a compact Assurance tab with navigation to fixes',()
 })
 
 test('assurance presentation is compact and status-driven',()=>{
-  assert.match(css,/APP2 REPOSITORY V2\.6 - RECORD ASSURANCE/)
+  assert.match(css,/REDESY REPOSITORY V2\.6 - RECORD ASSURANCE/)
   assert.match(css,/repository-assurance-checks/)
   assert.match(css,/repository-assurance-check\.pass/)
   assert.match(css,/repository-assurance-check\.gap/)

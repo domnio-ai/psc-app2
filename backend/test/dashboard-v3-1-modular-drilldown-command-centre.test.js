@@ -11,7 +11,7 @@ test("Dashboard V3.1 separates module overview from direct record selection",()=
   assert.match(ui,/dashboard-drilldown-home/);
   assert.match(ui,/DashboardRecordPickerModal/);
   assert.doesNotMatch(ui,/dashboard-drilldown-records/);
-  assert.match(drill,/APP2 Dashboard V3\.1/);
+  assert.match(drill,/REDESY Dashboard V3\.1/);
   assert.doesNotMatch(drill,/dashboard-drilldown-records/);
 });
 test("Dashboard V3.1 sub-tree cards keep the Task command-centre contract",()=>{

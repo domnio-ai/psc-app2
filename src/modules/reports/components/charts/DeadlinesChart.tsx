@@ -10,7 +10,7 @@ const FILLS:Record<string,string>={Overdue:'var(--ra-critical)','Due in 7 days':
 export default function DeadlinesChart({buckets,noDueDate,onSelect}:{buckets:DeadlineBucket[];noDueDate:number;onSelect:(bucket:DeadlineBucket)=>void}){
   const data=buckets.map(bucket=>({...bucket,fill:FILLS[bucket.key]||'var(--ra-stage-2)'}))
   const empty=data.every(bucket=>bucket.value===0)
-  return <ChartCard title="Deadlines coming up" subtitle="Open assignments by due date" empty={empty}
+  return <ChartCard title="Deadlines coming up" subtitle="Open assignments and tasks by due date" empty={empty}
     table={{columns:['When due','Assignments'],rows:[...data.map(bucket=>[bucket.label,bucket.value] as (string|number)[]),...(noDueDate?[['No due date',noDueDate]]:[])]}}
     footer={noDueDate?<>{noDueDate} open assignment{noDueDate===1?' has':'s have'} no due date</>:undefined}>
     <ResponsiveContainer width="100%" height={200}>

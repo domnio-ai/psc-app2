@@ -5,7 +5,7 @@ import {readFileSync} from "node:fs";
 const css=readFileSync("src/modules/messages/messages.css","utf8");
 
 test("desktop chat shell fits the viewport and reserves room for the composer",()=>{
-  assert.match(css,/APP2 MESSAGES V1 R2\.10\.3 - VIEWPORT FIT \+ BELOW-MESSAGE REACTION BAR/);
+  assert.match(css,/REDESY MESSAGES V1 R2\.10\.3 - VIEWPORT FIT \+ BELOW-MESSAGE REACTION BAR/);
   assert.match(css,/height:clamp\(420px,calc\(100dvh - 360px\),560px\)/);
   assert.match(css,/grid-template-rows:56px minmax\(0,1fr\) auto/);
   assert.match(css,/overscroll-behavior:contain/);

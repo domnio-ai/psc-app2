@@ -8,6 +8,7 @@ import { PreparedByTable } from "../../live-document/DocumentControl";
 import { fetchAssignmentReportContributors, type DocumentContributor } from "../../live-document/liveDocumentApi";
 import "./assignment-report-workspace.css";
 import "./assignment-report-reader-outline.css";
+import { showActionToast } from "../../../components/actionToast";
 
 type Props = {
   token: string;
@@ -143,6 +144,21 @@ export default function AssignmentReportReader({ token, document, assignmentTitl
           : `Approval was recorded, but automatic publication could not complete: ${outcome.publicationError || "Contact a manager to resolve the publication blocker."}`);
       } else {
         setReviewNotice(decision === "Under Review" ? "Review started. Next action: complete the review, add comments if needed, then approve, request changes, or reject." : decision === "Rejected" ? "Report rejected. Next action: the report author should revise the report and submit a new version for review." : "Changes requested. Next action: the report author should address the comments, save the revision, and resubmit it for review.");
+      }
+      if (decision !== "Under Review") {
+        // A final decision ends the reviewer's work on this version: confirm it on the page
+        // they return to and close the reader.
+        const done = decision === "Approved"
+          ? outcome.publication
+            ? `Report approved and published to the Document Repository as "${outcome.publication.repository_document_title || "Final Assignment Report"}".`
+            : `Report approved. Automatic publication could not complete: ${outcome.publicationError || "contact a manager to resolve it."}`
+          : decision === "Rejected"
+            ? "Report rejected. The author has been notified and can revise it and submit a new version."
+            : "Changes requested. The author has been notified and will revise and resubmit the report.";
+        showActionToast(done, decision === "Approved" && !outcome.publication ? "info" : "success");
+        await onReviewComplete?.().catch(() => undefined);
+        onClose();
+        return;
       }
       await onReviewComplete?.();
     } catch (cause) {
@@ -340,7 +356,7 @@ export default function AssignmentReportReader({ token, document, assignmentTitl
                   </div>
                 )}
               </section>
-              <footer>Public Service Commission · APP2 controlled publication</footer>
+              <footer>Public Service Commission · REDESY controlled publication</footer>
             </section>
             {document.sections.map((section) => (
               <section key={section.id} id={`reader-section-${section.id}`}>

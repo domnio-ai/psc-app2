@@ -1,4 +1,4 @@
-/* APP2 Task Workspace V1.1 - operational report surface.
+/* REDESY Task Workspace V1.1 - operational report surface.
    Canonical replacement for task-report-work-v5.css. */
 
 .task-workspace-backdrop[data-contribution-status="draft"] .task-header-report-jump {
@@ -129,7 +129,7 @@
   .task-workspace-screen .task-report-work-outline{grid-template-columns:1fr}
 }
 
-/* APP2 Task Workspace V1.1.1 - visible proceed action */
+/* REDESY Task Workspace V1.1.1 - visible proceed action */
 .task-workspace-screen .task-report-next-action-button {
   width: 100%;
   min-height: 40px;

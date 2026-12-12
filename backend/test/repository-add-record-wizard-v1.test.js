@@ -39,7 +39,7 @@ test('reviewer governance and self-review protection remain in the add-record wo
 })
 
 test('wizard styling is modular and responsive',()=>{
-  assert.match(css,/APP2 ADD RECORD \/ DOCUMENT WIZARD V1/)
+  assert.match(css,/REDESY ADD RECORD \/ DOCUMENT WIZARD V1/)
   assert.match(css,/repository-add-record-steps/)
   assert.match(css,/repository-purpose-grid/)
   assert.match(css,/repository-add-record-actions/)

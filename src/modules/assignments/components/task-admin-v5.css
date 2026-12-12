@@ -1,4 +1,4 @@
-/* APP2 Tasks Screen 7 V5 — Task Administration
+/* REDESY Tasks Screen 7 V5 — Task Administration
    Presentation only. Archive/delete handlers and delete-lock governance are untouched.
 */
 
@@ -94,7 +94,7 @@
   }
 }
 
-/* APP2 Tasks V7 - functional task overview layout.
+/* REDESY Tasks V7 - functional task overview layout.
    Presentation only. Workflow, reporting and RBAC behavior are unchanged. */
 
 .task-overview-details {
@@ -259,7 +259,7 @@
   }
 }
 
-/* APP2 Task Workspace V1.1 - compact overview reinforcement */
+/* REDESY Task Workspace V1.1 - compact overview reinforcement */
 .task-overview-details__grid {grid-auto-rows:minmax(54px,auto)}
 .task-overview-details__footer span {min-height:36px;padding:5px 7px}
 

@@ -19,6 +19,10 @@ type Props = {
   /** The sidebar tab: My work lists the assignments the person is on, Manage team all of them. */
   workScope?: SidebarScope;
   notice: string;
+  /** The person's unfinished new assignment, kept in this browser. */
+  draft?: { title: string; savedAt: string } | null;
+  onContinueDraft?: () => void;
+  onDiscardDraft?: () => void;
   onCreate: () => void;
   onOpen: (assignment: ApiAssignment) => void | Promise<void>;
   onEdit: (assignment?: ApiAssignment) => void;
@@ -34,6 +38,9 @@ export default function AssignmentsControlCentreEntry({
   rows: allRows,
   workScope = "team",
   notice,
+  draft,
+  onContinueDraft,
+  onDiscardDraft,
   onCreate,
   onOpen,
   onEdit,
@@ -56,6 +63,27 @@ export default function AssignmentsControlCentreEntry({
         <div className="assignments-control-centre-actions">
           <button type="button" onClick={onCreate}>
             + New Assignment
+          </button>
+        </div>
+      )}
+      {canCreate && draft && (
+        <div className="assignment-draft-card" role="region" aria-label="Unfinished assignment draft">
+          <div>
+            <small>DRAFT · NOT YET CREATED</small>
+            <strong>{draft.title.trim() || "Untitled assignment"}</strong>
+            <span>
+              Last saved{" "}
+              {new Date(draft.savedAt).toLocaleString("en-KE", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+            </span>
+          </div>
+          <button type="button" className="primary" onClick={onContinueDraft}>Continue draft</button>
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm("Discard this draft assignment? What you entered will be lost.")) onDiscardDraft?.();
+            }}
+          >
+            Discard
           </button>
         </div>
       )}

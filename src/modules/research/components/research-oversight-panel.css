@@ -1,0 +1,22 @@
+.research-oversight-panel{display:grid;gap:12px;margin:0 0 16px;padding:16px 18px;border:1px solid var(--border-default);border-radius:12px;background:var(--surface-elevated,var(--surface-secondary))}
+.research-oversight-panel.fix-highlight{outline:3px solid #e0bd58;outline-offset:3px}
+.research-oversight-panel header small{color:var(--accent,#8a6a1c);font-size:11px;font-weight:900;letter-spacing:.06em}
+.research-oversight-panel header h3{margin:2px 0 4px;font-size:17px}
+.research-oversight-panel header p,.research-oversight-help{margin:0;color:var(--text-secondary);font-size:13px;line-height:1.45}
+.research-oversight-panel fieldset{display:grid;gap:8px;min-width:0;margin:0;padding:0;border:0}
+.research-oversight-panel legend{margin-bottom:6px;font-size:13px;font-weight:850}
+.research-oversight-panel legend small{margin-left:6px;color:var(--text-secondary);font-weight:650}
+.research-oversight-options{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.research-oversight-options label{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--border-default);border-radius:8px;background:var(--surface-secondary);cursor:pointer}
+.research-oversight-options label:has(input:checked){border-color:#a6842f;background:rgba(198,153,38,.10)}
+.research-oversight-options input{width:16px;min-height:16px;accent-color:#b88a22}
+.research-oversight-options strong,.research-oversight-options small{display:block}
+.research-oversight-options small{color:var(--text-secondary);font-size:12px}
+.research-oversight-select{display:grid;gap:6px;font-size:13px;font-weight:850}
+.research-oversight-select select{min-height:38px;padding:6px 10px;border:1px solid var(--border-default);border-radius:8px;background:var(--surface-secondary);color:var(--text-primary);font-weight:600}
+.research-oversight-select small{color:var(--text-secondary);font-size:12px;font-weight:600}
+.research-oversight-panel footer{display:flex;justify-content:flex-end}
+.research-oversight-panel footer button{min-height:38px;padding:8px 16px;border:1px solid #e0bd58;border-radius:8px;background:linear-gradient(135deg,#e0bd58,#b88a22);color:#17130a;font-weight:850}
+.research-oversight-panel footer button:disabled{cursor:not-allowed;opacity:.45}
+.research-oversight-error{margin:0;padding:10px 12px;border:1px solid #c94e4e;border-radius:8px;background:color-mix(in srgb,#c94e4e 12%,transparent);font-size:13px;font-weight:750}
+.research-wizard-form .research-oversight-select{margin-top:14px}

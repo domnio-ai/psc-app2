@@ -42,5 +42,5 @@ test('protection changes are manager-scoped and audited',()=>{
   assert.match(backend,/This document is outside your management scope/)
   assert.match(app,/Named readers/)
   assert.match(app,/Save protection/)
-  assert.match(css,/APP2 DOCUMENT PROTECTION \+ CALM REPOSITORY LIST V1/)
+  assert.match(css,/REDESY DOCUMENT PROTECTION \+ CALM REPOSITORY LIST V1/)
 })

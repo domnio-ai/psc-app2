@@ -35,7 +35,7 @@ export function displayDocumentTitle(value: string | null | undefined) {
     word.toLowerCase() === "ai"
       ? "AI"
       : word.toLowerCase() === "app2"
-        ? "APP2"
+        ? "REDESY"
         : word.toLowerCase() === "psc"
           ? "PSC"
           : word.toUpperCase(),

@@ -22,13 +22,13 @@ export default function TeamCapacityModule({people,evidence,onOpen}:{people:Row[
     const dueSoon=rows.filter(row=>{const d=asDate(row.due_date);if(!d)return false;const diff=(d.getTime()-today.getTime())/dayMs;return diff>=0&&diff<=7})
     const noDeadline=rows.filter(row=>!asDate(row.due_date))
     return{id,name:text(person.name)||'Unnamed team member',team:text(person.team)||'Unassigned team',rows,mix,dueSoon,overdue,noDeadline}
-  }).sort((a,b)=>a.name.localeCompare(b.name)),[people,evidence,today])
+  }).sort((a,b)=>b.rows.length-a.rows.length||a.name.localeCompare(b.name)),[people,evidence,today])
   const teams=useMemo(()=>['All',...Array.from(new Set(summaries.map(item=>item.team))).sort((a,b)=>a.localeCompare(b))],[summaries])
   const filtered=useMemo(()=>{const q=query.trim().toLowerCase();return summaries.filter(item=>(team==='All'||item.team===team)&&(!q||`${item.name} ${item.team}`.toLowerCase().includes(q)))},[summaries,query,team])
   const maxActive=Math.max(1,...filtered.map(item=>item.rows.length))
 
   return <section className="team-capacity-module">
-    <header><div><small>V25 MANAGER TEAM WORKLOAD & CAPACITY VIEW</small><h3>Active responsibilities and deadline exposure</h3><p>Shows recorded active work across assignments, owned tasks, research and reviews. Bars indicate workload distribution only; they are not performance scores or staff rankings.</p></div><div className="team-capacity-legend"><span><i className="due"/>Due within 7 days</span><span><i className="overdue"/>Overdue</span><span><i className="none"/>No deadline recorded</span></div></header>
+    <header><div><small>TEAM WORKLOAD & CAPACITY</small><h3>Active responsibilities and deadline exposure</h3><p>Shows recorded active work across assignments, owned tasks, research and reviews. Bars indicate workload distribution only; they are not performance scores or staff rankings.</p></div><div className="team-capacity-legend"><span><i className="due"/>Due within 7 days</span><span><i className="overdue"/>Overdue</span><span><i className="none"/>No deadline recorded</span></div></header>
     <div className="team-capacity-controls"><label>Find team member<input value={query} onChange={event=>setQuery(event.target.value)} placeholder="Name or team"/></label><label>Team<select value={team} onChange={event=>setTeam(event.target.value)}>{teams.map(value=><option key={value}>{value}</option>)}</select></label></div>
     <div className="team-capacity-list">{filtered.map(item=><article key={item.id}>
       <div className="team-capacity-person"><strong>{item.name}</strong><span>{item.team}</span></div>
@@ -38,6 +38,6 @@ export default function TeamCapacityModule({people,evidence,onOpen}:{people:Row[
       {!item.rows.length&&<p className="team-capacity-empty">No active workload evidence is currently recorded for this authorised team member. The person remains visible so zero workload is not confused with omission.</p>}
     </article>)}</div>
     {!filtered.length&&<p className="team-capacity-empty">No authorised team member matches the current filters.</p>}
-    <footer>Use workload and deadline evidence for allocation decisions together with role, complexity and context. APP2 does not convert these counts into a productivity score or ranking.</footer>
+    <footer>Use workload and deadline evidence for allocation decisions together with role, complexity and context. REDESY does not convert these counts into a productivity score or ranking.</footer>
   </section>
 }

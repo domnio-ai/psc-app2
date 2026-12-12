@@ -5,6 +5,7 @@ import {
   HeadingLevel,
   ImageRun,
   Paragraph,
+  ShadingType,
   Table,
   TableCell,
   TableRow,
@@ -353,6 +354,13 @@ const mergeFormat = (node, parent = {}) => {
   if (tag === "u") format.underline = true;
   if (["s", "del"].includes(tag)) format.strike = true;
   if (tag === "code" || tag === "pre") format.font = "Consolas";
+  if (tag === "sup") format.superScript = true;
+  if (tag === "sub") format.subScript = true;
+  const highlight = String(styles["background-color"] ?? "").match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (highlight && tag === "span") {
+    const hex = highlight[1];
+    format.highlight = (hex.length === 3 ? [...hex].map((digit) => `${digit}${digit}`).join("") : hex).toUpperCase();
+  }
   const color = String(styles.color ?? "").match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
   if (color) {
     const hex = color[1];
@@ -376,6 +384,9 @@ const textRun = (text, format = {}) => new TextRun({
   ...(format.color ? { color: format.color } : {}),
   ...(format.font ? { font: format.font } : {}),
   ...(format.size ? { size: format.size } : {}),
+  ...(format.highlight ? { shading: { type: ShadingType.CLEAR, color: "auto", fill: format.highlight } } : {}),
+  ...(format.superScript ? { superScript: true } : {}),
+  ...(format.subScript ? { subScript: true } : {}),
 });
 
 const safeImageBuffer = (src) => {

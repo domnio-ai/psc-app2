@@ -16,7 +16,7 @@ test('V3.7.1 preserves the governed five-column repository contract', () => {
 });
 
 test('V3.7.1 allocates a formal fixed action zone and quiet secondary actions', () => {
-  assert.match(css, /APP2 REPOSITORY V3\.7\.1 - FORMAL TABLE LAYOUT & VISUAL HIERARCHY/);
+  assert.match(css, /REDESY REPOSITORY V3\.7\.1 - FORMAL TABLE LAYOUT & VISUAL HIERARCHY/);
   assert.match(css, /minmax\(300px,1\.5fr\)/);
   assert.match(css, /grid-template-columns:max-content max-content max-content/);
   assert.match(css, /button\[title="Draft version history"\]/);

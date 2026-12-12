@@ -1056,7 +1056,7 @@
 
 /* APP2_REPOSITORY_FELIX_STATUS_STATES */
 /* ============================================================
-   APP2 RECORDS & DOCUMENT MANAGEMENT V1
+   REDESY RECORDS & DOCUMENT MANAGEMENT V1
    Search-first records-management layer over the existing Repository.
    ============================================================ */
 
@@ -1125,7 +1125,7 @@
 
 
 /* ============================================================
-   APP2 REPOSITORY TABBED LIBRARY V1
+   REDESY REPOSITORY TABBED LIBRARY V1
    Search-first, tabbed, paginated records library.
    ============================================================ */
 
@@ -1414,7 +1414,7 @@
 
 
 /* ============================================================
-   APP2 ADD RECORD / DOCUMENT WIZARD V1
+   REDESY ADD RECORD / DOCUMENT WIZARD V1
    General institutional intake: record, reference, evidence or source.
    ============================================================ */
 
@@ -1722,7 +1722,7 @@
 }
 
 
-/* APP2 ADD RECORD WIZARD V1.1 - always-visible close control */
+/* REDESY ADD RECORD WIZARD V1.1 - always-visible close control */
 .repository-add-record-heading{
   position:sticky;
   top:-20px;
@@ -1797,7 +1797,7 @@
   }
 }
 
-/* APP2 REPOSITORY RELATIONSHIPS & EVIDENCE V1 */
+/* REDESY REPOSITORY RELATIONSHIPS & EVIDENCE V1 */
 .repository-rm-exception-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
 .repository-rm-exception-cards button{min-height:66px}
 .repository-rm-exception-cards strong{font-size:18px}
@@ -1826,7 +1826,7 @@
 
 
 /* ============================================================
-   APP2 DOCUMENT PROTECTION + CALM REPOSITORY LIST V1
+   REDESY DOCUMENT PROTECTION + CALM REPOSITORY LIST V1
    ============================================================ */
 
 /* Reduce the dense six-column spreadsheet effect to five calm information groups. */
@@ -1901,7 +1901,7 @@
 
 
 /* ============================================================
-   APP2 REPOSITORY CALM ROWS V1.4
+   REDESY REPOSITORY CALM ROWS V1.4
    Remove repeated badges and keep only primary actions visible.
    ============================================================ */
 
@@ -1996,7 +1996,7 @@
 
 
 /* ============================================================
-   APP2 REPOSITORY PAGE NAVIGATION V1.5
+   REDESY REPOSITORY PAGE NAVIGATION V1.5
    Always-visible Previous / Next controls above the record list.
    ============================================================ */
 
@@ -2056,7 +2056,7 @@
 
 
 /* ============================================================
-   APP2 REPOSITORY FELIX CLEARANCE V1.6
+   REDESY REPOSITORY FELIX CLEARANCE V1.6
    Keep the floating Felix launcher away from Repository paging controls.
    ============================================================ */
 
@@ -2109,7 +2109,7 @@
 
 
 /* ============================================================
-   APP2 REPOSITORY V3.0 - NAVIGATION & GOVERNANCE CLEANUP
+   REDESY REPOSITORY V3.0 - NAVIGATION & GOVERNANCE CLEANUP
    ============================================================ */
 .repository-primary-library-tabs{
   display:grid;
@@ -2201,14 +2201,14 @@
 }
 
 
-/* APP2 REPOSITORY V3.1 - REVIEWER GOVERNANCE ENFORCEMENT */
+/* REDESY REPOSITORY V3.1 - REVIEWER GOVERNANCE ENFORCEMENT */
 .repository-reviewer-state{display:inline-flex;align-items:center;min-height:30px;padding:6px 10px;border-radius:999px;font-size:.78rem;font-weight:700;line-height:1.15;white-space:normal}
 .repository-reviewer-state.assigned{background:color-mix(in srgb,var(--success,#2f7d50) 12%,var(--surface,#fff));border:1px solid color-mix(in srgb,var(--success,#2f7d50) 35%,transparent)}
 .repository-reviewer-state.required{background:color-mix(in srgb,var(--warning,#b7791f) 14%,var(--surface,#fff));border:1px solid color-mix(in srgb,var(--warning,#b7791f) 38%,transparent)}
 .review-queue article:has(.repository-reviewer-state.required){box-shadow:inset 3px 0 0 color-mix(in srgb,var(--warning,#b7791f) 70%,transparent)}
 
 /* ============================================================
-   APP2 REPOSITORY V3.2 - DOCUMENT ACTIONS & AUDIT HARDENING
+   REDESY REPOSITORY V3.2 - DOCUMENT ACTIONS & AUDIT HARDENING
    ============================================================ */
 .repository-protection-chip{
   display:inline-flex;
@@ -2274,7 +2274,7 @@
 }
 
 /* ============================================================
-   APP2 REPOSITORY V3.4 - CROSS-MODULE RECORD TRACEABILITY
+   REDESY REPOSITORY V3.4 - CROSS-MODULE RECORD TRACEABILITY
    ============================================================ */
 .repository-traceability-inline{
   display:grid;
@@ -2318,7 +2318,7 @@
 }
 
 
-/* APP2 REPOSITORY V3.5 - COMPACT LIBRARY & AUTOMATIC WORK LOCK */
+/* REDESY REPOSITORY V3.5 - COMPACT LIBRARY & AUTOMATIC WORK LOCK */
 .repository-progressive-panel {
   border: 1px solid var(--border-soft, rgba(148,163,184,.24));
   border-radius: 12px;
@@ -2381,7 +2381,7 @@
 }
 
 
-/* APP2 REPOSITORY V3.6 - ACTION GOVERNANCE & MENU RATIONALISATION */
+/* REDESY REPOSITORY V3.6 - ACTION GOVERNANCE & MENU RATIONALISATION */
 .repository-more-actions > div { min-width: 230px; }
 .repository-governance-actions { width: 100%; border-top: 1px solid var(--border-subtle, rgba(127,127,127,.22)); padding-top: 4px; }
 .repository-governance-actions > summary { cursor: pointer; font-weight: 700; padding: 7px 9px; border-radius: 8px; }
@@ -2390,7 +2390,7 @@
 .repository-governance-actions > div { display: grid; gap: 4px; padding: 4px 0 0 8px; }
 .repository-governance-actions > div > button { width: 100%; text-align: left; }
 
-/* APP2 REPOSITORY V3.7 - LOCK VISIBILITY & FORMAL VISUAL SIMPLIFICATION */
+/* REDESY REPOSITORY V3.7 - LOCK VISIBILITY & FORMAL VISUAL SIMPLIFICATION */
 .repository-library-tabs,
 .repository-smart-filters,
 .repository-governance-drawer,
@@ -2616,7 +2616,7 @@
 }
 
 /* ============================================================
-   APP2 REPOSITORY V3.7.1 - FORMAL TABLE LAYOUT & VISUAL HIERARCHY
+   REDESY REPOSITORY V3.7.1 - FORMAL TABLE LAYOUT & VISUAL HIERARCHY
    CSS-only refinement over the V3.7 stable baseline.
    ============================================================ */
 
@@ -2915,7 +2915,7 @@ main:has(> .documents-active) > .topbar .menu-button{
   }
 }
 
-/* APP2 REPOSITORY V3.7.2 - SEPARATE ADMINISTRATION HUB */
+/* REDESY REPOSITORY V3.7.2 - SEPARATE ADMINISTRATION HUB */
 .repository-administration-hub{
   margin:10px 0 14px;
   border:1px solid color-mix(in srgb,var(--border-default) 82%,var(--accent-primary) 18%);
@@ -3048,7 +3048,7 @@ main:has(> .documents-active) > .topbar .menu-button{
   }
 }
 
-/* APP2 REPOSITORY V3.7.3 - INSTITUTIONAL AUDIT TIMELINE */
+/* REDESY REPOSITORY V3.7.3 - INSTITUTIONAL AUDIT TIMELINE */
 .repository-activity-dialog{
   width:min(940px,94vw);
   max-height:min(780px,90vh);

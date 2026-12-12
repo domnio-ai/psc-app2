@@ -30,7 +30,7 @@ test('V3.7 keeps source, traceability and governance actions available', () => {
 });
 
 test('V3.7 formal visuals stay theme-aware and compact', () => {
-  assert.match(css, /APP2 REPOSITORY V3\.7 - LOCK VISIBILITY & FORMAL VISUAL SIMPLIFICATION/);
+  assert.match(css, /REDESY REPOSITORY V3\.7 - LOCK VISIBILITY & FORMAL VISUAL SIMPLIFICATION/);
   assert.match(css, /repository-lock-pill\.other/);
   assert.match(css, /repository-workspace-action:disabled/);
   assert.match(css, /linear-gradient/);

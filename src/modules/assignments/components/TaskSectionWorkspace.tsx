@@ -29,6 +29,7 @@ import { LockedNotice, confirmAction } from "../../../components/ConfirmAction";
 // Task reports on the live collaborative editor (modules/live-document): loaded only when used.
 const LiveDocumentEditor = lazy(() => import("../../live-document/LiveDocumentEditor"));
 import DocumentControl from "../../live-document/DocumentControl";
+import { FONT_FAMILIES, HIGHLIGHT_COLOURS, TEXT_COLOURS } from "@live-schema/text-style.js";
 const TemplateChangeDialog = lazy(() => import("../../live-document/TemplateChangeDialog"));
 const VersionHistoryPanel = lazy(() => import("../../live-document/VersionHistoryPanel"));
 const WORKSPACE_SIZE_KEY = "app2-report-workspace-maximized";
@@ -77,6 +78,8 @@ export type WorkspaceLiveDocument = {
   token: string;
   user: LiveDocumentUser;
   templateId: string | null;
+  /** The template's look (body font, heading and accent colours), applied to the page. */
+  templateStyle?: { fontFamily?: string; headingColour?: string; accentColour?: string };
   /** Report owner or authorised manager and not locked: change template, restore a version. */
   canManage: boolean;
   /** The template changed (or a restore put another one back): reload the document view. */
@@ -1853,11 +1856,35 @@ export default function TaskSectionWorkspace(props: Props) {
                 {[8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32].map((size) => <option key={size} value={size}>{size} pt</option>)}
               </select>
             )}
+            {live && (
+              <select
+                aria-label="Font"
+                title="Font: select the words first"
+                className="doc-tools-font-family"
+                value=""
+                onChange={(event) => {
+                  command("fontFamily", event.target.value === "default" ? "" : event.target.value);
+                  event.target.value = "";
+                }}
+              >
+                <option value="">Font</option>
+                <option value="default">Default</option>
+                {FONT_FAMILIES.map((font) => <option key={font.name} value={font.name} style={{ fontFamily: font.css }}>{font.name}</option>)}
+              </select>
+            )}
             <span className="doc-tools-divider" aria-hidden="true" />
             <button type="button" aria-label="Bold" title="Bold (Ctrl+B)" data-format-button="bold" onMouseDown={keepSelection} onClick={() => command("bold")}><b>B</b></button>
             <button type="button" aria-label="Italic" title="Italic (Ctrl+I)" data-format-button="italic" onMouseDown={keepSelection} onClick={() => command("italic")}><i>I</i></button>
             <button type="button" aria-label="Underline" title="Underline (Ctrl+U)" data-format-button="underline" onMouseDown={keepSelection} onClick={() => command("underline")}><u>U</u></button>
             <button type="button" aria-label="Strikethrough" title="Strikethrough" data-format-button="strikethrough" onMouseDown={keepSelection} onClick={() => command("strikeThrough")}><s>S</s></button>
+            {live && (
+              <>
+                <button type="button" aria-label="Superscript" title="Superscript" onMouseDown={keepSelection} onClick={() => command("superscript")}>x<sup>2</sup></button>
+                <button type="button" aria-label="Subscript" title="Subscript" onMouseDown={keepSelection} onClick={() => command("subscript")}>x<sub>2</sub></button>
+                <ColourMenu label="Text colour" icon={<span className="doc-colour-icon">A</span>} colours={TEXT_COLOURS} clearLabel="Automatic" onPick={(hex) => command("textColour", hex)} keepSelection={keepSelection} />
+                <ColourMenu label="Highlight" icon={<span className="doc-colour-icon doc-highlight-icon">ab</span>} colours={HIGHLIGHT_COLOURS} clearLabel="No highlight" onPick={(hex) => command("highlight", hex)} keepSelection={keepSelection} />
+              </>
+            )}
             <button type="button" aria-label="Link" title="Link: select the words first (clear the address to remove a link)" onMouseDown={keepSelection} onClick={createEditorLink}>🔗</button>
             {linkDraft !== null && (
               <span className="inline-link-editor">
@@ -2369,6 +2396,7 @@ export default function TaskSectionWorkspace(props: Props) {
                 </header>
               ) : null}
               {live ? (
+                <div className="doc-template-style" style={templateStyleVariables(live.templateStyle)}>
                 <Suspense fallback={<div className="app2-report-editor-engine app2-report-editor-engine-loading" role="status">Loading report editor…</div>}>
                   <LiveDocumentEditor
                     documentId={live.documentId}
@@ -2388,6 +2416,7 @@ export default function TaskSectionWorkspace(props: Props) {
                     }}
                   />
                 </Suspense>
+                </div>
               ) : null}
               <span className="a4-page-number">
                 Page {editMode ? currentPage : 1} of {totalPages}
@@ -2561,3 +2590,48 @@ export default function TaskSectionWorkspace(props: Props) {
   );
 }
 
+/** A toolbar button that opens a row of colour swatches, as Word's font colour and highlighter do.
+ *  Mouse-down keeps the editor's selection, so the colour lands on the selected words. */
+function ColourMenu({ label, icon, colours, clearLabel, onPick, keepSelection }: {
+  label: string;
+  icon: React.ReactNode;
+  colours: { name: string; hex: string }[];
+  clearLabel: string;
+  onPick: (hex: string) => void;
+  keepSelection: (event: { preventDefault: () => void }) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [last, setLast] = useState(colours[colours.length > 6 ? 4 : 0]?.hex || "");
+  const pick = (hex: string) => {
+    if (hex) setLast(hex);
+    setOpen(false);
+    onPick(hex);
+  };
+  return (
+    <span className="doc-colour-menu">
+      <button type="button" aria-label={`${label}: ${colours.find((colour) => colour.hex === last)?.name || ""}`} title={`${label}: select the words first`} onMouseDown={keepSelection} onClick={() => pick(last)}>
+        {icon}
+        <span className="doc-colour-bar" style={{ background: last }} aria-hidden="true" />
+      </button>
+      <button type="button" className="doc-colour-more" aria-label={`More ${label.toLowerCase()} options`} aria-expanded={open} onMouseDown={keepSelection} onClick={() => setOpen((value) => !value)}>▾</button>
+      {open && (
+        <span className="doc-colour-panel" role="menu" aria-label={label}>
+          {colours.map((colour) => (
+            <button key={colour.hex} type="button" role="menuitem" className="doc-colour-swatch" style={{ background: colour.hex }} aria-label={colour.name} title={colour.name} onMouseDown={keepSelection} onClick={() => pick(colour.hex)} />
+          ))}
+          <button type="button" role="menuitem" className="doc-colour-clear" onMouseDown={keepSelection} onClick={() => pick("")}>{clearLabel}</button>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** CSS variables for a template's look; unset values leave the page's own styles. */
+function templateStyleVariables(style?: { fontFamily?: string; headingColour?: string; accentColour?: string }) {
+  const variables: Record<string, string> = {};
+  const font = FONT_FAMILIES.find((item) => item.name === style?.fontFamily)?.css;
+  if (font) variables["--template-font"] = font;
+  if (style?.headingColour) variables["--template-heading"] = style.headingColour;
+  if (style?.accentColour) variables["--template-accent"] = style.accentColour;
+  return variables as React.CSSProperties;
+}

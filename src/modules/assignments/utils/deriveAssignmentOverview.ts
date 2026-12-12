@@ -178,7 +178,7 @@ export function deriveAssignmentOverview({
                     };
 
   const operationalStatus = !tasks.length
-    ? latestFinalReport ? "Final Report Draft" : "Ready for Final Report"
+    ? latestFinalReport ? "Final Report Draft" : assignment?.status === "Not Started" ? "Not Started" : "Ready for Final Report"
     : nextTask
       ? "In Progress"
       : pendingContributions.length

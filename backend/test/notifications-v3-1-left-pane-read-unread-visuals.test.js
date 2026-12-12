@@ -5,7 +5,7 @@ import fs from "node:fs";
 const css=fs.readFileSync("src/notifications.css","utf8");
 
 test("Notifications V3.1 left pane uses distinct folder accent treatment",()=>{
-  assert.match(css,/APP2 NOTIFICATIONS V3\.1 - LEFT PANE \+ READ\/UNREAD VISUALS/);
+  assert.match(css,/REDESY NOTIFICATIONS V3\.1 - LEFT PANE \+ READ\/UNREAD VISUALS/);
   assert.match(css,/--folder-accent/);
   assert.match(css,/button::before/);
   assert.match(css,/transform:translateX\(1px\)/);

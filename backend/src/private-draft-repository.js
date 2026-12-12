@@ -109,12 +109,21 @@ const taskReportContentHtml = (value) => {
 const taskReportSectionHtml = (title, value) =>
   `<div class="app2-task-report-section">${title ? `<h2 class="app2-task-report-section-title">${escapeHtml(title)}</h2>` : ""}<div class="app2-task-report-section-content">${taskReportContentHtml(value)}</div></div>`;
 
-const taskReportMetadataHtml = ({ reference, assignmentTitle, ownerName, savedAt }) => {
+/** The task report's stage in words, for the preview's heading and status line. */
+const taskReportStage = (contributionStatus) => ({
+  "Ready for Integration": "Submitted for review",
+  "Changes Requested": "Returned for changes",
+  Accepted: "Approved",
+  Integrated: "Approved",
+  Rejected: "Rejected",
+}[contributionStatus] || "Draft");
+
+const taskReportMetadataHtml = ({ reference, assignmentTitle, ownerName, savedAt, stage }) => {
   const fields = [
     ["Reference", reference || "Not recorded"],
     ["Assignment", assignmentTitle || "Not specified"],
     ["Prepared by", ownerName || "Not recorded"],
-    ["Status", "Draft"],
+    ["Status", stage || "Draft"],
     ["Saved", savedAt],
   ];
   return `<div class="app2-task-report-meta">${fields.map(([label, value]) =>
@@ -175,9 +184,10 @@ export const buildTaskReportDraftSnapshot = ({ task, assignment, ownerName }) =>
     assignmentTitle: assignment?.title,
     ownerName,
     savedAt,
+    stage: taskReportStage(task.contribution_status),
   });
   const sectionMarkup = sections.map((section) => taskReportSectionHtml(section.title, section.value)).join("\n");
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body><div class="app2-task-report-draft"><div class="app2-psc-report-brand"><img src="/psc-logo.png" alt="Public Service Commission logo" width="118"><div><strong>PUBLIC SERVICE COMMISSION</strong><span>RESEARCH DEPARTMENT</span></div></div><p class="app2-task-report-kicker">TASK REPORT · WORKING DRAFT</p><h1 class="app2-task-report-title">${escapeHtml(title)}</h1>${metadata}${sectionMarkup}</div></body></html>`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head><body><div class="app2-task-report-draft"><div class="app2-psc-report-brand"><img src="/psc-logo.png" alt="Public Service Commission logo" width="118"><div><strong>PUBLIC SERVICE COMMISSION</strong><span>RESEARCH DEPARTMENT</span></div></div><p class="app2-task-report-kicker">TASK REPORT · ${escapeHtml(taskReportStage(task.contribution_status) === "Draft" ? "WORKING DRAFT" : taskReportStage(task.contribution_status).toUpperCase())}</p><h1 class="app2-task-report-title">${escapeHtml(title)}</h1>${metadata}${sectionMarkup}</div></body></html>`;
   return Buffer.from(html, "utf8");
 };
 
@@ -412,7 +422,7 @@ export const savePrivateDraftRepositoryVersion = async ({
         mimeType,
         bytes.length,
         sha256,
-        "Automatic private draft snapshot from APP2 Save.",
+        "Automatic private draft snapshot from REDESY Save.",
       ],
     );
 

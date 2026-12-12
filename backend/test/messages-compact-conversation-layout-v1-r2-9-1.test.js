@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 const css=readFileSync("src/modules/messages/messages.css","utf8");
 
 test("messages chat shell is narrower and cannot create horizontal thread overflow",()=>{
-  assert.match(css,/APP2 MESSAGES V1 R2\.9\.1 - COMPACT CONVERSATION LAYOUT/);
+  assert.match(css,/REDESY MESSAGES V1 R2\.9\.1 - COMPACT CONVERSATION LAYOUT/);
   assert.match(css,/width:min\(100%,1080px\)/);
   assert.match(css,/grid-template-columns:230px minmax\(0,1fr\)/);
   assert.match(css,/overflow-x:hidden/);

@@ -13,7 +13,7 @@ test("single compact module row",()=>{
   assert.doesNotMatch(ui,/<h2>Internal conversations<\/h2>/);
 });
 test("viewport-owned chat surface",()=>{
-  assert.match(css,/APP2 MESSAGES V1 R2\.8\.2 - COMPACT VISUAL CONSOLIDATION/);
+  assert.match(css,/REDESY MESSAGES V1 R2\.8\.2 - COMPACT VISUAL CONSOLIDATION/);
   assert.match(css,/height:min\(690px,calc\(100vh - 188px\)\)/);
   assert.match(css,/overflow-y:auto/);
 });

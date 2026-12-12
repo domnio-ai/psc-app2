@@ -35,7 +35,7 @@ test('compact governance reconciliation UI separates deterministic fixes from ma
 })
 
 test('governance reconciliation presentation remains compact and responsive',()=>{
-  assert.match(css,/APP2 REPOSITORY V2\.9\.1/)
+  assert.match(css,/REDESY REPOSITORY V2\.9\.1/)
   assert.match(css,/repository-governance-reconciliation-buckets/)
   assert.match(css,/@media\(max-width:800px\)/)
 })

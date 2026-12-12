@@ -44,7 +44,7 @@ test("reading pane shows priority reminder and email delivery state",()=>{
 });
 
 test("layout is compact responsive accessible and theme aware",()=>{
-  assert.match(css,/APP2 NOTIFICATIONS EMAIL-STYLE INBOX V1\.1/);
+  assert.match(css,/REDESY NOTIFICATIONS EMAIL-STYLE INBOX V1\.1/);
   assert.match(css,/grid-template-columns:170px minmax\(340px,.9fr\) minmax\(330px,1.1fr\)/);
   assert.match(css,/@media\(max-width:900px\)/);
   assert.match(css,/@media\(max-width:620px\)/);

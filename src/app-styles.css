@@ -130,3 +130,11 @@
 /* The workspace header is the one title on every screen. Older screen rules hide everything
    but their own view ("x-active > :not(.x-view)"); the header is exempt. */
 .dashboard-content > .workspace-header:not(#ws){display:block!important}
+/* Confirmation after a window closes on a finished action (components/actionToast.ts). */
+.app-action-toast{position:fixed;z-index:10000;right:24px;bottom:24px;display:flex;align-items:flex-start;gap:12px;max-width:min(460px,calc(100vw - 32px));padding:14px 16px;border:1px solid #2f7d4f;border-left-width:5px;border-radius:10px;background:var(--surface-elevated,#fff);color:var(--text-primary,#1d1d1b);box-shadow:0 12px 32px rgba(0,0,0,.22);font-size:14px;font-weight:650;line-height:1.45;animation:app-action-toast-in .18s ease-out}
+.app-action-toast.info{border-color:#a6842f}.app-action-toast.error{border-color:#c94e4e}
+.app-action-toast button{flex:0 0 auto;min-height:0;padding:0 4px;border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer}
+@keyframes app-action-toast-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.task-request-modal-error{margin:0;padding:10px 12px;border:1px solid #c94e4e;border-radius:8px;background:color-mix(in srgb,#c94e4e 12%,transparent);color:var(--text-primary,#1d1d1b);font-size:13px;font-weight:750}
+/* A fix link brings its target forward and marks it briefly. */
+.fix-highlight{outline:3px solid #e0bd58!important;outline-offset:3px;border-radius:8px;transition:outline-color .3s}

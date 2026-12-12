@@ -18,7 +18,7 @@ export type LiveDocumentSection = { sectionId: string; title: string; words: num
 const OBJECT_REPLACEMENT = String.fromCharCode(0xfffc);
 const NOT_FOUND: FindResult = { found: false, index: 0, total: 0 };
 const HEADING_LEVELS = { h2: 2, h3: 3, h4: 4 } as const;
-const TEXT_MARKS = ["bold", "italic", "underline", "strike", "code", "fontSize"] as const;
+const TEXT_MARKS = ["bold", "italic", "underline", "strike", "code", "fontSize", "fontFamily", "textColour", "highlight", "superscript", "subscript"] as const;
 
 /** Runs a toolbar command; false when it does not apply here (or the editor is read-only). */
 export function runEditorCommand(editor: Editor, name: string, argument?: string): boolean {
@@ -65,6 +65,12 @@ export function runEditorCommand(editor: Editor, name: string, argument?: string
         ? chain().setMark("fontSize", { size: Math.round(size) }).run()
         : chain().unsetMark("fontSize").run();
     }
+    // Font, colour and highlight take a value from the shared lists; "" clears them.
+    case "fontFamily": return argument ? chain().setMark("fontFamily", { family: argument }).run() : chain().unsetMark("fontFamily").run();
+    case "textColour": return argument ? chain().setMark("textColour", { colour: argument }).run() : chain().unsetMark("textColour").run();
+    case "highlight": return argument ? chain().setMark("highlight", { colour: argument }).run() : chain().unsetMark("highlight").run();
+    case "superscript": return chain().unsetMark("subscript").toggleMark("superscript").run();
+    case "subscript": return chain().unsetMark("superscript").toggleMark("subscript").run();
     case "undo": return chain().undo().run();
     case "redo": return chain().redo().run();
     case "removeFormat": {

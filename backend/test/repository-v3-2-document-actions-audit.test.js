@@ -27,7 +27,7 @@ test('Audit trail summarises access and governance evidence',()=>{
 });
 
 test('V3.2 styling keeps actions compact and responsive',()=>{
-  assert.match(css,/APP2 REPOSITORY V3\.2 - DOCUMENT ACTIONS & AUDIT HARDENING/);
+  assert.match(css,/REDESY REPOSITORY V3\.2 - DOCUMENT ACTIONS & AUDIT HARDENING/);
   assert.match(css,/repository-action-secondary/);
   assert.match(css,/repository-activity-summary/);
   assert.match(css,/repository-protection-chip/);

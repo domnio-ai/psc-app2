@@ -38,6 +38,8 @@ export const taskStepDefs: StepDefinition<TaskStepKey, TaskFacts>[] = [
     checks: (f) => [
       check("owner", "block", Boolean(f.ownerId), "Choose who owns this task", "choose-owner", "work"),
       check("reviewer", "block", Boolean(f.reviewerId), "Choose a reviewer", "choose-reviewer", "work"),
+      // The work begins when the owner starts the task; until then this step is not done.
+      check("started", "block", f.taskStatus !== "Not Started", "Start the task", "start-task", "work"),
       check("purpose", "warn", filled(f.purpose), "Say what the task is for", "edit-purpose", "work"),
       check("expected-output", "warn", filled(f.expectedOutput), "Say what the task should produce", "edit-output", "work"),
       check("due-date", "warn", Boolean(f.dueDate), "Set a due date", "edit-due-date", "work"),

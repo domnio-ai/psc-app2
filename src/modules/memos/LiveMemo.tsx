@@ -132,6 +132,7 @@ export default function LiveMemo({ token, memoId, currentUserId, currentUserName
     token,
     user: { id: currentUserId, name: currentUserName, colour: userColour(currentUserId) },
     templateId: view.templateId,
+    templateStyle: view.templateStyle,
     canManage: false,
     onDocumentChanged: () => void opened.reload(),
   };

@@ -256,7 +256,7 @@ export default function MessagesWorkspace({token,currentUserId,onUnreadCountChan
 
     <section className="team-chat-command-centre" aria-label="Team Chat command centre">
       <div className="team-chat-command-head">
-        <div><small>COLLABORATION & REAL-TIME COMMUNICATION</small><h2>Team Chat</h2><p>Coordinate direct and group conversations in the same governed APP2 workspace.</p></div>
+        <div><small>COLLABORATION & REAL-TIME COMMUNICATION</small><h2>Team Chat</h2><p>Coordinate direct and group conversations in the same governed REDESY workspace.</p></div>
         <div className="collaboration-header-actions">
           <button className="team-chat-start" type="button" onClick={()=>setNewOpen(true)}>+ New chat</button>
         </div>
@@ -408,7 +408,7 @@ export default function MessagesWorkspace({token,currentUserId,onUnreadCountChan
           <div>
             <small>GROUP MEMBERS</small>
             <h3>Manage members</h3>
-            <p>{groupInfo.title||"Group conversation"} Â· {groupInfo.members.length}/{MESSAGE_GROUP_MEMBER_LIMIT} members</p>
+            <p>{groupInfo.title||"Group conversation"} · {groupInfo.members.length}/{MESSAGE_GROUP_MEMBER_LIMIT} members</p>
           </div>
           <button
             type="button"
@@ -437,7 +437,7 @@ export default function MessagesWorkspace({token,currentUserId,onUnreadCountChan
                     {member.name}
                     <i className={`messages-presence-dot ${String(presence[member.id]?.status||"Offline").toLowerCase()}`}/>
                   </strong>
-                  <small>{member.is_owner?"Owner":member.role} Â· {presence[member.id]?.status||"Offline"}</small>
+                  <small>{member.is_owner?"Owner":member.role} · {presence[member.id]?.status||"Offline"}</small>
                 </span>
 
                 {groupInfo.can_manage&&!member.is_owner&&member.id!==currentUserId
@@ -479,7 +479,7 @@ export default function MessagesWorkspace({token,currentUserId,onUnreadCountChan
                   <span className="messages-avatar">{initials(person.name)}</span>
                   <span>
                     <strong>{person.name}</strong>
-                    <small>{person.role} Â· {person.division}</small>
+                    <small>{person.role} · {person.division}</small>
                   </span>
                 </label>)}
             </div>

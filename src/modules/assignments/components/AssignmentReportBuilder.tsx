@@ -120,6 +120,7 @@ function LiveAssignmentReportBuilder({
     token,
     user: { id: currentUserId, name: currentUserName, colour: userColour(currentUserId) },
     templateId: view.templateId,
+    templateStyle: view.templateStyle,
     canManage: editable && Boolean(report.can_submit_report ?? report.can_edit_report),
     onDocumentChanged: () => void opened.reload(),
   };

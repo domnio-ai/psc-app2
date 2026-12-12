@@ -13,7 +13,7 @@ test('Reports V3 keeps graph-first executive navigation and governed sections',(
   assert.match(module,/id:"Research",label:"Research"/);
   assert.match(module,/id:"Contributions",label:isManager\?"Team":"My work"/);
   assert.match(module,/id:"Reports & Exports",label:"Reports & exports"/);
-  assert.match(types,/Catalogue.*Published.*PDF Studio & Packs.*Saved Views & Schedules.*Filing Printout/);
+  assert.match(types,/'Catalogue'\|'Published'\|'PDF export'/);
   assert.match(dashboard,/<ReportsOverview data=\{data\}/);
 });
 

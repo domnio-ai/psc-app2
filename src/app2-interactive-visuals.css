@@ -1,4 +1,4 @@
-/* APP2 interaction foundation — single owner for hover, active and focus mechanics.
+/* REDESY interaction foundation — single owner for hover, active and focus mechanics.
    Theme files provide colour tokens; feature styles provide layout only. */
 
 button,
@@ -143,7 +143,7 @@ button:disabled,[role="button"][aria-disabled="true"]{cursor:not-allowed!importa
   color:var(--interaction-hover-text,var(--text-primary))!important;
 }
 
-/* APP2 DROPDOWN THEME ISOLATION
+/* REDESY DROPDOWN THEME ISOLATION
    Native select popups must follow the active App2 theme instead of retaining
    a previously active dark palette. Keep this centralized in the canonical
    interaction stylesheet so individual modules do not need competing fixes. */
@@ -213,7 +213,7 @@ html[data-theme="gold-grey"] {
   opacity:1!important;
 }
 
-/* APP2-OPAQUE-HOVER-V2-20260824
+/* REDESY-OPAQUE-HOVER-V2-20260824
    Canonical opaque hover layer. This file is loaded last, so old translucent
    feature rules cannot bleed through. Theme-owned interaction tokens remain authoritative. */
 :is(

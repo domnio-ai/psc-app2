@@ -32,12 +32,13 @@ test('report scope is role aware and administrators use explicit executive scope
 
 test('reports expose modular permission-aware analytical sections',()=>{
   for(const label of ['Overview','Research','Contributions','Completed','Reports & Exports'])assert.match(frontend,new RegExp(`"${label}"`))
-  for(const view of ['Catalogue','PDF Studio & Packs','Saved Views & Schedules','Filing Printout'])assert.match(dashboard,new RegExp(`'${view}'`))
+  for(const view of ['Catalogue','Published','PDF export'])assert.match(dashboard,new RegExp(`'${view}'`))
+  // Saved views, schedules, filing printout and consolidated packs were removed as repetitive.
+  assert.doesNotMatch(dashboard,/'Saved Views & Schedules'|'Filing Printout'|ConsolidatedReportPack/)
   assert.doesNotMatch(dashboard,/reportCentreView==='PDF Studio'|reportCentreView==='Consolidated Pack'/)
   assert.doesNotMatch(frontend,/id:"PDF Studio"|id:"Report Pack"|id:"Exports"/)
   assert.match(frontend,/InstitutionalReportsDashboard/)
   assert.match(dashboard,/data\.capabilities\.people/)
-  assert.match(dashboard,/data\.capabilities\.reportBuilder/)
 })
 
 test('executive analytics expose auditable gauges and pie-style distributions',()=>{
@@ -89,7 +90,7 @@ test('research intelligence includes interpretation, pipeline, ageing, review an
 test('attention and charts provide traceable drill down without exposing internal ids',()=>{
   assert.match(dashboard,/TRACEABLE UNDERLYING RECORDS/)
   assert.match(dashboard,/filter\(\(\[key\]\)=>!key\.endsWith\('_id'\)&&key!==\'id\'/)
-  assert.match(reportPages(),/onOpenAssignment\(String\(item\.id\)\)/)
+  assert.match(reportPages(),/onOpenAssignment\(String\(assignmentId\)\)/)
 })
 
 test('report builder reuses governed report catalogue preview and existing export workflow',()=>{
@@ -112,7 +113,7 @@ test('comparative analytics use an immediately preceding equal-length period and
   assert.match(service,/previousTo=new Date\(from\.getTime\(\)-86400000\)/)
   assert.match(service,/comparison=previousFilters/)
   assert.match(service,/completionRate:delta\(completionRate,previousCompletionRate\)/)
-  assert.match(dashboard,/V17 PERIOD-OVER-PERIOD INTELLIGENCE/)
+  assert.match(dashboard,/PERIOD-OVER-PERIOD CHANGE/)
   assert.match(dashboard,/immediately preceding equal-length period/)
   assert.match(dashboard,/not staff scores or rankings/)
   assert.match(css,/\.trend-intelligence-grid/)
@@ -122,7 +123,8 @@ test('operational risk matrix uses interpretable thresholds rather than a compos
   assert.match(dashboard,/function RiskMatrix/)
   assert.match(dashboard,/overdue>=3\|\|onTime<70/)
   assert.match(dashboard,/not a composite staff score or ranking/)
-  assert.match(dashboard,/Operational risk matrix/)
+  // The matrix is no longer shown in Deeper analysis.
+  assert.doesNotMatch(reportPages(),/Operational risk matrix/)
   assert.match(css,/\.risk-matrix/)
   assert.match(css,/\.risk-critical/)
   assert.match(css,/\.risk-watch/)
@@ -158,7 +160,6 @@ test('executive decision brief is the single priority-intervention surface',()=>
   assert.match(service,/bottlenecks=\[/)
   assert.doesNotMatch(dashboard,/<DecisionSupport/)
   assert.match(overviewCharts,/Deadlines coming up/)
-  assert.match(dashboard,/Operational risk matrix/)
   assert.doesNotMatch(dashboard,/Risk concentration|Management risk heatmap/)
   assert.doesNotMatch(css,/\.decision-support|\.risk-concentration/)
 })
@@ -172,45 +173,22 @@ test('V6 decision priorities use transparent thresholds and actionable evidence 
 })
 
 
-test('report centre provides governed PDF Studio and consolidated pack in one export tab', () => {
+test('report centre provides the governed PDF Studio in one export tab', () => {
   const studio=read('../../src/modules/reports/components/ReportPdfStudio.tsx')
-  const routes=read('../src/reports/report-routes.js')
   assert.match(dashboard, /api\.exportReport/)
-  assert.match(dashboard, /api\.exportReportPack/)
-  assert.match(dashboard, /PDF Studio & Packs/)
-  assert.doesNotMatch(dashboard, /'PDF Studio'|'Consolidated Pack'/)
+  assert.doesNotMatch(dashboard, /api\.exportReportPack/)
+  assert.match(dashboard, /'PDF export'/)
+  assert.doesNotMatch(dashboard, /'PDF Studio'|'Consolidated Pack'|'PDF Studio & Packs'/)
   assert.match(studio,/current authorised data scope/)
-  assert.match(routes,/renderReportPackPdf/)
 })
 
 test('executive exports carry reporting period and filters without widening scope', () => {
   assert.match(dashboard, /\.\.\.dates,status,profile:pdfOptions\.profile/)
-  assert.match(dashboard, /filters:\{\.\.\.dates,status\}/)
-  assert.match(dashboard, /authorised APP2 reporting scope/)
+  assert.match(dashboard, /authorised REDESY reporting scope/)
   assert.match(dashboard, /Data current as of/)
 })
 
-test('V8 exposes saved governed report views for repeatable management reporting',()=>{
-  const automation=read('../../src/modules/reports/components/ReportAutomationManager.tsx')
-  assert.match(app,/\/api\/reports\/:key\/views/)
-  assert.match(automation,/SAVED REPORT VIEWS/)
-  assert.match(automation,/api\.saveReportView/)
-  assert.match(automation,/api\.reportViews/)
-  assert.match(automation,/Save current filters/)
-  assert.match(css,/\.saved-view-list/)
-})
 
-test('V8 schedules governed executive report delivery without widening RBAC scope',()=>{
-  const automation=read('../../src/modules/reports/components/ReportAutomationManager.tsx')
-  assert.match(app,/\/api\/report-schedules/)
-  assert.match(app,/You cannot schedule reports/)
-  assert.match(automation,/SCHEDULED DELIVERY/)
-  assert.match(automation,/api\.createReportSchedule/)
-  assert.match(automation,/api\.updateReportSchedule/)
-  assert.match(automation,/api\.deleteReportSchedule/)
-  assert.match(automation,/owner’s current authorised APP2 scope/)
-  assert.match(css,/\.schedule-list-reporting/)
-})
 
 
 test('V9 audits report exports saved views schedules and scheduled delivery outcomes',()=>{
@@ -243,7 +221,7 @@ test('V10 management pulse attributes operational risk to responsible App2 teams
 })
 
 test('V10 early warning uses transparent team thresholds and drill down without black box scoring',()=>{
-  assert.match(dashboard,/V10 EARLY WARNING/)
+  assert.match(dashboard,/>EARLY WARNING/)
   assert.match(dashboard,/Teams requiring management attention/)
   assert.match(dashboard,/row\.overdue>=3\|\|row\.awaiting>=5/)
   assert.match(dashboard,/no predictive black-box score is used/)
@@ -258,7 +236,7 @@ test('V11 management attention names the responsible team and deadline position'
   assert.match(dashboard,/Responsible team/)
   assert.match(dashboard,/attentionTeam\(item\)/)
   assert.match(dashboard,/attentionTiming\(item\.due_date\)/)
-  assert.match(reportPages(),/Needs your decision/)
+  assert.match(reportPages(),/Needs attention/)
 })
 
 test('V12 reports frontend is consolidated under a dedicated module boundary',()=>{
@@ -309,26 +287,7 @@ test('V13 names the responsible team and exposes evidence action for every warni
 })
 
 
-test('V14 scenario analytics are deterministic planning aids rather than statistical predictions',()=>{
-  const scenario=read('../../src/modules/reports/components/ForecastScenarioAnalytics.tsx')
-  assert.match(service,/const forecast=/)
-  assert.match(service,/deterministic what-if calculations/)
-  assert.match(service,/not statistical forecasts, probabilities or promises/)
-  assert.match(service,/Reduce review backlog by 25%/)
-  assert.match(service,/Clear 50% of overdue work first/)
-  assert.match(scenario,/EXECUTIVE SCENARIO ANALYTICS/)
-  assert.match(scenario,/do not claim statistical prediction/)
-})
 
-test('V14 scenarios retain responsible-team accountability and evidence strength',()=>{
-  const scenario=read('../../src/modules/reports/components/ForecastScenarioAnalytics.tsx')
-  assert.match(service,/responsibleTeam:topTeam\?\.team\|\|'Scope-wide'/)
-  assert.match(service,/evidenceStrength/)
-  assert.match(scenario,/Responsible team/)
-  assert.match(scenario,/Evidence strength/)
-  assert.match(css,/\.forecast-scenario-analytics/)
-  assert.match(css,/\.forecast-scenario-grid/)
-})
 
 test('V15 benchmarks actual management indicators against explicit saved targets without staff scoring',()=>{
   const target=read('../../src/modules/reports/components/TargetManagement.tsx')
@@ -379,7 +338,7 @@ test('V16 evidence drill-down opens existing assignment workspace through the Re
 test('V17 trend intelligence is a separate Reports module using existing comparable-period data',()=>{
   const trend=read('../../src/modules/reports/components/TrendIntelligence.tsx')
   const page=reportPages()
-  assert.match(trend,/V17 PERIOD-OVER-PERIOD INTELLIGENCE/)
+  assert.match(trend,/PERIOD-OVER-PERIOD CHANGE/)
   assert.match(trend,/data\.overview\.comparison/)
   assert.match(trend,/previous equal-length comparison period/)
   assert.match(trend,/not staff scores or rankings/)
@@ -403,8 +362,8 @@ test('V18 duplicate manager attention panel is removed while the single authoris
   const page=reportPages()
   const brief=''
   assert.doesNotMatch(page,/ManagerAttentionModule/)
-  assert.match(page,/Needs your decision/)
-  assert.match(page,/Overdue or due soon, earliest first/)
+  assert.match(page,/Needs attention/)
+  assert.match(page,/Overdue or due-soon work first, then reports waiting for review/)
   assert.doesNotMatch(css,/\.manager-attention-module/)
 })
 
@@ -426,89 +385,12 @@ test('data readiness checks use complete permission-scoped records and disclose 
   assert.match(component,/does not currently capture structured beneficiary\/geographic disaggregation or budget\/staff-time expenditure/)
 })
 
-test('V19 manager action tracking is modular and persists through governed report views without changing source workflow',()=>{
-  const dashboard=reportPages()
-  const module=read('../../src/modules/reports/components/ManagerActionTrackingModule.tsx')
-  assert.match(dashboard,/ManagerActionTrackingModule/)
-  assert.match(module,/MANAGER_ACTION_LOG_VIEW_NAME/)
-  assert.match(module,/api\.saveReportView/)
-  assert.match(module,/manager-action-log-v19/)
-  assert.match(module,/does not change the source record/)
-  assert.doesNotMatch(module,/api\.(updateAssignment|updateResearch|assign|reassign)/)
-})
 
-test('V19 action history remains manager scoped and hides its storage view from normal saved report views',()=>{
-  const dashboard=reportPages()
-  const automation=read('../../src/modules/reports/components/ReportAutomationManager.tsx')
-  const module=read('../../src/modules/reports/components/ManagerActionTrackingModule.tsx')
-  assert.match(dashboard,/data\.capabilities\.management&&<ManagerActionTrackingModule/)
-  assert.match(module,/MANAGER_ACTION_LOG_VIEW_NAME/)
-  assert.match(module,/api\.reportViews\(token,REPORT_KEY\)/)
-  assert.match(automation,/view\.name\.startsWith\('__App2 '\)/)
-  assert.match(module,/Management resolved/)
-  assert.match(module,/Mark resolved/)
-})
 
-test('V20 follow-up assurance is a separate Reports module over the governed V19 action log',()=>{
-  const dashboard=reportPages()
-  const followup=read('../../src/modules/reports/components/ManagerFollowUpAssurance.tsx')
-  assert.match(dashboard,/import ManagerFollowUpAssurance from '\.\.\/components\/ManagerFollowUpAssurance'/)
-  assert.match(dashboard,/data\.capabilities\.management&&<ManagerFollowUpAssurance/)
-  assert.match(followup,/V20 FOLLOW-UP & CLOSURE ASSURANCE/)
-  assert.match(followup,/MANAGER_ACTION_LOG_VIEW_NAME/)
-  assert.match(followup,/api\.reportViews\(token,REPORT_KEY\)/)
-  assert.match(followup,/Overdue scheduled reviews/)
-  assert.match(followup,/Reviews due within 7 days/)
-  assert.match(followup,/Open escalations/)
-  assert.match(followup,/Open over \$\{STALE_DAYS\} days/)
-  assert.match(css,/\.manager-followup-assurance/)
-})
 
-test('V20 follow-up assurance never widens scope or mutates assignment, research or reviewer workflow state',()=>{
-  const followup=read('../../src/modules/reports/components/ManagerFollowUpAssurance.tsx')
-  assert.match(followup,/current authorised Reports scope/)
-  assert.match(followup,/never reconstructed or exposed/)
-  assert.match(followup,/Closing a management action remains separate from assignment, research and reviewer workflow state/)
-  assert.match(followup,/authorisedRecords\.get\(item\.recordKey\)/)
-  assert.doesNotMatch(followup,/api\.(updateAssignment|updateResearch|assign|reassign|approve|reject)/)
-  assert.doesNotMatch(followup,/fetch\(/)
-})
 
-test('V21 management action effectiveness is a separate analytical Reports module over governed V19 actions',()=>{
-  const source=read('../../src/modules/reports/components/ManagerActionEffectiveness.tsx')
-  assert.match(source,/V21 MANAGEMENT ACTION EFFECTIVENESS/)
-  assert.match(source,/MANAGER_ACTION_LOG_VIEW_NAME/)
-  assert.match(source,/api\.reportViews/)
-  assert.match(source,/association, not causal attribution|association, not proof/i)
-  assert.doesNotMatch(source,/api\.updateAssignment|api\.updateResearch|api\.reassign|api\.approve|api\.reject|api\.saveReportView/)
-})
 
-test('V21 preserves authorised drill down and does not rank staff or infer causal effectiveness',()=>{
-  const source=read('../../src/modules/reports/components/ManagerActionEffectiveness.tsx')
-  const dashboard=reportPages()
-  assert.match(dashboard,/ManagerActionEffectiveness/)
-  assert.match(source,/authorisedRecords/)
-  assert.match(source,/onOpen/)
-  assert.match(source,/Source records now completed/)
-  assert.match(source,/does not infer that a management action caused an outcome/)
-  assert.doesNotMatch(source,/staff score|rank staff|leaderboard|performance score/i)
-})
 
-test('V22 team coverage keeps every authorised team member visible and recognises attributable contribution without staff ranking',()=>{
-  const module=read('../../src/modules/reports/components/TeamMemberCoverageModule.tsx')
-  const dashboard=reportPages()
-  assert.match(dashboard,/TeamMemberCoverageModule/)
-  assert.match(dashboard,/people=\{data\.people\}/)
-  assert.match(dashboard,/contributions=\{data\.contributions\|\|\[\]\}/)
-  assert.match(module,/Every authorised team member is represented/)
-  assert.match(module,/No recorded contribution this period/)
-  assert.match(module,/Assignment/)
-  assert.match(module,/Task/)
-  assert.match(module,/Research/)
-  assert.match(module,/Review/)
-  assert.match(module,/not a staff score or ranking/)
-  assert.doesNotMatch(module,/leaderboard|performance score|rank staff/i)
-})
 
 test('V22 contribution evidence is produced by the modular Reports backend from existing assignment task research and review records',()=>{
   const backend=read('../src/reports/institutional-intelligence.js')

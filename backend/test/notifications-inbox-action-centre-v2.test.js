@@ -39,7 +39,7 @@ test('rows expose workflow context and unread emphasis without weakening state c
 });
 
 test('notification v2 is compact responsive and gradient polished',()=>{
-  assert.match(css,/APP2 NOTIFICATIONS V2 - INBOX & ACTION CENTRE/);
+  assert.match(css,/REDESY NOTIFICATIONS V2 - INBOX & ACTION CENTRE/);
   assert.match(css,/notification-v2-status-strip/);
   assert.match(css,/linear-gradient/);
   assert.match(css,/notification-folder-group/);

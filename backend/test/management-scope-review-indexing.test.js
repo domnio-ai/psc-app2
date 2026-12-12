@@ -88,7 +88,7 @@ test('Felix uses live RBAC-filtered App2 users instead of embedding a stale dire
   assert.match(felixMain,/USER: \{compact\(item\.get\('name'\)\)\}/)
   assert.match(felixMain,/is_live_user_directory_request/)
   assert.match(felixMain,/what role does/)
-  assert.match(felixMain,/APP2 USER MATCHES/)
+  assert.match(felixMain,/REDESY USER MATCHES/)
   assert.match(felixMain,/App2 live operational retrieval/)
   assert.doesNotMatch(felixMain,/password_hash.*USER:/)
 })

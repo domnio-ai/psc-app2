@@ -16,8 +16,8 @@ test("Dashboard V3 uses one modular Task command-centre stylesheet",()=>{
 
 test("Dashboard V3 removes old layered visual CSS from pulse.css",()=>{
   for(const marker of [
-    "APP2 DASHBOARD MODERN LANDING V1",
-    "APP2 DASHBOARD COMMAND CENTRE V2.0",
+    "REDESY DASHBOARD MODERN LANDING V1",
+    "REDESY DASHBOARD COMMAND CENTRE V2.0",
     "Dashboard V2 — card-first landing",
     "Dashboard V2.2 — compact gradient visual polish",
   ]) assert.equal(baseCss.includes(marker),false,marker);

@@ -1,4 +1,4 @@
-/* APP2 REPOSITORY V2.9.1 - GOVERNANCE RECONCILIATION */
+/* REDESY REPOSITORY V2.9.1 - GOVERNANCE RECONCILIATION */
 .repository-governance-reconciliation{border:1px solid var(--border-default);border-radius:12px;background:var(--surface-primary);overflow:hidden}
 .repository-governance-reconciliation-trigger{width:100%;display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 12px;border:0;border-radius:0;background:var(--surface-primary);text-align:left}
 .repository-governance-reconciliation-trigger:hover,.repository-governance-reconciliation-trigger[aria-expanded="true"]{background:color-mix(in srgb,var(--accent-primary) 6%,var(--surface-primary))}

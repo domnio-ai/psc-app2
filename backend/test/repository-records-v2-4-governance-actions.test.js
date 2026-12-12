@@ -36,7 +36,7 @@ test('manager-only actions remain permission-bound',()=>{
 })
 
 test('V2.4 styling supports a compact governance action center',()=>{
-  assert.match(css,/APP2 REPOSITORY V2\.4 - GOVERNANCE ACTION CENTER/)
+  assert.match(css,/REDESY REPOSITORY V2\.4 - GOVERNANCE ACTION CENTER/)
   assert.match(css,/repository-governance-action-panel/)
   assert.match(css,/repository-disposition-actions/)
   assert.match(css,/repository-governance-settings/)

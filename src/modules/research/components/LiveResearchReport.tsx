@@ -80,6 +80,7 @@ export default function LiveResearchReport({
     token,
     user: { id: currentUserId, name: currentUserName, colour: userColour(currentUserId) },
     templateId: view.templateId,
+    templateStyle: view.templateStyle,
     canManage: editable && canSubmit,
     onDocumentChanged: () => void opened.reload(),
   };

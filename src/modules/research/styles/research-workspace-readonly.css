@@ -1,4 +1,4 @@
-/* APP2 Research Workspace Governed Read-only V8.3.2
+/* REDESY Research Workspace Governed Read-only V8.3.2
    Runtime-safe lock boundary. Keeps the pre-lock Research DOM hierarchy intact
    and does not use fieldset/disabled structural wrapping. */
 .research-workspace-readonly-banner {

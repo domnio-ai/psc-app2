@@ -108,7 +108,7 @@ export default function TaskReportAccessPanel({
           </div>
 
           <div className="task-report-simple-footer">
-            <span>{submissionReady ? "Ready to preview and submit." : "Preview is required before submission."}</span>
+            <span>{readySectionCount === 0 ? "Nothing written yet." : submissionReady ? "Ready to preview and submit." : "Preview is required before submission."}</span>
             <button type="button" className="primary task-report-next-action-button" onClick={onContinueReport}>
               {readySectionCount > 0 ? "Continue Task Report" : "Start Task Report"}
             </button>

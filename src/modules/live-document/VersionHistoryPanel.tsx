@@ -23,7 +23,7 @@ const when = (value: string) => {
   return Number.isNaN(date.getTime()) ? "" : timeFormat.format(date);
 };
 const describe = (snapshot: SnapshotSummary) =>
-  [`Version ${snapshot.number}`, REASONS[snapshot.reason] ?? snapshot.reason, snapshot.createdByName ?? "APP2", when(snapshot.createdAt)]
+  [`Version ${snapshot.number}`, REASONS[snapshot.reason] ?? snapshot.reason, snapshot.createdByName ?? "REDESY", when(snapshot.createdAt)]
     .filter(Boolean)
     .join(" · ");
 

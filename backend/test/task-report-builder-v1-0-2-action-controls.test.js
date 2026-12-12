@@ -18,7 +18,7 @@ test("indent/outdent are supported for paragraphs and lists without a separate e
 });
 
 test("Task primary actions remain visible in the refined theme", () => {
-  assert.match(css, /APP2 TASK REPORT BUILDER V1\.0\.2 - persistent primary actions/);
+  assert.match(css, /REDESY TASK REPORT BUILDER V1\.0\.2 - persistent primary actions/);
   assert.match(css, /task-report-primary-actions/);
   assert.match(css, /report-command-row[\s\S]*overflow: visible !important/);
 });

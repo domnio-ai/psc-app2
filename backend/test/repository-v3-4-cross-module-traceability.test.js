@@ -32,7 +32,7 @@ test('Repository V3.4 opens only existing authorised source workspaces', () => {
 });
 
 test('Repository V3.4 keeps traceability compact and theme aware', () => {
-  assert.match(css, /APP2 REPOSITORY V3\.4 - CROSS-MODULE RECORD TRACEABILITY/);
+  assert.match(css, /REDESY REPOSITORY V3\.4 - CROSS-MODULE RECORD TRACEABILITY/);
   assert.match(css, /\.repository-traceability-inline/);
   assert.match(css, /color-mix\(in srgb,var\(--accent-primary\)/);
   assert.match(css, /\.repository-linked-count/);

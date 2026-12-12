@@ -29,8 +29,9 @@ export const navGroupsForScope = (scope: WorkScope) =>
 export const scopeNavLabel = (scope: WorkScope, label: string) =>
   scope === "team" && label === "Dashboard" ? "Team overview" : undefined;
 
-/* Modules whose rows carry an owned flag and are narrowed on the My work tab. */
-const PERSONAL_MODULES = ["Assignments", "Tasks", "Research Repository", "Reports & Analytics", "Document Repository"];
+/* Modules whose rows carry an owned flag and are narrowed on the My work tab. The Document
+   Repository is a shared library: it always shows every record the person may open. */
+const PERSONAL_MODULES = ["Assignments", "Tasks", "Research Repository", "Reports & Analytics"];
 
 const isMine = (row: PulseRow) => Boolean(row.owned || row.myReview);
 

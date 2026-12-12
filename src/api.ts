@@ -239,6 +239,9 @@ export type ApiAssignmentTaskRequest = {
   assignment_id: string;
   requested_by: string;
   requested_by_name: string;
+  /** The requester's immediate supervisor, who decides on the request. */
+  approver_id?: string | null;
+  approver_name?: string | null;
   title: string;
   description: string;
   suggested_owner_id: string | null;
@@ -571,6 +574,8 @@ export type ResearchActivity = {
   user_name: string | null;
   created_at: string;
 };
+/** A template's look: font for the body text, colour of section headings and of rules and accents. */
+export type TemplateStyle = { fontFamily?: string; headingColour?: string; accentColour?: string };
 export type DocumentTemplate = {
   id: string;
   template_key: string;
@@ -581,6 +586,8 @@ export type DocumentTemplate = {
   version: number;
   governance_status: "Draft" | "Standard" | "Approved" | "Retired";
   active: boolean;
+  customised?: boolean;
+  style?: TemplateStyle;
   created_by_name?: string;
   approved_by_name?: string;
 };
@@ -1162,6 +1169,11 @@ export type InstitutionalIntelligence = {
     deadlineRisk: { label: string; value: number }[];
     lifecycle: { label: string; value: number }[];
     records: Record<string, unknown>[];
+    /** Open tasks under the assignments in scope (deadlines and overdue work). */
+    openTasks?: Record<string, unknown>[];
+    overdueTasks?: Record<string, unknown>[];
+    /** Everything waiting for a reviewer: task, assignment and research reports. */
+    reviewQueue?: Record<string, unknown>[];
     decisionSupport: {
       priorities: { key: string; level: 'critical' | 'watch' | 'healthy'; title: string; evidence: string; action: string }[];
       bottlenecks: { label: string; value: number }[];
@@ -1956,7 +1968,7 @@ async function request<T>(
   } catch (error) {
     const reason = error instanceof Error ? error.message : "Network request failed";
     throw new Error(
-      `APP2 could not reach its API at ${API_URL}. Check that the backend is running and that this browser can reach it, then retry. Your open draft remains in the editor. (${reason})`,
+      `REDESY could not reach its API at ${API_URL}. Check that the backend is running and that this browser can reach it, then retry. Your open draft remains in the editor. (${reason})`,
     );
   }
   let data: any = null;
@@ -1968,13 +1980,13 @@ async function request<T>(
         data = raw ? JSON.parse(raw.replace(/^\uFEFF/, "")) : null;
       } catch {
         throw new Error(
-          `The APP2 API returned malformed JSON for ${path} (HTTP ${response.status}). Restart the API service and try again.`,
+          `The REDESY API returned malformed JSON for ${path} (HTTP ${response.status}). Restart the API service and try again.`,
         );
       }
     } else {
       const preview = raw.replace(/\s+/g, " ").trim().slice(0, 120);
       throw new Error(
-        `The APP2 API returned ${contentType || "an unknown response type"} for ${path} (HTTP ${response.status})${preview && !/[\u0000-\u0008]/.test(preview) ? `: ${preview}` : ""}.`,
+        `The REDESY API returned ${contentType || "an unknown response type"} for ${path} (HTTP ${response.status})${preview && !/[\u0000-\u0008]/.test(preview) ? `: ${preview}` : ""}.`,
       );
     }
   }
@@ -2079,7 +2091,7 @@ async function aiRequest<T>(
   } catch (error) {
     if (error instanceof TypeError)
       throw new Error(
-        "The separate AI Researcher service is offline. APP2 is still available.",
+        "The separate AI Researcher service is offline. REDESY is still available.",
       );
     throw error;
   }
@@ -2548,6 +2560,22 @@ export const api = {
     request<ApiAssignmentTaskRequest>(
       "/task-requests",
       { method: "POST", body: JSON.stringify(input) },
+      token,
+    ),
+  updateTaskRequest: (
+    token: string,
+    requestId: string,
+    input: Record<string, unknown>,
+  ) =>
+    request<ApiAssignmentTaskRequest>(
+      `/task-requests/${requestId}`,
+      { method: "PUT", body: JSON.stringify(input) },
+      token,
+    ),
+  withdrawTaskRequest: (token: string, requestId: string) =>
+    request<ApiAssignmentTaskRequest>(
+      `/task-requests/${requestId}/withdraw`,
+      { method: "POST" },
       token,
     ),
   decideTaskRequest: (
@@ -3071,6 +3099,12 @@ export const api = {
       { method: "PATCH", body: JSON.stringify({ reviewerIds }) },
       token,
     ),
+  updateResearchOversight: (token: string, id: string, oversightId: string | null) =>
+    request<{ ok: boolean; oversightId: string | null }>(
+      `/research/${id}/oversight`,
+      { method: "PATCH", body: JSON.stringify({ oversightId }) },
+      token,
+    ),
   eligibleResearchReviewers: (token: string, id: string) =>
     request<ApiUser[]>(`/research/${id}/eligible-reviewers`, {}, token),
   createResearchAssignment: (
@@ -3228,6 +3262,16 @@ export const api = {
     request<DocumentTemplate[]>(
       `/document-templates?context=${context}`,
       {},
+      token,
+    ),
+  updateDocumentTemplate: (
+    token: string,
+    id: string,
+    input: { name: string; description: string; sections: { key?: string | null; title: string }[]; style: TemplateStyle },
+  ) =>
+    request<DocumentTemplate>(
+      `/document-templates/${id}`,
+      { method: "PUT", body: JSON.stringify(input) },
       token,
     ),
   createDocumentTemplate: (token: string, input: Record<string, unknown>) =>

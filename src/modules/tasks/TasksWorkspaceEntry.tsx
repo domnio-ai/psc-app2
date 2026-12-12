@@ -22,6 +22,7 @@ import TasksCommandCentre, { taskMatchesCommandFocus, type TaskCommandFocus } fr
 import type { TaskDashboardShortcut } from "./taskDashboardShortcut";
 
 import "./tasks-command-centre-v5.css";
+import { showActionToast } from "../../components/actionToast";
 type Props = {
   token: string;
   active: boolean;
@@ -176,9 +177,9 @@ const downloadOfflineWorkPack = (
   existingDraft: Array<[string, string | null | undefined]> = [],
 ) => {
   const lines: OfflineRtfLine[] = [
-    { text: "APP2 OFFLINE TASK WORK PACK", bold: true, size: 30 },
+    { text: "REDESY OFFLINE TASK WORK PACK", bold: true, size: 30 },
     { text: heading, bold: true, size: 26 },
-    { text: "Working copy generated from the task record in APP2. This file does not submit a report, approve work, or mark a task complete." },
+    { text: "Working copy generated from the task record in REDESY. This file does not submit a report, approve work, or mark a task complete." },
     { text: authorizationNote, bold: true },
     { text: "TASK DETAILS", bold: true, size: 24 },
     ...fields.map(([label, value]) => ({ text: `${label}: ${String(value || "Not specified")}` })),
@@ -199,10 +200,10 @@ const downloadOfflineWorkPack = (
     { text: "________________________________________________________________________________" },
     { text: "Prepared by / date", bold: true },
     { text: "________________________________________________________________________________" },
-    { text: "RETURN TO APP2", bold: true, size: 24 },
-    { text: "When finished, return to APP2 and enter or paste the completed work into the Task Report, attach any required evidence, and submit it through the existing reviewer workflow. The offline file is not the official submitted version; review, approval, and Repository publication remain governed by APP2." },
+    { text: "RETURN TO REDESY", bold: true, size: 24 },
+    { text: "When finished, return to REDESY and enter or paste the completed work into the Task Report, attach any required evidence, and submit it through the existing reviewer workflow. The offline file is not the official submitted version; review, approval, and Repository publication remain governed by REDESY." },
   ];
-  const rtf = String.raw`{\rtf1\ansi\deff0{\fonttbl{\f0 Aptos;}}\viewkind4\uc1\f0\fs22 ${lines.map((line) => `\pard\sa120\fs${line.size || 22}${line.bold ? "\b " : " "}${rtfEscape(line.text)}${line.bold ? "\b0" : ""}\par`).join(" ")}\pard\sa120\fs18\i Generated from APP2\i0\par}`;
+  const rtf = String.raw`{\rtf1\ansi\deff0{\fonttbl{\f0 Aptos;}}\viewkind4\uc1\f0\fs22 ${lines.map((line) => `\pard\sa120\fs${line.size || 22}${line.bold ? "\b " : " "}${rtfEscape(line.text)}${line.bold ? "\b0" : ""}\par`).join(" ")}\pard\sa120\fs18\i Generated from REDESY\i0\par}`;
   const blob = new Blob([rtf], { type: "application/rtf;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -216,9 +217,9 @@ const downloadOfflineWorkPack = (
 
 const downloadTaskRequestPack = (request: ApiAssignmentTaskRequest) => {
   const authorizationNote = request.status === "Pending"
-    ? "AUTHORIZATION: This request is still pending supervisor approval. Do not commence the task until it is approved and an active Task is available in APP2."
+    ? "AUTHORIZATION: This request is still pending supervisor approval. Do not commence the task until it is approved and an active Task is available in REDESY."
     : request.status === "Approved"
-      ? "AUTHORIZATION: This request has been approved. Use this file only as an external working copy and return the completed work to the active Task Report in APP2."
+      ? "AUTHORIZATION: This request has been approved. Use this file only as an external working copy and return the completed work to the active Task Report in REDESY."
       : `REFERENCE ONLY: The request status is ${request.status}. Do not treat this document as authorization to begin work.`;
   downloadOfflineWorkPack(`App2_Task_Request_${request.title}`, `TASK REQUEST: ${request.title}`, [
     ["Request ID", request.id],
@@ -260,7 +261,7 @@ const downloadTaskPack = (task: ApiAssignmentTask) => downloadOfflineWorkPack(
     ["Evidence required", task.evidence_required],
     ["Assignment section", task.assignment_section_title],
   ],
-  "AUTHORIZATION: This is an active Task record visible to your current APP2 account. Complete work externally only in line with the task instructions and deadline.",
+  "AUTHORIZATION: This is an active Task record visible to your current REDESY account. Complete work externally only in line with the task instructions and deadline.",
   [
     ["Full report body / blank-mode content", offlineDraftText(task.blank_content || task.contribution_report_html)],
     ["Contribution title", task.contribution_title],
@@ -310,7 +311,16 @@ export default function TasksWorkspaceEntry({
   // Opening a task can fail on the server (for example when it cannot be started); show why here.
   const openTaskWithFeedback = async (taskId: string) => {
     const problem = await onOpenTask(taskId);
-    if (typeof problem === "string" && problem) setNotice(problem);
+    if (typeof problem === "string" && problem) {
+      setNotice(problem);
+      return;
+    }
+    // Opening your own task starts it: show it as started straight away, so the list says
+    // "Continue Work" when you come back, then reload the list for the server's record.
+    setRows((current) => current.map((row) => row.id === taskId && row.status === "Not Started" && row.owner_id === currentUserId
+      ? { ...row, status: "In Progress" }
+      : row));
+    void refresh().catch(() => undefined);
   };
   const [view, setView] = useState<View>(isManager && workScope === "team" ? "Team Scope" : "My Tasks");
   const shownScope = useRef(workScope);
@@ -327,7 +337,12 @@ export default function TasksWorkspaceEntry({
   const [requestOpen, setRequestOpen] = useState(false);
   const [requestDraft, setRequestDraft] = useState<RequestDraft>(emptyRequest);
   const [requestAssignmentLocked, setRequestAssignmentLocked] = useState(false);
+  /** The own request open in the request form: editable while Pending, read-only once decided. */
+  const [openedRequest, setOpenedRequest] = useState<ApiAssignmentTaskRequest | null>(null);
+  const requestReadOnly = Boolean(openedRequest && openedRequest.status !== "Pending");
   const [approvalRequest, setApprovalRequest] = useState<ApiAssignmentTaskRequest | null>(null);
+  /** Shown inside the approval window, where the approver is looking (the page notice is behind it). */
+  const [approvalError, setApprovalError] = useState("");
   const [approvalDraft, setApprovalDraft] = useState<ApprovalDraft>(emptyApproval);
   const [directAssignOpen, setDirectAssignOpen] = useState(false);
   const [directAssignDraft, setDirectAssignDraft] = useState(emptyDirectAssignment);
@@ -472,6 +487,7 @@ export default function TasksWorkspaceEntry({
       assignmentId: assignment.id,
     });
     setRequestAssignmentLocked(true);
+    setOpenedRequest(null);
     setRequestOpen(true);
     onPrefillRequestConsumed?.();
   }, [
@@ -641,6 +657,7 @@ export default function TasksWorkspaceEntry({
     } else {
       setView("Task Requests");
       if (request && request.is_mine) {
+        openOwnRequest(request);
         window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
           const entry = document.getElementById(`task-request-${request.id}`);
           if (entry) {
@@ -658,28 +675,72 @@ export default function TasksWorkspaceEntry({
   // depending on its per-render function identity could reopen the modal on rerenders.
   }, [active, requestsReady, requestedTaskRequestTarget, requests, onRequestedTaskRequestTargetConsumed]);
 
+  function openOwnRequest(request: ApiAssignmentTaskRequest) {
+    setOpenedRequest(request);
+    setRequestAssignmentLocked(true);
+    setRequestDraft({
+      assignmentId: request.assignment_id,
+      title: request.title,
+      description: request.description || "",
+      suggestedOwnerId: request.suggested_owner_id || "",
+      priority: request.priority || "Normal",
+      dueDate: dateOnly(request.due_date),
+      reason: request.reason || "",
+    });
+    setRequestOpen(true);
+  }
+
+  const closeRequestForm = () => {
+    setRequestAssignmentLocked(false);
+    setOpenedRequest(null);
+    setRequestOpen(false);
+  };
+
   const submitRequest = async () => {
+    if (requestReadOnly) return;
     if (!requestDraft.assignmentId || !requestDraft.title.trim() || !requestDraft.reason.trim()) return;
     setRequestBusy(true);
     setNotice("");
+    const fields = {
+      title: requestDraft.title.trim(),
+      description: requestDraft.description.trim(),
+      suggestedOwnerId: requestDraft.suggestedOwnerId || null,
+      priority: requestDraft.priority,
+      dueDate: requestDraft.dueDate || null,
+      reason: requestDraft.reason.trim(),
+    };
     try {
-      await api.createTaskRequest(token, {
-        assignmentId: requestDraft.assignmentId,
-        title: requestDraft.title.trim(),
-        description: requestDraft.description.trim(),
-        suggestedOwnerId: requestDraft.suggestedOwnerId || null,
-        priority: requestDraft.priority,
-        dueDate: requestDraft.dueDate || null,
-        reason: requestDraft.reason.trim(),
-      });
+      const saved = openedRequest
+        ? await api.updateTaskRequest(token, openedRequest.id, fields)
+        : await api.createTaskRequest(token, { assignmentId: requestDraft.assignmentId, ...fields });
       await refresh();
       setRequestDraft(emptyRequest());
-      setRequestAssignmentLocked(false);
-      setRequestOpen(false);
+      const approver = saved.approver_name || openedRequest?.approver_name;
+      setNotice(
+        openedRequest
+          ? `Your changes to "${fields.title}" were saved${approver ? ` and ${approver} was told` : ""}.`
+          : `Task request sent${approver ? ` to ${approver}` : " to your supervisor"} for approval. You can view, edit or withdraw it below until it is decided.`,
+      );
+      closeRequestForm();
       setView("Task Requests");
-      setNotice("Task request submitted for supervisor approval.");
     } catch (cause) {
       setNotice(cause instanceof Error ? cause.message : "Task request could not be submitted.");
+    } finally {
+      setRequestBusy(false);
+    }
+  };
+
+  const withdrawRequest = async (request: ApiAssignmentTaskRequest) => {
+    if (!window.confirm(`Withdraw the task request "${request.title}"? Your supervisor will be told no decision is needed.`)) return;
+    setRequestBusy(true);
+    setNotice("");
+    try {
+      await api.withdrawTaskRequest(token, request.id);
+      await refresh();
+      closeRequestForm();
+      setNotice(`The task request "${request.title}" was withdrawn.`);
+    } catch (cause) {
+      setNotice(cause instanceof Error ? cause.message : "The task request could not be withdrawn.");
     } finally {
       setRequestBusy(false);
     }
@@ -688,15 +749,20 @@ export default function TasksWorkspaceEntry({
   const decide = async (decision: "Approved" | "Rejected") => {
     if (!approvalRequest) return;
     if (decision === "Approved" && !approvalDraft.ownerId) {
-      setNotice("Choose the task owner before approval.");
+      setApprovalError("Choose the task owner before approving.");
       return;
     }
     if (decision === "Approved" && (!approvalDraft.startDate || !approvalDraft.dueDate || approvalDraft.dueDate < approvalDraft.startDate)) {
-      setNotice("Choose a task start date and a due date on or after the start date.");
+      setApprovalError("Choose a task start date and a due date on or after the start date.");
+      return;
+    }
+    if (decision === "Rejected" && !approvalDraft.comments.trim()) {
+      setApprovalError("Add a comment explaining why the request is rejected.");
       return;
     }
     setRequestBusy(true);
     setNotice("");
+    setApprovalError("");
     try {
       await api.decideTaskRequest(token, approvalRequest.id, {
         decision,
@@ -710,19 +776,23 @@ export default function TasksWorkspaceEntry({
         notes: approvalDraft.notes.trim(),
         comments: approvalDraft.comments.trim(),
       });
-      await refresh();
+      // The decision is saved: close the window first, so a slow or failed list refresh
+      // cannot leave it open over a decision that was already recorded.
+      const ownerName = approvalAssignableUsers.find((user) => user.id === approvalDraft.ownerId)?.name;
+      const message =
+        decision === "Approved"
+          ? `Task request approved. "${approvalDraft.title.trim() || approvalRequest.title}" is now an active task${ownerName ? ` for ${ownerName}` : ""}, and ${approvalRequest.requested_by_name} has been notified.`
+          : `Task request rejected. ${approvalRequest.requested_by_name} has been notified with your comments.`;
       setApprovalRequest(null);
       setApprovalAssignableUsers([]);
       setReviewers([]);
       setApprovalDraft(emptyApproval());
       setView("Requests for Approval");
-      setNotice(
-        decision === "Approved"
-          ? "Task request approved. The active task is now available in Tasks."
-          : "Task request rejected.",
-      );
+      setNotice(message);
+      showActionToast(message);
+      await refresh().catch(() => undefined);
     } catch (cause) {
-      setNotice(cause instanceof Error ? cause.message : "The task request decision could not be saved.");
+      setApprovalError(cause instanceof Error ? cause.message : "The task request decision could not be saved.");
     } finally {
       setRequestBusy(false);
     }
@@ -821,7 +891,8 @@ export default function TasksWorkspaceEntry({
               setView("Task Requests");
               setRequestAssignmentLocked(false);
               setRequestDraft(emptyRequest());
-              setRequestOpen(true);
+              setOpenedRequest(null);
+    setRequestOpen(true);
             }}
           >
             + Request Task
@@ -1010,7 +1081,8 @@ export default function TasksWorkspaceEntry({
                 onClick={() => {
                   setRequestAssignmentLocked(false);
                   setRequestDraft(emptyRequest());
-                  setRequestOpen(true);
+                  setOpenedRequest(null);
+    setRequestOpen(true);
                 }}
               >
                 Request Task
@@ -1029,9 +1101,12 @@ export default function TasksWorkspaceEntry({
                 <dl>
                   <div><dt>Suggested owner</dt><dd>{request.suggested_owner_name || "Supervisor to assign"}</dd></div>
                   <div><dt>Due</dt><dd>{request.due_date ? new Date(request.due_date).toLocaleDateString("en-KE") : "Not set"}</dd></div>
-                  <div><dt>Status</dt><dd>{request.status}</dd></div>
+                  <div><dt>Status</dt><dd>{request.status === "Pending" ? `Awaiting approval${request.approver_name ? ` by ${request.approver_name}` : ""}` : request.status}</dd></div>
+                  {request.status !== "Pending" && request.reviewed_by_name && <div><dt>Decided by</dt><dd>{request.reviewed_by_name}</dd></div>}
                 </dl>
                 <div className="task-request-actions">
+                  <button type="button" onClick={() => openOwnRequest(request)}>{request.status === "Pending" ? "View / edit request" : "View request"}</button>
+                  {request.status === "Pending" && <button type="button" title={whyDisabled(requestBusy, [requestBusy, "Please wait: the last action is still finishing."])} disabled={requestBusy} onClick={() => void withdrawRequest(request)}>Withdraw</button>}
                   <button type="button" onClick={() => downloadTaskRequestPack(request)}>Download request brief</button>
                   {request.task_id && <button type="button" onClick={() => void openTaskWithFeedback(request.task_id!)}>Open approved Task</button>}
                 </div>
@@ -1177,24 +1252,23 @@ export default function TasksWorkspaceEntry({
           >
             <header>
               <div>
-                <small>REQUEST TASK</small>
-                <h3>Request delegated work</h3>
+                <small>{openedRequest ? `TASK REQUEST · ${openedRequest.status === "Pending" ? "AWAITING APPROVAL" : openedRequest.status.toUpperCase()}` : "REQUEST TASK"}</small>
+                <h3>{openedRequest ? openedRequest.title : "Request delegated work"}</h3>
                 <p>
-                  {requestAssignmentLocked
+                  {openedRequest
+                    ? openedRequest.status === "Pending"
+                      ? `With ${openedRequest.approver_name || "your supervisor"} for approval. You can change it until it is decided.`
+                      : `${openedRequest.status}${openedRequest.reviewed_by_name ? ` by ${openedRequest.reviewed_by_name}` : ""}${openedRequest.review_comments ? `: ${openedRequest.review_comments}` : "."} It can no longer be changed.`
+                    : requestAssignmentLocked
                     ? "This request is linked to the Assignment you opened. Your immediate supervisor must approve it before it becomes an active task."
                     : "Your immediate supervisor must approve this request before it becomes an active task."}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setRequestAssignmentLocked(false);
-                  setRequestOpen(false);
-                }}
-              >
+              <button type="button" onClick={closeRequestForm}>
                 Close
               </button>
             </header>
+            <fieldset className="task-request-fields" disabled={requestReadOnly}>
 
             <label>
               <span>Related assignment *</span>
@@ -1256,7 +1330,7 @@ export default function TasksWorkspaceEntry({
                   value={requestDraft.priority}
                   onChange={(event) => setRequestDraft({ ...requestDraft, priority: event.target.value })}
                 >
-                  {["Low", "Normal", "High", "Urgent"].map((priority) => (
+                  {["Low", "Normal", "High", "Critical"].map((priority) => (
                     <option key={priority}>{priority}</option>
                   ))}
                 </select>
@@ -1282,19 +1356,19 @@ export default function TasksWorkspaceEntry({
               />
             </label>
 
+            </fieldset>
             <footer>
-              <button
-                type="button"
-                onClick={() => {
-                  setRequestAssignmentLocked(false);
-                  setRequestOpen(false);
-                }}
-              >
-                Cancel
+              <button type="button" onClick={closeRequestForm}>
+                {requestReadOnly ? "Close" : "Cancel"}
               </button>
-              <button title={whyDisabled(requestBusy || !requestDraft.assignmentId || !requestDraft.title.trim() || !requestDraft.reason.trim(), [requestBusy, "Please wait: submitting."], [!requestDraft.assignmentId, "Choose an assignment first."], [!requestDraft.title.trim(), "Enter a task title first."], [!requestDraft.reason.trim(), "Give the reason for the request first."])} type="submit" disabled={requestBusy || !requestDraft.assignmentId || !requestDraft.title.trim() || !requestDraft.reason.trim()}>
-                {requestBusy ? "Submitting..." : "Submit for Approval"}
-              </button>
+              {openedRequest?.status === "Pending" && (
+                <button type="button" title={whyDisabled(requestBusy, [requestBusy, "Please wait: saving."])} disabled={requestBusy} onClick={() => void withdrawRequest(openedRequest)}>
+                  Withdraw request
+                </button>
+              )}
+              {!requestReadOnly && <button title={whyDisabled(requestBusy || !requestDraft.assignmentId || !requestDraft.title.trim() || !requestDraft.reason.trim(), [requestBusy, "Please wait: submitting."], [!requestDraft.assignmentId, "Choose an assignment first."], [!requestDraft.title.trim(), "Enter a task title first."], [!requestDraft.reason.trim(), "Give the reason for the request first."])} type="submit" disabled={requestBusy || !requestDraft.assignmentId || !requestDraft.title.trim() || !requestDraft.reason.trim()}>
+                {requestBusy ? "Saving..." : openedRequest ? "Save changes" : "Submit for Approval"}
+              </button>}
             </footer>
           </form>
         </div>
@@ -1315,8 +1389,9 @@ export default function TasksWorkspaceEntry({
                 <h3>{approvalRequest.title}</h3>
                 <p>{approvalRequest.assignment_title}</p>
               </div>
-              <button type="button" onClick={() => { setApprovalRequest(null); setApprovalAssignableUsers([]); setReviewers([]); }}>Close</button>
+              <button type="button" onClick={() => { setApprovalRequest(null); setApprovalError(""); setApprovalAssignableUsers([]); setReviewers([]); }}>Close</button>
             </header>
+            {approvalError && <p className="task-request-modal-error" role="alert">{approvalError}</p>}
 
             <label>
               <span>Task title *</span>
@@ -1380,7 +1455,7 @@ export default function TasksWorkspaceEntry({
                   ))}
                 </select>
                 <small>
-                  Automatic uses the Assignment Lead unless the lead owns the task; then APP2 uses the immediate authorised supervisor.
+                  Automatic uses the Assignment Lead unless the lead owns the task; then REDESY uses the immediate authorised supervisor.
                 </small>
               </label>
 
@@ -1390,7 +1465,7 @@ export default function TasksWorkspaceEntry({
                   value={approvalDraft.priority}
                   onChange={(event) => setApprovalDraft({ ...approvalDraft, priority: event.target.value })}
                 >
-                  {["Low", "Normal", "High", "Urgent"].map((priority) => (
+                  {["Low", "Normal", "High", "Critical"].map((priority) => (
                     <option key={priority}>{priority}</option>
                   ))}
                 </select>

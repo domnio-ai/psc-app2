@@ -7,7 +7,7 @@ const screen=fs.readFileSync("src/modules/tasks/task-workspace-screen2-v5.css","
 const header=fs.readFileSync("src/modules/tasks/steps/TaskStepPage.tsx","utf8");
 
 test("Task V7 keeps workflow visible before secondary task controls",()=>{
-  assert.match(screen,/APP2 Tasks V7 - functional workspace arrangement/);
+  assert.match(screen,/REDESY Tasks V7 - functional workspace arrangement/);
   assert.match(screen,/\.governed-workflow-strip\s*\{[\s\S]*order:\s*-20/);
   assert.match(screen,/\.task-report-access-notice\s*\{[\s\S]*order:\s*-10/);
 });

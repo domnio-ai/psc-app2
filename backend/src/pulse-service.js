@@ -49,6 +49,7 @@ export async function pulseForUser(user){
     add(reports,'Reports & Analytics','Report','Reports & Analytics')
     add({rows:reports.rows.filter(r=>r.myReview).map(r=>({...r,needsAction:true}))},'Reviews & Approvals','Review','Assignments')
     const repository=await run(`SELECT k.id,k.title,k.status,k.created_by=$3 owned,k.reviewer_id=$3 AND k.status='Pending Approval' "myReview",'Knowledge' "reviewKind" FROM knowledge_items k WHERE $3::uuid IS NOT NULL AND($1 OR k.created_by=ANY($2::uuid[]) OR k.reviewer_id=$3) AND(k.status<>'Draft' OR k.created_by=$3 OR EXISTS(SELECT 1 FROM users owner WHERE owner.id=k.created_by AND owner.supervisor_id=$3))`)
+    // Working drafts are private: their author and the author's supervisor see them, as in the full repository.
     add(repository,'Document Repository','Knowledge','Document Repository')
     add({rows:repository.rows.filter(r=>r.myReview).map(r=>({...r,needsAction:true}))},'Reviews & Approvals','Review','Document Repository')
     if(canDecideLeaveRequests(user.role)){

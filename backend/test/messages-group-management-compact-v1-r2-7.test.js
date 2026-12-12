@@ -51,7 +51,7 @@ test("membership and rename events appear in the chat timeline",()=>{
 });
 
 test("messages workspace is compact and internally scrolling",()=>{
-  assert.match(css,/APP2 MESSAGES V1 R2\.7 - COMPACT STATIC CHAT/);
+  assert.match(css,/REDESY MESSAGES V1 R2\.7 - COMPACT STATIC CHAT/);
   assert.match(css,/height:calc\(100vh - 170px\)/);
   assert.match(css,/max-height:760px/);
   assert.match(css,/messages-layout\.group-info-open/);

@@ -134,6 +134,13 @@ import { normalizeResearchReportSnapshot } from "./modules/research/utils/normal
 import AssignmentSourceChoiceModal from "./modules/assignments/components/AssignmentSourceChoiceModal";
 import AssignmentEditorModal from "./modules/assignments/components/AssignmentEditorModal";
 import type { AssignmentWorkspaceTab } from "./modules/assignments/components/assignmentWorkspaceTab";
+import {
+  clearAssignmentDraft,
+  loadAssignmentDraft,
+  saveAssignmentDraft,
+  type AssignmentDraft,
+} from "./modules/assignments/assignmentDraft";
+import ResearchOversightPanel from "./modules/research/components/ResearchOversightPanel";
 const AssignmentCreationWizard = lazy(() => import("./modules/assignments/AssignmentCreationWizard"));
 const AssignmentStepPage = lazy(() => import("./modules/assignments/steps/AssignmentStepPage"));
 const TaskWorkspaceEntry = lazy(() => import("./modules/tasks/TaskWorkspaceEntry"));
@@ -210,6 +217,7 @@ import { assignmentReportStatusLabel } from "./modules/assignments/utils/assignm
 import AssignmentWorkspaceContext from "./modules/assignments/components/AssignmentWorkspaceContext";
 import { deriveAssignmentOverview } from "./modules/assignments/utils/deriveAssignmentOverview";
 import ReviewsApprovalsWorkspace from "./modules/reviews/ReviewsApprovalsWorkspace";
+const TemplateManager = lazy(() => import("./modules/settings/TemplateManager"));
 import {
   displayFileName,
   normalizeDocument,
@@ -218,6 +226,8 @@ import { safeReportSectionHtml } from "./modules/research/utils/safeReportSectio
 import { normalizeReportDocumentForPreviewAsync } from "./modules/report-editor/reportHtml";
 import TaskReportPreviewErrorBoundary from "./modules/tasks/TaskReportPreviewErrorBoundary";
 import { BUILT_IN_RESEARCH_REPORT_TEMPLATES } from "./modules/research/researchReportTemplates";
+/* Loaded last: the REDESY depth layer (contrast, headers, cards) over every other style. */
+import "./styles/redesy-depth.css";
 type IconName = keyof typeof icons;
 type Role = PermanentAccountRole;
 type User = {
@@ -582,7 +592,7 @@ const navigationDescriptions: Record<string, string> = {
   Notifications:
     "Open your assignment, review, approval and security notification inbox.",
   Messages:
-    "Send direct or small-group messages to active APP2 users.",
+    "Send direct or small-group messages to active REDESY users.",
   "Notice Board":
     "Read approved public information or submit a notice for management approval.",
   Leave: "Request leave, review your balance and track your own leave history.",
@@ -596,10 +606,12 @@ const navigationDescriptions: Record<string, string> = {
   Themes: "Choose display theme, accent colour and layout density.",
   "Email Notifications":
     "Configure system email delivery and your personal notification channels.",
+  "Report templates":
+    "Edit report templates: their sections, body font and colours.",
   Maintenance:
     "Review service health and control approved maintenance settings.",
   Updates:
-    "Check installed APP2 component versions without downloading or installing software.",
+    "Check installed REDESY component versions without downloading or installing software.",
 };
 
 const workspaceMeta: Record<
@@ -682,7 +694,7 @@ const workspaceMeta: Record<
   },
   "AI Researcher": {
     title: "Felix",
-    subtitle: "Use permission-aware AI research and approved APP2 evidence.",
+    subtitle: "Use permission-aware AI research and approved REDESY evidence.",
     icon: "research",
   },
   Notifications: {
@@ -692,7 +704,7 @@ const workspaceMeta: Record<
   },
   Messages: {
     title: "Team Chat",
-    subtitle: "Communicate directly with colleagues inside APP2.",
+    subtitle: "Communicate directly with colleagues inside REDESY.",
     icon: "messages",
   },
   Settings: {
@@ -708,7 +720,7 @@ const workspaceMeta: Record<
   },
   "Audit Logs": {
     title: "Audit Logs",
-    subtitle: "Inspect the read-only accountability record for APP2 activity.",
+    subtitle: "Inspect the read-only accountability record for REDESY activity.",
     icon: "audit",
   },
 };
@@ -861,6 +873,20 @@ export default function App() {
     memberIds: [],
     leadId: null,
   });
+  const [assignmentDraft, setAssignmentDraft] = useState<AssignmentDraft | null>(null);
+  // The signed-in person's unfinished assignment, shown on Assignments with Continue / Discard.
+  useEffect(() => {
+    setAssignmentDraft(loadAssignmentDraft(user?.id));
+  }, [user?.id]);
+  // While a new internal assignment is open, every change is kept as the draft.
+  useEffect(() => {
+    if (assignmentEditor !== "new" || assignmentCreationMode !== "Internal") return;
+    setAssignmentDraft(saveAssignmentDraft(user?.id, assignmentForm));
+  }, [assignmentEditor, assignmentCreationMode, assignmentForm, user?.id]);
+  const discardAssignmentDraft = () => {
+    clearAssignmentDraft(user?.id);
+    setAssignmentDraft(null);
+  };
   const [externalAssignmentFile, setExternalAssignmentFile] = useState<File | null>(null);
   const [externalAssignmentReviewerId, setExternalAssignmentReviewerId] = useState("");
   const [externalAssignmentReviewNote, setExternalAssignmentReviewNote] = useState("");
@@ -1475,6 +1501,7 @@ export default function App() {
     assignmentId: "",
     collaboratorIds: [] as string[],
     reviewerIds: [] as string[],
+    oversightId: "",
     knowledgeIds: [] as string[],
   });
   const [researchFormStep, setResearchFormStep] = useState<1 | 2 | 3>(1);
@@ -1557,7 +1584,8 @@ export default function App() {
   const [documentDraftType, setDocumentDraftType] = useState("All");
   const [documentDraftOwner, setDocumentDraftOwner] = useState("All");
   const [documentDraftLifecycle, setDocumentDraftLifecycle] = useState("All");
-  const [documentSort, setDocumentSort] = useState("Newest");
+  // The repository opens with the most recently saved record first.
+  const [documentSort, setDocumentSort] = useState("LastSavedNewest");
   const [documentNotice, setDocumentNotice] = useState("");
 
   useEffect(() => {
@@ -1783,7 +1811,7 @@ export default function App() {
     null,
   );
   const [settingsTab, setSettingsTab] = useState<
-    "General" | "Themes" | "Email Notifications" | "Maintenance" | "Updates"
+    "General" | "Themes" | "Email Notifications" | "Report templates" | "Maintenance" | "Updates"
   >("General");
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
@@ -1986,8 +2014,20 @@ export default function App() {
     }
     setToken(stored.token);
     setUser(stored.user);
-    api
-      .me(stored.token)
+    // A server that is restarting or briefly unreachable is not an invalid sign-in: keep the
+    // session and try again. Only a refusal from the server (401) or a bad answer signs out.
+    const unreachable = (error: unknown) =>
+      error instanceof Error && /could not reach its API|returned .* \(HTTP 5\d\d\)|HTTP 50[234]/.test(error.message);
+    let attempts = 0;
+    let cancelled = false;
+    const confirmMember = (): Promise<ApiUser> =>
+      api.me(stored.token).catch((error) => {
+        if (cancelled || !unreachable(error) || attempts >= 40) throw error;
+        attempts += 1;
+        return new Promise<ApiUser>((resolve, reject) =>
+          window.setTimeout(() => confirmMember().then(resolve, reject), 3000));
+      });
+    confirmMember()
       .then((member) => {
         const profile = mapUser(member);
         setUser(profile);
@@ -2001,13 +2041,18 @@ export default function App() {
         }
         return loadLiveData(stored.token, profile);
       })
-      .catch(() =>
+      .catch((error) =>
         clearSession(
-          "Your saved session is no longer valid. Please sign in again.",
+          unreachable(error)
+            ? "REDESY could not reach its server. Check that it is running, then sign in again."
+            : "Your saved session is no longer valid. Please sign in again.",
         ),
       )
       .finally(() => setAuthLoading(false));
-    return () => api.onUnauthorized(null);
+    return () => {
+      cancelled = true;
+      api.onUnauthorized(null);
+    };
   }, []);
 
   useEffect(() => {
@@ -3083,8 +3128,13 @@ export default function App() {
       }
       if (item.entity_type === "assignment_task_request" && item.entity_id) {
         // TASK REQUEST is a standalone TASKS object. The Tasks module resolves
-        // requester/approver scope and presents the appropriate queue.
+        // requester/approver scope and presents the appropriate queue: an approver's notice opens
+        // the request for a decision, the requester's opens their own request to view or edit.
         setActive("Tasks");
+        setDashboardTaskRequestTarget({
+          requestId: item.entity_id,
+          intent: /awaiting approval|request updated/i.test(item.title || "") ? "approval" : "focus",
+        });
         await openNotification(item);
         return;
       }
@@ -3395,6 +3445,13 @@ export default function App() {
       }
     }
     setAssignmentEditor("new");
+    // An internal assignment carries on from the person's unfinished draft, if there is one.
+    const draft = mode === "Internal" ? loadAssignmentDraft(user?.id) : null;
+    setAssignmentDraft(draft);
+    if (draft) {
+      setAssignmentForm({ ...draft.form });
+      return;
+    }
     setAssignmentForm({
       title: "",
       description: "",
@@ -3438,10 +3495,10 @@ export default function App() {
       instructions: assignment.instructions || "",
       expectedOutput: assignment.expected_output || "Final Assignment Report",
       division: assignment.division,
-      // Date fields take YYYY-MM-DD; the API sends full timestamps, which left them blank and
-      // made the server reject the save with "Choose a valid date".
-      startDate: assignment.start_date ? String(assignment.start_date).slice(0, 10) : null,
-      dueDate: assignment.due_date ? String(assignment.due_date).slice(0, 10) : null,
+      // Date fields take YYYY-MM-DD; the API sends local midnight as a UTC timestamp, so the
+      // date is read in local time (cutting the text would give the day before).
+      startDate: taskDateValue(assignment.start_date) || null,
+      dueDate: taskDateValue(assignment.due_date) || null,
       priority: assignment.priority,
       memberIds: assignment.members.map((member) => member.id),
       leadId: assignment.members.find((member) => member.role === "Lead")?.id || null,
@@ -3510,6 +3567,10 @@ export default function App() {
         );
         if (assignmentCreationMode === "External")
           createdExternalAssignmentId = created.id;
+        else {
+          clearAssignmentDraft(user?.id);
+          setAssignmentDraft(null);
+        }
 
         if (assignmentCreationMode === "External") {
           setExternalAssignmentActionStatus("Checking the approved assignment report template...");
@@ -3767,8 +3828,8 @@ export default function App() {
         researchQuestion: hydratedProject.research_question || "",
         objectives: hydratedProject.objectives || "",
         methodology: hydratedProject.methodology || "",
-        startDate: hydratedProject.start_date || "",
-        endDate: hydratedProject.end_date || "",
+        startDate: taskDateValue(hydratedProject.start_date),
+        endDate: taskDateValue(hydratedProject.end_date),
       });
       setResearchTeamDraft({
         leadId: hydratedProject.lead_id,
@@ -3818,7 +3879,10 @@ export default function App() {
           hydratedProject.status === "Under Review" &&
             !["Changes Requested", "Rejected"].includes(latestVersion?.status || ""),
         );
-        if (initialTab === "Report" && !versionIsLocked) {
+        const writesReport = hydratedProject.lead_id === user?.id || Boolean(hydratedProject.collaborators?.some(
+          (member) => member.id === user?.id && (member.role || "Researcher") !== "Reviewer",
+        ));
+        if (initialTab === "Report" && !versionIsLocked && writesReport) {
           await loadResearchSectionAccess(hydratedProject.id, report[0].id);
           setResearchSectionWorkspaceMode(
             report[0].status === "Approved" ? "review" : "edit",
@@ -5965,7 +6029,7 @@ export default function App() {
     try {
       const response = await api.askFelix(
         token,
-        `${builderFelixAction} for the controlled ${builderDocument.context} document section "${builderSection.title}". Return a suggestion only; do not claim to edit, approve, or publish it. Use approved APP2 evidence when evidence is needed and identify any evidence gap.\n\nCurrent section:\n${builderContent}`,
+        `${builderFelixAction} for the controlled ${builderDocument.context} document section "${builderSection.title}". Return a suggestion only; do not claim to edit, approve, or publish it. Use approved REDESY evidence when evidence is needed and identify any evidence gap.\n\nCurrent section:\n${builderContent}`,
         [],
         "App2 Expert",
       );
@@ -6383,7 +6447,7 @@ export default function App() {
       ) &&
       !knowledgeForm.originEntityId
     )
-      return setKnowledgeNotice("Select the originating APP2 record.");
+      return setKnowledgeNotice("Select the originating REDESY record.");
     if (!knowledgeForm.reviewerId)
       return setKnowledgeNotice("Select the reviewer who will be responsible for this document.");
     if (knowledgeForm.reviewerId === user?.id)
@@ -6402,7 +6466,7 @@ export default function App() {
       );
       setKnowledgeUploadProgress({
         progress: 34,
-        label: "Creating secure APP2 record",
+        label: "Creating secure REDESY record",
         state: "active",
       });
       await api.submitKnowledge(token, created.id, knowledgeReviewDueDate || undefined);
@@ -6685,6 +6749,7 @@ export default function App() {
         endDate: researchForm.endDate,
         leadId: researchForm.leadId,
         assignmentId: researchForm.assignmentId || null,
+        oversightId: researchForm.oversightId || null,
       });
       const projects = await api.research(token);
       setResearchRows(projects);
@@ -6693,7 +6758,7 @@ export default function App() {
       setResearchForm({
         title: "", summary: "", researchQuestion: "", objectives: "", methodology: "",
         startDate: "", endDate: "", leadId: "", assignmentId: "",
-        collaboratorIds: [], reviewerIds: [], knowledgeIds: [],
+        collaboratorIds: [], reviewerIds: [], oversightId: "", knowledgeIds: [],
       });
       setResearchFormStep(1);
       setResearchOpen(false);
@@ -7012,7 +7077,7 @@ export default function App() {
     const currentUserName = user?.name?.trim();
     if (!currentUserName) {
       setRepositoryAutoLockedDocumentId(null);
-      setDocumentNotice("Your signed-in user could not be resolved, so APP2 did not acquire a record lock.");
+      setDocumentNotice("Your signed-in user could not be resolved, so REDESY did not acquire a record lock.");
       return;
     }
 
@@ -7124,7 +7189,7 @@ export default function App() {
 
     const origin = repositoryPrimaryOrigin(item);
     if (!origin) {
-      setDocumentNotice(`No originating APP2 workspace is linked to “${item.title}”.`);
+      setDocumentNotice(`No originating REDESY workspace is linked to “${item.title}”.`);
       return;
     }
 
@@ -7407,7 +7472,7 @@ export default function App() {
     setDocumentDraftType("All");
     setDocumentDraftOwner("All");
     setDocumentDraftLifecycle("All");
-    setDocumentSort("Newest");
+    setDocumentSort("LastSavedNewest");
   };
 
   const repositoryDocumentTab = (item: DocumentItem) => {
@@ -7478,7 +7543,7 @@ export default function App() {
     setDocumentDraftType("All");
     setDocumentDraftOwner("All");
     setDocumentDraftLifecycle("All");
-    setDocumentSort("Newest");
+    setDocumentSort("LastSavedNewest");
     setRecordsLifecycleFilter("All");
     setRepositoryAdvancedFilters(emptyRepositoryAdvancedFilters);
     setRepositoryOperationalQueue("All");
@@ -8562,7 +8627,7 @@ export default function App() {
                   <option key={member.email} value={member.email}>{member.name} — {member.role}</option>
                 ))}
               </datalist>
-              <small className="login-account-help">Choose an active APP2 account or enter an official email address.</small>
+              <small className="login-account-help">Choose an active REDESY account or enter an official email address.</small>
             </label>
             <label className="login-password-field">
               Password
@@ -8607,7 +8672,7 @@ export default function App() {
           {loginDirectory.length > 0 && (
             <div className="login-directory-status" aria-live="polite">
               <strong>{loginDirectory.length} active staff accounts available</strong>
-              <span>Usernames are populated from APP2. Passwords remain private and are never displayed.</span>
+              <span>Usernames are populated from REDESY. Passwords remain private and are never displayed.</span>
             </div>
           )}
         </section>
@@ -8926,19 +8991,19 @@ export default function App() {
                 <label className="header-search">
                   <Icon name="search" />
                   <input
-                    aria-label="Search APP2"
+                    aria-label="Search REDESY"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={(event) => {
                       if (event.key === "Enter" && globalSearchResults[0]) globalSearchResults[0].open();
                       if (event.key === "Escape") setQuery("");
                     }}
-                    placeholder="Search APP2"
+                    placeholder="Search REDESY"
                     autoComplete="off"
                   />
                 </label>
                 {normalizedGlobalQuery.length >= 2 && (
-                  <div className="header-search-results" role="listbox" aria-label="APP2 search results">
+                  <div className="header-search-results" role="listbox" aria-label="REDESY search results">
                     {globalSearchResults.map((result) => (
                       <button key={result.key} type="button" role="option" onClick={result.open}>
                         <span><small>{result.type}</small><strong>{result.title}</strong></span>
@@ -9016,14 +9081,16 @@ export default function App() {
                     "General",
                     "Themes",
                     "Email Notifications",
+                    "Report templates",
                     "Maintenance",
                     "Updates",
                   ] as const
                 )
                   .filter(
                     (tab) =>
-                      !["Maintenance", "Updates"].includes(tab) ||
-                      user?.role === "System Admin",
+                      (tab !== "Report templates" || ["System Admin", "Director", "Deputy Director"].includes(user?.role || "")) &&
+                      (!["Maintenance", "Updates"].includes(tab) ||
+                      user?.role === "System Admin"),
                   )
                   .map((tab) => (
                     <button
@@ -9039,6 +9106,11 @@ export default function App() {
                     </button>
                   ))}
               </div>
+              {settingsTab === "Report templates" && token && (
+                <Suspense fallback={<div className="report-loading">Loading templates…</div>}>
+                  <TemplateManager token={token} />
+                </Suspense>
+              )}
               {settingsData && (
                 <>
                   {settingsTab === "Email Notifications" &&
@@ -9096,7 +9168,7 @@ export default function App() {
                             <span>
                               {systemForm.emailNotifications
                                 ? "Workflow emails may be delivered after the mail service is configured."
-                                : "APP2 will continue creating in-app notifications only."}
+                                : "REDESY will continue creating in-app notifications only."}
                             </span>
                           </div>
                           <label className="setting-toggle">
@@ -9227,7 +9299,7 @@ export default function App() {
                           <span>
                             <strong>In-app notifications</strong>
                             <small>
-                              Keep a notification copy inside APP2 for
+                              Keep a notification copy inside REDESY for
                               assignments, reviews and decisions.
                             </small>
                           </span>
@@ -9265,7 +9337,7 @@ export default function App() {
                               <p>ADMINISTRATOR</p>
                               <h3>Organization defaults</h3>
                             </div>
-                            <span data-tooltip="Shared labels and document classifications used throughout APP2.">
+                            <span data-tooltip="Shared labels and document classifications used throughout REDESY.">
                               Application scope
                             </span>
                           </header>
@@ -9603,7 +9675,7 @@ export default function App() {
                             <span>
                               <strong>Maintenance mode</strong>
                               <small>
-                                Record APP2 as undergoing planned maintenance.
+                                Record REDESY as undergoing planned maintenance.
                                 Existing administrators retain access.
                               </small>
                             </span>
@@ -9742,7 +9814,7 @@ export default function App() {
                           <ul>
                             <li>No automatic downloads or installations.</li>
                             <li>
-                              Back up APP2 and PostgreSQL before applying an
+                              Back up REDESY and PostgreSQL before applying an
                               update.
                             </li>
                             <li>
@@ -10256,7 +10328,7 @@ export default function App() {
                       <div>
                         <p>TEAM AVAILABILITY CALENDAR</p>
                         <h3>Leave dates and staff availability</h3>
-                        <span>Approved leave is already synchronized with APP2 Calendar. Open the full calendar for deadlines, meetings and leave events in one schedule.</span>
+                        <span>Approved leave is already synchronized with REDESY Calendar. Open the full calendar for deadlines, meetings and leave events in one schedule.</span>
                       </div>
                       <div className="user-calendar-absence-list">
                         {userRows.filter((member) => member.availability_status === "On Leave").length ? userRows.filter((member) => member.availability_status === "On Leave").map((member) => (
@@ -10962,9 +11034,9 @@ export default function App() {
                   aria-label="Sort repository documents"
                   onChange={(event) => setDocumentSort(event.target.value)}
                 >
+                  <option value="LastSavedNewest">Last saved: newest first</option>
                   <option value="Newest">Created: newest first</option>
                   <option value="Oldest">Created: oldest first</option>
-                  <option value="LastSavedNewest">Last saved: newest first</option>
                   <option value="LastSavedOldest">Last saved: oldest first</option>
                   <option value="VersionHigh">Version: highest first</option>
                   <option value="VersionLow">Version: lowest first</option>
@@ -10996,7 +11068,7 @@ export default function App() {
                   </span>
                 )}
 
-                {(repositoryActiveFilterCount > 0 || documentSort !== "Newest" || repositoryLibraryTab !== "All Records") && (
+                {(repositoryActiveFilterCount > 0 || documentSort !== "LastSavedNewest" || repositoryLibraryTab !== "All Records") && (
                   <button
                     type="button"
                     className="repository-clear-filter"
@@ -11499,8 +11571,8 @@ export default function App() {
               /></Suspense>}
               <div className="ai-engine-card">
                 <div>
-                  <strong>Offline APP2 mode</strong>
-                  <span>No internet or paid provider. Felix uses local APP2 evidence only.</span>
+                  <strong>Offline REDESY mode</strong>
+                  <span>No internet or paid provider. Felix uses local REDESY evidence only.</span>
                 </div>
                 <b
                   className={
@@ -11583,7 +11655,7 @@ export default function App() {
                     <Icon name="research" />
                     <h3>No AI research plans yet</h3>
                     <p>
-                      Create a question and Felix will research approved APP2
+                      Create a question and Felix will research approved REDESY
                       documents using the local AI engine.
                     </p>
                   </div>
@@ -11604,6 +11676,9 @@ export default function App() {
                 rows={assignmentRows}
                 workScope={workScope}
                 notice={assignmentNotice}
+                draft={assignmentDraft ? { title: assignmentDraft.form.title, savedAt: assignmentDraft.savedAt } : null}
+                onContinueDraft={() => void beginAssignmentCreation("Internal")}
+                onDiscardDraft={discardAssignmentDraft}
                 onCreate={() => startAssignment()}
                 onOpen={openAssignmentDetails}
                 onEdit={(assignment) => startAssignment(assignment)}
@@ -11890,6 +11965,12 @@ export default function App() {
               onFormChange={setAssignmentForm}
               onClose={() => setAssignmentEditor(null)}
               onSubmit={saveAssignment}
+              draftSavedAt={assignmentDraft?.savedAt || null}
+              onDiscardDraft={() => {
+                discardAssignmentDraft();
+                setAssignmentEditor(null);
+                setAssignmentNotice("The draft assignment was discarded.");
+              }}
               saving={savingAssignment}
               users={userRows}
               team={team}
@@ -12219,7 +12300,7 @@ export default function App() {
                     <header>
                       <small>STEP 1</small>
                       <h3>What are you adding?</h3>
-                      <p>The purpose describes how APP2 should treat the item. It is separate from the records class and any business link.</p>
+                      <p>The purpose describes how REDESY should treat the item. It is separate from the records class and any business link.</p>
                     </header>
 
                     <div className="repository-purpose-grid">
@@ -12388,18 +12469,18 @@ export default function App() {
                     <header>
                       <small>STEP 3</small>
                       <h3>Where did it come from?</h3>
-                      <p>A record may stand alone or be linked to Assignment, Task, Research or a APP2 Report. The original record remains in one governed Repository.</p>
+                      <p>A record may stand alone or be linked to Assignment, Task, Research or a REDESY Report. The original record remains in one governed Repository.</p>
                     </header>
 
                     <div className="repository-source-choice-grid">
                       {[
-                        ["App2 Upload", "Standalone institutional record", "Not tied to another APP2 workspace"],
+                        ["App2 Upload", "Standalone institutional record", "Not tied to another REDESY workspace"],
                         ["External Upload", "External / received document", "Received from an external person or institution"],
                         ["Internet", "Internet source", "Keep the original URL with the record"],
                         ["Assignment", "Assignment", "Produced by or supports an Assignment"],
                         ["Task", "Task", "Produced by or supports a Task"],
                         ["Research", "Research", "Used by or produced by Research"],
-                        ["App2 Report", "App2 Report", "Generated from a APP2 report workflow"],
+                        ["App2 Report", "App2 Report", "Generated from a REDESY report workflow"],
                       ].map(([value, label, hint]) => (
                         <button
                           type="button"
@@ -12434,7 +12515,7 @@ export default function App() {
 
                     {["Research","Assignment","Task","App2 Report"].includes(knowledgeForm.sourceType) && (
                       <label>
-                        Linked APP2 record
+                        Linked REDESY record
                         <select
                           required
                           value={knowledgeForm.originEntityId}
@@ -12523,7 +12604,7 @@ export default function App() {
 
                     <div className="provenance-note">
                       <strong>Accountability recorded automatically</strong>
-                      <span>APP2 records the uploader, reviewer, file hash, version, review actions and final approver.</span>
+                      <span>REDESY records the uploader, reviewer, file hash, version, review actions and final approver.</span>
                     </div>
                   </section>
                 )}
@@ -12603,7 +12684,7 @@ export default function App() {
 
               <div className="repository-protection-levels">
                 {[
-                  ["INHERITED","Normal APP2 scope","Use existing APP2 RBAC and Repository permissions."],
+                  ["INHERITED","Normal REDESY scope","Use existing REDESY RBAC and Repository permissions."],
                   ["TEAM","Team only","Owner, reviewer and authorised management team."],
                   ["NAMED_USERS","Named readers","Only explicitly selected readers plus authorised custodians."],
                   ["REVIEWER_ONLY","Reviewer only","Owner, reviewer/approver and authorised management."],
@@ -12635,9 +12716,9 @@ export default function App() {
 
               <div className="repository-protection-capabilities">
                 {[
-                  ["allowDownload","Download","Allow the original file to leave APP2."],
+                  ["allowDownload","Download","Allow the original file to leave REDESY."],
                   ["allowCopy","Copy","Allow normal text/content copying."],
-                  ["allowPrint","Print","Allow printing from supported APP2 viewers."],
+                  ["allowPrint","Print","Allow printing from supported REDESY viewers."],
                   ["allowLink","Link","Allow this record to be reused as evidence/reference."],
                   ["watermark","Watermark","Show identity/time watermark in protected previews."],
                 ].map(([field,label,hint]) => (
@@ -12667,7 +12748,7 @@ export default function App() {
 
               <div className="repository-protection-warning">
                 <strong>Screen capture limitation</strong>
-                <span>No application can prevent someone photographing a visible screen. APP2 can restrict view,
+                <span>No application can prevent someone photographing a visible screen. REDESY can restrict view,
                 download, copy, print and linking, add watermarks, and audit protected access.</span>
               </div>
 
@@ -12709,7 +12790,7 @@ export default function App() {
                     <option value="assignment">Assignment</option>
                     <option value="task">Task</option>
                     <option value="research">Research</option>
-                    <option value="report">APP2 Report</option>
+                    <option value="report">REDESY Report</option>
                   </select>
                 </label>
                 <label className="repository-relationship-target">
@@ -13153,7 +13234,7 @@ export default function App() {
                         })
                       }
                     >
-                      <option value="App2 Documents">APP2 Documents</option>
+                      <option value="App2 Documents">REDESY Documents</option>
                     </select>
                   </label>
                   <label>
@@ -13355,7 +13436,7 @@ export default function App() {
               <div className={`repository-review-read-gate ${reviewDocumentReadId === reviewDocument.id ? "complete" : "required"}`}>
                 <div>
                   <b>{reviewDocumentReadId === reviewDocument.id ? "Current document opened" : "Read before decision"}</b>
-                  <span>{reviewDocumentReadId === reviewDocument.id ? "The current version has been opened in the secure reader. APP2 also verifies the audited reader event on the server before accepting a decision." : "Open the current stored version in the secure reader before Approve or Reject becomes available."}</span>
+                  <span>{reviewDocumentReadId === reviewDocument.id ? "The current version has been opened in the secure reader. REDESY also verifies the audited reader event on the server before accepting a decision." : "Open the current stored version in the secure reader before Approve or Reject becomes available."}</span>
                 </div>
                 <button type="button" className="approve" onClick={() => void openRepositoryDocumentReader(reviewDocument, true)}>
                   {reviewDocumentReadId === reviewDocument.id ? "Read again" : "Open current document"}
@@ -13387,7 +13468,7 @@ export default function App() {
               </ol>
               {reviewDocument.review_due_date && (
                 <p className="review-due-note">
-                  Review due {new Date(`${String(reviewDocument.review_due_date).slice(0, 10)}T12:00:00`).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}
+                  Review due {new Date(`${taskDateValue(reviewDocument.review_due_date)}T12:00:00`).toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}
                 </p>
               )}
               <label>
@@ -13401,8 +13482,8 @@ export default function App() {
               <button type="button" className="app2-paste-button" onClick={() => {
                 const copied = sessionStorage.getItem("app2-internal-clipboard") || "";
                 if (copied) setRejectionReason((current) => current ? `${current}\n\n${copied}` : copied);
-                else setDocumentNotice("There is no text in the APP2 internal clipboard.");
-              }}>Paste APP2 copy into review notes</button>
+                else setDocumentNotice("There is no text in the REDESY internal clipboard.");
+              }}>Paste REDESY copy into review notes</button>
               <div className="review-actions">
                 <button
                   className="approve"
@@ -13506,6 +13587,9 @@ export default function App() {
                 `/research/${selectedResearch.id}/${tab.toLowerCase()}`,
               );
               if (tab !== "Report" || researchReportIsLocked) return;
+              // Straight into the editor only for the people who write the report; a manager
+              // looking at the step sees the Report page and opens the editor when they choose.
+              if (selectedResearch.lead_id !== user?.id && !isResearchReportBuilder) return;
 
               const section = selectedReportSection || researchReport[0] || null;
               if (!section) return;
@@ -13547,6 +13631,11 @@ export default function App() {
               setResearchBriefOpen(true);
               setResearchBriefEditing(false);
               setResearchBriefRequestOpen(false);
+            }}
+            onEditBrief={() => {
+              setResearchBriefOpen(true);
+              setResearchBriefEditing(isManager);
+              setResearchBriefRequestOpen(!isManager && selectedResearch.lead_id === user?.id);
             }}
             onOpenReportBuilder={async () => {
               setResearchTab("Report");
@@ -13618,6 +13707,7 @@ export default function App() {
                 }
                 briefPanel={
             <ResearchBriefPanel
+              mode="card"
               token={token}
               userId={user?.id}
               selectedResearch={selectedResearch}
@@ -13645,6 +13735,47 @@ export default function App() {
               />
             }
           >
+
+            <ResearchBriefPanel
+              mode="modal"
+              token={token}
+              userId={user?.id}
+              selectedResearch={selectedResearch}
+              isManager={isManager}
+              researchPlanDraft={researchPlanDraft}
+              setResearchPlanDraft={setResearchPlanDraft}
+              researchPlanSaving={researchPlanSaving}
+              setResearchPlanSaving={setResearchPlanSaving}
+              researchBriefOpen={researchBriefOpen}
+              setResearchBriefOpen={setResearchBriefOpen}
+              researchBriefEditing={researchBriefEditing}
+              setResearchBriefEditing={setResearchBriefEditing}
+              researchBriefRequestOpen={researchBriefRequestOpen}
+              setResearchBriefRequestOpen={setResearchBriefRequestOpen}
+              researchBriefChangeReason={researchBriefChangeReason}
+              setResearchBriefChangeReason={setResearchBriefChangeReason}
+              researchBriefRequesting={researchBriefRequesting}
+              setResearchBriefRequesting={setResearchBriefRequesting}
+              setResearchRows={setResearchRows}
+              setSelectedResearch={setSelectedResearch}
+              setResearchActivity={setResearchActivity}
+              setResearchWorkspaceNotice={setResearchWorkspaceNotice}
+            />
+            {researchTab === "Work" && <ResearchOversightPanel
+              token={token}
+              project={selectedResearch}
+              canEdit={canChooseResearchReviewer && !["Completed", "Archived"].includes(selectedResearch.status)}
+              eligibleReviewers={eligibleResearchReviewers}
+              eligibleReviewersLoading={eligibleResearchReviewersLoading}
+              people={team}
+              onSaved={async () => {
+                const projects = await api.research(token);
+                setResearchRows(projects);
+                const refreshed = projects.find((item) => item.id === selectedResearch.id);
+                if (refreshed) setSelectedResearch(refreshed);
+                setResearchActivity(await api.researchActivity(token, selectedResearch.id));
+              }}
+            />}
 
             <ResearchReferencePanel project={selectedResearch} stage="Work" />
 
@@ -13827,7 +13958,7 @@ export default function App() {
                   setResearchRows(projects);
                   setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
                   setResearchActivity(await api.researchActivity(token, selectedResearch.id));
-                  setResearchWorkspaceNotice("Assignment link removed. The assignment remains in APP2.");
+                  setResearchWorkspaceNotice("Assignment link removed. The assignment remains in REDESY.");
                 } catch (error) {
                   setResearchWorkspaceNotice(error instanceof Error ? error.message : "Assignment link could not be removed.");
                 }
@@ -14178,6 +14309,7 @@ export default function App() {
             )}
 
             <ResearchEvidencePanel
+              showInstruments={researchTab === "Resources"}
               token={token}
               selectedResearch={selectedResearch}
               knowledgeRows={knowledgeRows}
@@ -14923,7 +15055,7 @@ export default function App() {
                       );
                     }
                     setAssignmentNotice(
-                      "Imported report discarded. You can continue editing inside APP2 or import a replacement.",
+                      "Imported report discarded. You can continue editing inside REDESY or import a replacement.",
                     );
                   },
                 }}
@@ -15024,7 +15156,7 @@ export default function App() {
                                 })
                               }
                             >
-                              <option value="">Select an active APP2 team member</option>
+                              <option value="">Select an active REDESY team member</option>
                               {userRows
                                 .filter(
                                   (candidate) =>
@@ -15588,7 +15720,7 @@ export default function App() {
           <button onClick={()=>{navigateTo("Notice Board");setContextMenu(null)}}><Icon name="announce"/>Expiring notices <b>{noticeRows.filter(item=>item.status==="Published"&&item.expires_at&&new Date(item.expires_at).getTime()>Date.now()&&new Date(item.expires_at).getTime()<=Date.now()+3*86400000).length}</b></button>
           <button onClick={()=>{refreshDashboard();setContextMenu(null)}}><Icon name="clock"/>Refresh data</button>
           <button onClick={()=>{setProfileMenuOpen(true);setContextMenu(null)}}><Icon name="team"/>Account menu</button>
-          <small>Right-click actions are limited to APP2.</small>
+          <small>Right-click actions are limited to REDESY.</small>
         </nav>}
 
         {externalResearchOpen && (

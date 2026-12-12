@@ -8,7 +8,7 @@ const css=fs.readFileSync("src/modules/tasks/task-report-workspace.css","utf8");
 
 test("Task Report Builder V1 uses a dedicated refined task shell",()=>{
   assert.match(workspace,/task-report-builder-v1 task-report-builder-refined/);
-  assert.match(css,/APP2 TASK REPORT BUILDER V1 - REFINED PERFORMANCE THEME/);
+  assert.match(css,/REDESY TASK REPORT BUILDER V1 - REFINED PERFORMANCE THEME/);
 });
 
 test("Task Report Builder V1 removes tall ribbon bands",()=>{

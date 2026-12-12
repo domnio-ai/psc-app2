@@ -1,4 +1,4 @@
-/* APP2 REPOSITORY V2.7 - ASSURANCE OVERVIEW */
+/* REDESY REPOSITORY V2.7 - ASSURANCE OVERVIEW */
 .repository-assurance-overview{border:1px solid var(--border-default);border-radius:12px;background:var(--surface-primary);overflow:hidden}
 .repository-assurance-overview-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:0;border-radius:0;background:var(--surface-primary);text-align:left}
 .repository-assurance-overview-trigger:hover,.repository-assurance-overview-trigger[aria-expanded="true"]{background:color-mix(in srgb,var(--accent-primary) 6%,var(--surface-primary))}

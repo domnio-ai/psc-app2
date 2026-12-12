@@ -134,6 +134,7 @@ export default function TaskReportSectionPanel({
           token: live.token,
           user: { id: live.user.id, name: live.user.name, colour: userColour(live.user.id) },
           templateId: view.templateId,
+          templateStyle: view.templateStyle,
           canManage: view.access === "edit" && !view.locked,
           onDocumentChanged: () => void report.reload(),
         }

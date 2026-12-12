@@ -5,7 +5,7 @@ import { createCollabServer } from './live-documents/collab.js'
 
 const server = createCollabServer({ port: config.collabPort })
 await server.listen()
-console.log(`APP2 collab service listening on port ${server.address.port}`)
+console.log(`REDESY collab service listening on port ${server.address.port}`)
 
 let stopping = false
 const stop = async (signal) => {

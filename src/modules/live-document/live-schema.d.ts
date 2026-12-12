@@ -10,6 +10,12 @@ declare module "@live-schema/extensions.js" {
   export const ReportImage: Node<any, any>;
 }
 
+declare module "@live-schema/text-style.js" {
+  export const FONT_FAMILIES: { name: string; css: string }[];
+  export const TEXT_COLOURS: { name: string; hex: string }[];
+  export const HIGHLIGHT_COLOURS: { name: string; hex: string }[];
+}
+
 declare module "@live-schema/report-section.js" {
   import type { JSONContent } from "@tiptap/core";
 

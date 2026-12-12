@@ -36,7 +36,7 @@ test('V3.7.3 preserves V3.2 audit compatibility wording', () => {
 });
 
 test('V3.7.3 audit styling is compact, formal and technical details are secondary', () => {
-  assert.match(css, /APP2 REPOSITORY V3\.7\.3 - INSTITUTIONAL AUDIT TIMELINE/);
+  assert.match(css, /REDESY REPOSITORY V3\.7\.3 - INSTITUTIONAL AUDIT TIMELINE/);
   assert.match(css, /institutional-audit-timeline/);
   assert.match(css, /repository-activity-technical-details/);
   assert.match(css, /repository-activity-day/);

@@ -27,7 +27,7 @@ export const FontSize = Mark.create({
     }
   },
   parseHTML() {
-    return [{ tag: 'span', getAttrs: (element) => (normaliseFontSize(element.style.fontSize) ? null : false) }]
+    return [{ tag: 'span', consuming: false, getAttrs: (element) => (normaliseFontSize(element.style.fontSize) ? null : false) }]
   },
   renderHTML({ HTMLAttributes }) {
     return ['span', HTMLAttributes, 0]

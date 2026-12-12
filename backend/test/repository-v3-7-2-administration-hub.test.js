@@ -30,7 +30,7 @@ test('V3.7.2 keeps the library focused and preserves established record collecti
 });
 
 test('V3.7.2 administration hub uses formal theme-aware progressive disclosure', () => {
-  assert.match(css, /APP2 REPOSITORY V3\.7\.2 - SEPARATE ADMINISTRATION HUB/);
+  assert.match(css, /REDESY REPOSITORY V3\.7\.2 - SEPARATE ADMINISTRATION HUB/);
   assert.match(css, /repository-administration-hub/);
   assert.match(css, /repository-administration-hub-body/);
   assert.match(css, /linear-gradient/);

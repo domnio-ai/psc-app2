@@ -6,7 +6,9 @@ import "./step-workspace.css";
 // The step page (spec 2026-12-11, 5.1): breadcrumb, band, step bar, Next step card, step content
 // and a slim side panel. Every step can be opened; a future one says what it comes after.
 
-export type StepPrimary = { label: string; onClick: () => void; disabledReason?: string };
+/** `forEveryone`: a read-only action (such as reading a submitted report) shown to anyone
+ *  watching the step, not only the person who must act. */
+export type StepPrimary = { label: string; onClick: () => void; disabledReason?: string; forEveryone?: boolean };
 
 type StepWorkspaceProps<K extends string> = {
   crumbs: { label: string; onClick?: () => void }[];
@@ -36,6 +38,9 @@ export function StepWorkspace<K extends string>(props: StepWorkspaceProps<K>) {
   const following = flow.steps[currentIndex + 1];
   const selectedView = flow.steps[selectedIndex];
   const earlierOpen = selectedIndex > currentIndex ? flow.steps[selectedIndex - 1] : null;
+  // Two or more steps ahead there is nothing to do yet: say so instead of repeating the next
+  // step's page underneath.
+  const notReachedYet = selectedIndex > currentIndex + 1;
   // The list this page was opened from: a labelled way back, so nobody closes the app to leave.
   const back = props.crumbs[0];
   const canOfferMoveOn = Boolean(props.onMoveOn && following && selected === flow.current && next.mine && currentView.state !== "done");
@@ -71,14 +76,14 @@ export function StepWorkspace<K extends string>(props: StepWorkspaceProps<K>) {
             onFix={props.onFix}
           />
           {earlierOpen && earlierOpen.state !== "done" && (
-            <p className="step-upcoming-note">This step comes after {earlierOpen.label}, which isn't done yet.</p>
+            <p className="step-upcoming-note">This step comes after {earlierOpen.label}, which isn't done yet.{notReachedYet ? ` It opens once ${currentView.label} and ${earlierOpen.label} are done.` : ""}</p>
           )}
           {selectedView?.returned && (
             <p className={`step-returned-note ${selectedView.blocked ? "blocked" : ""}`}>
               {selectedView.blocked ? "Rejected: this step is locked until a manager reopens it." : "Returned for changes: revise and submit again."}
             </p>
           )}
-          {props.children}
+          {!notReachedYet && props.children}
         </main>
         <aside className="step-side" aria-label="Details">{props.side}</aside>
       </div>
@@ -140,7 +145,7 @@ export function NextStepCard({ next, moveOn, onFix }: {
   onFix: (fix: StepFix) => void;
 }) {
   const blocking = next.missing.filter((check) => check.level === "block");
-  const primary = next.mine ? next.primary : undefined;
+  const primary = next.mine || next.primary?.forEveryone ? next.primary : undefined;
   const reason = primary?.disabledReason;
   return (
     <section className="step-next" aria-label="Next step">

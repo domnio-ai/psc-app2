@@ -34,7 +34,7 @@ function movement(tone:TrendTone,delta:number,suffix=''){
 
 export default function TrendIntelligence({data,onOpen}:{data:InstitutionalIntelligence;onOpen:(title:string,rows:Record<string,unknown>[])=>void}){
   const comparison=data.overview.comparison
-  if(!comparison)return <article className="trend-intelligence trend-intelligence-empty"><header><div><small>V17 PERIOD-OVER-PERIOD INTELLIGENCE</small><h3>Management trend intelligence</h3></div><b>Not available</b></header><p>A previous equal-length comparison period is not available for the selected reporting range.</p></article>
+  if(!comparison)return <article className="trend-intelligence trend-intelligence-empty"><header><div><small>PERIOD-OVER-PERIOD CHANGE</small><h3>Management trend intelligence</h3></div><b>Not available</b></header><p>A previous equal-length comparison period is not available for the selected reporting range.</p></article>
 
   const records=data.overview.records
   const attention=data.attention
@@ -53,7 +53,7 @@ export default function TrendIntelligence({data,onOpen}:{data:InstitutionalIntel
   const deteriorating=metrics.filter(item=>item.tone==='deteriorating').length
 
   return <article className="trend-intelligence">
-    <header><div><small>V17 PERIOD-OVER-PERIOD INTELLIGENCE</small><h3>What changed since the previous comparable period</h3><p>{comparison.label}. Movements are descriptive operational indicators, not staff scores or rankings.</p></div><span className="trend-intelligence-summary"><b>{improving} improving</b><b>{deteriorating} deteriorating</b></span></header>
+    <header><div><small>PERIOD-OVER-PERIOD CHANGE</small><h3>What changed since the previous comparable period</h3><p>{comparison.label}. Movements are descriptive operational indicators, not staff scores or rankings.</p></div><span className="trend-intelligence-summary"><b>{improving} improving</b><b>{deteriorating} deteriorating</b></span></header>
     <div className="trend-intelligence-grid">
       {metrics.map(item=><button type="button" key={item.key} className={`trend-intelligence-card trend-${item.tone}`} onClick={()=>onOpen(`Trend evidence · ${item.label}`,item.rows)}>
         <span className="trend-intelligence-card-head"><strong>{item.label}</strong><em>{movement(item.tone,item.delta,item.suffix)}</em></span>

@@ -34,7 +34,7 @@ test('V3.6 preserves automatic lock status and manager gate', () => {
 });
 
 test('V3.6 governance submenu is compact and theme-aware', () => {
-  assert.match(css, /APP2 REPOSITORY V3\.6 - ACTION GOVERNANCE & MENU RATIONALISATION/);
+  assert.match(css, /REDESY REPOSITORY V3\.6 - ACTION GOVERNANCE & MENU RATIONALISATION/);
   assert.match(css, /repository-governance-actions/);
   assert.match(css, /var\(--surface-hover/);
 });

@@ -35,7 +35,7 @@ test('bulk intake shows a governance summary before upload',()=>{
 })
 
 test('v2.2 styling supports decision strip, governance state and saved filters',()=>{
-  assert.match(css,/APP2 REPOSITORY V2\.2 WORKFLOW \+ UX HARDENING/)
+  assert.match(css,/REDESY REPOSITORY V2\.2 WORKFLOW \+ UX HARDENING/)
   assert.match(css,/repository-record-decision-strip/)
   assert.match(css,/repository-governance-status-row/)
   assert.match(css,/repository-active-filter-chips/)

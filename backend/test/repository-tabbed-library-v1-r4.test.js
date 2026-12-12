@@ -35,7 +35,7 @@ test('governance queues are collapsible instead of permanently occupying the lib
 test('searchable list remains the primary repository result view',()=>{
   assert.match(app,/repository-smart-filters/)
   assert.match(app,/document-table repository-table/)
-  assert.match(css,/APP2 REPOSITORY TABBED LIBRARY V1/)
+  assert.match(css,/REDESY REPOSITORY TABBED LIBRARY V1/)
   assert.match(css,/repository-library-tab-list/)
   assert.match(css,/repository-pagination/)
 })

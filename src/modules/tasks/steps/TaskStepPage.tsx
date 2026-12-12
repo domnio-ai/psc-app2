@@ -99,13 +99,15 @@ export default function TaskStepPage(props: Props) {
     actsAnyway: setupGap && props.canSetOwnerAndReviewer,
     cannotFix: props.canSetOwnerAndReviewer ? [] : ["choose-owner", "choose-reviewer", "edit-purpose", "edit-output"],
   });
-  const firstBlock = next.missing.find((check) => check.level === "block");
+  // Starting the task is the owner's own button below, not a set-up fix.
+  const firstBlock = next.missing.find((check) => check.level === "block" && check.id !== "started");
   const blockedTask = task.status === "Blocked";
 
   const onFix = (fix: StepFix) => {
     if (fix.step) setSelected(fix.step as TaskStepKey);
     const action = fix.action || "";
-    if (action === "open-report") props.onOpenReport();
+    if (action === "start-task") props.onStartTask();
+    else if (action === "open-report") props.onOpenReport();
     else if (action === "attach-document") focusWhenReady(() => document.getElementById("task-step-attach"));
     else if (["choose-owner", "choose-reviewer", "edit-purpose", "edit-output"].includes(action)) {
       setDetailsFocus({ "choose-owner": "Assigned to", "choose-reviewer": "Task report reviewer", "edit-purpose": "Purpose", "edit-output": "Expected output" }[action] || null);
@@ -133,7 +135,7 @@ export default function TaskStepPage(props: Props) {
       disabledReason: whyDisabled(blockedTask || props.busy, [blockedTask, "This report was rejected: a manager must reopen it first."], [props.busy, "Please wait: the last action is still finishing."]),
     };
   } else if (flow.current === "review") {
-    primary = { label: "Open submitted report", onClick: props.onOpenSavedReport };
+    primary = { label: "Open submitted report", onClick: props.onOpenSavedReport, forEveryone: true };
     detail = "Read the submitted version, then approve it, ask for changes or reject it.";
   } else if (flow.current === "finalise") {
     detail = "Generate the final task report and save it to the repository to complete the task.";
@@ -345,7 +347,7 @@ export default function TaskStepPage(props: Props) {
 function nextTitle(step: TaskStepKey, task: ApiAssignmentTask, props: Props) {
   switch (step) {
     case "work":
-      return !task.owner_id || !task.reviewer_id ? "Set up who does and reviews this task" : "Start the work";
+      return !task.owner_id || !task.reviewer_id ? "Set up who does and reviews this task" : task.status === "Not Started" ? "Start the work" : "Continue the work";
     case "draft":
       return "Finish the draft and send it to your reviewer";
     case "review":

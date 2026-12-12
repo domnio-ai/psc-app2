@@ -121,7 +121,7 @@
 @media(max-width:700px){.meeting-detail-head-v23{grid-template-columns:1fr}.meeting-detail-live-actions{flex-wrap:wrap}.meeting-detail-metrics{grid-template-columns:1fr}.meeting-detail-metrics>button{border-right:0;border-bottom:1px solid var(--border-default)}.meeting-detail-metrics>button:last-child{border-bottom:0}.meeting-tabs-v23{padding-left:8px;padding-right:8px}}
 
 
-/* APP2 Collaboration V1 — stronger Task Command Centre gradient alignment */
+/* REDESY Collaboration V1 — stronger Task Command Centre gradient alignment */
 .meetings-summary-cards.meetings-command-cards>button{border-color:color-mix(in srgb,currentColor 28%,var(--border-default,#ddd));box-shadow:0 9px 24px rgba(15,23,42,.065)}
 .meetings-summary-cards.meetings-command-cards>button:nth-child(1){background:linear-gradient(135deg,color-mix(in srgb,#f3bd3e 44%,var(--surface-primary,#fff)),color-mix(in srgb,#f3bd3e 12%,var(--surface-primary,#fff)))}
 .meetings-summary-cards.meetings-command-cards>button:nth-child(2){background:linear-gradient(135deg,color-mix(in srgb,#5688d0 42%,var(--surface-primary,#fff)),color-mix(in srgb,#5688d0 11%,var(--surface-primary,#fff)))}
@@ -133,7 +133,7 @@
 .meeting-command-card,.meeting-purpose-card,.meeting-detail-metrics>button{background:linear-gradient(135deg,color-mix(in srgb,var(--accent-primary,#9b7a24) 10%,var(--surface-primary,#fff)),var(--surface-primary,#fff));border-color:color-mix(in srgb,var(--accent-primary,#9b7a24) 20%,var(--border-default,#ddd))}
 
 
-/* APP2 COLLABORATION V1.0.9 — MEETINGS COMMAND CENTRE VISUAL PARITY */
+/* REDESY COLLABORATION V1.0.9 — MEETINGS COMMAND CENTRE VISUAL PARITY */
 .meetings-workspace{display:grid;gap:14px}
 .meetings-primary{
   min-height:46px!important;
@@ -224,7 +224,7 @@
 }
 
 
-/* APP2 COLLABORATION V1.0.10 — STRONGER TASK-STYLE MEETINGS GRADIENTS */
+/* REDESY COLLABORATION V1.0.10 — STRONGER TASK-STYLE MEETINGS GRADIENTS */
 .meetings-summary-cards.meetings-command-cards>button{
   border-width:1px!important;
   box-shadow:0 9px 22px rgba(15,23,42,.07)!important;
@@ -270,7 +270,7 @@
 }
 
 
-/* APP2 COLLABORATION V1.0.12 â€” CONSOLIDATED SECOND HEADER */
+/* REDESY COLLABORATION V1.0.12 â€” CONSOLIDATED SECOND HEADER */
 .collaboration-header-actions{
   display:flex!important;
   align-items:center!important;
@@ -285,7 +285,7 @@
   }
 }
 
-/* APP2 COLLABORATION V1.0.13 â€” MOJIBAKE-SAFE TEXT BUTTONS */
+/* REDESY COLLABORATION V1.0.13 â€” MOJIBAKE-SAFE TEXT BUTTONS */
 
 /* Opaque primary action buttons: no transparency */
 .team-chat-start{
@@ -316,7 +316,7 @@
 }
 
 /* ============================================================
-   APP2 MEETINGS V2.4
+   REDESY MEETINGS V2.4
    COMMAND CENTRE + PARTICIPANTS + INVITATIONS
    ============================================================ */
 
@@ -555,7 +555,7 @@
   .meeting-participant-fields{grid-template-columns:1fr!important}
 }
 
-/* APP2 MEETINGS V2.5 — WORKFLOW COMMAND CENTRE */
+/* REDESY MEETINGS V2.5 — WORKFLOW COMMAND CENTRE */
 .meetings-register-tools{
   grid-template-columns:minmax(280px,1fr) 160px auto!important;
   align-items:center!important;

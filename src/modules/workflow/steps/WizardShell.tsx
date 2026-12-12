@@ -18,6 +18,8 @@ type Props = {
   onClose: () => void;
   onSubmit: FormEventHandler<HTMLFormElement>;
   notice?: string;
+  /** Shown under the notice on every step, e.g. the draft status with its actions. */
+  status?: ReactNode;
   help?: ReactNode;
   finishLabel: string;
   busy: boolean;
@@ -81,6 +83,7 @@ export default function WizardShell(props: Props) {
           }}
         >
           {props.notice && <p className="research-wizard-error" role="alert">{props.notice}</p>}
+          {props.status}
           <section aria-label={current.title}>
             <header>
               <small>Step {step + 1} of {steps.length}</small>

@@ -1,6 +1,6 @@
 ﻿
 /* =========================================================
-   APP2 TASKS
+   REDESY TASKS
    Compact operational console
    The parent WORKSPACE shell already provides page identity.
    ========================================================= */
@@ -600,7 +600,7 @@
    ========================================================= */
 
 
-/* APP2 TASK REQUEST UNIVERSAL FORM START */
+/* REDESY TASK REQUEST UNIVERSAL FORM START */
 
 
 /* =========================================================
@@ -1041,7 +1041,7 @@
 }
 
 
-/* APP2 TASK REQUEST UNIVERSAL FORM END */
+/* REDESY TASK REQUEST UNIVERSAL FORM END */
 
 @media (max-width: 1100px) {
 
@@ -1079,3 +1079,5 @@
 
 
 
+/* The request fields sit in a fieldset only so a decided request can be shown read-only. */
+.task-request-modal .task-request-fields{display:contents;margin:0;padding:0;border:0;min-width:0}

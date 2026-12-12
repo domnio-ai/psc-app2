@@ -8,6 +8,7 @@ import { UniqueID } from '@tiptap/extension-unique-id'
 import { ReportDocument, ReportSection, SectionTitle } from './report-section.js'
 import { CommentAnchor } from './comment-anchor.js'
 import { FontSize } from './font-size.js'
+import { FontFamily, Highlight, Subscript, Superscript, TextColour } from './text-style.js'
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const ASSET_SRC = new RegExp(`^/api/documents/${UUID}/assets/${UUID}$`, 'i')
@@ -88,4 +89,9 @@ export const reportExtensions = ({ collaboration = false } = {}) => [
   SectionTitle,
   CommentAnchor,
   FontSize,
+  FontFamily,
+  TextColour,
+  Highlight,
+  Superscript,
+  Subscript,
 ]

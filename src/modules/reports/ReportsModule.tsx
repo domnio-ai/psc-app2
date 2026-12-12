@@ -2,8 +2,6 @@ import { whyDisabled } from "../../components/whyDisabled";
 import {useEffect,useMemo,useState} from 'react'
 import {api,type ReportData,type ReportDefinition,type ReportView,type ReportsSummary} from '../../api'
 import InstitutionalReportsDashboard from './pages/InstitutionalReportsDashboard'
-import RecommendationTracker from './RecommendationTracker'
-import WorkPlanTargets from './WorkPlanTargets'
 import type {IntelligenceTab,ReportCentreView} from './types'
 import ReportVisual from './components/ReportVisual'
 import ReportTable from './components/ReportTable'
@@ -427,7 +425,7 @@ export default function ReportsModule({
     void loadReport(selected, next);
   };
   if (!active) return null;
-  const intelligenceTabs:{id:IntelligenceTab;label:string}[]=[{id:"Overview",label:"Overview"},{id:"Research",label:"Research"},{id:"Contributions",label:isManager?"Team":"My work"},{id:"Work plan",label:"Work plan & recommendations"},{id:"Reports & Exports",label:"Reports & exports"}];
+  const intelligenceTabs:{id:IntelligenceTab;label:string}[]=[{id:"Overview",label:"Overview"},{id:"Research",label:"Research"},{id:"Contributions",label:isManager?"Team":"My work"},{id:"Reports & Exports",label:"Reports & exports"}];
   const intelligenceNavigation=<App2Tabs idPrefix="reports" className="reports-intelligence-tabs" ariaLabel="Reports sections" activeTab={intelligenceTab} items={intelligenceTabs.map(item=>({id:item.id,label:item.label,panelId:`reports-panel-${item.id.toLowerCase().replace(/[^a-z0-9]+/g,"-")}`}))} onChange={value=>{setIntelligenceTab(value);if(selected)closeReport()}}/>;
   const reportCataloguePanel=<ReportCataloguePanel catalogue={catalogue} visible={visible} view={view} onView={value=>{setView(value);localStorage.setItem('app2-report-view',value)}} level={level} onLevel={setLevel} category={category} onCategory={setCategory} categories={categories} search={search} onSearch={setSearch} canGovern={canGovern} summary={summary} summaryOpen={summaryOpen} onToggleSummary={()=>setSummaryOpen(value=>!value)} isResearcher={isResearcher} onConfigure={()=>void configureReport()} onFavourite={item=>void favourite(item)} onOpen={item=>void openReport(item)}/>;
   if (selected)
@@ -761,7 +759,7 @@ export default function ReportsModule({
         {error && <div className="report-error">{error}</div>}
         {loading && (
           <div className="report-loading">
-            Generating report from current APP2 data…
+            Generating report from current REDESY data…
           </div>
         )}
         {data && (
@@ -872,7 +870,7 @@ export default function ReportsModule({
         )}
       </section>
     );
-  if(intelligenceTab!=="Reports & Exports")return <section className="reports-management-view report-catalogue institutional-reports-shell">{intelligenceNavigation}<div id={`reports-panel-${intelligenceTab.toLowerCase().replace(/[^a-z0-9]+/g,"-")}`} role="tabpanel" aria-labelledby={`reports-tab-${intelligenceTab.toLowerCase().replace(/[^a-z0-9]+/g,"-")}`}>{intelligenceTab==="Work plan"?<div className="ra-workplan"><WorkPlanTargets directorates={directorates}/><RecommendationTracker token={token} isManager={isManager}/></div>:<InstitutionalReportsDashboard token={token} tab={intelligenceTab} catalogue={catalogue} reportCentreView={reportCentreView} onReportCentreView={setReportCentreView} reportCataloguePanel={reportCataloguePanel} onOpenReport={openReport} onOpenAssignment={onOpenAssignment}/>}</div></section>;
+  if(intelligenceTab!=="Reports & Exports")return <section className="reports-management-view report-catalogue institutional-reports-shell">{intelligenceNavigation}<div id={`reports-panel-${intelligenceTab.toLowerCase().replace(/[^a-z0-9]+/g,"-")}`} role="tabpanel" aria-labelledby={`reports-tab-${intelligenceTab.toLowerCase().replace(/[^a-z0-9]+/g,"-")}`}>{<InstitutionalReportsDashboard token={token} tab={intelligenceTab} catalogue={catalogue} reportCentreView={reportCentreView} onReportCentreView={setReportCentreView} reportCataloguePanel={reportCataloguePanel} onOpenReport={openReport} onOpenAssignment={onOpenAssignment}/>}</div></section>;
   return (
     <section className="reports-management-view report-catalogue institutional-reports-shell">
       {intelligenceNavigation}

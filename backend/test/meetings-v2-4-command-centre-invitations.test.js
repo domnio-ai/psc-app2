@@ -31,7 +31,7 @@ test("Meetings V2.4 backend sends App2 notifications and normal email",()=>{
 
 test("Meetings V2.4 preserves command centre and participant visual hierarchy",()=>{
   assert.match(workspace,/Meetings Command Centre/);
-  assert.match(css,/APP2 MEETINGS V2\.4/);
+  assert.match(css,/REDESY MEETINGS V2\.4/);
   assert.match(css,/meeting-participant-grid-v24/);
   assert.match(scheduleCss,/meeting-participant-picker-backdrop/);
   assert.match(scheduleCss,/meeting-participant-picker/);

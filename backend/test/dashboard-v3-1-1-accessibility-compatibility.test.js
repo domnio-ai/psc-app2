@@ -16,7 +16,7 @@ test("Dashboard V3.1.1 keeps drilldown presentation modular",()=>{
   assert.match(ui,/dashboard-drilldown-home/);
   assert.match(ui,/DashboardRecordPickerModal/);
   assert.doesNotMatch(ui,/dashboard-drilldown-records|setBucket/);
-  assert.match(drill,/APP2 Dashboard V3\.1/);
+  assert.match(drill,/REDESY Dashboard V3\.1/);
   assert.doesNotMatch(landing,/dashboard-task-subtree-kpis/);
   assert.doesNotMatch(landing,/dashboard-task-records/);
 });

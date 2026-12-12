@@ -1,7 +1,7 @@
 .notification-management-view>.notification-list{display:none}.notification-centre{margin-top:14px}.notification-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border:1px solid var(--border-default);border-radius:10px;background:var(--surface-primary)}.notification-toolbar strong,.notification-toolbar small{display:block}.notification-toolbar small{margin-top:4px;color:var(--text-secondary);font-size:12px}.notification-toolbar>div:last-child{display:flex;gap:7px}.notification-toolbar button{padding:8px 10px;border:1px solid #4b421b;border-radius:6px;background:var(--surface-primary);color:var(--yellow);font-size:12px}.notification-toolbar button:disabled{opacity:.45;cursor:not-allowed}.live-notification-list{display:grid;gap:8px;margin-top:10px}.live-notification-list>button{display:grid;grid-template-columns:auto 1fr auto;align-items:start;gap:12px;width:100%;padding:14px;border:1px solid var(--border-default);border-radius:10px;background:var(--surface-primary);color:var(--text-primary);text-align:left}.live-notification-list>button.unread{border-color:#6b5818;background:rgba(255,196,0,.06)}.live-notification-list i{display:grid;width:34px;height:34px;place-items:center;border-radius:50%;background:var(--surface-primary);color:var(--yellow);font-style:normal}.live-notification-list span,.live-notification-list strong,.live-notification-list small,.live-notification-list time{display:block}.live-notification-list small{margin:5px 0;color:var(--text-secondary)}.live-notification-list time{color:var(--text-secondary);font-size:12px}.live-notification-list>button>b{padding:4px 7px;border-radius:10px;background:var(--yellow);color:var(--text-primary);font-size:12px}.notification-empty{padding:60px 20px;text-align:center;border:1px dashed var(--border-default);border-radius:10px;color:var(--text-secondary)}.notification-empty p{font-size:12px}@media(max-width:700px){.notification-toolbar{align-items:flex-start;flex-direction:column}.notification-toolbar>div:last-child{flex-wrap:wrap}.live-notification-list>button{grid-template-columns:auto 1fr}.live-notification-list>button>b{grid-column:2;width:max-content}}
 
 
-/* APP2 NOTIFICATIONS PRIORITY + EMAIL V1 */
+/* REDESY NOTIFICATIONS PRIORITY + EMAIL V1 */
 .notification-email-state{
   margin:10px 0 0;
   padding:8px 10px;
@@ -12,7 +12,7 @@
 }
 .notification-badges .urgent{font-weight:800}
 
-/* APP2 NOTIFICATIONS V1.4 - INTERNAL EMAIL */
+/* REDESY NOTIFICATIONS V1.4 - INTERNAL EMAIL */
 .notification-compose-button{border-color:var(--yellow)!important;background:var(--yellow)!important;color:#17130a!important;font-weight:800}
 .notification-sent-list>article{border-top:1px solid var(--border-default);background:var(--surface-primary)}
 .notification-sent-list>article.selected{box-shadow:inset 4px 0 0 var(--yellow);background:rgba(255,196,0,.07)}
@@ -31,7 +31,7 @@
 @media(max-width:620px){.internal-email-backdrop{padding:8px}.internal-email-composer{width:100%;max-height:96vh;border-radius:10px}.internal-email-recipient-list{max-height:180px}}
 
 
-/* APP2 NOTIFICATIONS V1.4.1 - COMPOSER FOOTER VISIBILITY */
+/* REDESY NOTIFICATIONS V1.4.1 - COMPOSER FOOTER VISIBILITY */
 .internal-email-composer{
   grid-template-rows:auto minmax(0,1fr) auto;
   height:min(760px,92vh);
@@ -87,16 +87,16 @@
 }
 
 /* =========================================================
-   APP2 NOTIFICATIONS EMAIL-STYLE INBOX V1.1
-   APP2 NOTIFICATIONS V1.2 - SMART ACCURACY + VISUAL POLISH
-   APP2 NOTIFICATIONS V1.3 - INBOX UX POLISH
-   APP2 NOTIFICATIONS V1.3.1 - READING PANE FOLLOW
+   REDESY NOTIFICATIONS EMAIL-STYLE INBOX V1.1
+   REDESY NOTIFICATIONS V1.2 - SMART ACCURACY + VISUAL POLISH
+   REDESY NOTIFICATIONS V1.3 - INBOX UX POLISH
+   REDESY NOTIFICATIONS V1.3.1 - READING PANE FOLLOW
    Compatibility markers retained; obsolete visual layers removed.
    ========================================================= */
 
 /* =========================================================
-   APP2 NOTIFICATIONS V2 - INBOX & ACTION CENTRE
-   APP2 NOTIFICATIONS V3 - TASK COMMAND CENTRE CONSOLIDATION
+   REDESY NOTIFICATIONS V2 - INBOX & ACTION CENTRE
+   REDESY NOTIFICATIONS V3 - TASK COMMAND CENTRE CONSOLIDATION
    One canonical Notifications presentation contract.
    ========================================================= */
 
@@ -581,7 +581,7 @@
 
 
 /* =========================================================
-   APP2 NOTIFICATIONS V3.1 - LEFT PANE + READ/UNREAD VISUALS
+   REDESY NOTIFICATIONS V3.1 - LEFT PANE + READ/UNREAD VISUALS
    Refines the existing canonical Notifications CSS in-place.
    ========================================================= */
 

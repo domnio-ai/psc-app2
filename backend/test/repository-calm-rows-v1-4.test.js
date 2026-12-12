@@ -25,7 +25,7 @@ test('private draft source navigation moves into More',()=>{
 })
 
 test('calm row styling reduces permanent visual density',()=>{
-  assert.match(css,/APP2 REPOSITORY CALM ROWS V1\.4/)
+  assert.match(css,/REDESY REPOSITORY CALM ROWS V1\.4/)
   assert.match(css,/min-height:60px/)
   assert.match(css,/repository-final-record-indicator/)
 })

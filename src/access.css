@@ -1,5 +1,5 @@
 /* =========================================================
-   APP2 CORE SHELL / NAVIGATION / HEADER RESTORE
+   REDESY CORE SHELL / NAVIGATION / HEADER RESTORE
    Complete foundation for the current App.cleaned.tsx
    ========================================================= */
 
@@ -1683,7 +1683,7 @@ html[data-accent="green"]{--yellow:#78d55e;--orange:#4daf3a}
 
 
 /* =========================================================
-   APP2 HEADER + NAVIGATION VISIBILITY SAFEGUARDS
+   REDESY HEADER + NAVIGATION VISIBILITY SAFEGUARDS
    Added after cleanup to prevent later rules/media queries
    from accidentally hiding the application shell.
    ========================================================= */
@@ -1956,7 +1956,7 @@ html[data-accent="green"]{--yellow:#78d55e;--orange:#4daf3a}
 }
 
 
-/* APP2-CONTRAST-REPAIR-20260824
+/* REDESY-CONTRAST-REPAIR-20260824
    External assignment and shared notification contrast repair.
    Uses App2 theme tokens instead of hard-coded pale gold text.
 */

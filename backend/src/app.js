@@ -60,6 +60,7 @@ import {registerMeetingsRoutes} from './meetings/meetings-routes.js'
 import {ASSET_MAX_BYTES,ASSET_TYPES,inlineLiveDocumentImages,registerLiveDocumentAssetAccess,registerLiveDocumentRoutes} from './live-documents/routes.js'
 import {createSnapshot,findAssignmentReportDocumentId,findResearchReportDocumentId,findTaskReportDocumentId} from './live-documents/document-service.js'
 import {writeLiveSectionsBack} from './live-documents/assignment-report-migration.js'
+import {jsonToHtml,ydocStateToJson} from './live-documents/render.js'
 import {writeResearchSectionsBack} from './live-documents/research-report-migration.js'
 import {flushLiveDocument} from './live-documents/store-flush.js'
 import {creditLine,creditTableHtml,taskReportContributors} from './live-documents/contributors.js'
@@ -100,7 +101,7 @@ const resolveAssignmentTaskReviewer=async(assignmentId,ownerId,requestedReviewer
     }
   }
 
-  throw Object.assign(new Error('APP2 could not resolve a safe reviewer automatically. Select an eligible reviewer before creating or approving this task.'),{statusCode:400})
+  throw Object.assign(new Error('REDESY could not resolve a safe reviewer automatically. Select an eligible reviewer before creating or approving this task.'),{statusCode:400})
 }
 const isAssignmentContextReviewer=async(assignmentId,userId)=>Boolean((await query(`SELECT 1 WHERE EXISTS(SELECT 1 FROM assignment_members WHERE assignment_id=$1 AND user_id=$2 AND member_role='Reviewer') OR EXISTS(SELECT 1 FROM assignment_tasks WHERE assignment_id=$1 AND reviewer_id=$2)`,[assignmentId,userId])).rowCount)
 const isResearchContextReviewer=async(projectId,userId)=>Boolean((await query('SELECT 1 FROM research_reviewers WHERE project_id=$1 AND reviewer_id=$2 AND active=TRUE',[projectId,userId])).rowCount)
@@ -158,7 +159,7 @@ const limitForgotPassword=createAuthRateLimitMiddlewareFor(authRateLimiter,'forg
 const limitResetPassword=createAuthRateLimitMiddlewareFor(authRateLimiter,'resetPassword',req=>req.validated.token)
 const limitChangePassword=createAuthRateLimitMiddlewareFor(authRateLimiter,'changePassword',req=>req.user.id)
 app.use(helmet())
-app.use(cors({origin(origin,callback){if(!origin||config.frontendOrigins.includes(origin))return callback(null,true);callback(new Error('This browser origin is not permitted to access APP2.'))},exposedHeaders:['Content-Disposition']}))
+app.use(cors({origin(origin,callback){if(!origin||config.frontendOrigins.includes(origin))return callback(null,true);callback(new Error('This browser origin is not permitted to access REDESY.'))},exposedHeaders:['Content-Disposition']}))
 // Live document images read with an asset token (<img> cannot send the bearer token); before the bearer gate below.
 registerLiveDocumentAssetAccess(app)
 // Authenticate every raw-upload route before any parser buffers the request body.
@@ -322,6 +323,11 @@ const assignmentTaskContributionPreviewSchema=z.object({
   blankContent:z.string().max(5000000).default('')
 })
 const assignmentTaskContributionSectionSchema=z.object({sectionKey:z.enum(['title','workCompleted','evidence','findings','recommendations','challenges','nextActions']),status:z.enum(['Draft','In Review','Final']),content:z.string().max(5000000).default('')})
+/** Tells the requester their task request was received and who will decide on it. */
+async function notifyTaskRequester(client,requesterId,request,supervisor,assignmentTitle){
+  await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id)VALUES($1,'Task request sent for approval',$2,'assignment_task_request',$3)",
+    [requesterId,`Your request "${request.title}"${assignmentTitle?` under "${assignmentTitle}"`:''} is with ${supervisor.name} for approval. You can view, edit or withdraw it under Tasks › Task Requests until it is decided.`,request.id])
+}
 const assignmentTaskRequestSchema=z.object({
   title:z.string().min(2).max(240),
   description:z.string().max(5000).default(''),
@@ -482,14 +488,14 @@ const title = hasExplicitTitle
 .app2-task-report-section-title{border-bottom:2px solid #C89B2C}
 .app2-credit{margin:-12px 0 28px}.app2-credit h2{margin:0 0 6px;color:#10365f;font-size:12px;letter-spacing:.06em;text-transform:uppercase}.app2-credit-table{width:100%;border-collapse:collapse;font-size:13px}.app2-credit-table th,.app2-credit-table td{padding:7px 10px 7px 0;border-bottom:1px solid #e3e8ee;text-align:left;vertical-align:top}.app2-credit-table th{color:#5f6b7a;font-size:11.5px}.app2-credit-table small{color:#7b8794}
 </style></head><body><article class="page"><div class="app2-psc-report-brand"><img src="/psc-logo.png" alt="Public Service Commission logo" width="118"><div><strong>PUBLIC SERVICE COMMISSION</strong><span>RESEARCH DEPARTMENT</span></div></div>
-  <header class="head"><div class="eyebrow">APP2 · TASK CONTRIBUTION REPORT</div><h1>${escapeContributionHtml(title)}</h1><div class="sub">${escapeContributionHtml(task.title)}</div></header>
+  <header class="head"><div class="eyebrow">REDESY · TASK CONTRIBUTION REPORT</div><h1>${escapeContributionHtml(title)}</h1><div class="sub">${escapeContributionHtml(task.title)}</div></header>
   <section class="meta">
     <div><small>Assignment</small><strong>${escapeContributionHtml(assignment?.title||'Current assignment')}</strong></div>
     <div><small>Assigned member</small><strong>${escapeContributionHtml(ownerName||'Unassigned')}</strong></div>
     <div><small>Exact assignment part</small><strong>${escapeContributionHtml(task.assignment_part||'Not yet specified')}</strong></div>
     <div><small>Feeds into output</small><strong>${escapeContributionHtml(task.target_document_title||'General Assignment Contribution')}</strong></div>
     <div><small>Target output section</small><strong>${escapeContributionHtml(task.target_section_title||'Not yet mapped')}</strong></div>
-    <div><small>Prepared by</small><strong>${escapeContributionHtml(creditLine(contributors,preparedBy||ownerName||'APP2 user'))}</strong></div>
+    <div><small>Prepared by</small><strong>${escapeContributionHtml(creditLine(contributors,preparedBy||ownerName||'REDESY user'))}</strong></div>
     <div><small>Generated</small><strong>${escapeContributionHtml(generatedText)}</strong></div>
   </section>
   ${contributors.length?`<section class="app2-credit" style="padding:18px 34px 0;margin:0" aria-label="Prepared by"><h2>Prepared by</h2>${creditTableHtml(contributors)}</section>`:''}
@@ -504,7 +510,7 @@ const title = hasExplicitTitle
     <section class="section"><h2>Recommendations</h2>${taskReportContentHtml(recommendations)}</section>
     <section class="section"><h2>Next Actions</h2>${taskReportContentHtml(nextActions)}</section>
   </main>
-  <footer class="footer">Generated by APP2 from the task contribution record. Review this report before sending it for integration.</footer>
+  <footer class="footer">Generated by REDESY from the task contribution record. Review this report before sending it for integration.</footer>
   </article></body></html>`
   return {title,html}
 }
@@ -515,7 +521,7 @@ const isEligibleAssignmentTaskReviewer=async(assignmentId,ownerId,reviewerId)=>{
   if((await query('SELECT 1 FROM assignment_members WHERE assignment_id=$1 AND user_id=$2',[assignmentId,reviewerId])).rowCount)return true
   return (await immediateOversightReviewers(ownerId)).some(candidate=>candidate.id===reviewerId)
 }
-const canAccessResearch=async(user,id)=>isOrganisationScopeRole(user.role)||isTeamScopeRole(user.role)&&await canManageResearch(user,id)||(await query('SELECT 1 FROM research_projects p WHERE p.id=$1 AND(p.lead_id=$2 OR EXISTS(SELECT 1 FROM research_collaborators rc WHERE rc.project_id=p.id AND rc.user_id=$2) OR EXISTS(SELECT 1 FROM research_reviewers rr WHERE rr.project_id=p.id AND rr.reviewer_id=$2 AND rr.active=TRUE))',[id,user.id])).rowCount>0
+const canAccessResearch=async(user,id)=>isOrganisationScopeRole(user.role)||isTeamScopeRole(user.role)&&await canManageResearch(user,id)||(await query('SELECT 1 FROM research_projects p WHERE p.id=$1 AND(p.lead_id=$2 OR p.oversight_id=$2 OR EXISTS(SELECT 1 FROM research_collaborators rc WHERE rc.project_id=p.id AND rc.user_id=$2) OR EXISTS(SELECT 1 FROM research_reviewers rr WHERE rr.project_id=p.id AND rr.reviewer_id=$2 AND rr.active=TRUE))',[id,user.id])).rowCount>0
 const canEditResearch=async(user,id)=>{
   if(isOrganisationScopeRole(user.role)) return true
   if(isTeamScopeRole(user.role)) return canManageResearch(user,id)
@@ -1165,7 +1171,7 @@ app.get('/api/documents/:id/assurance',authenticate,async(req,res,next)=>{try{
       key:'classification',area:'Identity',label:'Record classification',
       status:(record.record_class&&record.document_type)?'PASS':'GAP',
       message:(record.record_class&&record.document_type)
-        ?`${record.record_class} Â· ${record.document_type}`
+        ?`${record.record_class} · ${record.document_type}`
         :'Record class or document purpose is incomplete.',
       actionTab:'Review & Retention'
     },
@@ -1454,13 +1460,14 @@ final_report_reviewer.name final_report_reviewer_name,
 (final_report.id IS NOT NULL) final_report_started,
 ${assignmentStepCountsSql('a')},
 CASE
-  WHEN COALESCE(task_state.total_tasks,0)=0 AND final_report.id IS NULL THEN 'Ready for Final Report'
+  -- No tasks and no report yet: a new assignment is still being set up, not ready to report.
+  WHEN COALESCE(task_state.total_tasks,0)=0 AND final_report.id IS NULL THEN CASE WHEN a.status='Not Started' THEN 'Not Started' ELSE 'Ready for Final Report' END
   WHEN COALESCE(task_state.completed_tasks,0)<COALESCE(task_state.total_tasks,0) THEN 'In Progress'
   WHEN COALESCE(task_state.accepted_reports,0)<COALESCE(task_state.total_tasks,0) THEN 'Task Reporting'
   WHEN final_report.id IS NULL THEN 'Ready for Final Report'
   WHEN final_report.status='Changes Requested' THEN 'Changes Requested'
   WHEN final_report.status IN('Submitted','Under Review') THEN 'Final Report Review'
-  WHEN final_report.status='Approved' THEN 'Approved Â· Finalization Pending'
+  WHEN final_report.status='Approved' THEN 'Approved · Finalization Pending'
   WHEN final_report.status='Final' THEN 'Completed'
   ELSE 'Final Report Draft'
 END workflow_status
@@ -1493,7 +1500,7 @@ LEFT JOIN users final_report_reviewer ON final_report_reviewer.id=final_report.r
 WHERE $1::boolean OR a.created_by=ANY($2::uuid[]) OR EXISTS(SELECT 1 FROM assignment_members mine WHERE mine.assignment_id=a.id AND mine.user_id=ANY($2::uuid[])) OR EXISTS(SELECT 1 FROM assignment_tasks st WHERE st.assignment_id=a.id AND(st.owner_id=ANY($2::uuid[]) OR st.reviewer_id=ANY($2::uuid[])))
 GROUP BY a.id,creator.name,ral.project_id,rp.title,ral.relation_type,task_state.total_tasks,task_state.completed_tasks,task_state.accepted_reports,final_report.id,final_report.status,final_report.reviewer_id,final_report_reviewer.name
 ORDER BY a.created_at DESC`,[all,scopeIds]);res.json(result.rows)}catch(error){next(error)}})
-app.post('/api/assignments',authenticate,authorize('System Admin','Director','Deputy Director','Deputy Director','Assistant Director'),validate(assignmentSchema),async(req,res,next)=>{try{const {title,description,objective,scope,instructions,expectedOutput,division,startDate,dueDate,priority}=req.validated;const requestedMembers=[...new Set(req.validated.memberIds)];const leadId=req.validated.leadId||requestedMembers[0]||null;const memberIds=leadId?[leadId,...requestedMembers.filter(id=>id!==leadId)]:requestedMembers;if(memberIds.length&&startDate&&dueDate){for(const memberId of memberIds){const leave=await userApprovedLeaveConflict(memberId,startDate,dueDate);if(leave)return res.status(409).json({error:`${leave.leave_type_name} is approved for a selected team member from ${leave.start_date.toISOString().slice(0,10)} to ${leave.end_date.toISOString().slice(0,10)}. Reassign the work period or choose another available team member.`})}}if(isTeamScopeRole(req.user.role)){const allowed=await managedUserIds(req.user);if(memberIds.some(id=>!allowed.includes(id)))return res.status(403).json({error:'You may allocate assignments only within your reporting subtree.'})}const created=await transaction(async client=>{if(memberIds.length){const activeMembers=Number((await client.query('SELECT COUNT(*)::int total FROM users WHERE id=ANY($1::uuid[]) AND active=TRUE',[memberIds])).rows[0].total);if(activeMembers!==memberIds.length)throw Object.assign(new Error('Choose only active APP2 users for the assignment team.'),{statusCode:400})}const result=await client.query('INSERT INTO assignments(title,description,objective,scope,instructions,expected_output,division,start_date,due_date,priority,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *',[title,description,objective,scope,instructions,expectedOutput,division,startDate||null,dueDate||null,priority,req.user.id]);for(const id of memberIds)await client.query('INSERT INTO assignment_members(assignment_id,user_id,member_role) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[result.rows[0].id,id,id===leadId?'Lead':'Contributor']);if(memberIds.length)await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT id,CASE WHEN id=$4::uuid THEN 'You are leading a new assignment' ELSE 'New assignment' END,$1,'assignment',$2 FROM users WHERE id=ANY($3::uuid[]) AND active=TRUE",[`You have been assigned to “${title}”${dueDate?` due ${dueDate}`:''}.${leadId?' The accountable lead is identified in the Assignment Overview.':''}`,result.rows[0].id,memberIds,leadId]);await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[result.rows[0].id,req.user.id,'CREATED',JSON.stringify({title,memberIds,leadId,directAssignment:memberIds.length===0})]);await audit(client,req.user.id,'ASSIGNMENT_CREATED','assignment',result.rows[0].id,{title,memberIds,leadId,directAssignment:memberIds.length===0});
+app.post('/api/assignments',authenticate,authorize('System Admin','Director','Deputy Director','Deputy Director','Assistant Director'),validate(assignmentSchema),async(req,res,next)=>{try{const {title,description,objective,scope,instructions,expectedOutput,division,startDate,dueDate,priority}=req.validated;const requestedMembers=[...new Set(req.validated.memberIds)];const leadId=req.validated.leadId||requestedMembers[0]||null;const memberIds=leadId?[leadId,...requestedMembers.filter(id=>id!==leadId)]:requestedMembers;if(memberIds.length&&startDate&&dueDate){for(const memberId of memberIds){const leave=await userApprovedLeaveConflict(memberId,startDate,dueDate);if(leave)return res.status(409).json({error:`${leave.leave_type_name} is approved for a selected team member from ${leave.start_date.toISOString().slice(0,10)} to ${leave.end_date.toISOString().slice(0,10)}. Reassign the work period or choose another available team member.`})}}if(isTeamScopeRole(req.user.role)){const allowed=await managedUserIds(req.user);if(memberIds.some(id=>!allowed.includes(id)))return res.status(403).json({error:'You may allocate assignments only within your reporting subtree.'})}const created=await transaction(async client=>{if(memberIds.length){const activeMembers=Number((await client.query('SELECT COUNT(*)::int total FROM users WHERE id=ANY($1::uuid[]) AND active=TRUE',[memberIds])).rows[0].total);if(activeMembers!==memberIds.length)throw Object.assign(new Error('Choose only active REDESY users for the assignment team.'),{statusCode:400})}const result=await client.query('INSERT INTO assignments(title,description,objective,scope,instructions,expected_output,division,start_date,due_date,priority,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *',[title,description,objective,scope,instructions,expectedOutput,division,startDate||null,dueDate||null,priority,req.user.id]);for(const id of memberIds)await client.query('INSERT INTO assignment_members(assignment_id,user_id,member_role) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[result.rows[0].id,id,id===leadId?'Lead':'Contributor']);if(memberIds.length)await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id) SELECT id,CASE WHEN id=$4::uuid THEN 'You are leading a new assignment' ELSE 'New assignment' END,$1,'assignment',$2 FROM users WHERE id=ANY($3::uuid[]) AND active=TRUE",[`You have been assigned to “${title}”${dueDate?` due ${dueDate}`:''}.${leadId?' The accountable lead is identified in the Assignment Overview.':''}`,result.rows[0].id,memberIds,leadId]);await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details) VALUES($1,$2,$3,$4)',[result.rows[0].id,req.user.id,'CREATED',JSON.stringify({title,memberIds,leadId,directAssignment:memberIds.length===0})]);await audit(client,req.user.id,'ASSIGNMENT_CREATED','assignment',result.rows[0].id,{title,memberIds,leadId,directAssignment:memberIds.length===0});
 const repositorySyncJobId=await enqueueRepositorySyncJob(client,{jobKind:'assignment_draft',entityId:result.rows[0].id,parentId:null,actor:req.user});
 return {...result.rows[0],repository_sync_job_id:repositorySyncJobId,repository_sync_status:repositorySyncJobId?'pending':'unavailable'}});const repositorySync=await runAndReadRepositorySync(created.repository_sync_job_id);res.status(201).json({...created,...repositorySync})}catch(error){next(error)}})
 app.use('/api/assignments/:id',authenticate,async(req,res,next)=>{
@@ -1564,7 +1571,7 @@ app.post('/api/assignments/:id/member-requests',authenticate,validate(assignment
   const lead=(await query("SELECT 1 FROM assignment_members WHERE assignment_id=$1 AND user_id=$2 AND member_role='Lead'",[req.params.id,req.user.id])).rowCount
   if(!lead)return res.status(403).json({error:'Only the Assignment Lead may request an additional team member.'})
   const candidate=(await query("SELECT id,name,role FROM users WHERE id=$1 AND active=TRUE AND role<>'System Admin'",[req.validated.userId])).rows[0]
-  if(!candidate)return res.status(400).json({error:'Choose an active APP2 team member.'})
+  if(!candidate)return res.status(400).json({error:'Choose an active REDESY team member.'})
   if((await query('SELECT 1 FROM assignment_members WHERE assignment_id=$1 AND user_id=$2',[req.params.id,candidate.id])).rowCount)return res.status(409).json({error:'This person already belongs to the assignment team.'})
   const supervisor=await immediateSupervisorForUser(req.user.id)
   if(!supervisor)return res.status(409).json({error:'Assign an immediate supervisor to the Assignment Lead before requesting another team member.'})
@@ -2094,8 +2101,8 @@ app.post('/api/assignments/:id/task-requests',authenticate,validate(assignmentTa
       const requestNotificationBody=`${req.user.name} requested a task for “${assignment?.title||'an assignment'}”: ${v.title}.`
       await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id)VALUES($1,'Task request awaiting approval',$2,'assignment_task_request',$3)",[supervisor.id,requestNotificationBody,row.id])
       for(const managerId of oversightManagerIds){if(managerId===supervisor.id)continue;await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id)VALUES($1,'Task request awaiting approval',$2,'assignment_task_request',$3)",[managerId,requestNotificationBody,row.id])}
-      finalizationStage='write-history'
-    await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details)VALUES($1,$2,$3,$4)',[req.params.id,req.user.id,'TASK_REQUESTED',JSON.stringify({requestId:row.id,title:row.title})])
+      await notifyTaskRequester(client,req.user.id,row,supervisor,assignment?.title)
+      await client.query('INSERT INTO assignment_history(assignment_id,user_id,action,details)VALUES($1,$2,$3,$4)',[req.params.id,req.user.id,'TASK_REQUESTED',JSON.stringify({requestId:row.id,title:row.title})])
       await audit(client,req.user.id,'ASSIGNMENT_TASK_REQUESTED','assignment_task_request',row.id,{assignmentId:req.params.id,title:row.title})
       return row
     })
@@ -2204,10 +2211,13 @@ app.get('/api/task-requests',authenticate,async(req,res,next)=>{try{
       reviewer.name reviewed_by_name,
       task.title task_title,
       a.title assignment_title,
-      a.due_date assignment_due_date
+      a.due_date assignment_due_date,
+      approver.id approver_id,
+      approver.name approver_name
     FROM assignment_task_requests r
     JOIN assignments a ON a.id=r.assignment_id
     JOIN users requester ON requester.id=r.requested_by
+    LEFT JOIN users approver ON approver.id=requester.supervisor_id AND approver.active=TRUE
     LEFT JOIN users owner ON owner.id=r.suggested_owner_id
     LEFT JOIN users reviewer ON reviewer.id=r.reviewed_by
     LEFT JOIN assignment_tasks task ON task.id=r.task_id
@@ -2259,6 +2269,7 @@ app.post('/api/task-requests',authenticate,validate(assignmentTaskRequestSchema.
       "INSERT INTO notifications(user_id,title,body,entity_type,entity_id)VALUES($1,'Task request awaiting approval',$2,'assignment_task_request',$3)",
       [managerId,requestNotificationBody,row.id]
     )}
+    await notifyTaskRequester(client,req.user.id,row,supervisor,assignment?.title)
 
     await client.query(
       'INSERT INTO assignment_history(assignment_id,user_id,action,details)VALUES($1,$2,$3,$4)',
@@ -2276,6 +2287,8 @@ app.post('/api/task-requests',authenticate,validate(assignmentTaskRequestSchema.
       assignment_title:assignment?.title||null,
       assignment_due_date:assignment?.due_date||null,
       requested_by_name:req.user.name,
+      approver_id:supervisor.id,
+      approver_name:supervisor.name,
       suggested_owner_name:null,
       reviewed_by_name:null,
       task_title:null,
@@ -2286,6 +2299,48 @@ app.post('/api/task-requests',authenticate,validate(assignmentTaskRequestSchema.
 
   res.status(201).json(created)
 }catch(error){next(error)}})
+
+// The requester can correct or withdraw their own request until a supervisor decides on it.
+// The approvers already notified are told of the change.
+async function loadOwnPendingTaskRequest(client,requestId,userId){
+  const request=(await client.query('SELECT * FROM assignment_task_requests WHERE id=$1 FOR UPDATE',[requestId])).rows[0]
+  if(!request)throw Object.assign(new Error('Task request not found.'),{status:404})
+  if(request.requested_by!==userId)throw Object.assign(new Error('Only the person who made this request can change it.'),{status:403})
+  if(request.status!=='Pending')throw Object.assign(new Error(`This request was already ${request.status.toLowerCase()}; it can no longer be changed.`),{status:409})
+  return request
+}
+async function notifyTaskRequestApprovers(client,requesterId,request,title,body){
+  const supervisor=await immediateSupervisorForUser(requesterId)
+  const ids=new Set([supervisor?.id,...await reportingOversightManagerIds(requesterId)].filter(Boolean))
+  for(const id of ids)await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id)VALUES($1,$2,$3,'assignment_task_request',$4)",[id,title,body,request.id])
+}
+app.put('/api/task-requests/:requestId',authenticate,validate(assignmentTaskRequestSchema),async(req,res,next)=>{try{
+  const v=req.validated
+  const updated=await transaction(async client=>{
+    const request=await loadOwnPendingTaskRequest(client,req.params.requestId,req.user.id)
+    if(v.suggestedOwnerId){
+      const owner=(await client.query('SELECT 1 FROM assignment_members WHERE assignment_id=$1 AND user_id=$2',[request.assignment_id,v.suggestedOwnerId])).rowCount
+      if(!owner)throw Object.assign(new Error('The suggested assignee must already be a member of this assignment.'),{status:400})
+    }
+    const row=(await client.query(`UPDATE assignment_task_requests SET title=$1,description=$2,suggested_owner_id=$3,priority=$4,due_date=$5,reason=$6,updated_at=NOW()
+      WHERE id=$7 RETURNING *`,[v.title,v.description,v.suggestedOwnerId,v.priority,v.dueDate,v.reason,request.id])).rows[0]
+    await notifyTaskRequestApprovers(client,req.user.id,row,'Task request updated',`${req.user.name} updated the task request "${row.title}" awaiting your approval.`)
+    await audit(client,req.user.id,'ASSIGNMENT_TASK_REQUEST_UPDATED','assignment_task_request',row.id,{assignmentId:row.assignment_id,title:row.title})
+    return row
+  })
+  res.json(updated)
+}catch(error){if(error.status)return res.status(error.status).json({error:error.message});next(error)}})
+app.post('/api/task-requests/:requestId/withdraw',authenticate,async(req,res,next)=>{try{
+  const updated=await transaction(async client=>{
+    const request=await loadOwnPendingTaskRequest(client,req.params.requestId,req.user.id)
+    const row=(await client.query("UPDATE assignment_task_requests SET status='Withdrawn',updated_at=NOW() WHERE id=$1 RETURNING *",[request.id])).rows[0]
+    await client.query("UPDATE notifications SET closed_at=NOW() WHERE entity_type='assignment_task_request' AND entity_id=$1 AND closed_at IS NULL AND user_id<>$2",[request.id,req.user.id])
+    await notifyTaskRequestApprovers(client,req.user.id,row,'Task request withdrawn',`${req.user.name} withdrew the task request "${row.title}". No decision is needed.`)
+    await audit(client,req.user.id,'ASSIGNMENT_TASK_REQUEST_WITHDRAWN','assignment_task_request',row.id,{assignmentId:row.assignment_id,title:row.title})
+    return row
+  })
+  res.json(updated)
+}catch(error){if(error.status)return res.status(error.status).json({error:error.message});next(error)}})
 
 app.get('/api/task-requests/:requestId/reviewer-candidates',authenticate,async(req,res,next)=>{try{
   const ownerId=String(req.query.ownerId||'')
@@ -2793,7 +2848,7 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
         repository_sync_status:row.repository_sync_job_id?'pending':'unavailable',
         repository_sync_message:row.repository_sync_job_id
           ? 'Task Report saved. Repository synchronization is queued and will finish in the background.'
-          : 'Task Report saved, but Repository synchronization could not be queued. Contact the APP2 administrator to reconcile the draft.'
+          : 'Task Report saved, but Repository synchronization could not be queued. Contact the REDESY administrator to reconcile the draft.'
       }
     : {repository_sync_status:'not_requested'}
 
@@ -3026,7 +3081,7 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-finalize',authenticate
   const approvalTime=new Intl.DateTimeFormat('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'}).format(approvalDate)
   const reviewerName=current.reviewer_name||req.user.name||'Authorised reviewer'
   const approvalBlock=`<section class="section"><h2>Review and Approval</h2><div class="callout"><p><strong>Status:</strong> FINAL — APPROVED</p><p><strong>Reviewed and approved by:</strong> ${escapeContributionHtml(reviewerName)}</p><p><strong>Approval date:</strong> ${escapeContributionHtml(approvalTime)}</p><p><strong>Task report version:</strong> ${Number(current.contribution_report_version||1)}</p></div></section>`
-  const finalHtml=report.html.replace('</main>',`${approvalBlock}</main>`).replace('Generated by APP2 from the task contribution record. Review this report before sending it for integration.','Final task report generated by APP2 from the reviewer-approved task contribution record.')
+  const finalHtml=report.html.replace('</main>',`${approvalBlock}</main>`).replace('Generated by REDESY from the task contribution record. Review this report before sending it for integration.','Final task report generated by REDESY from the reviewer-approved task contribution record.')
 
   // Generate the immutable, PSC-gold PDF repository copy from the reviewer-approved snapshot.
   // The same reviewer approval authorises immediate publication and task completion.
@@ -3318,7 +3373,7 @@ app.post('/api/knowledge',authenticate,async(req,res,next)=>{
       if(isTeamScopeRole(req.user.role)){const ids=await managedUserIds(req.user);if(!ids.includes(reviewer.id))return res.status(403).json({error:'Choose a reviewer from your reporting subtree.'})}
     }
     if(sourceType==='Internet'&&!/^https?:\/\//i.test(sourceUrl))return res.status(400).json({error:'Internet documents require a valid source URL.'})
-    if(['Research','Assignment','Task','App2 Report'].includes(sourceType)&&!originEntityId)return res.status(400).json({error:`${sourceType} documents must identify their originating APP2 record.`})
+    if(['Research','Assignment','Task','App2 Report'].includes(sourceType)&&!originEntityId)return res.status(400).json({error:`${sourceType} documents must identify their originating REDESY record.`})
     const entityType=sourceType==='Research'?'research':sourceType==='Assignment'?'assignment':sourceType==='Task'?'task':sourceType==='App2 Report'?'report':null
     if(originEntityId){
       const permitted=entityType==='assignment'?await canAccessAssignment(req.user,originEntityId):entityType==='research'?await canAccessResearch(req.user,originEntityId):entityType==='task'?Boolean((await query('SELECT 1 FROM assignment_tasks t WHERE t.id=$1 AND(t.owner_id=$2 OR EXISTS(SELECT 1 FROM assignment_members am WHERE am.assignment_id=t.assignment_id AND am.user_id=$2))',[originEntityId,req.user.id])).rowCount):entityType==='report'?Boolean((await query('SELECT 1 FROM generated_documents WHERE id=$1 AND(created_by=$2 OR reviewer_id=$2)',[originEntityId,req.user.id])).rowCount):true
@@ -3374,7 +3429,7 @@ app.get('/api/knowledge/versions/:versionId/download',authenticate,async(req,res
 }catch(error){
   const diagnosticId=crypto.randomUUID()
   console.error(`[${diagnosticId}] Repository PDF version export failed:`,error)
-  if(!res.headersSent)return res.status(503).json({error:`APP2 could not prepare this PDF. Diagnostic reference: ${diagnosticId}.`,diagnosticId})
+  if(!res.headersSent)return res.status(503).json({error:`REDESY could not prepare this PDF. Diagnostic reference: ${diagnosticId}.`,diagnosticId})
   next(error)
 }})
 // Document review workflow handlers, shared by every route that submits or decides a document.
@@ -3935,7 +3990,7 @@ app.get('/api/analytics/reports',authenticate,authorize('System Admin','Deputy D
 })
 app.get('/api/analytics/overview',authenticate,authorize('System Admin','Deputy Director'),async(req,res,next)=>{try{if(isTeamScopeRole(req.user.role))return res.status(410).json({error:'This legacy analytics endpoint is retired for team managers. Use Reports & Analytics, which applies your reporting-subtree scope.'});const [statuses,workloads,members]=await Promise.all([query('SELECT status,COUNT(*)::int total FROM assignments GROUP BY status'),query(`SELECT u.id,u.name,COUNT(am.assignment_id) FILTER(WHERE a.status!='Completed')::int active FROM users u LEFT JOIN assignment_members am ON am.user_id=u.id LEFT JOIN assignments a ON a.id=am.assignment_id GROUP BY u.id ORDER BY active DESC`),query('SELECT role,COUNT(*)::int total FROM users WHERE active=TRUE GROUP BY role')]);res.json({assignmentStatuses:statuses.rows,workloads:workloads.rows,membersByRole:members.rows})}catch(error){next(error)}})
 const researchSchema=z.object({title:z.string().trim().min(4).max(240),
-  leadId:z.string().uuid(),summary:z.string().trim().min(10).max(6000),researchQuestion:z.string().trim().min(10).max(3000),objectives:z.string().trim().min(10).max(5000),methodology:z.string().trim().min(10).max(5000),startDate:governedDate.unwrap(),endDate:governedDate.unwrap(),assignmentId:z.string().uuid().nullable().optional(),collaboratorIds:z.array(z.string().uuid()).default([]),reviewerIds:z.array(z.string().uuid()).max(10).default([]),knowledgeIds:z.array(z.string().uuid()).default([])}).superRefine(governedResearchDatePair)
+  leadId:z.string().uuid(),summary:z.string().trim().min(10).max(6000),researchQuestion:z.string().trim().min(10).max(3000),objectives:z.string().trim().min(10).max(5000),methodology:z.string().trim().min(10).max(5000),startDate:governedDate.unwrap(),endDate:governedDate.unwrap(),assignmentId:z.string().uuid().nullable().optional(),collaboratorIds:z.array(z.string().uuid()).default([]),reviewerIds:z.array(z.string().uuid()).max(10).default([]),oversightId:z.string().uuid().nullable().optional(),knowledgeIds:z.array(z.string().uuid()).default([])}).superRefine(governedResearchDatePair)
 app.get('/api/research',authenticate,async(req,res,next)=>{try{
   const view=String(req.query.view||'my').trim().toLowerCase()
   if(!['my','team','reviews'].includes(view)){
@@ -3991,7 +4046,7 @@ app.get('/api/research',authenticate,async(req,res,next)=>{try{
     }
   }
 
-  const rows=await query(`SELECT p.*,${researchLifecycleStatusSql('p')} workflow_status,${researchStepCountsSql('p')},u.name lead_name,u.supervisor_id oversight_manager_id,
+  const rows=await query(`SELECT p.*,${researchLifecycleStatusSql('p')} workflow_status,${researchStepCountsSql('p')},u.name lead_name,COALESCE(p.oversight_id,u.supervisor_id) oversight_manager_id,
     lead_supervisor.name oversight_manager_name,lead_supervisor.role oversight_manager_role,
     COALESCE((SELECT json_agg(json_build_object('id',c.id,'name',c.name,'role',rc.role) ORDER BY c.name) FROM research_collaborators rc JOIN users c ON c.id=rc.user_id WHERE rc.project_id=p.id AND COALESCE(rc.role,'Researcher')<>'Reviewer'),'[]'::json) collaborators,
     COALESCE((SELECT json_agg(json_build_object('id',m.id,'title',m.title,'description',m.description,'owner_id',m.owner_id,'owner_name',mo.name,'due_date',m.due_date,'priority',m.priority,'status',m.status) ORDER BY m.due_date NULLS LAST,m.created_at) FROM research_milestones m LEFT JOIN users mo ON mo.id=m.owner_id WHERE m.project_id=p.id),'[]'::json) milestones,
@@ -4000,7 +4055,7 @@ app.get('/api/research',authenticate,async(req,res,next)=>{try{
     COALESCE((SELECT json_agg(json_build_object('id',r.id,'title',r.title,'description',r.description,'division',r.division,'due_date',r.due_date,'priority',r.priority,'member_ids',r.member_ids,'status',r.status,'requested_by',r.requested_by,'requested_by_name',requester.name,'decided_by',r.decided_by,'decision_comment',r.decision_comment,'assignment_id',r.assignment_id,'created_at',r.created_at,'decided_at',r.decided_at) ORDER BY r.created_at DESC) FROM research_assignment_requests r JOIN users requester ON requester.id=r.requested_by WHERE r.project_id=p.id),'[]'::json) assignment_requests
     FROM research_projects p
     JOIN users u ON u.id=p.lead_id
-    LEFT JOIN users lead_supervisor ON lead_supervisor.id=u.supervisor_id AND lead_supervisor.active=TRUE
+    LEFT JOIN users lead_supervisor ON lead_supervisor.id=COALESCE(p.oversight_id,u.supervisor_id) AND lead_supervisor.active=TRUE
     WHERE ${accessSql}
     ORDER BY p.updated_at DESC`,accessParams)
 
@@ -4015,7 +4070,7 @@ app.post('/api/research',authenticate,authorize('System Admin','Director','Deput
     const created=await transaction(async client=>{
 
       const p=(await client.query(
-        'INSERT INTO research_projects(title,summary,research_question,objectives,methodology,start_date,end_date,lead_id,assignment_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *',
+        'INSERT INTO research_projects(title,summary,research_question,objectives,methodology,start_date,end_date,lead_id,assignment_id,oversight_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *',
         [
           v.title,
           v.summary,
@@ -4025,9 +4080,11 @@ app.post('/api/research',authenticate,authorize('System Admin','Director','Deput
           v.startDate,
           v.endDate,
           v.leadId,
-          v.assignmentId||null
+          v.assignmentId||null,
+          v.oversightId||null
         ]
       )).rows[0]
+      if(v.oversightId)await assertResearchOversightManager(client,v.oversightId,p.lead_id)
 
       if(v.reviewerIds.includes(p.lead_id))throw Object.assign(new Error('The research lead cannot review their own project.'),{statusCode:400})
       const reviewerIds=[...new Set(v.reviewerIds)]
@@ -4066,7 +4123,7 @@ app.post('/api/research',authenticate,authorize('System Admin','Director','Deput
 })
 app.get('/api/research/:id',authenticate,async(req,res,next)=>{try{
   if(!await canAccessResearch(req.user,req.params.id))return res.status(403).json({error:'You are not authorised to access this research project.'})
-  const row=(await query(`SELECT p.*,${researchLifecycleStatusSql('p')} workflow_status,${researchStepCountsSql('p')},u.name lead_name,u.supervisor_id oversight_manager_id,
+  const row=(await query(`SELECT p.*,${researchLifecycleStatusSql('p')} workflow_status,${researchStepCountsSql('p')},u.name lead_name,COALESCE(p.oversight_id,u.supervisor_id) oversight_manager_id,
     lead_supervisor.name oversight_manager_name,lead_supervisor.role oversight_manager_role,
     COALESCE((SELECT json_agg(json_build_object('id',c.id,'name',c.name,'role',rc.role) ORDER BY c.name) FROM research_collaborators rc JOIN users c ON c.id=rc.user_id WHERE rc.project_id=p.id AND COALESCE(rc.role,'Researcher')<>'Reviewer'),'[]'::json) collaborators,
     COALESCE((SELECT json_agg(json_build_object('id',m.id,'title',m.title,'description',m.description,'owner_id',m.owner_id,'owner_name',mo.name,'due_date',m.due_date,'priority',m.priority,'status',m.status) ORDER BY m.due_date NULLS LAST,m.created_at) FROM research_milestones m LEFT JOIN users mo ON mo.id=m.owner_id WHERE m.project_id=p.id),'[]'::json) milestones,
@@ -4075,7 +4132,7 @@ app.get('/api/research/:id',authenticate,async(req,res,next)=>{try{
     COALESCE((SELECT json_agg(json_build_object('id',r.id,'title',r.title,'description',r.description,'division',r.division,'due_date',r.due_date,'priority',r.priority,'member_ids',r.member_ids,'status',r.status,'requested_by',r.requested_by,'requested_by_name',requester.name,'decided_by',r.decided_by,'decision_comment',r.decision_comment,'assignment_id',r.assignment_id,'created_at',r.created_at,'decided_at',r.decided_at) ORDER BY r.created_at DESC) FROM research_assignment_requests r JOIN users requester ON requester.id=r.requested_by WHERE r.project_id=p.id),'[]'::json) assignment_requests
     FROM research_projects p
     JOIN users u ON u.id=p.lead_id
-    LEFT JOIN users lead_supervisor ON lead_supervisor.id=u.supervisor_id AND lead_supervisor.active=TRUE
+    LEFT JOIN users lead_supervisor ON lead_supervisor.id=COALESCE(p.oversight_id,u.supervisor_id) AND lead_supervisor.active=TRUE
     WHERE p.id=$1`,[req.params.id])).rows[0]
   if(!row)return res.status(404).json({error:'Research project not found.'})
   res.set('Cache-Control','no-store')
@@ -4204,6 +4261,30 @@ app.post('/api/research/:id/team-expansion-request',authenticate,validate(resear
   res.status(201).json({requested:true,names})
 }catch(error){next(error)}})
 const researchReviewerSchema=z.object({reviewerIds:z.array(z.string().uuid()).max(10)})
+const RESEARCH_OVERSIGHT_ROLES=['Assistant Director','Deputy Director','Director']
+/** Oversight is held by an active manager who is not the Research Lead. */
+async function assertResearchOversightManager(client,oversightId,leadId){
+  if(oversightId===leadId)throw Object.assign(new Error('The Research Lead cannot also be the oversight manager.'),{statusCode:400})
+  const manager=(await client.query('SELECT id,role,active FROM users WHERE id=$1',[oversightId])).rows[0]
+  if(!manager||!manager.active||!RESEARCH_OVERSIGHT_ROLES.includes(manager.role))throw Object.assign(new Error('Choose an active Assistant Director, Deputy Director or Director for oversight.'),{statusCode:400})
+}
+app.patch('/api/research/:id/oversight',authenticate,validate(z.object({oversightId:z.string().uuid().nullable()})),async(req,res,next)=>{try{
+  const project=(await query('SELECT * FROM research_projects WHERE id=$1',[req.params.id])).rows[0]
+  if(!project)return res.status(404).json({error:'Research project not found.'})
+  const isResearchLead=project.lead_id===req.user.id
+  const isImmediateManager=await isImmediateSupervisorOf(req.user.id,project.lead_id)
+  const isScopedManager=isOrganisationScopeRole(req.user.role)||(isTeamScopeRole(req.user.role)&&await canManageResearch(req.user,project.id))
+  if(!isResearchLead&&!isImmediateManager&&!isScopedManager)return res.status(403).json({error:'Only the Research Lead or an authorised research manager can change oversight.'})
+  const oversightId=req.validated.oversightId
+  await transaction(async client=>{
+    if(oversightId)await assertResearchOversightManager(client,oversightId,project.lead_id)
+    await client.query('UPDATE research_projects SET oversight_id=$1,updated_at=NOW() WHERE id=$2',[oversightId,project.id])
+    if(oversightId&&oversightId!==project.oversight_id)await client.query("INSERT INTO notifications(user_id,title,body,entity_type,entity_id)VALUES($1,'Research oversight assigned',$2,'research',$3)",[oversightId,`You now oversee the research project "${project.title}".`,project.id])
+    await client.query('INSERT INTO research_activity(project_id,user_id,action,details)VALUES($1,$2,$3,$4)',[project.id,req.user.id,'RESEARCH_OVERSIGHT_UPDATED',JSON.stringify({oversightId})])
+    await audit(client,req.user.id,'RESEARCH_OVERSIGHT_UPDATED','research_project',project.id,{oversightId})
+  })
+  res.json({ok:true,oversightId})
+}catch(error){if(error.statusCode)return res.status(error.statusCode).json({error:error.message});next(error)}})
 app.get('/api/research/:id/eligible-reviewers',authenticate,async(req,res,next)=>{try{
   const project=(await query(
     'SELECT id,lead_id FROM research_projects WHERE id=$1',
@@ -4535,7 +4616,8 @@ const ensureResearchReportTemplates=async()=>{
         version=GREATEST(document_templates.version,EXCLUDED.version),
         governance_status=CASE WHEN document_templates.governance_status='Retired' THEN document_templates.governance_status ELSE 'Standard' END,
         active=CASE WHEN document_templates.governance_status='Retired' THEN document_templates.active ELSE TRUE END,
-        updated_at=NOW()`,
+        updated_at=NOW()
+      WHERE NOT document_templates.customised`,
       [template.template_key,template.name,template.description,JSON.stringify(template.sections)])
   }
 }
@@ -4543,6 +4625,48 @@ const ensureResearchReportTemplates=async()=>{
 app.get('/api/document-templates',authenticate,async(req,res,next)=>{try{const context=z.enum(['Assignment','Research']).parse(String(req.query.context||''));if(context==='Assignment')await ensureAssignmentReportTemplates();if(context==='Research')await ensureResearchReportTemplates();res.json((await query("SELECT t.*,creator.name created_by_name,approver.name approved_by_name FROM document_templates t LEFT JOIN users creator ON creator.id=t.created_by LEFT JOIN users approver ON approver.id=t.approved_by WHERE t.context=$1 AND(t.active=TRUE OR $2::boolean) ORDER BY CASE WHEN t.template_key LIKE 'task-%' THEN 1 ELSE 0 END,t.name",[context,['System Admin','Deputy Director'].includes(req.user.role)])).rows)}catch(error){next(error)}})
 app.post('/api/document-templates',authenticate,authorize('System Admin','Deputy Director'),validate(z.object({name:z.string().min(3).max(200),context:z.enum(['Assignment','Research']),description:z.string().max(2000).default(''),sections:z.array(z.object({key:z.string().min(1).max(100),title:z.string().min(2).max(200)})).min(1).max(30)})),async(req,res,next)=>{try{if(!isOrganisationScopeRole(req.user.role))return res.status(403).json({error:'Document template governance is Directorate-level and is outside team-manager scope.'});const v=req.validated;const key=`${v.context.toLowerCase()}-${v.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}-${Date.now()}`;const row=await transaction(async client=>{const created=(await client.query("INSERT INTO document_templates(template_key,name,context,description,sections,governance_status,created_by)VALUES($1,$2,$3,$4,$5,'Draft',$6)RETURNING *",[key,v.name,v.context,v.description,JSON.stringify(v.sections),req.user.id])).rows[0];await audit(client,req.user.id,'DOCUMENT_TEMPLATE_CREATED','document_template',created.id,{name:created.name,context:created.context});return created});res.status(201).json(row)}catch(error){next(error)}})
 app.patch('/api/document-templates/:id/governance',authenticate,authorize('System Admin','Deputy Director'),validate(z.object({status:z.enum(['Draft','Standard','Approved','Retired']),active:z.boolean()})),async(req,res,next)=>{try{if(!isOrganisationScopeRole(req.user.role))return res.status(403).json({error:'Document template governance is Directorate-level and is outside team-manager scope.'});const row=await transaction(async client=>{const updated=(await client.query('UPDATE document_templates SET governance_status=$1,active=$2,approved_by=CASE WHEN $1=\'Approved\' THEN $3 ELSE approved_by END,updated_at=NOW() WHERE id=$4 RETURNING *',[req.validated.status,req.validated.active,req.user.id,req.params.id])).rows[0];if(updated)await audit(client,req.user.id,'DOCUMENT_TEMPLATE_GOVERNANCE_UPDATED','document_template',updated.id,req.validated);return updated});if(!row)return res.status(404).json({error:'Template not found.'});res.json(row)}catch(error){next(error)}})
+// Directorate administrators edit a template's name, description, sections and style. Existing
+// section keys are kept (reports already written on the template refer to them); for templates
+// that drive a workflow, sections can be renamed and added but not removed.
+const WORKFLOW_TEMPLATE_KEYS=new Set(['assignment-final-report','task-standard-report'])
+const templateEditSchema=z.object({
+  name:z.string().trim().min(3).max(200),
+  description:z.string().trim().max(2000).default(''),
+  sections:z.array(z.object({key:z.string().trim().max(100).optional().nullable(),title:z.string().trim().min(2).max(200)})).min(1).max(40),
+  style:z.object({fontFamily:z.string().max(60).optional().nullable(),headingColour:z.string().max(20).optional().nullable(),accentColour:z.string().max(20).optional().nullable()}).default({}),
+})
+app.put('/api/document-templates/:id',authenticate,authorize('System Admin','Director','Deputy Director'),validate(templateEditSchema),async(req,res,next)=>{try{
+  if(!isOrganisationScopeRole(req.user.role))return res.status(403).json({error:'Document template governance is Directorate-level and is outside team-manager scope.'})
+  const id=z.string().uuid().parse(req.params.id)
+  const v=req.validated
+  const current=(await query('SELECT * FROM document_templates WHERE id=$1',[id])).rows[0]
+  if(!current)return res.status(404).json({error:'Template not found.'})
+  const existingKeys=new Set((current.sections||[]).map(section=>section.key))
+  const used=new Set()
+  const slug=title=>title.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,60)||'section'
+  const sections=v.sections.map(section=>{
+    let key=section.key&&existingKeys.has(section.key)?section.key:slug(section.title)
+    while(used.has(key))key=`${key}_${used.size+1}`
+    used.add(key)
+    return {key,title:section.title}
+  })
+  if(WORKFLOW_TEMPLATE_KEYS.has(current.template_key)){
+    const missing=[...existingKeys].filter(key=>!used.has(key))
+    if(missing.length)return res.status(400).json({error:'This template drives a workflow: its sections can be renamed or added to, but not removed.'})
+  }
+  const {normaliseFontFamily,normaliseTextColour}=await import('./live-documents/schema/text-style.js')
+  const style={
+    ...(normaliseFontFamily(v.style.fontFamily)?{fontFamily:normaliseFontFamily(v.style.fontFamily)}:{}),
+    ...(normaliseTextColour(v.style.headingColour)?{headingColour:normaliseTextColour(v.style.headingColour)}:{}),
+    ...(normaliseTextColour(v.style.accentColour)?{accentColour:normaliseTextColour(v.style.accentColour)}:{}),
+  }
+  const row=await transaction(async client=>{
+    const updated=(await client.query('UPDATE document_templates SET name=$1,description=$2,sections=$3::jsonb,style=$4::jsonb,customised=TRUE,version=version+1,updated_at=NOW() WHERE id=$5 RETURNING *',[v.name,v.description,JSON.stringify(sections),JSON.stringify(style),id])).rows[0]
+    await audit(client,req.user.id,'DOCUMENT_TEMPLATE_EDITED','document_template',id,{name:v.name,sections:sections.length,style})
+    return updated
+  })
+  res.json(row)
+}catch(error){next(error)}})
 const wordDocument=(title,metadata,sections)=>`<!doctype html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:2.2cm}body{font-family:Arial,sans-serif;color:#111;line-height:1.5}h1{text-align:center;margin:80px 0 30px}h2{page-break-before:auto;border-bottom:1px solid #777;padding-bottom:6px}.meta{width:100%;border-collapse:collapse;margin:25px 0 60px}.meta td{border:1px solid #999;padding:8px}.draft{color:#a22;font-weight:bold}</style></head><body><h1>${sanitizeReportHtml(title)}</h1><table class="meta">${Object.entries(metadata).map(([key,value])=>`<tr><td><b>${sanitizeReportHtml(key)}</b></td><td>${sanitizeReportHtml(value)}</td></tr>`).join('')}</table>${sections.map(section=>`<h2>${sanitizeReportHtml(section.title)}</h2>${section.content||'<p>&nbsp;</p>'}`).join('')}</body></html>`
 const reportPlainText=taskReportHtmlToPlainText
 const buildPscLogoParagraphs=async()=>{
@@ -4596,7 +4720,8 @@ const ensureAssignmentFinalReportTemplate=async()=>{
       version=GREATEST(document_templates.version,EXCLUDED.version),
       governance_status=CASE WHEN document_templates.governance_status='Retired' THEN document_templates.governance_status ELSE 'Standard' END,
       active=CASE WHEN document_templates.governance_status='Retired' THEN document_templates.active ELSE TRUE END,
-      updated_at=NOW()`,[JSON.stringify(assignmentFinalReportSections)])
+      updated_at=NOW()
+    WHERE NOT document_templates.customised`,[JSON.stringify(assignmentFinalReportSections)])
   return (await query("SELECT * FROM document_templates WHERE template_key='assignment-final-report' LIMIT 1")).rows[0]||null
 }
 const assignmentOperationalTemplateLibrary=[
@@ -4615,7 +4740,8 @@ const ensureAssignmentReportTemplates=async()=>{
     ON CONFLICT(template_key) DO UPDATE SET name=EXCLUDED.name,description=EXCLUDED.description,
       sections=CASE WHEN document_templates.governance_status='Retired' THEN document_templates.sections ELSE EXCLUDED.sections END,
       governance_status=CASE WHEN document_templates.governance_status='Retired' THEN document_templates.governance_status ELSE 'Standard' END,
-      active=CASE WHEN document_templates.governance_status='Retired' THEN document_templates.active ELSE TRUE END,updated_at=NOW()`,
+      active=CASE WHEN document_templates.governance_status='Retired' THEN document_templates.active ELSE TRUE END,updated_at=NOW()
+    WHERE NOT document_templates.customised`,
     [template.template_key,template.name,template.description,JSON.stringify(template.sections)])
 }
 const compiledParagraph=value=>{const text=String(value||'').trim();return text?`<p>${escapeHtml(text).replaceAll('\n','<br>')}</p>`:''}
@@ -4872,7 +4998,7 @@ app.get('/api/generated-documents/:id/export',authenticate,async(req,res,next)=>
     if(String(req.query.format||'').toLowerCase()==='pdf'&&!res.headersSent){
       const diagnosticId=crypto.randomUUID()
       console.error(`[${diagnosticId}] Assignment report PDF export failed:`,error)
-      return res.status(503).json({error:`The APP2 API could not generate this PDF. Diagnostic reference: ${diagnosticId}.`,diagnosticId})
+      return res.status(503).json({error:`The REDESY API could not generate this PDF. Diagnostic reference: ${diagnosticId}.`,diagnosticId})
     }
     next(error)
   }
@@ -4961,6 +5087,15 @@ app.post('/api/assignment-reports/:id/submit',authenticate,validate(z.object({re
   const role=await assignmentDocumentRole(req.user,document)
   if(!allowed||(!['Lead','Manager'].includes(role)&&document.created_by!==req.user.id))return res.status(403).json({error:'Only the Assignment Lead, report author or an authorised manager can submit the report.'})
   if(!['Draft','Revised','Changes Requested','Rejected'].includes(document.status))return res.status(409).json({error:'Only a draft or returned revision can be submitted for review.'})
+  // The final report closes the assignment's work, so nothing may still be in flight: a task
+  // request awaiting its supervisor, or a task whose report is not yet approved.
+  const isFinalReport=(await query("SELECT 1 FROM document_templates WHERE id=$1 AND template_key='assignment-final-report'",[document.template_id])).rowCount>0
+  if(isFinalReport){
+    const pendingRequests=(await query("SELECT title FROM assignment_task_requests WHERE assignment_id=$1 AND status='Pending' ORDER BY created_at",[document.context_id])).rows
+    if(pendingRequests.length)return res.status(409).json({error:`${pendingRequests.length===1?'A task request is':`${pendingRequests.length} task requests are`} still awaiting approval (${pendingRequests.map(r=>`"${r.title}"`).join(', ')}). Wait for the decision or withdraw the request before submitting the final report.`})
+    const openTasks=(await query("SELECT title FROM assignment_tasks WHERE assignment_id=$1 AND status<>'Cancelled' AND COALESCE(contribution_status,'Draft') NOT IN('Accepted','Integrated') ORDER BY created_at",[document.context_id])).rows
+    if(openTasks.length)return res.status(409).json({error:`${openTasks.length===1?'A task is':`${openTasks.length} tasks are`} not finished (${openTasks.map(r=>`"${r.title}"`).join(', ')}). Each task report must be approved before the final report goes for review.`})
+  }
   const reviewer=(await query('SELECT id,name,active FROM users WHERE id=$1::uuid',[req.validated.reviewerId])).rows[0]
   if(!reviewer||!reviewer.active)return res.status(409).json({error:'Choose an active reviewer.'})
   if(reviewer.id===req.user.id)return res.status(409).json({error:'The report author/submitting officer cannot review their own report.'})
@@ -5040,7 +5175,7 @@ app.post('/api/assignments/:id/reports/compile',authenticate,validate(z.object({
   if(!['Lead','Manager'].includes(role)){
     const lead=await resolvedAssignmentLead(req.params.id)
     return res.status(403).json({error:lead?.name
-      ?`APP2 is waiting for ${lead.name}, the Assignment Lead, to compile this assignment report. An authorised manager may also compile it.`
+      ?`REDESY is waiting for ${lead.name}, the Assignment Lead, to compile this assignment report. An authorised manager may also compile it.`
       :'No Assignment Lead is currently assigned. An authorised manager must appoint a lead or compile this assignment report.'})
   }
   const assignment=(await query('SELECT * FROM assignments WHERE id=$1',[req.params.id])).rows[0]
@@ -8313,7 +8448,7 @@ app.get('/api/documents/:id/protection-effective',authenticate,async(req,res,nex
   const canLink=await documentProtectionCapability(req.user,item.id,'link')
   const watermark=Boolean(policy?.watermark)
   const watermarkText=watermark
-    ?`${viewer?.name||'Authorised reader'} Â· ${item.record_number||item.title} Â· ${new Date().toLocaleString('en-KE')}`
+    ?`${viewer?.name||'Authorised reader'} · ${item.record_number||item.title} · ${new Date().toLocaleString('en-KE')}`
     :null
 
   res.json({
@@ -8430,7 +8565,7 @@ app.post('/api/documents/:id/relationships',authenticate,validate(repositoryRela
     UNION ALL SELECT p.id,p.title,'Research' type FROM research_projects p
     UNION ALL SELECT gd.id,gd.title,'App2 Report' type FROM generated_documents gd
   )o WHERE id=$1 AND type=$2`,[req.validated.entityId,originType])).rows[0]
-  if(!origins)return res.status(404).json({error:'The target APP2 record was not found.'})
+  if(!origins)return res.status(404).json({error:'The target REDESY record was not found.'})
 
   // Reuse the same scoped origin directory used by the Repository UI to prevent cross-scope linking.
   const management=isManagementRole(req.user.role)
@@ -8663,7 +8798,7 @@ app.post('/api/internal-email',authenticate,validate(internalEmailSchema),async(
   if(recipients.length!==ids.length)return res.status(400).json({error:'One or more recipients are unavailable. Refresh the directory and try again.'})
   const system=(await query('SELECT email_notifications FROM system_settings WHERE id=1')).rows[0]
   if(system&&!system.email_notifications)return res.status(409).json({error:'System email delivery is disabled by the administrator.'})
-  if(!mailStatus().ready)return res.status(503).json({error:'APP2 email delivery is not configured. Ask the System Administrator to complete SMTP settings.'})
+  if(!mailStatus().ready)return res.status(503).json({error:'REDESY email delivery is not configured. Ask the System Administrator to complete SMTP settings.'})
   const message=await transaction(async client=>{
     const row=(await client.query(`INSERT INTO app_email_messages(sender_id,subject,body) VALUES($1,$2,$3) RETURNING *`,
       [req.user.id,v.subject,v.body])).rows[0]
@@ -8819,7 +8954,7 @@ app.get('/api/messages/conversations',authenticate,async(req,res,next)=>{try{
 
 app.post('/api/messages/conversations',authenticate,validate(messageConversationSchema),async(req,res,next)=>{try{
   const participantIds=[...new Set(req.validated.participantIds)].filter(id=>id!==req.user.id)
-  if(!participantIds.length)return res.status(400).json({error:'Choose at least one other APP2 user.'})
+  if(!participantIds.length)return res.status(400).json({error:'Choose at least one other REDESY user.'})
   const available=(await query(`SELECT id,name FROM users WHERE active=TRUE AND id=ANY($1::uuid[])`,[participantIds])).rows
   if(available.length!==participantIds.length)return res.status(400).json({error:'One or more selected users are unavailable.'})
 
@@ -8999,12 +9134,12 @@ app.post('/api/messages/conversations/:id/messages',authenticate,validate(messag
         user_id,title,body,entity_type,entity_id,priority,action,target_workspace,event_key,notification_category
       ) VALUES($1,$2,$3,'message_conversation',$4,'Normal','Open messages','Messages',$5,'Information')
       ON CONFLICT(user_id,event_key) WHERE event_key IS NOT NULL DO NOTHING`,
-      [recipient.user_id,`New message from ${sender?.name||'APP2 user'}`,
+      [recipient.user_id,`New message from ${sender?.name||'REDESY user'}`,
        v.body.length>180?v.body.slice(0,177)+'...':v.body,req.params.id,
        `message:${row.id}:${recipient.user_id}`])
     }
     await audit(client,req.user.id,'MESSAGE_SENT','message_conversation',req.params.id,{message_id:row.id})
-    return {...row,sender_name:sender?.name||'APP2 user',recipientIds:recipients.map(item=>item.user_id),
+    return {...row,sender_name:sender?.name||'REDESY user',recipientIds:recipients.map(item=>item.user_id),
       conversation_kind:conversation?.kind||'Direct',conversation_title:conversation?.title||null}
   })
   emitMessageEventToUsers(message.recipientIds,'message',{
@@ -9024,11 +9159,11 @@ app.get('/api/settings/notification-email-status',authenticate,authorize('System
   res.json({mailer:mailStatus(),queue:counts})
 }catch(error){next(error)}})
 const allowAdminEmailTest=createAdminEmailCooldown()
-app.post('/api/settings/test-email',authenticate,authorize('System Admin'),validate(testEmailSchema),async(req,res,next)=>{const limit=allowAdminEmailTest(req.user.id);if(!limit.allowed)return res.status(429).json({error:`Please wait ${limit.retryAfterSeconds} seconds before sending another test email.`});try{const result=await sendMail({to:req.validated.email,subject:'PSC APP2 email delivery test',text:`This test confirms that PSC APP2 submitted an email to ${req.validated.email}.`});if(!result.accepted?.length)throw Object.assign(new Error('SMTP did not accept the test email recipient.'),{statusCode:502});await query("INSERT INTO audit_logs(user_id,action,entity_type,entity_id,details)VALUES($1,'TEST_EMAIL_SUBMITTED','settings','email',$2)",[req.user.id,JSON.stringify({recipient:req.validated.email,messageId:result.messageId})]);res.json({message:`SMTP accepted the test email for ${req.validated.email}; inbox delivery is not confirmed.`,status:'accepted'})}catch(error){next(error)}})
+app.post('/api/settings/test-email',authenticate,authorize('System Admin'),validate(testEmailSchema),async(req,res,next)=>{const limit=allowAdminEmailTest(req.user.id);if(!limit.allowed)return res.status(429).json({error:`Please wait ${limit.retryAfterSeconds} seconds before sending another test email.`});try{const result=await sendMail({to:req.validated.email,subject:'PSC REDESY email delivery test',text:`This test confirms that PSC REDESY submitted an email to ${req.validated.email}.`});if(!result.accepted?.length)throw Object.assign(new Error('SMTP did not accept the test email recipient.'),{statusCode:502});await query("INSERT INTO audit_logs(user_id,action,entity_type,entity_id,details)VALUES($1,'TEST_EMAIL_SUBMITTED','settings','email',$2)",[req.user.id,JSON.stringify({recipient:req.validated.email,messageId:result.messageId})]);res.json({message:`SMTP accepted the test email for ${req.validated.email}; inbox delivery is not confirmed.`,status:'accepted'})}catch(error){next(error)}})
 const systemSettingsSchema=z.object({organizationName:z.string().min(3).max(200),departmentName:z.string().min(3).max(200),supportEmail:z.string().email().max(255),sessionMinutes:z.number().int().min(15).max(1440),maxUploadMb:z.number().int().min(1).max(500),defaultRetentionDays:z.number().int().min(30).max(7300),documentCategories:z.array(z.string().min(2).max(100)).min(1).max(30),maintenanceMode:z.boolean(),emailNotifications:z.boolean()})
 const preferenceSchema=z.object({emailNotifications:z.boolean(),inAppNotifications:z.boolean(),importantEmailNotifications:z.boolean().default(true),deadlineReminders:z.boolean().default(true),compactLayout:z.boolean(),themeMode:z.enum(['Dark','Light','System','Gold Grey','Navy Blue','PSC Slate','Low-Contrast Navy','Executive Gold','Sage Ivory','PSC Uwazi']),accentColor:z.enum(['Gold','Blue','Green'])})
 app.get('/api/settings',authenticate,async(req,res,next)=>{try{await query('INSERT INTO system_settings(id) VALUES(1) ON CONFLICT(id) DO NOTHING');const [system,preferences,health]=await Promise.all([query('SELECT organization_name,department_name,support_email,session_minutes,max_upload_mb,default_retention_days,document_categories,maintenance_mode,email_notifications,updated_at FROM system_settings WHERE id=1'),query('SELECT email_notifications,in_app_notifications,important_email_notifications,deadline_reminders,compact_layout,theme_mode,accent_color,updated_at FROM user_preferences WHERE user_id=$1',[req.user.id]),query('SELECT NOW() database_time')]);res.json({system:system.rows[0],preferences:preferences.rows[0]||{email_notifications:true,in_app_notifications:true,important_email_notifications:true,deadline_reminders:true,compact_layout:false,theme_mode:'Executive Gold',accent_color:'Gold'},health:{api:'healthy',database:'connected',environment:config.environment,database_time:health.rows[0].database_time,configured_upload_limit_mb:config.maxUploadMb,configured_session:config.jwtExpiresIn}})}catch(error){next(error)}})
-app.get('/api/settings/updates',authenticate,async(_req,res,next)=>{try{const database=await query('SELECT current_database() database,VERSION() version,NOW() checked_at');res.json({application:'PSC APP2',applicationVersion:'0.1.0',apiVersion:'0.1.0',runtime:process.version,database:database.rows[0].database,databaseVersion:String(database.rows[0].version).split(' on ')[0],status:'Installed services healthy',updateChannel:'Manual / GitHub',automaticUpdates:false,checkedAt:database.rows[0].checked_at})}catch(error){next(error)}})
+app.get('/api/settings/updates',authenticate,async(_req,res,next)=>{try{const database=await query('SELECT current_database() database,VERSION() version,NOW() checked_at');res.json({application:'PSC REDESY',applicationVersion:'0.1.0',apiVersion:'0.1.0',runtime:process.version,database:database.rows[0].database,databaseVersion:String(database.rows[0].version).split(' on ')[0],status:'Installed services healthy',updateChannel:'Manual / GitHub',automaticUpdates:false,checkedAt:database.rows[0].checked_at})}catch(error){next(error)}})
 app.patch('/api/settings/system',authenticate,authorize('System Admin'),validate(systemSettingsSchema),async(req,res,next)=>{try{const v=req.validated;const updated=await transaction(async client=>{const row=(await client.query(`INSERT INTO system_settings(id,organization_name,department_name,support_email,session_minutes,max_upload_mb,default_retention_days,document_categories,maintenance_mode,email_notifications,updated_by,updated_at)
   VALUES(1,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW()) ON CONFLICT(id) DO UPDATE SET organization_name=EXCLUDED.organization_name,department_name=EXCLUDED.department_name,support_email=EXCLUDED.support_email,session_minutes=EXCLUDED.session_minutes,max_upload_mb=EXCLUDED.max_upload_mb,default_retention_days=EXCLUDED.default_retention_days,document_categories=EXCLUDED.document_categories,maintenance_mode=EXCLUDED.maintenance_mode,email_notifications=EXCLUDED.email_notifications,updated_by=EXCLUDED.updated_by,updated_at=NOW() RETURNING *`,[v.organizationName,v.departmentName,v.supportEmail,v.sessionMinutes,v.maxUploadMb,v.defaultRetentionDays,[...new Set(v.documentCategories.map(value=>value.trim()))],v.maintenanceMode,v.emailNotifications,req.user.id])).rows[0];await audit(client,req.user.id,'SYSTEM_SETTINGS_UPDATED','settings','1',{maintenanceMode:v.maintenanceMode,sessionMinutes:v.sessionMinutes,maxUploadMb:v.maxUploadMb});return row});res.json(updated)}catch(error){next(error)}})
 app.patch('/api/settings/preferences',authenticate,validate(preferenceSchema),async(req,res,next)=>{try{const v=req.validated;const row=(await query('INSERT INTO user_preferences(user_id,email_notifications,in_app_notifications,important_email_notifications,deadline_reminders,compact_layout,theme_mode,accent_color)VALUES($1,$2,$3,$4,$5,$6,$7,$8)ON CONFLICT(user_id)DO UPDATE SET email_notifications=$2,in_app_notifications=$3,important_email_notifications=$4,deadline_reminders=$5,compact_layout=$6,theme_mode=$7,accent_color=$8,updated_at=NOW()RETURNING *',[req.user.id,v.emailNotifications,v.inAppNotifications,v.importantEmailNotifications,v.deadlineReminders,v.compactLayout,v.themeMode,v.accentColor])).rows[0];res.json(row)}catch(error){next(error)}})
@@ -9071,6 +9206,11 @@ async function saveRepositorySyncAndCompleteJob(job, saveWithClient) {
     );
     return saved;
   });
+}
+
+async function finishWithoutFiling(job) {
+  await query("UPDATE repository_sync_queue SET status='done',last_error=NULL,locked_at=NULL,updated_at=NOW(),last_succeeded_at=NOW() WHERE id=$1", [job.id]);
+  return null;
 }
 
 async function renderRepositorySyncJob(job) {
@@ -9173,6 +9313,48 @@ async function renderRepositorySyncJob(job) {
     }
   }
 
+  if (job.job_kind === 'live_report_draft') {
+    // A report written in the live editor, filed as its owner's working draft with its current text.
+    const document = (await query('SELECT * FROM documents WHERE id=$1', [job.entity_id])).rows[0];
+    if (!document) throw new Error('Report no longer exists; its Repository draft cannot be synchronized.');
+    const state = (await query('SELECT ydoc FROM document_state WHERE document_id=$1', [document.id])).rows[0]?.ydoc;
+    const body = state ? jsonToHtml(ydocStateToJson(state)) : '';
+    let filing;
+    if (document.entity_type === 'assignment_task') {
+      const task = (await query('SELECT id,title,assignment_id,owner_id,created_by,contribution_status FROM assignment_tasks WHERE id=$1', [document.entity_id])).rows[0];
+      if (!task) throw new Error('Task no longer exists; its Task Report draft cannot be synchronized.');
+      // An approved report has its final copy in the Repository; no working draft is filed.
+      if (['Accepted', 'Integrated'].includes(task.contribution_status)) return finishWithoutFiling(job);
+      const assignment = (await query('SELECT title FROM assignments WHERE id=$1', [task.assignment_id])).rows[0];
+      filing = { ownerId: task.owner_id || task.created_by, entityType: 'task', entityId: task.id, assignmentId: task.assignment_id,
+        title: `${task.title} - Task Report Draft`, documentType: 'Task Report Draft', subject: assignment?.title || task.title,
+        sourceType: 'Task', tags: ['draft', 'task-report', 'working-copy'] };
+    } else if (document.entity_type === 'generated_document') {
+      const report = (await query("SELECT gd.id,gd.title,gd.status,gd.context_id,gd.created_by,a.title assignment_title FROM generated_documents gd LEFT JOIN assignments a ON a.id=gd.context_id WHERE gd.id=$1", [document.entity_id])).rows[0];
+      if (!report) throw new Error('Assignment report no longer exists; its Repository draft cannot be synchronized.');
+      if (['Approved', 'Final'].includes(report.status)) return finishWithoutFiling(job);
+      filing = { ownerId: report.created_by, entityType: 'report', entityId: report.id, assignmentId: report.context_id,
+        title: `${report.title} - Draft`, documentType: 'Assignment Report Draft', subject: report.assignment_title || report.title,
+        sourceType: 'App2 Report', tags: ['draft', 'assignment-report', 'working-copy'] };
+    } else if (document.entity_type === 'research_project') {
+      const project = (await query('SELECT id,title,lead_id,status FROM research_projects WHERE id=$1', [document.entity_id])).rows[0];
+      if (!project) throw new Error('Research project no longer exists; its Repository draft cannot be synchronized.');
+      if (['Completed', 'Archived'].includes(project.status)) return finishWithoutFiling(job);
+      filing = { ownerId: project.lead_id, entityType: 'research', entityId: project.id, assignmentId: null,
+        title: `${project.title} - Research Report Draft`, documentType: 'Research Report Draft', subject: project.title,
+        sourceType: 'Research', tags: ['draft', 'research-report', 'working-copy'] };
+    } else {
+      throw new Error(`Live report of type ${String(document.entity_type)} has no Repository draft.`);
+    }
+    const title = escapeHtml(document.title || filing.title);
+    const bytes = Buffer.from(`<!doctype html><html><head><meta charset="utf-8"><title>${title}</title></head><body><main class="app2-live-report-draft"><p><strong>Working draft</strong> &middot; not approved</p><h1>${title}</h1>${body}</main></body></html>`, 'utf8');
+    return saveRepositorySyncAndCompleteJob(job, (client) => savePrivateDraftRepositoryVersion({
+      client, actor, ...filing, ownerId: filing.ownerId || actor.id,
+      description: `Private working draft of "${document.title || filing.title}", saved from the live editor.`,
+      bytes, fileExtension: '.html', storeDocument, audit,
+    }));
+  }
+
   throw new Error(`Unsupported Repository sync job kind: ${String(job.job_kind)}`);
 }
 
@@ -9214,7 +9396,7 @@ async function runAndReadRepositorySync(jobId) {
     return {
       repository_sync_job_id: null,
       repository_sync_status: 'unavailable',
-      repository_sync_message: 'Your primary save was committed, but Repository synchronization could not be queued. Contact the APP2 administrator to reconcile the draft.',
+      repository_sync_message: 'Your primary save was committed, but Repository synchronization could not be queued. Contact the REDESY administrator to reconcile the draft.',
     };
   }
   try {

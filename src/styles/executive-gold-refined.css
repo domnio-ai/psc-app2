@@ -1,6 +1,6 @@
 /* =============================================================================
    Executive Gold · refinements
-   Polishes the default APP2 theme without changing its palette: every colour
+   Polishes the default REDESY theme without changing its palette: every colour
    comes from executive-gold-theme.css variables. Gold is the single accent;
    red is reserved for overdue or failed states. Loads last and applies only
    while Executive Gold is the active theme.

@@ -23,3 +23,5 @@
 .locked-notice p{flex:1 1 260px;margin:0;line-height:1.45}
 .locked-notice button{min-height:32px;padding:0 14px;border:1px solid #3d3214;border-radius:7px;background:transparent;color:#3d3214;cursor:pointer}
 .locked-notice button:hover{background:#3d3214;color:#fdf7e6}
+/* Theme text rules recolour spans: keep the badge text light on its dark pill. */
+html body .locked-notice .locked-notice__label{color:#fdf7e6 !important;-webkit-text-fill-color:#fdf7e6 !important}

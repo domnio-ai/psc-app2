@@ -15,9 +15,9 @@ test("Meetings V2.6 uses one modular command-centre stylesheet",()=>{
 });
 
 test("Meetings V2.6 removes obsolete visual override layers",()=>{
-  assert.doesNotMatch(css,/APP2 MEETINGS V2\.5\.1/);
-  assert.doesNotMatch(css,/APP2 MEETINGS V2\.5\.2/);
-  assert.doesNotMatch(css,/APP2 MEETINGS V2\.5\.3/);
+  assert.doesNotMatch(css,/REDESY MEETINGS V2\.5\.1/);
+  assert.doesNotMatch(css,/REDESY MEETINGS V2\.5\.2/);
+  assert.doesNotMatch(css,/REDESY MEETINGS V2\.5\.3/);
   assert.doesNotMatch(ui,/meetings-task-theme-v253/);
   assert.doesNotMatch(ui,/meetings-command-cards-v252/);
 });

@@ -1,5 +1,5 @@
 /*
- * APP2 TASK REPORT BUILDER V1 - REFINED PERFORMANCE THEME
+ * REDESY TASK REPORT BUILDER V1 - REFINED PERFORMANCE THEME
  * Canonical task-specific presentation.
  * Loaded after shared Report Builder styles; owns only task-report surfaces.
  */
@@ -480,7 +480,7 @@
   }
 }
 
-/* APP2 TASK REPORT BUILDER V1.0.2 - persistent primary actions */
+/* REDESY TASK REPORT BUILDER V1.0.2 - persistent primary actions */
 .task-report-governance-state {
   display: grid;
   grid-template-columns: minmax(0,1fr) max-content;
@@ -544,8 +544,8 @@
   }
 }
 
-/* APP2 TASK REPORT BUILDER V1.0.4 - core Save/Preview reliability */
-/* APP2 TASK REPORT BUILDER V1.0.5 - runtime action feedback */
+/* REDESY TASK REPORT BUILDER V1.0.4 - core Save/Preview reliability */
+/* REDESY TASK REPORT BUILDER V1.0.5 - runtime action feedback */
 .task-report-governance-state {
   grid-template-columns: minmax(0, 1fr) max-content !important;
 }

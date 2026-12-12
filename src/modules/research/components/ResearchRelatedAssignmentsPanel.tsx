@@ -208,7 +208,7 @@ export default function ResearchRelatedAssignmentsPanel({
       </div>
 
       <details className="research-related-external-option">
-        <summary>Research completed outside APP2?</summary>
+        <summary>Research completed outside REDESY?</summary>
         <div>
           <p>Use the external research import workflow only when a completed report already exists.</p>
           <button type="button" onClick={onImportExternal}>

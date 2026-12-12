@@ -45,7 +45,7 @@ test('V3.5 automatically acquires and releases the existing repository lock for 
 });
 
 test('V3.5 compact styles preserve theme-aware responsive layout', () => {
-  assert.match(css, /APP2 REPOSITORY V3\.5 - COMPACT LIBRARY & AUTOMATIC WORK LOCK/);
+  assert.match(css, /REDESY REPOSITORY V3\.5 - COMPACT LIBRARY & AUTOMATIC WORK LOCK/);
   assert.match(css, /repository-progressive-panel/);
   assert.match(css, /repository-lock-status/);
   assert.match(css, /@media \(max-width: 980px\)/);

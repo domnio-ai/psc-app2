@@ -19,7 +19,7 @@ test('Repository V3.3 communicates active filter state', () => {
   assert.match(app, /repositoryActiveFilterCount/);
   assert.match(app, /active filter/);
   assert.match(app, /repository-retrieval-summary/);
-  assert.match(css, /APP2 REPOSITORY V3\.3 - SEARCH, FILTERS & RETRIEVAL REFINEMENT/);
+  assert.match(css, /REDESY REPOSITORY V3\.3 - SEARCH, FILTERS & RETRIEVAL REFINEMENT/);
 });
 
 test('Repository V3.3 search guidance includes reviewer and status while preserving foundation placeholder', () => {

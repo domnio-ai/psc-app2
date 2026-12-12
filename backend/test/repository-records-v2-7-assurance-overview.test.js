@@ -33,6 +33,6 @@ test('assurance buckets filter the existing Record Library',()=>{
 
 test('overview remains non-scoring and responsive',()=>{
   assert.match(panel,/not employee performance/)
-  assert.match(css,/APP2 REPOSITORY V2\.7 - ASSURANCE OVERVIEW/)
+  assert.match(css,/REDESY REPOSITORY V2\.7 - ASSURANCE OVERVIEW/)
   assert.match(css,/@media\(max-width:800px\)/)
 })

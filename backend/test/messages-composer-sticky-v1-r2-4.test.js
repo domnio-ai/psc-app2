@@ -11,7 +11,7 @@ test("message composer exposes an explicit send action",()=>{
   assert.match(ui,/disabled=\{!draft\.trim\(\)\|\|sending\}/);
 });
 test("typing area remains visible at bottom of conversation",()=>{
-  assert.match(css,/APP2 MESSAGES V1 R2\.4 - STICKY MESSAGE COMPOSER/);
+  assert.match(css,/REDESY MESSAGES V1 R2\.4 - STICKY MESSAGE COMPOSER/);
   assert.match(css,/\.messages-composer\{/);
   assert.match(css,/position:sticky/);
   assert.match(css,/bottom:0/);

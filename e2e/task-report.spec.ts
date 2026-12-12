@@ -85,7 +85,7 @@ test.describe.serial("task reports on the live editor", () => {
     const { page, close } = await openReport(browser);
     await expect(page.getByRole("button", { name: /Save Draft/ })).toHaveCount(0);
 
-    // The template is chosen at the top of the outline.
+    // With no template yet, the template picker is open in the outline.
     await page.getByRole("combobox", { name: "Document template" }).selectOption(templateId);
     const dialog = page.getByRole("dialog", { name: "Change template" });
     await expect(dialog).toBeVisible();

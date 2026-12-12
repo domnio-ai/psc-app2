@@ -19,6 +19,7 @@ import { taskReportTemplatePreferenceKey } from "../../tasks/taskReportDraftWork
 import "../../tasks/task-report-workspace.css";
 import "./assignment-report-workspace.css";
 import "../../report-builder/styles/doc-editor-frame.css";
+import "../../report-builder/styles/report-page-outline.css";
 import type { LiveDocumentEditorHandle, LiveDocumentPeer, LiveDocumentSection, LiveDocumentUser } from "../../live-document/LiveDocumentEditor";
 import { statusTone, type LiveDocumentStatus } from "../../live-document/ConnectionStatus";
 import { userColour } from "../../live-document/userColour";
@@ -31,6 +32,7 @@ const App2LexicalReportEditor = lazy(
 );
 // Task reports on the live collaborative editor (modules/live-document): loaded only when used.
 const LiveDocumentEditor = lazy(() => import("../../live-document/LiveDocumentEditor"));
+import DocumentControl from "../../live-document/DocumentControl";
 const TemplateChangeDialog = lazy(() => import("../../live-document/TemplateChangeDialog"));
 const VersionHistoryPanel = lazy(() => import("../../live-document/VersionHistoryPanel"));
 const WORKSPACE_SIZE_KEY = "app2-report-workspace-maximized";
@@ -224,6 +226,31 @@ export default function TaskSectionWorkspace(props: Props) {
   const [liveStatus, setLiveStatus] = useState<LiveDocumentStatus | null>(null);
   const [livePeers, setLivePeers] = useState<LiveDocumentPeer[]>([]);
   const [outlineOpen, setOutlineOpen] = useState(true);
+  const stageMainRef = useRef<HTMLElement | null>(null);
+  // Template and structure stay open while the report has no template; folded away once it has one.
+  const [settingsOpen, setSettingsOpen] = useState<boolean | null>(null);
+  const followFrameRef = useRef(0);
+  // Until the reader scrolls, the first section is the current one.
+  useEffect(() => {
+    if (!liveSections.length) return;
+    setActiveOutlineSectionId((previous) => (liveSections.some((section) => section.sectionId === previous) ? previous : liveSections[0]!.sectionId));
+  }, [liveSections]);
+  // The outline follows the reader: the section whose top last passed the upper part of the view is current.
+  const followScroll = () => {
+    if (!live || followFrameRef.current) return;
+    followFrameRef.current = requestAnimationFrame(() => {
+      followFrameRef.current = 0;
+      const main = stageMainRef.current;
+      if (!main) return;
+      const line = main.getBoundingClientRect().top + main.clientHeight * 0.25;
+      let current = "";
+      main.querySelectorAll<HTMLElement>("section[data-report-section][data-section-id]").forEach((section) => {
+        if (section.getBoundingClientRect().top <= line) current = section.dataset.sectionId || "";
+      });
+      if (!current) current = main.querySelector<HTMLElement>("section[data-report-section][data-section-id]")?.dataset.sectionId || "";
+      if (current) setActiveOutlineSectionId((previous) => (previous === current ? previous : current));
+    });
+  };
   const [peopleOpen, setPeopleOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState<DocMenu | null>(null);
@@ -1046,8 +1073,8 @@ export default function TaskSectionWorkspace(props: Props) {
   const templateMatchesOutline = selectedTemplate?.sections?.every((section) =>
     props.outlineSections?.some((item) => item.id === section.key),
   );
-  const displayedOutline = live
-    ? liveSections.map((section) => ({ id: section.sectionId, title: section.title || "Untitled section", status: undefined as string | undefined }))
+  const displayedOutline: { id: string; title: string; status?: string; words?: number; headings?: { title: string; level: number }[] }[] | undefined = live
+    ? liveSections.map((section) => ({ id: section.sectionId, title: section.title || "Untitled section", words: section.words, headings: section.headings }))
     : blankDocumentMode
     ? undefined
     : props.workspaceVariant === "task-report"
@@ -1067,6 +1094,20 @@ export default function TaskSectionWorkspace(props: Props) {
               ?.status,
           }))
         : props.outlineSections;
+  const outlineWritten = live && displayedOutline ? displayedOutline.filter((section) => (section.words || 0) > 0).length : null;
+  const nextEmptySection = live && displayedOutline
+    ? (() => {
+        const from = Math.max(0, displayedOutline.findIndex((section) => section.id === activeOutlineSectionId));
+        const ordered = [...displayedOutline.slice(from + 1), ...displayedOutline.slice(0, from + 1)];
+        return ordered.find((section) => !section.words) || null;
+      })()
+    : null;
+  const scrollToSubheading = (sectionId: string, headingIndex: number) => {
+    const target = stageMainRef.current
+      ?.querySelector(`section[data-report-section][data-section-id="${CSS.escape(sectionId)}"]`)
+      ?.querySelectorAll("h3, h4")[headingIndex];
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const navigateToOutlineSection = (section: { id: string; title: string }) => {
     setActiveOutlineSectionId(section.id);
     if (live) {
@@ -2059,76 +2100,20 @@ export default function TaskSectionWorkspace(props: Props) {
               className="doc-toc"
               aria-label={isTaskReport ? "Task report outline" : "Report outline"}
             >
-              {!!props.templateOptions?.length && editMode && (
-                <section className="doc-toc-template" aria-label="Template">
-                  <label className="doc-field">
-                    <span>Template</span>
-                    <select
-                      aria-label="Document template"
-                      value={live ? live.templateId || "" : selectedTemplateId}
-                      disabled={Boolean(live && !live.canManage)}
-                      title={live && !live.canManage ? "Only the report owner or their manager can change the template." : undefined}
-                      onChange={(event) => void selectTemplate(event.target.value)}
-                    >
-                      <option value="">{live ? "No template" : "Select approved template"}</option>
-                      {!live && <option value="__blank__">Blank document (no template)</option>}
-                      {props.templateOptions.map((template) => (
-                        <option key={template.id} value={template.id}>
-                          {template.name}
-                        </option>
-                      ))}
-                      <option value="__download__">Download the template</option>
-                    </select>
-                  </label>
-                  {!live && isTaskReport && selectedTemplate?.sections?.length ? (
-                    <button
-                      type="button"
-                      className="doc-link-button"
-                      onClick={() => void applySelectedTemplateStructure()}
-                      title="Add any missing template headings to the end of the current document"
-                    >
-                      Insert missing headings
-                    </button>
-                  ) : null}
-                </section>
+              <header className="doc-toc-head">
+                <h3>Outline</h3>
+                {!!displayedOutline?.length && outlineWritten !== null && (
+                  <small>{outlineWritten} of {displayedOutline.length} written</small>
+                )}
+                {!!displayedOutline?.length && outlineWritten === null && <small>{displayedOutline.length} sections</small>}
+              </header>
+              {!!displayedOutline?.length && outlineWritten !== null && (
+                <div className="doc-toc-progress" role="progressbar" aria-label="Sections written" aria-valuemin={0} aria-valuemax={displayedOutline.length} aria-valuenow={outlineWritten}>
+                  <i style={{ width: `${Math.round((outlineWritten / displayedOutline.length) * 100)}%` }} />
+                </div>
               )}
-              {!!props.reportTemplateOptions?.length && editMode && (
-                <section className="doc-toc-template" aria-label="Report structure">
-                  <label className="doc-field">
-                    <span>Structure</span>
-                    <select
-                      aria-label="Report structure template"
-                      value={reportTemplateKey}
-                      disabled={reportTemplateBusy}
-                      onChange={(event) => {
-                        setReportTemplateKey(event.target.value);
-                        setReportTemplateMessage("");
-                      }}
-                    >
-                      <option value="">Choose report structure</option>
-                      {props.reportTemplateOptions.map((template) => (
-                        <option key={template.key} value={template.key}>
-                          {template.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button title={whyDisabled(!reportTemplateKey || reportTemplateBusy, [reportTemplateBusy, "Please wait: applying."], [!reportTemplateKey, "Choose a report structure first."])}
-                    type="button"
-                    className="doc-link-button"
-                    disabled={!reportTemplateKey || reportTemplateBusy}
-                    onClick={() => void applyReportStructure()}
-                  >
-                    {reportTemplateBusy ? "Applying..." : "Apply to outline"}
-                  </button>
-                  {reportTemplateMessage && <small role="status">{reportTemplateMessage}</small>}
-                </section>
-              )}
-              <h3>
-                Outline
-                {!!displayedOutline?.length && <small>{displayedOutline.length} sections</small>}
-              </h3>
               {displayedOutline?.length ? (
+                <>
                 <ol>
                   {displayedOutline.map((section, index) => {
                     const here = livePeers.filter((peer) => peer.sectionId === section.id);
@@ -2145,8 +2130,14 @@ export default function TaskSectionWorkspace(props: Props) {
                               : void props.onSelectSection?.(section.id, currentEditorValue())
                           }
                         >
+                          {typeof section.words === "number" ? (
+                            <i className={`doc-toc-dot${section.words > 0 ? " written" : ""}`} aria-hidden="true" />
+                          ) : null}
                           <b>{index + 1}</b>
                           <span>{section.title}</span>
+                          {typeof section.words === "number" && (
+                            <small className="doc-toc-words">{section.words ? `${section.words} w` : "empty"}</small>
+                          )}
                           {!live && section.status && <small data-status={section.status}>{section.status}</small>}
                           {!!here.length && (
                             <i className="doc-toc-presence" aria-label={`${here.map((peer) => peer.name).join(", ")} ${here.length === 1 ? "is" : "are"} here`}>
@@ -2158,12 +2149,29 @@ export default function TaskSectionWorkspace(props: Props) {
                             </i>
                           )}
                         </button>
+                        {current && !!section.headings?.length && (
+                          <ul className="doc-toc-sub">
+                            {section.headings.map((heading, headingIndex) => (
+                              <li key={`${heading.title}-${headingIndex}`}>
+                                <button type="button" className={heading.level > 3 ? "deep" : ""} onClick={() => scrollToSubheading(section.id, headingIndex)}>
+                                  {heading.title}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </li>
                     );
                   })}
                 </ol>
+                {nextEmptySection && editMode && (
+                  <button type="button" className="doc-link-button doc-toc-next" onClick={() => navigateToOutlineSection(nextEmptySection)}>
+                    Go to next empty section →
+                  </button>
+                )}
+                </>
               ) : (
-                <p className="doc-toc-empty">
+                <p className="doc-toc-empty" data-empty-outline="">
                   {blankDocumentMode ? "Blank document: no template sections." : "Headings you add appear here."}
                 </p>
               )}
@@ -2215,11 +2223,81 @@ export default function TaskSectionWorkspace(props: Props) {
                   {linkedWorkError && <small className="workspace-linked-work-error">{linkedWorkError}</small>}
                 </section>
               )}
+              {(!!props.templateOptions?.length || !!props.reportTemplateOptions?.length) && editMode && (
+                <details className="doc-toc-settings" open={settingsOpen ?? !(live ? live.templateId : selectedTemplateId)} onToggle={(event) => setSettingsOpen(event.currentTarget.open)}>
+                  <summary>Template and structure</summary>
+                {!!props.templateOptions?.length && editMode && (
+                  <section className="doc-toc-template" aria-label="Template">
+                    <label className="doc-field">
+                      <span>Template</span>
+                      <select
+                        aria-label="Document template"
+                        value={live ? live.templateId || "" : selectedTemplateId}
+                        disabled={Boolean(live && !live.canManage)}
+                        title={live && !live.canManage ? "Only the report owner or their manager can change the template." : undefined}
+                        onChange={(event) => void selectTemplate(event.target.value)}
+                      >
+                        <option value="">{live ? "No template" : "Select approved template"}</option>
+                        {!live && <option value="__blank__">Blank document (no template)</option>}
+                        {props.templateOptions.map((template) => (
+                          <option key={template.id} value={template.id}>
+                            {template.name}
+                          </option>
+                        ))}
+                        <option value="__download__">Download the template</option>
+                      </select>
+                    </label>
+                    {!live && isTaskReport && selectedTemplate?.sections?.length ? (
+                      <button
+                        type="button"
+                        className="doc-link-button"
+                        onClick={() => void applySelectedTemplateStructure()}
+                        title="Add any missing template headings to the end of the current document"
+                      >
+                        Insert missing headings
+                      </button>
+                    ) : null}
+                  </section>
+                )}
+                {!!props.reportTemplateOptions?.length && editMode && (
+                  <section className="doc-toc-template" aria-label="Report structure">
+                    <label className="doc-field">
+                      <span>Structure</span>
+                      <select
+                        aria-label="Report structure template"
+                        value={reportTemplateKey}
+                        disabled={reportTemplateBusy}
+                        onChange={(event) => {
+                          setReportTemplateKey(event.target.value);
+                          setReportTemplateMessage("");
+                        }}
+                      >
+                        <option value="">Choose report structure</option>
+                        {props.reportTemplateOptions.map((template) => (
+                          <option key={template.key} value={template.key}>
+                            {template.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button title={whyDisabled(!reportTemplateKey || reportTemplateBusy, [reportTemplateBusy, "Please wait: applying."], [!reportTemplateKey, "Choose a report structure first."])}
+                      type="button"
+                      className="doc-link-button"
+                      disabled={!reportTemplateKey || reportTemplateBusy}
+                      onClick={() => void applyReportStructure()}
+                    >
+                      {reportTemplateBusy ? "Applying..." : "Apply to outline"}
+                    </button>
+                    {reportTemplateMessage && <small role="status">{reportTemplateMessage}</small>}
+                  </section>
+                )}
+                </details>
+              )}
             </aside>
           )}
-          <main>
+          <main ref={stageMainRef} onScroll={followScroll}>
             <div className="a4-document-page">
-              {props.workspaceVariant === "assignment-report" && props.sectionNumber === 1 && props.documentFrameMeta && (
+              {!live && props.workspaceVariant === "assignment-report" && props.sectionNumber === 1 && props.documentFrameMeta && (
                 <section className="assignment-report-document-control" aria-label="Document control">
                   <div className="assignment-report-document-control-heading">
                     <div className="assignment-report-psc-brand">
@@ -2240,7 +2318,15 @@ export default function TaskSectionWorkspace(props: Props) {
                   </dl>
                 </section>
               )}
-              {props.workspaceVariant === "task-report" &&
+              {live && props.documentFrameMeta ? (
+                <DocumentControl
+                  documentId={live.documentId}
+                  token={live.token}
+                  title={reportTitle || title}
+                  kicker={props.workspaceVariant === "assignment-report" ? "Assignment report" : props.workspaceVariant === "research-report" ? "Research report" : isTaskReport ? "Task report" : "Report"}
+                  meta={props.documentFrameMeta}
+                />
+              ) : props.workspaceVariant === "task-report" &&
               props.reportDocumentMode === "blank" ? (
                 <section className="task-report-document-frame app2-task-report-draft">
                 <div className="app2-psc-report-brand" aria-label="Public Service Commission">
@@ -2275,9 +2361,6 @@ export default function TaskSectionWorkspace(props: Props) {
                     </p>
                   </div>
 
-                  <section className="app2-task-report-section">
-                    <h2 className="app2-task-report-section-title">Report body</h2>
-                  </section>
                 </section>
               ) : !blankDocumentMode && !live ? (
                 <header className="a4-document-header">

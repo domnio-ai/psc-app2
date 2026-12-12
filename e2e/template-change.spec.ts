@@ -120,6 +120,8 @@ test.describe.serial("template change and version history", () => {
     expect(await editorSections(page)).toEqual(ORIGINAL);
 
     // Choosing a template at the top of the outline opens the change preview.
+    // With a template set, Template and structure is folded away at the bottom of the outline.
+    await page.getByText("Template and structure").click();
     await page.getByRole("combobox", { name: "Document template" }).selectOption(templateB);
     const dialog = page.getByRole("dialog", { name: "Change template" });
     await expect(dialog.getByLabel("New template")).toHaveValue(templateB);

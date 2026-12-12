@@ -12,6 +12,7 @@ import { config } from '../config.js'
 import { query, transaction } from '../db.js'
 import { canAccessAssignment } from '../scope.js'
 import { flushLiveDocument } from './store-flush.js'
+import { documentContributors } from './contributors.js'
 import { sanitizeStoredReportHtml, sanitizeTaskReportHtml } from '../task-report-formatting.js'
 import { exportFileName, reportSectionsOfHtml } from './export.js'
 import { memoExportHeading, registerMemoRoutes } from './memo-routes.js'
@@ -199,6 +200,15 @@ const manualSnapshotSchema = z.object({ reason: z.literal('manual') })
 const EXPORT_TYPES = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   pdf: 'application/pdf',
+}
+
+/** The export's document control with "Prepared by" naming each contributor and what they did. */
+export const withContributors = (metadata, contributors) => {
+  if (!contributors.length) return metadata
+  const preparedBy = contributors.map((person) => `${person.name} (${person.role}: ${person.contribution})`).join('; ')
+  const entries = Object.entries(metadata).filter(([key]) => key !== 'Prepared by')
+  const at = Math.min(2, entries.length)
+  return Object.fromEntries([...entries.slice(0, at), ['Prepared by', preparedBy], ...entries.slice(at)])
 }
 
 /** Title and document-control lines of an export. */
@@ -499,7 +509,10 @@ export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
       if (!document.locked) await flushLiveDocument(document.id)
       const state = (await query('SELECT html FROM document_state WHERE document_id=$1', [document.id])).rows[0]
       const html = await inlineLiveDocumentImages(document.id, sanitizeTaskReportHtml(state?.html ?? ''))
-      const { title, metadata } = await exportHeading(document)
+      const heading = await exportHeading(document)
+      const { title } = heading
+      // Every contributor is credited in the exported document control, not only the owner.
+      const metadata = withContributors(heading.metadata, await documentContributors(document.id))
       const buffer = await exportReport(format, { title, metadata, sections: reportSectionsOfHtml(html) })
       res.set({
         'Content-Type': EXPORT_TYPES[format],
@@ -622,6 +635,17 @@ export function registerLiveDocumentRoutes(app, { exportReport = null } = {}) {
         return { ...inserted.rows[0], created: true }
       })
       res.status(asset.created ? 201 : 200).json({ id: asset.id, url: assetUrl(document.id, asset.id) })
+    }),
+  )
+
+  // Who prepared the document and what each did (document control "Prepared by").
+  app.get(
+    '/api/documents/:id/contributors',
+    authenticate,
+    uuidParams,
+    route(async (req, res) => {
+      const { document } = await requireDocument(req.user, req.params.id)
+      res.json({ contributors: await documentContributors(document.id) })
     }),
   )
 

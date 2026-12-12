@@ -361,6 +361,7 @@ export default function LiveDocumentEditor({
     if (!editor) return;
     let last = "";
     let lastHasText: boolean | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const report = () => {
       let hasText = false;
       editor.state.doc.forEach((node) => {
@@ -379,10 +380,16 @@ export default function LiveDocumentEditor({
       last = key;
       onSectionsRef.current?.(sections);
     };
+    // Word counts change on every keystroke: report at most a few times a second while typing.
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(report, 250);
+    };
     report();
-    editor.on("update", report);
+    editor.on("update", schedule);
     return () => {
-      editor.off("update", report);
+      clearTimeout(timer);
+      editor.off("update", schedule);
     };
   }, [editor]);
 

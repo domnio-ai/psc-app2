@@ -107,7 +107,7 @@ const taskReportContentHtml = (value) => {
 };
 
 const taskReportSectionHtml = (title, value) =>
-  `<div class="app2-task-report-section"><h2 class="app2-task-report-section-title">${escapeHtml(title)}</h2><div class="app2-task-report-section-content">${taskReportContentHtml(value)}</div></div>`;
+  `<div class="app2-task-report-section">${title ? `<h2 class="app2-task-report-section-title">${escapeHtml(title)}</h2>` : ""}<div class="app2-task-report-section-content">${taskReportContentHtml(value)}</div></div>`;
 
 const taskReportMetadataHtml = ({ reference, assignmentTitle, ownerName, savedAt }) => {
   const fields = [
@@ -160,7 +160,7 @@ export const buildTaskReportDraftSnapshot = ({ task, assignment, ownerName }) =>
   // .txt snapshot stripped all rich-text tags and made every heading a plain
   // paragraph, even though the authoritative Task Report draft retained HTML.
   const sections = reportMode === "blank"
-    ? [{ title: "Report body", value: task.blank_content ?? task.blankContent }]
+    ? [{ title: "", value: task.blank_content ?? task.blankContent }]
     : [
         { title: "Work completed", value: task.contribution_summary },
         { title: "Evidence reviewed", value: task.evidence_reviewed },

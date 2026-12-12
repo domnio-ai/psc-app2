@@ -191,3 +191,22 @@ export async function exportDocument(documentId: string, token: string, format: 
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
+
+/** One person credited on a document: the report owner, everyone who edited it, and (assignment
+ *  reports) each officer whose task report it was assembled from. */
+export type DocumentContributor = {
+  id: string;
+  name: string;
+  title: string;
+  team: string;
+  role: "Lead author" | "Co-author" | "Task contributor";
+  edits: number;
+  sessions: number;
+  firstEditAt: string | null;
+  lastEditAt: string | null;
+  tasks: { title: string; approvedAt: string | null }[];
+  contribution: string;
+};
+
+export const fetchDocumentContributors = (documentId: string, token: string) =>
+  request<{ contributors: DocumentContributor[] }>(`/documents/${encodeURIComponent(documentId)}/contributors`, token);

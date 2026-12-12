@@ -11,7 +11,8 @@ import type {} from "@tiptap/extension-image";
 
 export type FindResult = { found: boolean; index: number; total: number };
 export type FindOptions = { backwards?: boolean; matchCase?: boolean };
-export type LiveDocumentSection = { sectionId: string; title: string };
+/** One report section for the outline: its words (title excluded) and the sub-headings inside it. */
+export type LiveDocumentSection = { sectionId: string; title: string; words: number; headings: { title: string; level: number }[] };
 
 // Stands for a non-text inline node (image, hard break), so text offsets match document positions.
 const OBJECT_REPLACEMENT = String.fromCharCode(0xfffc);
@@ -136,7 +137,15 @@ export function listEditorSections(editor: Editor): LiveDocumentSection[] {
   const sections: LiveDocumentSection[] = [];
   editor.state.doc.forEach((node) => {
     if (node.type.name !== "reportSection") return;
-    sections.push({ sectionId: String(node.attrs.sectionId ?? ""), title: node.firstChild?.textContent ?? "" });
+    let words = 0;
+    const headings: { title: string; level: number }[] = [];
+    node.forEach((child, _offset, index) => {
+      if (index === 0) return;
+      const text = child.textContent.trim();
+      if (text) words += text.split(/\s+/).length;
+      if (child.type.name === "heading" && text) headings.push({ title: text, level: Number(child.attrs.level) || 3 });
+    });
+    sections.push({ sectionId: String(node.attrs.sectionId ?? ""), title: node.firstChild?.textContent ?? "", words, headings });
   });
   return sections;
 }

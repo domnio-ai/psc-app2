@@ -111,8 +111,27 @@ export async function institutionalIntelligence(user,input={}){
       (COALESCE(aw.overdue_assignments,0)+COALESCE(tw.overdue_tasks,0))::int overdue,
       COALESCE(rw.research_active,0)::int research_active,
       COALESCE(rvw.awaiting_review,0)::int awaiting_review,
-      COALESCE(aw.on_time_rate,0)::float on_time_rate
+      COALESCE(aw.on_time_rate,0)::float on_time_rate,
+      COALESCE(dc.reports_authored,0)::int reports_authored,
+      COALESCE(dc.reports_coauthored,0)::int reports_coauthored,
+      COALESCE(dc.report_edits,0)::int report_edits,
+      COALESCE(tc.task_reports_credited,0)::int task_reports_credited
       FROM users u
+      LEFT JOIN LATERAL(
+        -- Report credit from the live documents' edit log: reports the officer owns and edited,
+        -- reports of others they edited (co-authored), and their edits, in the period.
+        SELECT COUNT(DISTINCT d.id)FILTER(WHERE d.owner_id=u.id)::int reports_authored,
+          COUNT(DISTINCT d.id)FILTER(WHERE d.owner_id<>u.id)::int reports_coauthored,
+          COALESCE(SUM(log.edit_count),0)::int report_edits
+        FROM document_edit_log log JOIN documents d ON d.id=log.document_id
+        WHERE log.user_id=u.id AND($4='' OR log.last_edit_at::date>=$4::date) AND($5='' OR log.first_edit_at::date<=$5::date)
+      ) dc ON TRUE
+      LEFT JOIN LATERAL(
+        -- Task reports of the officer that an assignment report was assembled from.
+        SELECT COUNT(DISTINCT source.task_id)::int task_reports_credited
+        FROM assignment_report_sources source
+        WHERE source.task_owner_id=u.id AND($4='' OR source.created_at::date>=$4::date) AND($5='' OR source.created_at::date<=$5::date)
+      ) tc ON TRUE
       LEFT JOIN LATERAL(
         SELECT COUNT(DISTINCT a.id)::int total_assignments,
           COUNT(DISTINCT a.id)FILTER(WHERE a.status<>'Completed')::int active_assignments,

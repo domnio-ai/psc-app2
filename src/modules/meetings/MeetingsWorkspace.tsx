@@ -1,10 +1,7 @@
 import ScreenCrumb from "../../components/ScreenCrumb";
 import { whyDisabled } from "../../components/whyDisabled";
-import { minutesContentToEditorHtml } from "./minutesContent";
 import WorkflowNextActionDialog from "../../components/WorkflowNextActionDialog";
 import "../../components/workflow-next-action.css";
-import { sanitizeReportHtmlForEditor } from "../report-editor/reportHtml";
-import App2LexicalReportEditor, { type App2LexicalReportEditorHandle } from "../report-editor/App2LexicalReportEditor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { meetingsApi } from "./meetingsApi";
@@ -29,74 +26,6 @@ type Props = {
   initialTarget?: { id: string; tab?: string; nonce: number } | null;
   onTargetHandled?: () => void;
 };
-
-type MinutesAttendanceParticipant = {
-  user_name?: string | null;
-  guest_name?: string | null;
-  attendance_status?: string | null;
-};
-
-function escapeMinutesHtml(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\"/g, "&quot;").replace(/'/g, "&#39;");
-}
-
-function replaceMinutesAttendanceSection(content: string, participants: MinutesAttendanceParticipant[]): string {
-  const rows = participants.map((person) => ({
-    name: person.user_name || person.guest_name || "Guest",
-    status: person.attendance_status || "Not marked",
-  }));
-  const htmlRows = rows.map((row) => `<li>${escapeMinutesHtml(row.name)} — ${escapeMinutesHtml(row.status)}</li>`).join("") || "<li>No participants recorded.</li>";
-  const markdownRows = rows.map((row) => `- ${row.name} — ${row.status}`).join("\n") || "- No participants recorded.";
-
-  if (/<h[1-6]\b/i.test(content)) {
-    const heading = /<h([1-6])\b[^>]*>\s*Attendance\s*<\/h\1\s*>/i;
-    const match = heading.exec(content);
-    const section = `<ul>${htmlRows}</ul>`;
-    if (!match || match.index === undefined) return `${content}${content.trim() ? "" : ""}<h2>Attendance</h2>${section}`;
-    const start = match.index + match[0].length;
-    const remaining = content.slice(start);
-    const nextHeading = /<h[1-6]\b/i.exec(remaining);
-    const end = nextHeading?.index ?? remaining.length;
-    return `${content.slice(0, start)}${section}${remaining.slice(end)}`;
-  }
-
-  const headingPattern = /^[ \t]*#{1,6}[ \t]+Attendance[ \t]*$/im;
-  const match = headingPattern.exec(content);
-  if (!match || match.index === undefined) {
-    return `${content}${content.trim() ? "\n\n" : ""}## Attendance\n${markdownRows}`;
-  }
-  const start = match.index + match[0].length;
-  const remaining = content.slice(start);
-  const nextHeading = /^[ \t]*#{1,6}[ \t]+\S.*$/m.exec(remaining);
-  const end = nextHeading?.index ?? remaining.length;
-  return `${content.slice(0, start)}\n${markdownRows}\n${remaining.slice(end)}`;
-}
-
-function buildMinutesPreviewDocument(
-  content: string,
-  options: { meetingTitle?: string; status?: string; standalone?: boolean } = {},
-): string {
-  const title = String(options.meetingTitle || "Meeting minutes");
-  const safeTitle = escapeMinutesHtml(title);
-  const status = String(options.status || "Draft");
-  const approvalLabel = status === "Approved"
-    ? "APPROVED OFFICIAL RECORD"
-    : `WORKING DRAFT · ${status.toUpperCase()} · NOT YET AN APPROVED OFFICIAL RECORD`;
-  // The popup is not sandboxed like the inline iframe, so sanitise saved/editor HTML first.
-  const html = sanitizeReportHtmlForEditor(minutesContentToEditorHtml(content || ""));
-  const bodyContent = html.trim() || `<h1>${safeTitle}</h1><p>Begin drafting the meeting minutes in the editor.</p>`;
-  const chrome = options.standalone ? `
-    <div class="preview-chrome" role="toolbar" aria-label="Preview actions">
-      <div class="preview-chrome-brand"><strong>PSC · MEETING MINUTES</strong><span>A4 portrait · ${escapeMinutesHtml(approvalLabel)}</span></div>
-      <div class="preview-chrome-actions"><button id="app2-minutes-preview-print" type="button">Print / Save PDF</button><button id="app2-minutes-preview-close" type="button">Close preview</button></div>
-    </div>` : "";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safeTitle} — Meeting Minutes</title><style>
-*{box-sizing:border-box}html,body{margin:0;padding:0;background:#eef0f3;color:#202735;font-family:"Times New Roman",Georgia,serif;font-size:12pt;line-height:1.5}body{padding:0 0 24px}.preview-chrome{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 18px;background:#2e2c27;color:#fff;border-bottom:3px solid #b08a28;font-family:Arial,Helvetica,sans-serif}.preview-chrome-brand{display:flex;flex-direction:column;gap:4px;min-width:0}.preview-chrome-brand strong{font-size:12px;letter-spacing:.11em}.preview-chrome-brand span{font-size:11px;color:#ece2c5}.preview-chrome-actions{display:flex;gap:8px;flex:none}.preview-chrome-actions button{min-height:36px;padding:8px 13px;border:1px solid #d6c28c;border-radius:6px;background:#fff;color:#493a18;font-weight:700;cursor:pointer}.preview-chrome-actions button:first-child{background:#b08a28;color:#fff;border-color:#d5bb76}.minutes-page{position:relative;width:210mm;min-height:297mm;margin:18px auto;padding:18mm 17mm 21mm;background:#fff;box-shadow:0 4px 22px rgba(15,23,42,.14);overflow-wrap:anywhere}.psc-report-header{padding-bottom:11px;margin-bottom:17px;border-bottom:2px solid #b08a28;text-align:center;font-family:Arial,Helvetica,sans-serif}.psc-report-logo-lockup{display:grid;grid-template-columns:68px 1fr 68px;align-items:center;gap:14px;margin-bottom:10px}.psc-report-logo-lockup img{display:block;max-width:66px;max-height:66px;object-fit:contain;margin:auto}.psc-report-brand-copy{min-width:0}.psc-report-header .psc-brand{font-size:13px;font-weight:800;letter-spacing:.1em;color:#806117}.psc-report-header .psc-subtitle{margin-top:4px;font-size:9px;font-weight:700;letter-spacing:.18em;color:#555}.document-status{margin:0 0 16px;padding:7px 9px;border:1px solid #e5d7ae;background:#fcfaf4;color:#69531c;font-family:Arial,Helvetica,sans-serif;font-size:8pt;font-weight:700;letter-spacing:.045em}.minutes-document-content{font-family:"Times New Roman",Georgia,serif;font-size:12pt;line-height:1.5}.minutes-document-content h1{margin:0 0 17px;padding-bottom:9px;border-bottom:2px solid #b08a28;color:#262626;font-size:20pt;line-height:1.2}.minutes-document-content h2{margin:22px 0 9px;padding-bottom:5px;border-bottom:1px solid #ded2ad;color:#735610;font-size:13pt;line-height:1.25;break-after:avoid}.minutes-document-content h3{margin:16px 0 7px;color:#67501a;font-size:12pt;break-after:avoid}.minutes-document-content p{margin:0 0 9px}.minutes-document-content ul,.minutes-document-content ol{margin:6px 0 12px;padding-left:24px}.minutes-document-content li{margin:0 0 4px}.minutes-document-content table{width:100%;border-collapse:collapse;table-layout:fixed;margin:10px 0 15px;font-size:10pt}.minutes-document-content th{background:#f3ecd9;color:#594714;font-weight:700}.minutes-document-content th,.minutes-document-content td{padding:7px 8px;border:1px solid #c9cdd4;text-align:left;vertical-align:top;overflow-wrap:anywhere}.minutes-document-content blockquote{margin:10px 0;padding:8px 13px;border-left:3px solid #b08a28;background:#fbf8ef}.minutes-document-content hr{border:0;border-top:1px solid #d7dbe2;margin:16px 0}.minutes-document-content img{max-width:100%;height:auto}.minutes-document-footer{margin-top:24px;padding-top:8px;border-top:1px solid #d7dbe2;color:#737373;font-family:Arial,Helvetica,sans-serif;font-size:8pt;text-align:center}
-@page{size:A4 portrait;margin:0}
-@media print{html,body{width:210mm;min-height:297mm;background:#fff!important;padding:0}.preview-chrome{display:none!important}.minutes-page{width:210mm;min-height:297mm;margin:0;padding:18mm 17mm 21mm;box-shadow:none;overflow:visible}.minutes-document-content h1,.minutes-document-content h2,.minutes-document-content h3,.minutes-document-content table,.minutes-document-content blockquote{break-inside:avoid}.minutes-document-content a{color:inherit;text-decoration:none}.minutes-document-footer{font-size:8pt}}
-@media(max-width:850px){.preview-chrome{position:static;align-items:flex-start;flex-direction:column}.preview-chrome-actions{width:100%}.preview-chrome-actions button{flex:1}.minutes-page{width:100%;min-height:100vh;margin:0;padding:26px 22px;box-shadow:none}.psc-report-logo-lockup{grid-template-columns:48px 1fr 48px;gap:8px}.psc-report-logo-lockup img{max-width:46px;max-height:50px}.psc-report-header .psc-brand{font-size:10px}}
-</style></head><body>${chrome}<main class="minutes-page"><header class="psc-report-header"><div class="psc-report-logo-lockup"><img class="psc-report-coat" src="/kenya-coat-of-arms.png" alt="Coat of Arms of Kenya"><div class="psc-report-brand-copy"><div class="psc-brand">PUBLIC SERVICE COMMISSION</div><div class="psc-subtitle">MEETING MINUTES · OFFICIAL RECORD FORMAT</div></div><img class="psc-report-logo" src="/psc-logo.png" alt="Public Service Commission logo"></div></header><div class="document-status">${escapeMinutesHtml(approvalLabel)}</div><article class="minutes-document-content">${bodyContent}</article><footer class="minutes-document-footer">Generated from the App2 Meetings workspace · ${escapeMinutesHtml(title)} · ${escapeMinutesHtml(status === "Approved" ? "Approved record preview" : "Working draft preview")}</footer></main></body></html>`;
-}
 
 type MeetingTab = "Overview" | "Agenda" | "Participants" | "Transcript" | "Minutes" | "Decisions & Actions" | "Documents" | "Audit";
 type MeetingFilter = "all" | "upcoming" | "mine" | "prep" | "actions" | "review" | "completed";
@@ -175,14 +104,12 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
   const [actionLinkSelections, setActionLinkSelections] = useState<Record<string, string>>({});
   const [minutesText, setMinutesText] = useState("");
   const [minutesEditorOpen, setMinutesEditorOpen] = useState(false);
-  const minutesEditorRef = useRef<App2LexicalReportEditorHandle | null>(null);
-  const minutesPreviewFrameRef = useRef<HTMLIFrameElement | null>(null);
   const minutesEditRevisionRef = useRef(0);
   const [minutesSaveState, setMinutesSaveState] = useState<"saved" | "unsaved" | "saving" | "error">("saved");
   const minutesSaveStateRef = useRef(minutesSaveState);
   minutesSaveStateRef.current = minutesSaveState;
-  const [minutesSavedAt, setMinutesSavedAt] = useState<string | null>(null);
-  const [showMinutesPreview, setShowMinutesPreview] = useState(false);
+  const [, setMinutesSavedAt] = useState<string | null>(null);
+  const [, setShowMinutesPreview] = useState(false);
   const [repositoryPublicationNotice, setRepositoryPublicationNotice] = useState("");
   const [repositoryPublishBusy, setRepositoryPublishBusy] = useState(false);
   const [repositoryDraftSyncBusy, setRepositoryDraftSyncBusy] = useState(false);
@@ -675,41 +602,6 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
     } catch (error) { setNotice(error instanceof Error ? error.message : "Transcript correction could not be saved."); }
   };
 
-  const handleMinutesEditorImmediateChange = (html: string) => {
-    minutesEditRevisionRef.current += 1;
-    setMinutesText(html);
-    setMinutesSaveState("unsaved");
-  };
-
-  const handleMinutesEditorChange = (html: string) => {
-    // The shared editor's immediate callback records dirty state. This delayed callback
-    // only synchronises the value and must not mark a successful save dirty afterward.
-    setMinutesText(html);
-  };
-
-  const runMinutesEditorCommand = (name: string, argument?: string) => {
-    const executed = minutesEditorRef.current?.executeCommand(name, argument);
-    if (executed) {
-      minutesEditRevisionRef.current += 1;
-      setMinutesSaveState("unsaved");
-    }
-  };
-
-  const appendMinutesSection = (sectionHtml: string) => {
-    if (!canEditMinutes) return;
-    const currentHtml = minutesEditorRef.current?.getHTML() || minutesContentToEditorHtml(minutesText || "");
-    const nextHtml = `${currentHtml}${sectionHtml}`;
-    const applied = minutesEditorRef.current?.setHTML(nextHtml) ?? false;
-    if (!applied) {
-      setNotice("This section could not be inserted. Check that the editor is ready and the draft is editable.");
-      return;
-    }
-    minutesEditRevisionRef.current += 1;
-    setMinutesText(nextHtml);
-    setMinutesSaveState("unsaved");
-    minutesEditorRef.current?.focus();
-  };
-
   const downloadMinutesPdf = async () => {
     if (!selected) return;
     if (["unsaved", "saving", "error"].includes(minutesSaveState)) {
@@ -722,47 +614,6 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
       setNotice(selected.minutes?.status === "Approved" ? "Approved Meeting Minutes PDF downloaded." : "Working-copy Meeting Minutes PDF downloaded. The PDF is marked NOT APPROVED.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Meeting Minutes PDF could not be downloaded.");
-    }
-  };
-  const printMinutesPreview = () => {
-    const frame = minutesPreviewFrameRef.current;
-    if (!frame?.contentWindow) {
-      setNotice("Preview is not ready to print yet.");
-      return;
-    }
-    frame.contentWindow.focus();
-    frame.contentWindow.print();
-  };
-
-  const openMinutesPreviewWindow = () => {
-    if (!selected) return;
-    const currentHtml = minutesEditorRef.current?.getHTML() || minutesText;
-    // Open synchronously from the click handler so browser popup protection can identify the user gesture.
-    const previewWindow = window.open("", "_blank", "popup=yes,width=1100,height=900,resizable=yes,scrollbars=yes");
-    if (!previewWindow) {
-      setNotice("The browser blocked the A4 preview window. Allow pop-ups for this APP2 address, then select Preview A4 again.");
-      return;
-    }
-    try {
-      previewWindow.document.open();
-      previewWindow.document.write(buildMinutesPreviewDocument(currentHtml, {
-        meetingTitle: selected.title,
-        status: selected.minutes?.status || "Draft",
-        standalone: true,
-      }));
-      previewWindow.document.close();
-      previewWindow.document.title = `${selected.title} — Meeting Minutes Preview`;
-      const popup = previewWindow;
-      popup.document.getElementById("app2-minutes-preview-print")?.addEventListener("click", () => {
-        popup.focus();
-        popup.print();
-      });
-      popup.document.getElementById("app2-minutes-preview-close")?.addEventListener("click", () => popup.close());
-      previewWindow.focus();
-      setNotice("A4 report preview opened in a separate window using the current editor content. Use Print / Save PDF in that window.");
-    } catch (error) {
-      previewWindow.close();
-      setNotice(error instanceof Error ? `A4 preview could not be opened: ${error.message}` : "A4 preview could not be opened.");
     }
   };
 
@@ -848,38 +699,6 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
       setNotice("Draft minutes generated and saved to this meeting record.");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Draft minutes could not be generated.");
-    }
-  };
-
-  const saveMinutes = async () => {
-    if (!selected) return;
-    const contentAtStart = minutesEditorRef.current?.getHTML() || minutesText;
-    if (!contentAtStart.trim()) {
-      setNotice("Enter or generate the minutes content before saving the draft.");
-      return;
-    }
-    if (!canEditMinutes) {
-      setNotice("These minutes are submitted or approved and are read-only. Generate a new draft version to make changes.");
-      return;
-    }
-    if (contentAtStart !== minutesText) setMinutesText(contentAtStart);
-    const revisionAtStart = minutesEditRevisionRef.current;
-    setMinutesSaveState("saving");
-    try {
-      const saved = await meetingsApi.saveMinutes(token, selected.id, contentAtStart);
-      const fresh = await meetingsApi.detail(token, selected.id);
-      setSelected(fresh);
-      setMinutesSavedAt(saved.updated_at || new Date().toISOString());
-      if (minutesEditRevisionRef.current === revisionAtStart) {
-        setMinutesSaveState("saved");
-        setNotice(`Draft saved to this meeting record${saved.version_no ? ` (minutes v${saved.version_no})` : ""}.`);
-      } else {
-        setMinutesSaveState("unsaved");
-        setNotice("The current draft was saved, but newer edits remain unsaved. Save again before submission.");
-      }
-    } catch (error) {
-      setMinutesSaveState("error");
-      setNotice(error instanceof Error ? error.message : "Minutes could not be saved. Your editor content is still present.");
     }
   };
 
@@ -998,11 +817,6 @@ export default function MeetingsWorkspace({ token, currentUser, onBack, onDashbo
 
   const canEditMinutes = !selected?.minutes || ["Draft", "Returned"].includes(selected.minutes.status);
   const canReconcileApprovedMinutes = Boolean(selected && selected.minutes?.status === "Approved" && (selected.can_manage || selected.minutes.approved_by === currentUser.id));
-
-  const confirmLeaveWithUnsavedMinutes = () => {
-    if (!["unsaved", "saving", "error"].includes(minutesSaveState)) return true;
-    return window.confirm("The current minutes draft is not confirmed as saved. Leave this workspace without saving?");
-  };
 
   // Leaving the Meetings workspace by any route (sidebar, top bar, another module) unmounts this
   // component without passing through confirmLeaveWithUnsavedMinutes, which silently discarded

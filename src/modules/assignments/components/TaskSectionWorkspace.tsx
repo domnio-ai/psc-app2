@@ -6,7 +6,7 @@ import ReferencesDialog from "../../report-editor/ReferencesDialog";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 
-import type { App2LexicalReportEditorHandle } from "../../report-editor/App2LexicalReportEditor";
+import type { ReportEditorHandle } from "../../live-document/reportEditorAdapter";
 import { normalizeReportHtml, sanitizeReportHtmlForEditor } from "../../report-editor/reportHtml";
 import {
   markSelectedReportImage,
@@ -26,10 +26,6 @@ import { userColour } from "../../live-document/userColour";
 import { reportEditorAdapter } from "../../live-document/reportEditorAdapter";
 import { exportDocument } from "../../live-document/liveDocumentApi";
 import { LockedNotice, confirmAction } from "../../../components/ConfirmAction";
-
-const App2LexicalReportEditor = lazy(
-  () => import("../../report-editor/App2LexicalReportEditor"),
-);
 // Task reports on the live collaborative editor (modules/live-document): loaded only when used.
 const LiveDocumentEditor = lazy(() => import("../../live-document/LiveDocumentEditor"));
 import DocumentControl from "../../live-document/DocumentControl";
@@ -267,7 +263,7 @@ export default function TaskSectionWorkspace(props: Props) {
   const contextTitle = props.contextTitle
     ? cleanTaskText(props.contextTitle)
     : undefined;
-  const reportEditorRef = useRef<App2LexicalReportEditorHandle | null>(null);
+  const reportEditorRef = useRef<ReportEditorHandle | null>(null);
   const reportEditorHostRef = useRef<HTMLDivElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const reportImportInputRef = useRef<HTMLInputElement | null>(null);
@@ -2392,74 +2388,7 @@ export default function TaskSectionWorkspace(props: Props) {
                     }}
                   />
                 </Suspense>
-              ) : editMode && !preview ? (
-                <div
-                  ref={reportEditorHostRef}
-                  className="report-lexical-host"
-                  onClick={(event) => {
-                    const target = event.target;
-                    selectReportImage(
-                      target instanceof HTMLImageElement ? target : null,
-                    );
-                  }}
-                  onPaste={(event) => {
-                    const image = [...event.clipboardData.items]
-                      .find((item) => item.type.startsWith("image/"))
-                      ?.getAsFile();
-                    if (image) {
-                      event.preventDefault();
-                      insertImage(image);
-                    }
-                  }}
-                >
-                  <Suspense
-                    fallback={
-                      <div
-                        className="app2-report-editor-engine app2-report-editor-engine-loading"
-                        role="status"
-                        aria-live="polite"
-                      >
-                        Loading report editor…
-                      </div>
-                    }
-                  >
-                    <App2LexicalReportEditor
-                      ref={reportEditorRef}
-                      value={
-                        /<[a-z][\s\S]*>/i.test(value.trim())
-                          ? value
-                          : value
-                              .split("\n")
-                              .map((line) =>
-                                line
-                                  ? `<p>${safeName(line)}</p>`
-                                  : "<p><br></p>",
-                              )
-                              .join("")
-                      }
-                      onChange={(html) => {
-                        latestValueRef.current = html;
-                        onChange(html);
-                        scheduleTaskReportAutoSave();
-                      }}
-                      onImmediateChange={(html) => {
-                        latestValueRef.current = html;
-                        props.onImmediateChange?.(html);
-                      }}
-                      editable={!(props.workspaceVariant === "task-report" && workflowAction === "preview")}
-                      ariaLabel={`${reportTitle || title || "Report"} editor`}
-                    />
-                  </Suspense>
-                </div>
-              ) : (
-                <article
-                  dangerouslySetInnerHTML={{
-                    __html: value
-                      ? formattedHtml()
-                      : "<p>Paste or write the complete report here.</p>",
-                  }}
-                />
-              )}
+              ) : null}
               <span className="a4-page-number">
                 Page {editMode ? currentPage : 1} of {totalPages}
               </span>

@@ -317,7 +317,6 @@
   color:var(--button-primary-text)!important;
 }
 .external-secondary,
-.external-reader-back,
 .external-close,
 .external-reader-close{
   background:var(--surface-primary)!important;

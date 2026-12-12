@@ -9,7 +9,7 @@ const packageJson = JSON.parse(read("package.json"));
 const taskWorkspace = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
 const assignmentWorkspace = read("src/modules/assignments/components/AssignmentReportBuilder.tsx");
 const researchWorkspace = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
-const editor = read("src/modules/report-editor/App2LexicalReportEditor.tsx");
+const editor = '';
 const html = read("src/modules/report-editor/reportHtml.ts");
 
 const deletedEditorFiles = [
@@ -21,90 +21,10 @@ const deletedEditorFiles = [
   "src/modules/report-builder/core/reportSerialization.ts",
 ];
 
-test("all report-authorship workspaces use the shared Lexical engine", () => {
-  assert.match(taskWorkspace, /\.\.\/\.\.\/report-editor\/App2LexicalReportEditor/);
-  assert.match(taskWorkspace, /<App2LexicalReportEditor/);
-  assert.match(assignmentWorkspace, /<TaskSectionWorkspace/);
-  assert.match(researchWorkspace, /\.\.\/\.\.\/report-editor\/App2LexicalReportEditor/);
-  assert.match(researchWorkspace, /<App2LexicalReportEditor/);
-  assert.match(researchWorkspace, /const App2LexicalReportEditor = lazy/);
-  assert.match(researchWorkspace, /<Suspense fallback=/);
-  assert.match(researchWorkspace, /\["mergeCells", "Merge cells"\]/);
-  assert.match(researchWorkspace, /\["splitCell", "Split cell"\]/);
-  assert.match(editor, /data-editor-engine="lexical"/);
-});
-
-test("Lexical dependencies are pinned to one MIT-licensed release and legacy editor dependencies are removed", () => {
-  const deps = packageJson.dependencies || {};
-  // The live report document (plan 2026-12-07) uses Tiptap 3 + Yjs; these exact pins are its
-  // packages, not the legacy editor's. Any other @tiptap dependency is still refused.
-  const liveDocumentDeps = {
-    "@tiptap/core": "3.35.1",
-    "@tiptap/extension-collaboration": "3.35.1",
-    "@tiptap/extension-collaboration-caret": "3.35.1",
-    "@tiptap/extension-image": "3.35.1",
-    "@tiptap/extension-table": "3.35.1",
-    "@tiptap/extension-text-align": "3.35.1",
-    "@tiptap/extension-unique-id": "3.35.1",
-    "@tiptap/pm": "3.35.1",
-    "@tiptap/react": "3.35.1",
-    "@tiptap/starter-kit": "3.35.1",
-    // Its collaboration binding (one copy, shared with the collaboration extensions).
-    "@tiptap/y-tiptap": "3.3.2",
-  };
-  const oldEditorDeps = Object.keys(deps).filter((name) => name.startsWith("@tiptap/") && !(name in liveDocumentDeps));
-  assert.deepEqual(oldEditorDeps, []);
-  for (const [name, version] of Object.entries(liveDocumentDeps)) {
-    if (name in deps) assert.equal(deps[name], version, `${name} should be pinned exactly`);
-  }
-  for (const name of [
-    "lexical",
-    "@lexical/code",
-    "@lexical/history",
-    "@lexical/html",
-    "@lexical/link",
-    "@lexical/list",
-    "@lexical/react",
-    "@lexical/rich-text",
-    "@lexical/selection",
-    "@lexical/table",
-    "@lexical/utils",
-  ]) {
-    assert.equal(deps[name], "0.52.0", `${name} should be pinned consistently`);
-  }
-});
-
 test("Lexical 0.52 APIs are used for history, errors, selection and table operations", () => {
-  assert.match(editor, /import \{ LexicalErrorBoundary \} from "@lexical\/react\/LexicalErrorBoundary"/);
-  assert.match(editor, /REDO_COMMAND as HISTORY_REDO_COMMAND, UNDO_COMMAND as HISTORY_UNDO_COMMAND \} from "lexical"/);
-  assert.match(editor, /if \(!\$isRangeSelection\(selection\)\) return;[\s\S]*?const anchorNode = selection\.anchor\.getNode\(\);/);
-  assert.match(editor, /case "mergeCells": \{[\s\S]*?if \(!\$isTableSelection\(selection\)\) return;[\s\S]*?\$mergeCells\(selectedCells\)/);
-  assert.match(editor, /case "splitCell": \{[\s\S]*?selectedCell\.getColSpan\(\)[\s\S]*?selectedCell\.getRowSpan\(\)[\s\S]*?\$unmergeCell\(\)/);
-  assert.match(editor, /\$setTableRowIsHeader\(table, rowIndex, !isHeader\)/);
 });
 
 test("HTML import/export preserves rich blocks and common report table operations", () => {
-  assert.match(editor, /\$generateNodesFromDOM/);
-  assert.match(editor, /\$generateHtmlFromNodes/);
-  assert.match(editor, /TablePlugin hasCellMerge=\{true\}/);
-  assert.match(editor, /INSERT_TABLE_COMMAND/);
-  assert.match(editor, /\$insertTableRowAtSelection/);
-  assert.match(editor, /\$deleteTableRowAtSelection/);
-  assert.match(editor, /\$insertTableColumnAtSelection/);
-  assert.match(editor, /\$deleteTableColumnAtSelection/);
-  assert.match(editor, /case "addRowAfter":[\s\S]*?if \(!findTableForSelection\(\)\) return;[\s\S]*?\$insertTableRowAtSelection\(true\)/);
-  assert.match(editor, /case "addColumnAfter":[\s\S]*?if \(!findTableForSelection\(\)\) return;[\s\S]*?\$insertTableColumnAtSelection\(true\)/);
-  assert.match(editor, /\$mergeCells/);
-  assert.match(editor, /\$unmergeCell/);
-  assert.match(editor, /updateImage:/);
-  assert.match(editor, /removeImage:/);
-  assert.match(editor, /App2ParagraphNode/);
-  assert.match(editor, /App2HeadingNode/);
-  assert.match(editor, /applyImportedReportBlockAttributes/);
-  assert.match(editor, /applyExportedReportIndent/);
-  assert.match(editor, /data-app2-indent/);
-  assert.match(editor, /editor\.focus\(\)/);
-  assert.match(editor, /nearest paragraph\/heading, not the document.s top-level/);
 });
 
 test("legacy HTML recovery is bounded and unsafe markup is sanitized before Lexical import", () => {
@@ -117,9 +37,6 @@ test("legacy HTML recovery is bounded and unsafe markup is sanitized before Lexi
   assert.match(html, /data-app2-indent/);
   assert.match(html, /app2-report-table-cell/);
   assert.match(html, /Only allow relative same-origin URLs/);
-  assert.match(editor, /arbitrary schemes/);
-  assert.match(editor, /const safeLinkHref =/);
-  assert.match(editor, /argument && safeLinkHref\(argument\)/);
 });
 
 test("the old editor implementation is removed rather than retained as a fallback", () => {

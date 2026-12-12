@@ -123,8 +123,6 @@ html body .app2-report-builder .doc-shell .doc-menu-anchor > button {
   background: var(--doc-hover) !important;
 }
 
-.doc-shell .doc-close-button { font-size: 22px; }
-
 /* People: overlapping avatars, a dot for who is online. */
 .doc-shell .doc-people {
   position: relative;

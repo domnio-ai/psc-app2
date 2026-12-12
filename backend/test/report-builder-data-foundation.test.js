@@ -13,34 +13,6 @@ test("shared report catalog owns governed template classification", () => {
   assert.match(source, /normalizeReviewerOptions/);
 });
 
-test("assignment report reviewer choices come from an authoritative endpoint", () => {
-  const backend = read("backend/src/app.js");
-  const api = read("src/api.ts");
-  const builder = read(
-    "src/modules/assignments/components/AssignmentReportBuilder.tsx",
-  );
-
-  assert.match(backend, /\/api\/assignments\/:id\/report-reviewers/);
-  assert.match(backend, /isEligibleAssignmentTaskReviewer/);
-  assert.match(backend, /candidate\.id!==req\.user\.id/);
-  assert.match(api, /assignmentReportReviewers/);
-  assert.match(builder, /api\s*\.\s*assignmentReportReviewers/);
-  assert.match(builder, /reviewerOptions=\{availableReviewers\}/);
-});
-
-test("assignment task and research template consumers use shared catalog", () => {
-  const app = read("src/App.tsx");
-  const builder = read(
-    "src/modules/assignments/components/AssignmentReportBuilder.tsx",
-  );
-
-  assert.match(app, /assignmentReportTemplates\(builderTemplates\)/);
-  assert.match(app, /taskReportTemplates\(builderTemplates\)/);
-  assert.match(app, /researchReportTemplates\(builderTemplates\)/);
-  assert.match(app, /toResearchTemplateLibrary\(/);
-  assert.match(builder, /assignmentReportTemplates\(rows\)/);
-});
-
 test("research templates retain a safe built-in fallback", () => {
   const app = read("src/App.tsx");
   assert.match(

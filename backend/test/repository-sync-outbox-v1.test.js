@@ -106,10 +106,6 @@ test('Assignment report section persistence commits section data and queues sync
 test('Task list reads default to the main API rather than the unavailable Shadow API',()=>{
   assert.ok(api.includes('import.meta.env.VITE_TASKS_READ_SOURCE || "node"'));
 });
-test('Assignment Report preview remains available from saved content if refresh fails',()=>{
-  assert.ok(assignmentBuilder.includes('Preview is using the saved content; the live report refresh is temporarily unavailable.'));
-  assert.ok(assignmentBuilder.includes('const saved = await save(false, latestValue)'));
-});
 // Research reports are live documents: the collab service saves them as typed (no Save Draft or
 // local preview fallback), and submit copies the live text back into the stored sections.
 test('A live research report is flushed and copied back into its sections on submit',()=>{

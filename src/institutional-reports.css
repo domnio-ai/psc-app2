@@ -26,10 +26,8 @@
 .institutional-intelligence{display:grid;gap:14px;padding-top:12px;color:var(--text-primary)}.institutional-filter{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-primary)}.institutional-filter label{display:grid;gap:4px;min-width:140px;color:var(--text-secondary);font-size:12px;font-weight:700}.institutional-filter select,.institutional-filter input{min-height:38px;border:1px solid var(--border);border-radius:7px;background:var(--surface-raised);color:var(--text-primary);padding:7px 10px}.institutional-filter button{min-height:38px;border:1px solid color-mix(in srgb,var(--info) 70%,var(--border));border-radius:7px;background:linear-gradient(120deg,var(--primary),var(--info));color:var(--text-primary);padding:8px 18px;font-weight:800}.institutional-basis{margin:0;padding:8px 12px;border-left:4px solid var(--info);background:color-mix(in srgb,var(--info) 8%,var(--surface-primary));color:var(--text-secondary);font-size:12px}.institutional-basis strong{color:var(--text-primary)}
 .institutional-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.institutional-kpis button{display:grid;gap:5px;text-align:left;min-height:105px;padding:13px;border:1px solid var(--border);border-top:4px solid var(--info);border-radius:8px;background:var(--surface-primary);color:var(--text-primary);box-shadow:0 5px 15px color-mix(in srgb,var(--text-primary) 7%,transparent)}.institutional-kpis button.success{border-top-color:var(--success)}.institutional-kpis button.danger{border-top-color:var(--danger)}.institutional-kpis span{color:var(--text-secondary);font-weight:750}.institutional-kpis strong{font-size:clamp(24px,3vw,34px)}.institutional-kpis small{color:var(--info);font-size:12px}.institutional-insight{padding:13px 16px;border:1px solid color-mix(in srgb,var(--accent) 42%,var(--border));border-left:5px solid var(--accent);border-radius:8px;background:linear-gradient(110deg,color-mix(in srgb,var(--info) 12%,var(--surface-primary)),color-mix(in srgb,var(--accent) 7%,var(--surface-primary)))}.institutional-insight small{color:var(--accent);font-size:12px;font-weight:850;letter-spacing:.08em}.institutional-insight p{margin:5px 0 0;line-height:1.5}
 .institutional-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.institutional-grid>article{min-width:0;padding:14px;border:1px solid var(--border);border-radius:8px;background:var(--surface-primary)}.institutional-grid header h3{margin:0;color:var(--heading-color,var(--text-primary))}.institutional-grid header p{margin:4px 0 12px;color:var(--text-secondary)}.institutional-grid footer{margin-top:10px;color:var(--text-secondary);font-size:12px}.institutional-bars{display:grid;gap:8px}.institutional-bars button{display:grid;grid-template-columns:minmax(110px,1fr) minmax(120px,3fr) 42px;gap:8px;align-items:center;width:100%;padding:5px;border:0;background:transparent;color:var(--text-primary);text-align:left}.institutional-bars button:disabled{opacity:1}.institutional-bars i{height:12px;border-radius:6px;background:color-mix(in srgb,var(--border) 70%,transparent);overflow:hidden}.institutional-bars i b{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--primary),var(--info))}.institutional-trend{display:grid;gap:12px}.trend-legend{display:flex;gap:14px;flex-wrap:wrap}.trend-legend span{display:flex;align-items:center;gap:5px;color:var(--text-secondary);font-size:12px}.trend-legend i{width:10px;height:10px;border-radius:3px;background:var(--info)}.trend-legend i.completed,.trend-columns i.completed,.trend-legend i.approved,.trend-columns i.approved{background:var(--success)}.trend-legend i.overdue,.trend-columns i.overdue{background:var(--danger)}.trend-legend i.submitted,.trend-columns i.submitted{background:var(--info)}.trend-columns{display:flex;gap:8px;height:190px;align-items:end;border-bottom:1px solid var(--border)}.trend-columns>div{display:grid;grid-template-rows:160px 25px;gap:4px;flex:1;min-width:28px;text-align:center}.trend-columns>div>div{display:flex;gap:2px;align-items:end;justify-content:center}.trend-columns i{display:block;width:min(14px,30%);min-height:3px;border-radius:4px 4px 0 0;background:var(--info)}.trend-columns span{font-size:12px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.institutional-attention{border:1px solid color-mix(in srgb,var(--warning) 50%,var(--border));border-radius:8px;background:var(--surface-primary);overflow:hidden}.institutional-attention header{display:flex;justify-content:space-between;align-items:center;padding:13px 18px 13px 22px;background:color-mix(in srgb,var(--warning) 10%,var(--surface-primary))}.institutional-attention header small{color:var(--warning);font-size:12px;font-weight:850}.institutional-attention h3{margin:3px 0}.institutional-attention header p{margin:3px 0 0;color:var(--text-secondary);font-size:12px}.institutional-attention header>strong{font-size:26px;color:var(--warning)}.institutional-attention>button{display:grid;grid-template-columns:minmax(180px,1.05fr) minmax(220px,1.65fr) minmax(170px,1fr) minmax(125px,.8fr) auto;gap:14px;align-items:center;width:100%;padding:12px 18px 12px 22px;border:0;border-top:1px solid var(--border);background:transparent;color:var(--text-primary);text-align:left}.institutional-attention>button:hover{background:color-mix(in srgb,var(--warning) 7%,var(--surface-raised))}.institutional-attention span{display:grid;min-width:0}.institutional-attention small{color:var(--text-secondary)}.institutional-attention .attention-title{min-width:0;overflow-wrap:anywhere}.institutional-attention .attention-team b,.institutional-attention .attention-due b{font-size:13px;overflow-wrap:anywhere}.institutional-attention .attention-due b{color:var(--warning)}.institutional-attention em{color:var(--info);font-style:normal;font-weight:750;white-space:nowrap}
 .institutional-table-wrap{overflow:auto;border:1px solid var(--border);border-radius:8px;background:var(--surface-primary)}.institutional-table-wrap table{width:100%;border-collapse:collapse;min-width:860px}.institutional-table-wrap th,.institutional-table-wrap td{padding:11px 12px;border-bottom:1px solid var(--border);text-align:left;font-size:max(12px,.86rem)}.institutional-table-wrap th{position:sticky;top:0;background:var(--surface-raised);color:var(--text-secondary);text-transform:uppercase;letter-spacing:.04em}.institutional-table-wrap tbody tr:hover{background:color-mix(in srgb,var(--info) 7%,var(--surface-primary))}.institutional-table-wrap td button{border:0;background:transparent;color:var(--info);font-weight:800}.institutional-loading{padding:40px;text-align:center;color:var(--text-secondary)}
-.institutional-detail-backdrop{position:fixed;inset:0;z-index:120;background:rgba(5,12,24,.72);display:flex;justify-content:flex-end}.institutional-detail{width:min(620px,94vw);height:100%;overflow:auto;padding:18px;background:var(--surface-primary);color:var(--text-primary);box-shadow:-10px 0 30px rgba(0,0,0,.25)}.institutional-detail>header{display:flex;justify-content:space-between;gap:15px;align-items:start;border-bottom:1px solid var(--border);padding-bottom:12px}.institutional-detail h3{margin:4px 0}.institutional-detail header small{color:var(--info);font-size:12px;font-weight:850}.institutional-detail header button{min-height:36px;border:1px solid var(--border);border-radius:7px;background:var(--surface-raised);color:var(--text-primary)}.institutional-detail article{margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-raised)}.institutional-detail article p{display:grid;grid-template-columns:145px 1fr;gap:10px;margin:6px 0}.institutional-detail article span{color:var(--text-secondary)}
-@media(max-width:1100px){.institutional-attention>button{grid-template-columns:minmax(170px,1fr) minmax(220px,1.5fr) minmax(160px,1fr);}.institutional-attention .attention-due,.institutional-attention em{justify-self:start}}@media(max-width:850px){.institutional-grid{grid-template-columns:1fr}.institutional-attention>button{grid-template-columns:1fr;padding-left:22px}.institutional-attention em{justify-self:start}.reports-intelligence-tabs{position:static}.institutional-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.institutional-kpis{grid-template-columns:1fr}.institutional-filter>*{width:100%}.trend-columns span{writing-mode:vertical-rl}.institutional-detail article p{grid-template-columns:1fr}}
+.institutional-detail-backdrop{position:fixed;inset:0;z-index:120;background:rgba(5,12,24,.72);display:flex;justify-content:flex-end}.institutional-detail{width:min(620px,94vw);height:100%;overflow:auto;padding:18px;background:var(--surface-primary);color:var(--text-primary);box-shadow:-10px 0 30px rgba(0,0,0,.25)}.institutional-detail>header{display:flex;justify-content:space-between;gap:15px;align-items:start;border-bottom:1px solid var(--border);padding-bottom:12px}.institutional-detail h3{margin:4px 0}.institutional-detail header small{color:var(--info);font-size:12px;font-weight:850}.institutional-detail header button{min-height:36px;border:1px solid var(--border);border-radius:7px;background:var(--surface-raised);color:var(--text-primary)}.institutional-detail article{margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-raised)}.institutional-detail article p{display:grid;grid-template-columns:145px 1fr;gap:10px;margin:6px 0}.institutional-detail article span{color:var(--text-secondary)}@media(max-width:850px){.institutional-grid{grid-template-columns:1fr}.reports-intelligence-tabs{position:static}.institutional-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.institutional-kpis{grid-template-columns:1fr}.institutional-filter>*{width:100%}.trend-columns span{writing-mode:vertical-rl}.institutional-detail article p{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.institutional-intelligence *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 /* Executive graphical analytics: scoped, auditable indicators only. */
@@ -55,7 +53,7 @@
 /* Executive visual refinement V3: hierarchy, contrast, targets and evidence context. */
 .institutional-filter{padding-block:12px}.institutional-filter label{gap:4px}.institutional-filter select,.institutional-filter input{min-height:40px}.institutional-filter button{min-height:40px}
 .institutional-pulse{order:-1;margin-bottom:2px;border-left:5px solid var(--info);box-shadow:0 6px 18px color-mix(in srgb,var(--text-primary) 5%,transparent)}
-.institutional-kpis button{min-height:112px}.institutional-kpis button.primary-kpi{border-top-width:5px;box-shadow:0 7px 18px color-mix(in srgb,var(--text-primary) 8%,transparent)}.institutional-kpis button.secondary-kpi{background:color-mix(in srgb,var(--surface-primary) 94%,var(--surface-raised));box-shadow:none}.institutional-kpis button.success{background:color-mix(in srgb,var(--success) 10%,var(--surface-primary));color:var(--text-primary)}.institutional-kpis button.success span,.institutional-kpis button.success small,.institutional-kpis button.success strong{color:var(--text-primary)}.institutional-kpis button.danger{background:color-mix(in srgb,var(--danger) 9%,var(--surface-primary))}.institutional-kpis .kpi-value{display:flex;align-items:baseline;gap:6px;white-space:nowrap;line-height:1}.institutional-kpis .kpi-value em{font-size:14px;font-style:normal;font-weight:750;color:var(--text-secondary)}
+.institutional-kpis button{min-height:112px}.institutional-kpis button.success{background:color-mix(in srgb,var(--success) 10%,var(--surface-primary));color:var(--text-primary)}.institutional-kpis button.success span,.institutional-kpis button.success small,.institutional-kpis button.success strong{color:var(--text-primary)}.institutional-kpis button.danger{background:color-mix(in srgb,var(--danger) 9%,var(--surface-primary))}.institutional-kpis .kpi-value{display:flex;align-items:baseline;gap:6px;white-space:nowrap;line-height:1}.institutional-kpis .kpi-value em{font-size:14px;font-style:normal;font-weight:750;color:var(--text-secondary)}
 .institutional-gauge{position:relative;overflow:hidden}.institutional-gauge header>div{display:flex;justify-content:space-between;align-items:center;gap:10px}.institutional-gauge header em{font-style:normal;font-size:11px;font-weight:850;letter-spacing:.03em;padding:4px 7px;border-radius:999px;background:var(--surface-raised);color:var(--text-secondary);white-space:nowrap}.institutional-gauge footer{display:flex;justify-content:space-between;gap:8px;align-items:center;padding-top:8px;border-top:1px solid var(--border);font-size:11px;color:var(--text-secondary)}.institutional-gauge footer small{font-weight:800;color:var(--warning)}
 .institutional-gauge.gauge-healthy{border-top:4px solid var(--success)}.institutional-gauge.gauge-watch{border-top:4px solid var(--warning)}.institutional-gauge.gauge-critical{border-top:4px solid var(--danger)}.institutional-gauge.gauge-healthy .gauge-value{stroke:var(--success)}.institutional-gauge.gauge-watch .gauge-value{stroke:var(--warning)}.institutional-gauge.gauge-critical .gauge-value{stroke:var(--danger)}.institutional-gauge.gauge-healthy header em{background:color-mix(in srgb,var(--success) 13%,var(--surface-primary));color:var(--success)}.institutional-gauge.gauge-watch header em{background:color-mix(in srgb,var(--warning) 15%,var(--surface-primary));color:color-mix(in srgb,var(--warning) 75%,var(--text-primary))}.institutional-gauge.gauge-critical header em{background:color-mix(in srgb,var(--danger) 12%,var(--surface-primary));color:var(--danger)}
 @media(max-width:700px){.institutional-gauge header>div,.institutional-gauge footer{align-items:flex-start;flex-direction:column}.institutional-kpis .kpi-value{white-space:normal}}
@@ -303,162 +301,36 @@
 
 
 /* V26-V30 final consolidated reporting modules */
-.final-report-module,.management-decision-brief{margin:18px 0;padding:20px;border:1px solid var(--border,#d7dee8);border-radius:18px;background:var(--surface,#fff);box-shadow:0 10px 26px rgba(15,23,42,.055)}
-.final-report-module header h3,.management-decision-brief header h3{margin:3px 0 6px}.final-report-module header p,.management-decision-brief header p{margin:0;max-width:900px;line-height:1.55}.final-report-module header small,.management-decision-brief header small{font-weight:800;letter-spacing:.08em}
+.final-report-module{margin:18px 0;padding:20px;border:1px solid var(--border,#d7dee8);border-radius:18px;background:var(--surface,#fff);box-shadow:0 10px 26px rgba(15,23,42,.055)}
+.final-report-module header h3{margin:3px 0 6px}.final-report-module header p{margin:0;max-width:900px;line-height:1.55}.final-report-module header small{font-weight:800;letter-spacing:.08em}
 .final-report-list{display:grid;gap:10px;margin-top:15px}.final-report-list article{display:grid;grid-template-columns:minmax(180px,1.3fr) repeat(4,minmax(90px,.8fr));gap:9px;align-items:stretch;padding:12px;border:1px solid var(--border,#e2e8f0);border-radius:13px;background:rgba(148,163,184,.045)}.final-report-list article>div{display:grid;align-content:center;gap:3px}.final-report-list article>div span{font-size:12px;opacity:.75}.final-report-list button,.final-report-list article>span{border:1px solid var(--border,#dbe3ee);border-radius:10px;background:var(--surface,#fff);color:inherit;padding:8px;text-align:left}.final-report-list button{cursor:pointer}.final-report-list b{display:block;font-size:18px}.final-report-list span{font-size:12px}.final-report-list.quality article{grid-template-columns:minmax(180px,1.3fr) repeat(4,minmax(90px,.7fr)) minmax(150px,1fr)}
-.management-decision-brief{border-left:4px solid currentColor}.decision-brief-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0}.decision-brief-grid article{padding:12px;border:1px solid var(--border,#e2e8f0);border-radius:12px;background:rgba(148,163,184,.055)}.decision-brief-grid b{display:block;font-size:24px}.decision-brief-grid span{font-size:12px}.decision-brief-priorities{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.decision-brief-priorities button{display:grid;gap:5px;text-align:left;border:1px solid var(--border,#dbe3ee);border-radius:12px;background:var(--surface,#fff);color:inherit;padding:12px;cursor:pointer}.decision-brief-priorities span,.decision-brief-priorities small{line-height:1.4}.management-decision-brief footer{margin-top:12px;padding-top:10px;border-top:1px solid var(--border,#e2e8f0);font-size:12px;opacity:.8}
 .reports-final-nav{position:sticky;top:8px;z-index:5;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 18px;padding:10px 12px;border:1px solid var(--border,#d7dee8);border-radius:14px;background:color-mix(in srgb,var(--surface,#fff) 94%,transparent);backdrop-filter:blur(8px);box-shadow:0 7px 20px rgba(15,23,42,.06)}.reports-final-nav>div{display:grid;margin-right:5px}.reports-final-nav small{font-size:10px;font-weight:800;letter-spacing:.07em}.reports-final-nav strong{font-size:12px}.reports-final-nav button{border:1px solid var(--border,#cbd5e1);border-radius:999px;background:var(--surface,#fff);color:inherit;padding:7px 10px;cursor:pointer;font-size:12px}
-@media(max-width:1000px){.final-report-list article,.final-report-list.quality article{grid-template-columns:1fr 1fr}.final-report-list article>div{grid-column:1/-1}.decision-brief-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:650px){.decision-brief-grid,.decision-brief-priorities,.final-report-list article,.final-report-list.quality article{grid-template-columns:1fr}.reports-final-nav{position:static}}
+@media(max-width:1000px){.final-report-list article,.final-report-list.quality article{grid-template-columns:1fr 1fr}.final-report-list article>div{grid-column:1/-1}}@media(max-width:650px){.final-report-list article,.final-report-list.quality article{grid-template-columns:1fr}.reports-final-nav{position:static}}
 
 /* APP2 Reports & Analytics — graph-first executive overview */
 .graph-first-overview {
   padding: 14px 20px 4px;
-}
-.graph-first-heading,
-.graph-first-kpis > header {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 10px;
-}
-.graph-first-heading small,
-.graph-first-kpis small,
-.reports-advanced-analysis summary small {
-  display: block;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: .08em;
-  color: var(--text-secondary);
-}
-.graph-first-heading h3,
-.graph-first-kpis h3 {
-  margin: 2px 0 3px;
-}
-.graph-first-heading p {
-  margin: 0;
-  color: var(--text-secondary);
-  max-width: 850px;
-}
-.graph-first-heading > span {
-  flex: 0 0 auto;
-  padding: 7px 10px;
-  border: 1px solid var(--border-default);
-  border-radius: 999px;
-  color: var(--text-secondary);
-  background: var(--surface-secondary);
-  font-size: 12px;
-  font-weight: 800;
 }
 .graph-first-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
-.graph-card {
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--border-default);
-  border-radius: 10px;
-  background: var(--surface-secondary);
-  box-shadow: 0 1px 2px rgba(0,0,0,.05);
-}
-.graph-card-wide {
-  grid-column: span 2;
-}
-.graph-card > header {
-  min-height: 58px;
-  margin-bottom: 8px;
-}
-.graph-card h3 {
-  margin: 0 0 4px;
-  font-size: 15px;
-}
-.graph-card p {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-.graph-card .institutional-line-chart,
-.graph-card .report-line-chart,
-.graph-card svg {
-  max-width: 100%;
-}
-.graph-first-kpis {
-  padding: 8px 20px 2px;
-}
-.graph-first-kpis .institutional-kpis {
-  margin: 0;
-}
-.graph-first-attention {
-  margin-top: 12px;
-}
-.reports-advanced-analysis {
-  margin: 16px 20px 24px;
-  border: 1px solid var(--border-default);
-  border-radius: 10px;
-  background: var(--surface-secondary);
-  overflow: hidden;
-}
-.reports-advanced-analysis > summary {
-  list-style: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 16px;
-  user-select: none;
-}
-.reports-advanced-analysis > summary::-webkit-details-marker { display:none; }
-.reports-advanced-analysis > summary strong {
-  display: block;
-  margin-top: 2px;
-  color: var(--text-primary);
-}
-.reports-advanced-analysis > summary em {
-  font-style: normal;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-.reports-advanced-analysis[open] > summary {
-  border-bottom: 1px solid var(--border-default);
-}
 .reports-advanced-analysis-body {
   padding: 12px 0 2px;
 }
 @media (max-width: 1180px) {
   .graph-first-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .graph-card-wide { grid-column: span 2; }
 }
 @media (max-width: 760px) {
-  .graph-first-overview,
-  .graph-first-kpis { padding-left: 12px; padding-right: 12px; }
+  .graph-first-overview { padding-left: 12px; padding-right: 12px; }
   .graph-first-grid { grid-template-columns: 1fr; }
-  .graph-card-wide { grid-column: span 1; }
-  .graph-first-heading,
-  .graph-first-kpis > header,
-  .reports-advanced-analysis > summary { align-items: flex-start; flex-direction: column; }
-  .reports-advanced-analysis { margin-left: 12px; margin-right: 12px; }
-}
-
-
-.graph-governance-note{
-  display:block;
-  margin-top:6px;
-  font-size:max(12px,.74rem);
-  line-height:1.45;
-  color:var(--text-secondary);
 }
 /* Visual hierarchy: soft colour fields, high-contrast labels and readable chart values. */
 .institutional-intelligence .institutional-gauges{margin:8px 0 24px;gap:16px}
 .institutional-intelligence .institutional-gauge{background:linear-gradient(140deg,color-mix(in srgb,#d8ede5 45%,var(--surface-primary,#fffdf8)),var(--surface-primary,#fffdf8) 75%);border-radius:16px;box-shadow:0 5px 18px #193b2910;padding:18px}
 .institutional-intelligence .institutional-gauge.gauge-watch{background:linear-gradient(140deg,color-mix(in srgb,#f6e6b9 45%,var(--surface-primary,#fffdf8)),var(--surface-primary,#fffdf8) 75%)}
-.institutional-intelligence .institutional-gauge.gauge-critical{background:linear-gradient(140deg,color-mix(in srgb,#f2d6cf 40%,var(--surface-primary,#fffdf8)),var(--surface-primary,#fffdf8) 75%)}
-.institutional-intelligence .graph-card{--report-accent:#278177;background:linear-gradient(145deg,color-mix(in srgb,var(--report-accent) 10%,var(--surface-primary,#fffdf8)),var(--surface-primary,#fffdf8) 72%);border:1px solid color-mix(in srgb,var(--report-accent) 28%,var(--border-default,#ddd));border-top:3px solid var(--report-accent);border-radius:16px;padding:20px;box-shadow:0 5px 18px #193b2910}
-.institutional-intelligence .graph-card:nth-child(3n+2){--report-accent:#4c76a5}.institutional-intelligence .graph-card:nth-child(3n){--report-accent:#b08737}
-.institutional-intelligence .graph-card h3{font-size:17px;line-height:1.4}.institutional-intelligence .graph-card p{font-size:13px;line-height:1.6}.institutional-intelligence .graph-first-grid{gap:18px}
-.institutional-intelligence .graph-card .institutional-bars i b{background:linear-gradient(90deg,color-mix(in srgb,var(--report-accent) 72%,white),var(--report-accent));border-radius:6px}
+.institutional-intelligence .institutional-gauge.gauge-critical{background:linear-gradient(140deg,color-mix(in srgb,#f2d6cf 40%,var(--surface-primary,#fffdf8)),var(--surface-primary,#fffdf8) 75%)}.institutional-intelligence .graph-first-grid{gap:18px}
 
 
 /* Reports V3 — graph-first navigation and density */
@@ -469,7 +341,7 @@
 .institutional-intelligence{gap:11px;padding-top:9px}
 .institutional-filter{padding:9px 11px;gap:8px;position:sticky;top:52px;z-index:6;box-shadow:0 4px 14px rgba(15,23,42,.04)}
 .institutional-filter label{min-width:125px}.institutional-filter select,.institutional-filter input,.institutional-filter button{min-height:36px}
-.graph-first-overview{padding:10px 14px 2px}.graph-first-grid{gap:10px}.graph-card{padding:12px}.graph-card>header{min-height:50px;margin-bottom:6px}.graph-first-kpis{padding:6px 14px 2px}
+.graph-first-overview{padding:10px 14px 2px}.graph-first-grid{gap:10px}
 @media(max-width:850px){.institutional-filter{position:static}.reports-intelligence-tabs{overflow-x:auto}}
 
 /* Reports V3.3 — compact graph-first executive surface */
@@ -504,19 +376,7 @@
 .institutional-filter label{min-width:110px;font-size:11px}
 .institutional-filter select,.institutional-filter input,.institutional-filter button{min-height:32px;font-size:11px}
 .graph-first-overview{padding:8px 11px 1px}
-.graph-first-heading{margin-bottom:7px}
 .graph-first-grid{gap:8px}
-.institutional-intelligence .graph-card{
-  padding:11px;
-  border-radius:12px;
-  box-shadow:0 4px 14px color-mix(in srgb,var(--text-primary) 7%,transparent);
-}
-.institutional-intelligence .graph-card h3{font-size:15px;line-height:1.25}
-.institutional-intelligence .graph-card p{font-size:12px;line-height:1.4}
-.graph-card>header{min-height:42px;margin-bottom:4px}
-.graph-first-kpis{padding:4px 11px 1px}
 .institutional-intelligence .institutional-gauges{margin:6px 0 14px;gap:10px}
 .institutional-intelligence .institutional-gauge{padding:13px;border-radius:12px;box-shadow:0 4px 14px color-mix(in srgb,var(--text-primary) 6%,transparent)}
-.reports-advanced-analysis{margin-top:8px}
-.reports-advanced-analysis>summary{padding-block:9px}
 @media(max-width:850px){.institutional-filter{position:static}.reports-intelligence-tabs{overflow-x:auto}}

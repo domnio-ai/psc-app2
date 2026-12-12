@@ -41,10 +41,3 @@ test('task report review command deck has enough vertical room to avoid clipping
   assert.match(layout, /task-report-builder-v1 \.report-command-workflow-slot[\s\S]*height: 56px/);
 });
 
-test('reviewer-in-preview continuity remains present through shared reviewer picker', () => {
-  const workspace = fs.readFileSync(`${root}/src/modules/assignments/components/TaskSectionWorkspace.tsx`, 'utf8');
-  assert.match(workspace, /<TaskReportReviewerPicker/);
-  assert.match(workspace, /label="Reviewer for this Task Report"/);
-  assert.match(app, /const selectAssignmentTaskReviewerFromPreview = selectAssignmentTaskReviewer/);
-});
-

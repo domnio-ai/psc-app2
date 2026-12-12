@@ -1,6 +1,6 @@
 // The live report document editor: Tiptap 3 + Yjs, synced through the collab service, with an
 // offline copy in IndexedDB. Drop-in shaped for the report toolbars (same handle command names
-// as App2LexicalReportEditorHandle).
+// as ReportEditorHandle).
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject, type Ref } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import type { Editor, JSONContent } from "@tiptap/core";

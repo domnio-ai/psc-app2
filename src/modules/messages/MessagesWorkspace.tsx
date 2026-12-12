@@ -216,14 +216,6 @@ export default function MessagesWorkspace({token,currentUserId,onUnreadCountChan
     }catch(error){setNotice(error instanceof Error?error.message:"Conversation could not be created.")}
   };
 
-  const refreshGroupInfo=async()=>{
-    if(!selectedId)return;
-    const info=await api.messageConversationInfo(token,selectedId);
-    setGroupInfo(info);
-    setRenameTitle(info.title||"");
-    await refreshConversations();
-  };
-
   const renameGroup=async()=>{
     if(!selectedId||!renameTitle.trim())return;
     setGroupBusy(true);setNotice("");

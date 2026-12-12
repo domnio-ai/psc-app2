@@ -575,9 +575,6 @@ export default function TasksWorkspaceEntry({
   const selectedRequestAssignment = requestAssignments.find(
     (assignment) => assignment.id === requestDraft.assignmentId,
   );
-  const selectedDirectAssignment = managerAssignments.find(
-    (assignment) => assignment.id === directAssignDraft.assignmentId,
-  );
   const directAssignmentOwners = directAssignableUsers;
 
   const openApproval = async (request: ApiAssignmentTaskRequest) => {

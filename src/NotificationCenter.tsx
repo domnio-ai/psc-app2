@@ -41,7 +41,6 @@ const categoryOf = (item: ApiNotification) => {
 };
 
 const isReviewNotification = (item: ApiNotification) => categoryOf(item) === "Review";
-const isReminderNotification = (item: ApiNotification) => categoryOf(item) === "Reminder";
 const isActionNotification = (item: ApiNotification) =>
   categoryOf(item) === "Action" ||
   categoryOf(item) === "Review" ||
@@ -258,8 +257,6 @@ export default function NotificationCenter({
     setSelectedSent(null);
     if(next==="Sent")void refreshSent();
   };
-
-  const folders: Folder[] = ["Inbox", "Unread", "Action", "Reviews", "Reminders", "Important", "Email", "Sent", "Archived"];
   const primaryFolders: Array<{key: Folder; label: string}> = [
     {key: "Inbox", label: "Inbox"},
     {key: "Unread", label: "Unread"},

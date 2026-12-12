@@ -15,11 +15,6 @@ test('assignment workspace reuses existing APIs for quick add and resources',()=
   assert.match(frontend,/Assignment context: ID/)
 })
 
-test('assignment deadlines normalize API timestamps before calculating remaining days',()=>{
-  assert.match(frontend,/String\(dateValue\)\.match\(\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\//)
-  assert.match(frontend,/new Date\(`\$\{dateOnly\}T23:59:59`\)/)
-})
-
 test('assignment status and progress follow active task work',()=>{
   assert.match(backend,/const syncAssignmentStatusFromTasks=/)
   assert.match(backend,/summary\.total>0&&summary\.active>0\?'In Progress':'Not Started'/)

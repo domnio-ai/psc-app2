@@ -1,5 +1,5 @@
 // Toolbar commands, find/replace and section listing for the live document editor. The command
-// names are the ones the report toolbars already send to App2LexicalReportEditorHandle.
+// names are the ones the report toolbars already send to ReportEditorHandle.
 import type { Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { isAllowedLinkUri } from "@live-schema/extensions.js";

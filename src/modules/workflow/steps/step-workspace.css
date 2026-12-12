@@ -129,10 +129,6 @@
 .step-plain-list{list-style:none;margin:0;padding:0}
 .step-plain-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--sw-line-soft)}
 .step-plain-list li:last-child{border:0}
-.step-pill{font-size:.75rem;padding:2px 9px;border-radius:10px;background:#e8eef6;color:#173b66;white-space:nowrap}
-.step-pill.warn{background:#fdf1db;color:#7a4a00}
-.step-pill.block{background:#fbe9e7;color:#8c1d18}
-.step-pill.ok{background:#e6f2ec;color:#0f4d30}
 .step-text-block{white-space:pre-wrap;margin:0 0 10px;color:var(--sw-secondary)}
 .step-field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .step-field-grid>div{display:grid;gap:3px}

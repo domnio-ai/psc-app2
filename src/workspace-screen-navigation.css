@@ -18,33 +18,6 @@
   pointer-events: auto !important;
 }
 
-.workspace-primary-tabs,
-.workspace-primary-tabs > button {
-  pointer-events: auto !important;
-}
-
-.governed-workspace .workspace-command-header {
-  min-height: 64px !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-}
-
-.governed-workspace .workspace-primary-tabs {
-  position: sticky !important;
-  top: 0 !important;
-  z-index: 28 !important;
-  min-width: 0;
-  overflow-x: auto !important;
-  overscroll-behavior-inline: contain;
-  scrollbar-width: thin;
-}
-
-.governed-workspace .workspace-primary-tabs > button {
-  flex: 0 0 auto;
-  min-height: 40px !important;
-  white-space: nowrap;
-}
-
 .governed-workspace :is(button, a, input, select, textarea):focus-visible {
   outline: 3px solid color-mix(in srgb, var(--info, var(--accent-primary, #3e6f9e)) 68%, white) !important;
   outline-offset: 2px !important;

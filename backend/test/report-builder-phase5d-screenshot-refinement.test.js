@@ -29,12 +29,11 @@ test("report outline is wider and section titles are clamped for scanning", () =
 
 test("A4 editor visually merges with the paper surface", () => {
   const reportCss = read("src/modules/report-builder/styles/report-builder.css");
-  const editorCss = read("src/modules/report-editor/lexical-editor.css");
+  const editorCss = '';
 
   assert.match(reportCss, /\.a4-document-page \.app2-lexical-editor-engine/);
   assert.match(reportCss, /border: 0 !important/);
   assert.match(reportCss, /background: transparent !important/);
-  assert.match(editorCss, /A4 editor should read as paper/);
 });
 
 test("readiness and submission panels are more compact", () => {

@@ -1619,27 +1619,6 @@
   gap:7px!important;
   flex-wrap:wrap!important;
 }
-.collaboration-nav-button{
-  width:34px!important;
-  height:34px!important;
-  min-width:34px!important;
-  display:inline-grid!important;
-  place-items:center!important;
-  padding:0!important;
-  border-radius:9px!important;
-  border:1px solid color-mix(in srgb,#9c751e 34%,var(--border-default,#ddd))!important;
-  background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(231,205,138,.26))!important;
-  color:var(--text-primary,#2f2a20)!important;
-  font-size:1rem!important;
-  font-weight:800!important;
-  box-shadow:0 4px 11px rgba(15,23,42,.05)!important;
-  cursor:pointer!important;
-}
-.collaboration-nav-button:hover{
-  transform:translateY(-1px)!important;
-  border-color:#b6861e!important;
-  background:linear-gradient(145deg,rgba(250,237,196,.92),rgba(232,194,92,.28))!important;
-}
 @media(max-width:760px){
   .collaboration-header-actions{
     width:100%!important;
@@ -1648,32 +1627,6 @@
 }
 
 /* APP2 COLLABORATION V1.0.13 â€” MOJIBAKE-SAFE TEXT BUTTONS */
-.collaboration-nav-button{
-  width:auto!important;
-  min-width:72px!important;
-  height:38px!important;
-  padding:0 13px!important;
-  border-radius:10px!important;
-  white-space:nowrap!important;
-  font-size:.78rem!important;
-  font-weight:700!important;
-  line-height:1!important;
-}
-.collaboration-nav-back{
-  min-width:64px!important;
-}
-.collaboration-nav-dashboard{
-  min-width:92px!important;
-}
-.collaboration-nav-close{
-  min-width:68px!important;
-  border-color:#b84b3a!important;
-  color:#a83b2e!important;
-  background:#f7ead8!important;
-}
-.collaboration-nav-close:hover{
-  background:#efd5c7!important;
-}
 
 /* Opaque primary action buttons: no transparency */
 .team-chat-start{

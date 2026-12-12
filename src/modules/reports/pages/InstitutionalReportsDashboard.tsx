@@ -4,7 +4,7 @@ import App2Tabs from '../../../components/App2Tabs'
 import {whyDisabled} from '../../../components/whyDisabled'
 import {api,type InstitutionalIntelligence,type ReportDefinition,type ReportGovernance} from '../../../api'
 import type {IntelligenceTab,ReportCentreView} from '../types'
-import {attentionTeam,attentionTiming,detailValue,periods,title} from '../utils/reportFormatting'
+import {detailValue,periods,title} from '../utils/reportFormatting'
 import {Bars,LineTrend,Donut,Insight} from '../components/ExecutiveVisuals'
 import EvidenceDrilldown from '../components/EvidenceDrilldown'
 import TeamMemberCoverageModule from '../components/TeamMemberCoverageModule'
@@ -41,7 +41,6 @@ export default function InstitutionalReportsDashboard({token,tab,catalogue,repor
   if(!data)return null
   const filters=<form className="institutional-filter" onSubmit={event=>{event.preventDefault();void load()}}><label>Period<select value={period} onChange={event=>setPeriod(event.target.value)}><option>Month</option><option>Quarter</option><option>Year</option><option>Custom</option></select></label>{period==='Custom'&&<><label>From<input type="date" value={from} onChange={event=>setFrom(event.target.value)}/></label><label>To<input type="date" value={to} onChange={event=>setTo(event.target.value)}/></label></>}<label>Work type<select value={workType} onChange={event=>setWorkType(event.target.value)}><option>All</option><option>Assignments</option><option>Tasks</option><option>Research</option></select></label><label>Status<select value={status} onChange={event=>setStatus(event.target.value)}><option>All</option><option>Active</option><option>Completed</option><option>Awaiting Review</option><option>Changes Requested</option><option>Overdue</option></select></label><button>Apply</button></form>
   const basis=<p className="institutional-basis">Data current as of <strong>{detailValue('generated_at',data.generatedAt)}</strong> · Based on {data.basis.assignments} assignments, {data.basis.research} research records and {data.basis.publishedReports} published reports · Scope: {data.scope.type.replaceAll('_',' ')}</p>
-  const deadlineRows=(bucket:string)=>data.overview.records.filter(item=>{const completed=item.status==='Completed',due=item.due_date?new Date(String(item.due_date)):null,now=new Date();if(bucket==='Completed')return completed;if(completed)return false;if(bucket==='No due date')return !due;if(!due)return false;const days=Math.ceil((due.getTime()-now.getTime())/86400000);if(bucket==='Overdue')return days<0;if(bucket==='Due in 7 days')return days>=0&&days<=7;if(bucket==='Due in 8–30 days')return days>=8&&days<=30;if(bucket==='Beyond 30 days')return days>30;return false})
   const pdfStudioReports=catalogue.filter(report=>report.available)
   const periodLabel=period==='Custom'?'In selected period':`This ${period.toLowerCase()}`
   const reportCentreViews:ReportCentreView[]=['Catalogue','Published',...(data.capabilities.reportBuilder?['Saved Views & Schedules' as const]:[]),'PDF Studio & Packs','Filing Printout']

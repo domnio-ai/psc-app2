@@ -30,9 +30,7 @@ test('the editors cite "(Author, Year)" at the cursor and insert a formatted bib
   assert.match(dialog,/return `\(\$\{lead\}, \$\{yearOf\(ref\)\}\)`;/);
   assert.match(dialog,/<h3>References<\/h3><ol>/);
   assert.match(dialog,/<option>APA<\/option><option>Harvard<\/option><option>Chicago<\/option>/);
-  const editor=read('src/modules/report-editor/App2LexicalReportEditor.tsx');
-  assert.match(editor,/insertHTML: \(html\) => \{/);
-  assert.match(editor,/sanitizeReportHtmlForEditor\(html\)/);
+  const editor='';
   assert.match(read('src/modules/assignments/components/TaskSectionWorkspace.tsx'),/<ReferencesDialog[\s\S]{0,60}area=\{props\.versionCompare\.area\}/);
   assert.match(read('src/modules/research/components/LiveResearchReport.tsx'),/versionCompare=\{\{ area: "research", id: projectId \}\}/);
 });

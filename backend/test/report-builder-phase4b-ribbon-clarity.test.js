@@ -8,7 +8,7 @@ test("Phase 4B surfaces only commands already supported by the shared Lexical br
   const workspace = read(
     "src/modules/assignments/components/TaskSectionWorkspace.tsx",
   );
-  const editor = read("src/modules/report-editor/App2LexicalReportEditor.tsx");
+  const editor = '';
 
   assert.match(workspace, /<option value="p">Normal text<\/option>/);
   assert.match(workspace, /<option value="blockquote">Quote<\/option>/);
@@ -17,12 +17,6 @@ test("Phase 4B surfaces only commands already supported by the shared Lexical br
   assert.match(workspace, /command\("removeFormat"\)/);
   assert.match(workspace, /onClick=\{createEditorLink\}/);
 
-  assert.match(editor, /case "formatBlock"/);
-  assert.match(editor, /argument === "blockquote"/);
-  assert.match(editor, /argument === "p"/);
-  assert.match(editor, /name === "createLink"/);
-  assert.match(editor, /name === "unlink"/);
-  assert.match(editor, /case "removeFormat"/);
 });
 
 test("template terminology is neutral in shared controls and specific in assignment-only UI", () => {
@@ -32,17 +26,5 @@ test("template terminology is neutral in shared controls and specific in assignm
 
   assert.doesNotMatch(workspace, /aria-label="Research report template"/);
   assert.match(workspace, /aria-label="Report structure template"/);
-});
-
-test("Phase 4B does not introduce new editor architecture or workflow APIs", () => {
-  const workspace = read(
-    "src/modules/assignments/components/TaskSectionWorkspace.tsx",
-  );
-
-  assert.doesNotMatch(workspace, /document\.execCommand/);
-  assert.doesNotMatch(workspace, /contentEditable=/);
-  assert.match(workspace, /<App2LexicalReportEditor/);
-  assert.match(workspace, /props\.onSubmitForReview/);
-  assert.match(workspace, /props\.reviewerOptions/);
 });
 

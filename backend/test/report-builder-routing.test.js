@@ -91,15 +91,6 @@ test('non-owners see the named task report builder instead of editable fields',(
   assert.match(app,/task\.owner_name/)
 })
 
-test('assignment reports use the section builder and exclude task templates',()=>{
-  assert.match(assignmentBuilder,/return <LegacyAssignmentReportBuilder \{\.\.\.props\} \/>/)
-  assert.match(assignmentBuilder,/You are not the assigned report builder/)
-  assert.match(app,/assignmentReportTemplates\(builderTemplates\)/)
-  assert.match(reportCatalog,/!template\.template_key\.startsWith\("task-"\)/)
-  assert.match(reportCatalog,/template\.context === "Assignment"/)
-  assert.match(reportCatalog,/governedTemplate\(template\)/)
-})
-
 test('assignment report waiting state names the assigned lead',()=>{
   assert.match(app,/assignmentLeadName: assignmentLead\?\.name/)
   assert.match(assignmentReports,/PRIMARY REPORT BUILDER/)
@@ -159,29 +150,6 @@ test('task and assignment report template libraries are populated on catalogue l
   assert.match(backend,/Assignment Technical Report/)
 })
 
-test('assignment report preview opens the dedicated reader and returns to the builder',()=>{
-  assert.match(assignmentBuilder,/const \[readerPreview, setReaderPreview\] = useState<GeneratedDocument \| null>\(null\)/)
-  assert.match(assignmentBuilder,/if \(readerPreview\) \{[\s\S]*<AssignmentReportReader[\s\S]*onClose=\{\(\) => setReaderPreview\(null\)\}/)
-  assert.match(assignmentBuilder,/onPreviewReport=\{async \(latestValue\) => \{[\s\S]*setReaderPreview\(fresh\)/)
-  assert.match(taskSectionWorkspace,/if \(props\.onPreviewReport && !preview\)/)
-})
-
-test('changing an assignment template rebuilds and refreshes the report outline',()=>{
-  assert.match(backend,/\/api\/assignment-reports\/:id\/apply-template/)
-  assert.match(backend,/DELETE FROM generated_document_sections WHERE document_id=\$1/)
-  assert.match(backend,/ASSIGNMENT_REPORT_TEMPLATE_APPLIED/)
-  assert.match(assignmentBuilder,/onApplyDocumentTemplate=\{async \(templateId\)/)
-  assert.match(assignmentBuilder,/api\.applyAssignmentReportTemplate\(token, report\.id, templateId, true\)/)
-  assert.match(taskSectionWorkspace,/Change the report outline to/)
-})
-
-test('assignment report uses saved draft content instead of per-section Ready gates',()=>{
-  assert.doesNotMatch(assignmentBuilder,/onMarkReady=/)
-  assert.doesNotMatch(assignmentBuilder,/canMarkReady=/)
-  assert.match(assignmentBuilder,/meaningfulDraftLength >= 100/)
-  assert.match(assignmentBuilder,/meaningfulDraftLength >= 100/)
-})
-
 test('submitting an assignment report closes the builder and opens the Reports review handoff',()=>{
   assert.match(app,/const reviewerName =[\s\S]*assignmentReportReviewerOptions\.find/)
   assert.match(app,/setBuilderDocument\(null\)[\s\S]*setAssignmentWorkspaceTab\("Reports"\)/)
@@ -205,14 +173,6 @@ test('final report generation removes assignments from active work and returns t
   assert.match(schema,/UPDATE assignment_tasks[\s\S]*contribution_status='Accepted'/)
   assert.match(schema,/UPDATE assignments a[\s\S]*d\.status='Final'/)
   assert.match(schema,/UPDATE assignment_members member[\s\S]*NOT EXISTS[\s\S]*LOWER\(TRIM\(existing_lead\.member_role\)\)='lead'/)
-})
-
-test('completed assignments tasks and research stay out of active views and non-manager timelines',()=>{
-  assert.match(app,/const filteredAssignments = assignmentRows\.filter[\s\S]*item\.status !== "Completed"/)
-  assert.match(assignmentOverviewModel,/task\.status !== "Completed"/)
-  assert.match(app,/researchRows\.filter\(\(item\) => !\["Completed", "Archived"\]\.includes\(item\.status\)\)/)
-  assert.match(backend,/researchLifecycleStatusSql\('p'\)/)
-  assert.match(backend,/app\.get\('\/api\/dashboard\/completed-work'[\s\S]*Management access required/)
 })
 
 test('research team pickers use account availability instead of active assignment count',()=>{

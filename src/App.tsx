@@ -70,8 +70,6 @@ import {
 } from "./api";
 const CalendarView = lazy(() => import("./CalendarView"));
 const MeetingsWorkspace = lazy(() => import("./modules/meetings/MeetingsWorkspace"));
-// Every report (task, assignment, research) is edited in the same frame.
-const TaskSectionWorkspace = lazy(() => import("./modules/assignments/components/TaskSectionWorkspace"));
 const LiveResearchReport = lazy(() => import("./modules/research/components/LiveResearchReport"));
 const MemosPanel = lazy(() => import("./modules/memos/MemosPanel"));
 const UserLeaveManagement = lazy(() => import("./modules/users/UserLeaveManagement"));
@@ -114,7 +112,6 @@ import "./modules/repository/repository-assurance-overview-v2-7.css";
 import RepositoryGovernanceReconciliation from "./modules/repository/components/RepositoryGovernanceReconciliation";
 import "./modules/repository/repository-governance-reconciliation-v2-9-1.css";
 import "./modules/repository/repository-records-v2.css";
-import RepositoryDomainNavigator from "./modules/repository/RepositoryDomainNavigator";
 import RepositoryDeletionApprovalQueue from "./modules/repository/components/RepositoryDeletionApprovalQueue";
 import RepositoryReviewQueue from "./modules/repository/components/RepositoryReviewQueue";
 import "./modules/repository/repository-private-drafts.css";
@@ -189,12 +186,9 @@ import {
 } from "./modules/tasks/taskReportOrchestration";
 import {
   buildTaskReportSectionPatch,
-  getTaskReportMissingSectionKeys,
-  getTaskReportSectionValue,
   taskReportNextSection,
   taskReportPreviousSection,
   taskReportRequiredSectionKeys,
-  taskReportSectionIndex,
   taskReportSectionName,
 } from "./modules/tasks/taskReportSections";
 import {
@@ -202,7 +196,6 @@ import {
   deriveTaskReviewerOptions,
 } from "./modules/tasks/taskManagementOptions";
 import {
-  taskDateText,
   taskDateValue,
 } from "./modules/tasks/taskDates";
 import AssignmentEvidencePanel from "./modules/assignments/components/AssignmentEvidencePanel";
@@ -211,15 +204,12 @@ import { AssignmentReportBuilderSurface, AssignmentReportsWorkspace } from "./mo
 import {
   assignmentReportTemplates,
   taskReportTemplates,
-  researchReportTemplates,
   toResearchTemplateLibrary,
 } from "./modules/report-builder";
-import { assignmentRef, assignmentReportStatusLabel } from "./modules/assignments/utils/assignmentFormatting";
+import { assignmentReportStatusLabel } from "./modules/assignments/utils/assignmentFormatting";
 import AssignmentWorkspaceContext from "./modules/assignments/components/AssignmentWorkspaceContext";
 import { deriveAssignmentOverview } from "./modules/assignments/utils/deriveAssignmentOverview";
-import { deadlineLabel, deadlineState, matchesDeadlineFilter } from "./utils/deadlines";
 import ReviewsApprovalsWorkspace from "./modules/reviews/ReviewsApprovalsWorkspace";
-import AdminGovernancePanel from "./modules/dashboard/AdminGovernancePanel";
 import {
   displayFileName,
   normalizeDocument,
@@ -529,76 +519,6 @@ const navGroups: { label: string; items: string[] }[] = [
   },
 ];
 
-const announcements = [
-  [
-    "announce",
-    "Research Guidelines Updated",
-    "The Research Department guidelines have been updated. Please review.",
-    "28 Jul 2026",
-  ],
-  [
-    "calendar",
-    "Quarterly Research Review Meeting",
-    "The Q3 review meeting is scheduled for 6th August 2026.",
-    "27 Jul 2026",
-  ],
-  [
-    "documents",
-    "New Knowledge Upload Protocol",
-    "All staff to follow the new knowledge upload protocol effective immediately.",
-    "25 Jul 2026",
-  ],
-];
-
-const knowledge = [
-  [
-    "Public Service Regulations 2024",
-    "Regulations  |  Added by Mary Wanjiku",
-    "27 Jul 2026",
-  ],
-  [
-    "Performance Management Best Practices",
-    "Best Practice  |  Added by John Kamau",
-    "25 Jul 2026",
-  ],
-  [
-    "Talent Management Handbook",
-    "Handbook  |  Added by Grace Muturi",
-    "24 Jul 2026",
-  ],
-];
-
-const activity = [
-  [
-    "upload",
-    "You uploaded a document",
-    "Policy Review Framework.pdf",
-    "2h ago",
-    "green",
-  ],
-  [
-    "assignments",
-    "Assignment updated",
-    "Research on Digital Transformation",
-    "3h ago",
-    "orange",
-  ],
-  [
-    "team",
-    "New user added",
-    "Mary Wanjiku was added to the system",
-    "5h ago",
-    "yellow",
-  ],
-  [
-    "check",
-    "Assignment completed",
-    "Benchmarking Report on PSCs",
-    "1d ago",
-    "green",
-  ],
-];
-
 const roleNavigation: Record<Role, string[]> = {
   "System Admin": navItems.map(([, label]) => label),
   Director: navItems.map(([, label]) => label).filter((label) => label !== "Audit Logs" && label !== "Felix Administration"),
@@ -873,11 +793,10 @@ export default function App() {
     created_at: string;
   }[]>([]);
   const [team, setTeam] = useState(initialTeam);
-  const [alertText, setAlertText] = useState("");
-  const [systemAlerts, setSystemAlerts] = useState([
+  const [, setSystemAlerts] = useState([
     "Quarterly research review meeting is scheduled for 6 August 2026.",
   ]);
-  const [workAllocation, setWorkAllocation] = useState([
+  const [, setWorkAllocation] = useState([
     {
       id: "1",
       title: "Policy Review on Performance Management",
@@ -903,30 +822,22 @@ export default function App() {
       dueDate: "2026-08-15",
     },
   ]);
-  const [dashboardAssignmentFilter, setDashboardAssignmentFilter] =
-    useState("All");
-  const [dashboardResearchFilter, setDashboardResearchFilter] = useState("All");
   const [dashboardData, setDashboardData] = useState<DashboardResponse | null>(
     null,
   );
-  const [managerCompletedWork, setManagerCompletedWork] =
+  const [, setManagerCompletedWork] =
     useState<CompletedWorkResponse>({
       assignments: [],
       tasks: [],
       research: [],
     });
-  const [dashboardActionQueue, setDashboardActionQueue] = useState<string | null>(null);
+  const [, setDashboardActionQueue] = useState<string | null>(null);
   const [dashboardReportContext, setDashboardReportContext] = useState<{
     subject: string;
     scope: string;
     openedAt: string;
   } | null>(null);
-  const [dashboardWorkloadMemberId, setDashboardWorkloadMemberId] = useState<string | null>(null);
-  const [dashboardWorkloadDetail, setDashboardWorkloadDetail] =
-    useState<Awaited<ReturnType<typeof api.dashboardTeamWorkload>> | null>(null);
-  const [dashboardWorkloadLoading, setDashboardWorkloadLoading] = useState(false);
-  const [dashboardWorkloadError, setDashboardWorkloadError] = useState("");
-  const [dashboardRefreshState, setDashboardRefreshState] = useState<
+  const [, setDashboardRefreshState] = useState<
     "idle" | "refreshing" | "failed"
   >("idle");
   const dashboardRequestRef = useRef<AbortController | null>(null);
@@ -973,7 +884,6 @@ export default function App() {
   const [assignmentRequestedStep, setAssignmentRequestedStep] = useState<{ step: AssignmentStepKey; n: number } | null>(null);
   const [assignmentActivityOpen, setAssignmentActivityOpen] = useState(false);
   const taskReportPreviewReturnSectionRef = useRef<string | null>(null);
-  const [assignmentAddOpen, setAssignmentAddOpen] = useState(false);
   const [assignmentDocumentFilter, setAssignmentDocumentFilter] = useState<
     "All" | "Documents" | "Research Notes"
   >("All");
@@ -1221,8 +1131,8 @@ export default function App() {
   const [researchReportVersions, setResearchReportVersions] = useState<ResearchReportVersion[]>([]);
   const [researchReportReviewComments, setResearchReportReviewComments] = useState("");
   const [researchReportPreviewOpen, setResearchReportPreviewOpen] = useState(false);
-  const [researchReportPreviewWarning, setResearchReportPreviewWarning] = useState("");
-  const [researchReportSectionAccess, setResearchReportSectionAccess] = useState<Record<string, Awaited<ReturnType<typeof api.researchReportSectionAccess>>>>({});
+  const [researchReportPreviewWarning, ] = useState("");
+  const [, setResearchReportSectionAccess] = useState<Record<string, Awaited<ReturnType<typeof api.researchReportSectionAccess>>>>({});
   const [researchReportPdfDownloading, setResearchReportPdfDownloading] = useState(false);
   const [researchReportPdfMessage, setResearchReportPdfMessage] = useState("");
   const [researchReportSubmitting, setResearchReportSubmitting] = useState(false);
@@ -1289,7 +1199,6 @@ export default function App() {
     useState("");
   const [researchTemplateApplying, setResearchTemplateApplying] =
     useState(false);
-  const researchDocumentTemplates = researchReportTemplates(builderTemplates);
   const researchTemplateLibrary = toResearchTemplateLibrary(
     builderTemplates,
     BUILT_IN_RESEARCH_REPORT_TEMPLATES,
@@ -1600,7 +1509,7 @@ export default function App() {
   const [recordsLifecycleFilter, setRecordsLifecycleFilter] = useState("All");
   const [protectionDocument, setProtectionDocument] = useState<DocumentItem | null>(null);
   const [assignmentEditorSection, setAssignmentEditorSection] = useState<"brief" | "team" | undefined>(undefined);
-  const [documentProtection, setDocumentProtection] = useState<DocumentProtectionPolicy | null>(null);
+  const [, setDocumentProtection] = useState<DocumentProtectionPolicy | null>(null);
   const [protectionSaving, setProtectionSaving] = useState(false);
   const [protectionForm, setProtectionForm] = useState({
     readerScope: "INHERITED" as DocumentProtectionPolicy["reader_scope"],
@@ -1787,7 +1696,7 @@ export default function App() {
     return()=>window.removeEventListener("app2-pin-chat",handlePin as EventListener);
   },[]);
 
-  const [focusedNoticeId, setFocusedNoticeId] = useState<string | null>(null);
+  const [, setFocusedNoticeId] = useState<string | null>(null);
   const [noticeRows, setNoticeRows] = useState<NoticeItem[]>([]);
   const [calendarRows, setCalendarRows] = useState<CalendarItem[]>([]);
   useEffect(()=>{if(pulse.data)setCalendarRows(pulse.data.calendarAll)},[pulse.data]);
@@ -1948,10 +1857,7 @@ export default function App() {
 
     ),
 
-  );  const selectedResearchSectionAccess = selectedReportSection
-    ? researchReportSectionAccess[selectedReportSection.id]
-    : undefined;
-  const canEditSelectedResearchSection = selectedResearchSectionAccess?.can_edit === true;
+  );
   const canChooseResearchReviewer = Boolean(
     selectedResearch &&
       (selectedResearch.lead_id === user?.id ||
@@ -2831,21 +2737,6 @@ export default function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, token, assignmentRows]);
-  const openDashboardReports = (subject: string) => {
-    const scope =
-      user?.role === "System Admin"
-        ? "System-wide scope"
-        : dashboardData?.management?.scope?.label === "My reporting team"
-          ? "Team scope"
-          : "Directorate scope";
-
-    setDashboardReportContext({
-      subject,
-      scope,
-      openedAt: new Date().toISOString(),
-    });
-    navigateTo("Reports & Analytics");
-  };
   const openKnowledgeUpload = () => {
     setKnowledgeUploadStep(1);
     setKnowledgeUploadProgress({
@@ -3038,49 +2929,6 @@ export default function App() {
     }
     setComment("");
   };
-
-  const updateMemberRole = async (emailAddress: string, role: Role) => {
-    const member = team.find((item) => item.email === emailAddress);
-    if (!member || !token) return;
-    try {
-      await api.updateRole(token, member.id, role);
-      setTeam(
-        team.map((item) =>
-          item.email === emailAddress ? { ...item, role } : item,
-        ),
-      );
-    } catch (error) {
-      alert(
-        error instanceof Error ? error.message : "Role could not be updated.",
-      );
-    }
-  };
-  const updateAllocation = async (
-    index: number,
-    field: "assignee" | "status",
-    value: string,
-  ) => {
-    const item = workAllocation[index];
-    if (!token) return;
-    try {
-      if (field === "status") await api.updateStatus(token, item.id, value);
-      else {
-        const member = team.find((person) => person.name === value);
-        if (member) await api.addMember(token, item.id, member.id);
-      }
-      setWorkAllocation(
-        workAllocation.map((row, itemIndex) =>
-          itemIndex === index ? { ...row, [field]: value } : row,
-        ),
-      );
-    } catch (error) {
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Assignment could not be updated.",
-      );
-    }
-  };
   const markNoticeNotificationsRead = async (noticeId: string) => {
     if (!token || !noticeId) return;
     const matches = notifications.filter(
@@ -3090,29 +2938,6 @@ export default function App() {
       await Promise.all(matches.map((item) => api.readNotification(token, item.id)));
       await refreshNotifications();
     }
-  };
-  const publishAlert = async () => {
-    if (!alertText.trim() || !token) return;
-    try {
-      await api.submitNotice(token, {
-        title: "Management update",
-        body: alertText.trim(),
-        severity: "Important",
-        audienceRole: null,
-        eventStart: null,
-        eventEnd: null,
-        expiresAt: new Date(Date.now()+7*86400000).toISOString(),
-      });
-      setNoticeNotice("Notice submitted for approval.");
-    } catch (error) {
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Notice could not be submitted.",
-      );
-      return;
-    }
-    setAlertText("");
   };
   const refreshCompletedWork = async () => {
     if (!token || !isManager) return;
@@ -3531,23 +3356,6 @@ export default function App() {
       setNoticeNotice(
         error instanceof Error ? error.message : "Notice could not be deleted.",
       );
-    }
-  };
-  const openAssignment = async (title: string, id?: string) => {
-    setSelectedAssignment(title);
-    setSelectedAssignmentId(id || null);
-    if (id && token) {
-      try {
-        const rows = await api.comments(token, id);
-        setComments(rows.map((item) => ({
-          id: item.id,
-          author: item.author_name,
-          text: item.body,
-          created_at: item.created_at,
-        })));
-      } catch {
-        setComments([]);
-      }
     }
   };
 
@@ -4051,16 +3859,9 @@ export default function App() {
     assignmentRows.find((item) => item.id === selectedAssignmentId) || null;
   const {
     latestFinalReport: latestFinalAssignmentReport,
-    acceptedTaskReportCount,
-    completedTaskCount,
-    allTaskReportsAccepted,
-    finalReportIsFinal: finalAssignmentReportIsFinal,
-    completion: assignmentCompletion,
     daysRemaining: assignmentDays,
     lead: assignmentLead,
     isLead: isAssignmentLead,
-    nextAction: assignmentNextAction,
-    operationalStatus: assignmentOperationalStatus,
   } = deriveAssignmentOverview({
     assignment: selectedAssignmentRecord,
     tasks: assignmentTasks,
@@ -5489,8 +5290,6 @@ export default function App() {
     }
   };
 
-  const selectAssignmentTaskReviewerFromPreview = selectAssignmentTaskReviewer;
-
   const approveAndSendAssignmentTaskContribution = async () => {
     if (!authorizedTaskReviewers.length) {
       const message =
@@ -6196,26 +5995,6 @@ export default function App() {
     }
   };
 
-  const uploadAssignmentFile = async (file?: File) => {
-    if (!file || !selectedAssignmentId || !token) return;
-    try {
-      await api.uploadAttachment(token, selectedAssignmentId, file);
-      setAssignmentFiles(
-        (await api.attachments(token, selectedAssignmentId)).map((item) => ({
-          ...item,
-          original_name: displayFileName(item.original_name),
-        })),
-      );
-      setAssignmentHistory(await api.history(token, selectedAssignmentId));
-    } catch (error) {
-      alert(
-        error instanceof Error
-          ? error.message
-          : "Attachment could not be uploaded.",
-      );
-    }
-  };
-
   const attachWorkspaceReport = async (
     file: File | undefined,
     sourceType: "Assignment" | "Research" | "Task",
@@ -6253,8 +6032,6 @@ export default function App() {
       setKnowledgeUploading(false);
     }
   };
-
-  const dashboardNow = new Date();
   const myActivityNotifications = notifications.filter(
     (item) =>
       !/completed|research completed|task completed|assignment completed/i.test(
@@ -6262,327 +6039,18 @@ export default function App() {
       ) &&
       item.entity_type !== "assignment_completed",
   );
-
-  const actionRequiredNotifications = notifications
-    .filter((item) => {
-      if (item.read_at) return false;
-      const text = `${item.title} ${item.body}`;
-      if (
-        !/(review|approve|approval|changes requested|correction|overdue|due|assigned|responsible|action required|attention|publish|final report)/i.test(
-          text,
-        )
-      )
-        return false;
-      if (item.entity_type === "knowledge" || item.entity_type === "document")
-        return Boolean(
-          item.entity_id && reviewRows.some((row) => row.id === item.entity_id),
-        );
-      if (item.entity_type === "notice")
-        return Boolean(
-          item.entity_id &&
-            noticeRows.some(
-              (row) =>
-                row.id === item.entity_id && row.status === "Pending Approval",
-            ),
-        );
-      if (item.entity_type === "assignment_status") return false;
-      if (item.entity_type === "assignment_task")
-        return Boolean(
-          item.entity_id &&
-            (dashboardData?.myWork || []).some(
-              (work) =>
-                work.id === item.entity_id &&
-                (work.type === "Review" || work.type === "Finalization"),
-            ),
-        );
-      if (item.entity_type?.startsWith("assignment")) {
-        const assignment =
-          item.entity_id &&
-          assignmentRows.find((row) => row.id === item.entity_id);
-        if (!assignment) return false;
-        if (/overdue/i.test(text))
-          return (
-            assignment.status !== "Completed" &&
-            Boolean(assignment.due_date) &&
-            new Date(String(assignment.due_date)).getTime() < Date.now()
-          );
-        return assignment.status !== "Completed";
-      }
-      return true;
-    })
-    .slice(0, 5);
-  const activeDashboardAssignments = assignmentRows.filter(
-    (item) => item.status !== "Completed",
-  );
-  const dashboardDaysUntilDue = (dateValue: string | null | undefined) => {
-    if (!dateValue) return null;
-    const dateOnly =
-      String(dateValue).match(/^\d{4}-\d{2}-\d{2}/)?.[0] || String(dateValue);
-    const due = new Date(`${dateOnly}T23:59:59`);
-    if (Number.isNaN(due.getTime())) return null;
-    return Math.ceil((due.getTime() - dashboardNow.getTime()) / 86400000);
-  };
-  const dashboardDeadlineText = (dateValue: string | null | undefined) => {
-    const days = dashboardDaysUntilDue(dateValue);
-    if (days === null) return "No deadline";
-    if (days < 0)
-      return `${Math.abs(days)} day${Math.abs(days) === 1 ? "" : "s"} overdue`;
-    if (days === 0) return "Due today";
-    if (days === 1) return "Due tomorrow";
-    return `Due in ${days} days`;
-  };
-  const dueSoonDashboardAssignments = activeDashboardAssignments.filter(
-    (item) => {
-      const days = dashboardDaysUntilDue(item.due_date);
-      return days !== null && days >= 0 && days <= 7;
-    },
-  );
-  const overdueDashboardAssignments = activeDashboardAssignments.filter(
-    (item) => {
-      const days = dashboardDaysUntilDue(item.due_date);
-      return days !== null && days < 0;
-    },
-  );
-  const managerAttentionAssignments = activeDashboardAssignments
-    .filter((item) => {
-      const days = dashboardDaysUntilDue(item.due_date);
-      return (
-        (days !== null && days < 0) ||
-        (days !== null && days >= 0 && days <= 7) ||
-        ["Critical", "High"].includes(item.priority) ||
-        ["Blocked", "Ready for Review"].includes(item.status)
-      );
-    })
-    .sort((left, right) => {
-      const leftDays = dashboardDaysUntilDue(left.due_date);
-      const rightDays = dashboardDaysUntilDue(right.due_date);
-      const leftRank =
-        leftDays !== null && leftDays < 0
-          ? 0
-          : leftDays !== null && leftDays <= 7
-            ? 1
-            : left.priority === "Critical"
-              ? 2
-              : left.priority === "High"
-                ? 3
-                : 4;
-      const rightRank =
-        rightDays !== null && rightDays < 0
-          ? 0
-          : rightDays !== null && rightDays <= 7
-            ? 1
-            : right.priority === "Critical"
-              ? 2
-              : right.priority === "High"
-                ? 3
-                : 4;
-      if (leftRank !== rightRank) return leftRank - rightRank;
-      return (leftDays ?? 9999) - (rightDays ?? 9999);
-    });
-  const managerMixedAttentionItems = (() => {
-    if (!isManager) return [];
-
-    const deadlineItems = (dashboardData?.deadlines || [])
-      .filter(
-        (item) =>
-          ["Assignment", "Task", "Research", "Research Project"].includes(
-            item.type,
-          ) &&
-          typeof item.days === "number" &&
-          item.days <= 7,
-      );
-
-    const deadlineAssignmentIds = new Set(
-      deadlineItems
-        .filter((item) => item.type === "Assignment")
-        .map((item) => item.id),
-    );
-
-    const assignmentEscalations = managerAttentionAssignments
-      .filter((item) => !deadlineAssignmentIds.has(item.id))
-      .map((item) => ({
-        id: item.id,
-        type: "Assignment",
-        title: item.title,
-        status: item.status,
-        dueDate: item.due_date || null,
-        destination: "Assignments",
-        contextId: item.id,
-        contextTitle: item.division || "Assignment",
-        ownerName:
-          item.members.find((member) => member.role === "Lead")?.name ||
-          item.members[0]?.name ||
-          null,
-        teamName: item.division || null,
-        reason:
-          (dashboardDaysUntilDue(item.due_date) ?? 9999) < 0
-            ? "Past deadline"
-            : (dashboardDaysUntilDue(item.due_date) ?? 9999) <= 7
-              ? "Deadline approaching"
-              : item.status === "Blocked"
-                ? "Work is blocked"
-                : item.status === "Ready for Review"
-                  ? "Ready for management/reviewer attention"
-                  : ["Critical", "High"].includes(item.priority)
-                    ? `${item.priority} priority`
-                    : "Management attention",
-        nextAction:
-          item.status === "Ready for Review"
-            ? "Open review state"
-            : item.status === "Blocked"
-              ? "Resolve blocker"
-              : "Open assignment",
-        days: dashboardDaysUntilDue(item.due_date),
-      }));
-
-    return [...deadlineItems, ...assignmentEscalations]
-      .sort((left, right) => {
-        const leftDays =
-          typeof left.days === "number" ? left.days : 9999;
-        const rightDays =
-          typeof right.days === "number" ? right.days : 9999;
-
-        return leftDays - rightDays;
-      })
-      .slice(0, 5);
-  })();
-  const upcomingDashboardAssignments = activeDashboardAssignments
-    .filter((item) => {
-      const days = dashboardDaysUntilDue(item.due_date);
-      return days !== null && days >= 0 && days <= 30;
-    })
-    .sort(
-      (left, right) =>
-        (dashboardDaysUntilDue(left.due_date) ?? 9999) -
-        (dashboardDaysUntilDue(right.due_date) ?? 9999),
-    );
-  const isResearcherDashboard = user?.role === "Researcher";
-  const personalDashboardTasks = (dashboardData?.myWork || []).filter(
-    (item) => item.type === "Task",
-  );
   const personalDashboardReviews = (dashboardData?.myWork || []).filter(
     (item) => item.type === "Review",
   );
-  const isReviewerDashboard = !isManager && personalDashboardReviews.length > 0;
   const personalDashboardFinalizations = (dashboardData?.myWork || []).filter(
     (item) => item.type === "Finalization",
   );
-  const personalTaskDeadlines = (dashboardData?.deadlines || []).filter(
-    (item) => item.type === "Task",
-  );
-  const personalReviewDeadlines = (dashboardData?.deadlines || []).filter(
-    (item) => item.type === "Review" || item.type === "Finalization",
-  );
-  const dashboardReviewNotifications = notifications.filter((item) => {
-    const text = `${item.title} ${item.body}`;
-
-    // Current App2 reviewer workflows carry explicit entity metadata.
-    if (
-      item.entity_type === "assignment_task" ||
-      item.entity_type === "generated_document" ||
-      item.entity_type === "research_report_section" ||
-      item.entity_type === "research"
-    ) {
-      return /(review|reviewer|submitted|approval|approved|changes requested|rejected|final report)/i.test(text);
-    }
-
-    // Repository notifications qualify only when they are genuinely review-related.
-    if (item.entity_type === "knowledge" || item.entity_type === "document") {
-      return /(review|approved|rejected|returned for correction|changes requested)/i.test(text);
-    }
-
-    // Notice approval is a separate governance workflow, not reviewer-dashboard activity.
-    if (item.entity_type === "notice") return false;
-
-    // Administrative assignment/task-request events are not contextual reviews.
-    if (
-      item.entity_type === "assignment" ||
-      item.entity_type === "assignment_status" ||
-      item.entity_type === "assignment_completed" ||
-      item.entity_type === "assignment_task_request" ||
-      item.entity_type === "document_deletion_request"
-    ) {
-      return false;
-    }
-
-    // Backward-compatible fallback for legacy notifications lacking modern entity metadata.
-    return (
-      !item.entity_type &&
-      /(review|reviewer|changes requested|approved|approval|rejected)/i.test(text)
-    );
-  });
-  const personalDashboardResearch = (dashboardData?.myWork || []).filter(
-    (item) => item.type === "Research Project",
-  );
-  const personalResearchDeadlines = (dashboardData?.deadlines || []).filter(
-    (item) => item.type === "Research Project" || item.type === "Research Milestone",
-  );
-  const researcherDueSoonCount = [...personalTaskDeadlines, ...personalResearchDeadlines].filter(
-    (item) => typeof item.days === "number" && item.days >= 0 && item.days <= 7,
-  ).length;
-  const researcherOverdueCount = [...personalTaskDeadlines, ...personalResearchDeadlines].filter(
-    (item) => typeof item.days === "number" && item.days < 0,
-  ).length;
-  const researcherAwaitingReviewCount = personalDashboardTasks.filter(
-    (item) => item.status === "Ready for Review",
-  ).length;
-  const researcherActiveResearch = personalDashboardResearch.length
-    ? personalDashboardResearch.map((item) => ({ ...item, end_date: item.dueDate || null }))
-    : researchRows.filter((item) => !["Completed", "Archived"].includes(item.status)).map((item) => ({
-        id: item.id,
-        type: "Research Project",
-        title: item.title,
-        status: item.status,
-        destination: "Research Repository",
-        contextId: item.id,
-        contextTitle: item.title,
-        dueDate: item.end_date || null,
-        end_date: item.end_date || null,
-      }));
-  const reviewerDueSoonCount = personalReviewDeadlines.filter(
-    (item) => typeof item.days === "number" && item.days >= 0 && item.days <= 7,
-  ).length;
-  const reviewerOverdueCount = personalReviewDeadlines.filter(
-    (item) => typeof item.days === "number" && item.days < 0,
-  ).length;
-  const reviewerInProgressCount = personalDashboardReviews.filter(
-    (item) => item.status === "Under Review",
-  ).length;
 
   const personalReviewHistory = (dashboardData?.reviewHistory || []).filter(
     (item) =>
       ["Approved", "Changes Requested", "Rejected", "Returned", "Finalized"].includes(
         item.status,
       ),
-  );
-  const researcherAttentionTasks = [...personalDashboardTasks].sort(
-    (left, right) => {
-      const leftDays = dashboardDaysUntilDue(left.dueDate);
-      const rightDays = dashboardDaysUntilDue(right.dueDate);
-      const leftRank =
-        left.status === "Changes Requested"
-          ? -2
-          : leftDays !== null && leftDays < 0
-            ? -1
-            : leftDays !== null && leftDays <= 7
-              ? 0
-              : 1;
-      const rightRank =
-        right.status === "Changes Requested"
-          ? -2
-          : rightDays !== null && rightDays < 0
-            ? -1
-            : rightDays !== null && rightDays <= 7
-              ? 0
-              : 1;
-      if (leftRank !== rightRank) return leftRank - rightRank;
-      return (leftDays ?? 9999) - (rightDays ?? 9999);
-    },
-  );
-  const reviewerAttentionItems = [...personalDashboardReviews].sort(
-    (left, right) =>
-      (dashboardDaysUntilDue(left.dueDate) ?? 9999) -
-      (dashboardDaysUntilDue(right.dueDate) ?? 9999),
   );
   const openStandaloneTask = async (taskId: string) => {
     setDashboardTaskShortcut(null);
@@ -6910,165 +6378,6 @@ export default function App() {
     if(!type){navigateTo('Calendar');return;}
     await openPulseWork({id:row.id,type,title:row.title,status:row.status,contextId:row.type==='task'?row.entity_id||row.id:row.entity_id||row.id,destination:type==='Task'?'Tasks':type.startsWith('Research')?'Research Repository':'Assignments',module:'',key:row.id,buckets:[]});
   };
-
-  const openDashboardMetric = (label: string, destination: string) => {
-    const key =
-      label === "Active Tasks"
-        ? isManager
-          ? "management-active-tasks"
-          : "active-tasks"
-        : label === "Due Soon"
-          ? isResearcherDashboard
-            ? "task-due-soon"
-            : isReviewerDashboard
-              ? "review-due-soon"
-              : isManager
-                ? "management-due-soon"
-                : "assignment-due-soon"
-          : label === "Overdue"
-            ? isResearcherDashboard
-              ? "task-overdue"
-              : isReviewerDashboard
-                ? "review-overdue"
-                : isManager
-                  ? "management-overdue"
-                  : "assignment-overdue"
-            : label === "Awaiting Review"
-              ? "task-awaiting-review"
-              : label === "Needs My Decision"
-                ? "waiting-for-review"
-                : label === "My Review History"
-                  ? "my-reviews"
-                  : label === "Final Reports"
-                    ? "my-finalizations"
-                    : label === "In Review"
-                      ? "reviews-in-progress"
-                      : label === "Review Notices"
-                        ? "review-notices"
-                        : label === "Active Assignments"
-                          ? "active-assignments"
-                          : label === "Repository Reviews"
-                            ? "document-reviews"
-                            : label === "Active Research"
-                              ? "active-research"
-                              : label === "Current Research"
-                                ? "current-research"
-                                : null;
-
-    if (key) setDashboardActionQueue(key);
-    else navigateTo(destination);
-  };
-  const openDashboardWorkloadMember = async (memberId: string) => {
-    setDashboardWorkloadMemberId(memberId);
-    setDashboardWorkloadDetail(null);
-    setDashboardWorkloadError("");
-    setDashboardWorkloadLoading(true);
-
-    try {
-      const detail = await api.dashboardTeamWorkload(token, memberId);
-      setDashboardWorkloadDetail(detail);
-    } catch (error) {
-      setDashboardWorkloadError(
-        error instanceof Error
-          ? error.message
-          : "Team member workload could not be loaded.",
-      );
-    } finally {
-      setDashboardWorkloadLoading(false);
-    }
-  };
-  const selectedDashboardWorkloadMember =
-    dashboardWorkloadMemberId
-      ? dashboardData?.management?.team.workload.find(
-          (member) => member.id === dashboardWorkloadMemberId,
-        ) ?? null
-      : null;
-  const dashboardQueueTitle = (() => {
-    switch (dashboardActionQueue) {
-      case "management-attention": return "Work needing management attention";
-      case "active-assignments": return "Active assignments";
-      case "assignment-due-soon": return "Assignments due soon";
-      case "assignment-overdue": return "Overdue assignments";
-      case "active-tasks": return "My active tasks";
-      case "management-active-tasks": return "Active tasks in management scope";
-      case "management-due-soon": return "Work due within seven days";
-      case "management-overdue": return "Overdue work";
-      case "task-due-soon": return "My tasks due soon";
-      case "task-overdue": return "My overdue tasks";
-      case "task-awaiting-review": return "My work awaiting review";
-      case "waiting-for-review": return "Needs my decision";
-      case "my-reviews": return "My review history";
-      case "my-finalizations": return "Approved reports awaiting final generation";
-      case "review-due-soon": return "Reviews due soon";
-      case "review-overdue": return "Overdue reviews";
-      case "reviews-in-progress": return "Reviews in progress";
-      case "review-notices": return "Review notifications";
-      case "document-reviews": return "Documents awaiting review";
-      case "active-research": return "Active research";
-      case "current-research": return "Current research";
-      default: return "Action queue";
-    }
-  })();
-
-  const dashboardQueueWorkItems = (() => {
-    if (dashboardActionQueue === "management-attention")
-      return managerMixedAttentionItems;
-
-    if (dashboardActionQueue === "management-active-tasks")
-      return (dashboardData?.myWork || []).filter(
-        (item) => item.type === "Task",
-      );
-
-    if (dashboardActionQueue === "management-due-soon")
-      return (dashboardData?.deadlines || []).filter(
-        (item) =>
-          typeof item.days === "number" &&
-          item.days >= 0 &&
-          item.days <= 7,
-      );
-
-    if (dashboardActionQueue === "management-overdue")
-      return (dashboardData?.deadlines || []).filter(
-        (item) =>
-          typeof item.days === "number" &&
-          item.days < 0,
-      );
-
-    if (dashboardActionQueue === "active-tasks") return personalDashboardTasks;
-    if (dashboardActionQueue === "task-due-soon") return personalTaskDeadlines.filter((item) => typeof item.days === "number" && item.days >= 0 && item.days <= 7);
-    if (dashboardActionQueue === "task-overdue") return personalTaskDeadlines.filter((item) => typeof item.days === "number" && item.days < 0);
-    if (dashboardActionQueue === "task-awaiting-review") return personalDashboardTasks.filter((item) => item.status === "Ready for Review");
-    if (dashboardActionQueue === "waiting-for-review") return personalDashboardReviews;
-    if (dashboardActionQueue === "my-reviews")
-      return personalReviewHistory;
-    if (dashboardActionQueue === "my-finalizations") return personalDashboardFinalizations;
-    if (dashboardActionQueue === "review-due-soon") return personalReviewDeadlines.filter((item) => typeof item.days === "number" && item.days >= 0 && item.days <= 7);
-    if (dashboardActionQueue === "review-overdue") return personalReviewDeadlines.filter((item) => typeof item.days === "number" && item.days < 0);
-    if (dashboardActionQueue === "reviews-in-progress") return personalDashboardReviews.filter((item) => item.status === "Under Review");
-    return [];
-  })();
-
-  const dashboardQueueAssignments = (() => {
-
-    if (dashboardActionQueue === "active-assignments") return activeDashboardAssignments;
-    if (dashboardActionQueue === "assignment-due-soon") return dueSoonDashboardAssignments;
-    if (dashboardActionQueue === "assignment-overdue") return overdueDashboardAssignments;
-    return [];
-  })();
-
-  const dashboardQueueDocumentReviews = dashboardActionQueue === "document-reviews"
-    ? isManager
-      ? dashboardData?.management?.repository.pendingItems ?? []
-      : reviewRows
-    : [];
-  const dashboardQueueResearch = dashboardActionQueue === "active-research"
-    ? (dashboardData?.management?.research.items ?? []).filter((item) => item.status === "Active")
-    : dashboardActionQueue === "current-research"
-      ? dashboardData?.management?.research.items ?? []
-      : [];
-  const dashboardQueueNotifications = dashboardActionQueue === "review-notices"
-    ? dashboardReviewNotifications.filter((item) => !item.read_at)
-    : [];
 
   const uploadKnowledge = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -7769,25 +7078,6 @@ export default function App() {
       setRepositoryAutoLockedDocumentId(null);
     }
   };
-
-  const toggleDocumentLock = async (item: DocumentItem) => {
-    try {
-      if (item.locked_by_name) await api.checkinDocument(token, item.id);
-      else await api.checkoutDocument(token, item.id);
-      await refreshDocuments();
-      setDocumentNotice(
-        item.locked_by_name
-          ? "Document checked in."
-          : "Document checked out for two hours.",
-      );
-    } catch (error) {
-      setDocumentNotice(
-        error instanceof Error
-          ? error.message
-          : "Document lock could not be changed.",
-      );
-    }
-  };
   const openDocumentVersions = async (item: DocumentItem) => {
     setSelectedKnowledge(normalizeDocument(item));
     setKnowledgeVersions(
@@ -7805,15 +7095,6 @@ export default function App() {
     if (item.document_type === "Task Report Draft") return "Open Report";
     if (item.document_type === "Assignment Report Draft") return "Open Report";
     return "Open source";
-  };
-
-  const privateDraftSourceObject = (item: DocumentItem) => {
-    if (item.document_type === "Assignment Draft") return "ASSIGNMENT";
-    if (item.document_type === "Task Draft") return "TASK";
-    if (item.document_type === "Task Report Draft") return "TASK REPORT";
-    if (item.document_type === "Assignment Report Draft")
-      return "ASSIGNMENT REPORT";
-    return "APP2 RECORD";
   };
 
   const privateDraftVisibilityText = (item: DocumentItem) =>
@@ -7895,23 +7176,6 @@ export default function App() {
     } catch (error) {
       setDocumentNotice(error instanceof Error ? error.message : "The originating workspace could not be opened.");
     }
-  };
-
-
-  const privateDraftVersionLabel = (item: DocumentItem) =>
-    `v${Math.max(1, Number(item.current_version || 1))}`;
-
-  const privateDraftDate = (value?: string | null) => {
-    if (!value) return "Not recorded";
-    const parsed = new Date(value);
-    if (Number.isNaN(parsed.getTime())) return "Not recorded";
-    return parsed.toLocaleString([], {
-      year: "numeric",
-      month: "short",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
   };
 
   const openPrivateDraftSource = async (item: DocumentItem) => {

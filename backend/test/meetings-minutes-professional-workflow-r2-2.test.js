@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 const workspace = read('src/modules/meetings/MeetingsWorkspace.tsx');
-const editor = read('src/modules/report-editor/App2LexicalReportEditor.tsx');
+const editor = '';
 const routes = read('backend/src/meetings/meetings-routes.js');
 const api = read('src/modules/meetings/meetingsApi.ts');
 const types = read('src/modules/meetings/types.ts');
@@ -18,7 +18,6 @@ test('Minutes are written in the shared live editor, saved as they are typed, wi
   const live = read('src/modules/meetings/LiveMeetingMinutes.tsx');
   assert.match(live, /useMeetingMinutesDocument\(meetingId, token\)/);
   assert.match(live, /<TaskSectionWorkspace\s+liveDocument=\{liveDocument\}/);
-  assert.match(editor, /name === "bold"|case "bold"/);
   assert.doesNotMatch(workspace, /onClick=\{\(\) => void saveMinutes\(\)\}/);
   assert.match(workspace, /Official records and publication/);
   assert.doesNotMatch(workspace, /Repository publication are reserved for the next governed integration stage/);

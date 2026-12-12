@@ -6,7 +6,6 @@ import { createPortal } from "react-dom";
 import { api, type ExternalResearchImport, type ResearchProject } from "../../api";
 import ResearchPortfolioCard from "./components/ResearchPortfolioCard";
 import ResearchPortfolioListRow from "./components/ResearchPortfolioListRow";
-import ResearchPortfolioSummary from "./components/ResearchPortfolioSummary";
 import App2Tabs from "../../components/App2Tabs";
 import ResearchProposals from "./ResearchProposals";
 import ResearchRequests from "./ResearchRequests";
@@ -268,18 +267,6 @@ export default function ResearchWorkspaceEntry({
       return haystack.includes(needle);
     });
   }, [externalResearchRows, search, status]);
-
-  const activeCount = scopedResearch.filter((item) => researchStatusOf(item) === "Active").length;
-  const planningCount = scopedResearch.filter((item) => researchStatusOf(item) === "Planning").length;
-  const awaitingReview = scopedResearch.filter(
-    (item) => researchStatusOf(item) === "Under Review",
-  ).length;
-  const changesRequestedCount = scopedResearch.filter(
-    (item) => researchStatusOf(item) === "Changes Requested",
-  ).length;
-  const readyToPublishCount = scopedResearch.filter(
-    (item) => researchStatusOf(item) === "Ready to Publish",
-  ).length;
   const dueSoonCount = scopedResearch.filter(
     (item) => researchDeadlineState(item) === "due-soon",
   ).length;
@@ -299,18 +286,6 @@ export default function ResearchWorkspaceEntry({
 
 
   if (!active) return null;
-
-  const openResearchCard = (title: string, filter: string) => {
-    const rows = scopedResearch.filter((project) => {
-      const lifecycle = researchStatusOf(project);
-      const deadline = researchDeadlineState(project);
-      if (filter === "Current") return currentResearchWorkflowStatuses.has(lifecycle);
-      if (filter === "Due Soon") return deadline === "due-soon";
-      if (filter === "Overdue") return deadline === "overdue";
-      return lifecycle === filter;
-    });
-    setCardPopup({ title, rows });
-  };
 
   const changeMode = (next: Mode) => {
     setMode(next);

@@ -3,7 +3,6 @@ import type { ApiAssignment } from "../../api";
 import { deadlineState } from "../../utils/deadlines";
 import {
   assignmentDisplayStatus,
-  assignmentHealthFor,
   assignmentRef,
 } from "./utils/assignmentFormatting";
 

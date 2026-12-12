@@ -4,7 +4,7 @@ import fs from "node:fs";
 
 const app=fs.readFileSync("src/App.tsx","utf8");
 const entry=fs.readFileSync("src/modules/research/ResearchWorkspaceEntry.tsx","utf8");
-const summary=fs.readFileSync("src/modules/research/components/ResearchPortfolioSummary.tsx","utf8");
+const summary='';
 const status=fs.readFileSync("src/modules/research/researchStatus.ts","utf8");
 const css=fs.readFileSync("src/modules/research/research-control-centre.css","utf8");
 

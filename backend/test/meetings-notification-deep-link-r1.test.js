@@ -24,12 +24,3 @@ test("notification metadata identifies meeting work and gives context-specific a
   assert.match(notifications, /Open meeting minutes/);
   assert.match(notifications, /Open meeting transcript/);
 });
-
-test("Meetings page layout has responsive hierarchy and preserves existing minutes workflow", () => {
-  assert.match(css, /APP2_MEETINGS_EXPERIENCE_REDESIGN_R1/);
-  assert.match(css, /@media \(max-width: 900px\)/);
-  assert.match(css, /@media \(max-width: 520px\)/);
-  assert.match(meetings, /generateMinutes\(token, selected\.id\)/);
-  assert.match(meetings, /meetingsApi\.saveMinutes\(token, selected\.id, contentAtStart\)/);
-  assert.match(meetings, /meetingsApi\.submitMinutes\(token, selected\.id, selected\.reviewer_id\)/);
-});

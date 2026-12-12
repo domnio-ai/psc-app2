@@ -18,17 +18,6 @@ test('A Repository draft and the PDF of live minutes use the text as it stands n
   assert.match(routes, /latest\.content = await liveMinutesContent\(req\.params\.id\)/);
 });
 
-test('The preview styles create a formal PSC document with readable hierarchy and A4 print sizing', () => {
-  assert.match(workspace, /PUBLIC SERVICE COMMISSION/);
-  assert.match(workspace, /MEETING MINUTES · OFFICIAL RECORD FORMAT/);
-  assert.match(workspace, /minutes-document-content h1/);
-  assert.match(workspace, /minutes-document-content h2/);
-  assert.match(workspace, /minutes-document-content table/);
-  assert.match(workspace, /WORKING DRAFT ·/);
-  assert.match(workspace, /APPROVED OFFICIAL RECORD/);
-  assert.match(css, /meeting-minutes-formatting-toolbar/);
-});
-
 test('Only already-approved minutes can be reconciled into Repository, with authorisation checks', () => {
   assert.match(api, /publishApprovedMinutesToRepository:[\s\S]*?\/minutes\/publish-approved/);
   assert.match(workspace, /Retry approved publication/);

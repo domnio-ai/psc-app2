@@ -14,4 +14,3 @@
 @media(max-width:600px){.filing-visual-overview .filing-kpis{gap:10px}.filing-visual-overview .filing-kpis>div{padding:14px}.filing-visual-overview .filing-charts article{padding:16px}}
 
 .filing-visual-overview .institutional-donut{grid-template-columns:minmax(0,1fr);gap:10px;min-height:0}.filing-visual-overview .donut-figure{width:170px}.filing-visual-overview .donut-track{stroke:#e3e6db}.filing-visual-overview .slice-0{stroke:#ba8e38;background:#ba8e38}.filing-visual-overview .slice-1{stroke:#2b7b6c;background:#2b7b6c}.filing-visual-overview .donut-legend{width:100%;min-width:0}.filing-visual-overview .donut-legend span{white-space:normal;overflow:visible}.filing-visual-overview .donut-legend small{color:#42594f}
-.institutional-intelligence .graph-card .institutional-donut{grid-template-columns:minmax(0,1fr)}.institutional-intelligence .graph-card .donut-legend span{white-space:normal;overflow:visible}

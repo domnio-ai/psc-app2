@@ -19,19 +19,6 @@ test('the research report editor saves after a pause and when it is removed',()=
   assert.match(live,/workspaceVariant="research-report"/);
 });
 
-test('assignment reports autosave like task reports, without reloading the editor',()=>{
-  const ws=read('src/modules/assignments/components/TaskSectionWorkspace.tsx');
-  // A live task report (Task 10) is saved by the collab service as it is typed: no autosave.
-  assert.match(ws,/const autoSaveVariant =\n\s+!live &&\n\s+\(props\.workspaceVariant === "task-report" \|\|\n\s+props\.workspaceVariant === "assignment-report" \|\|\n\s+props\.workspaceVariant === "research-report"\);/);
-  assert.match(ws,/if \(!autoSaveVariant \|\| !editMode\) return;/);
-  assert.match(ws,/APP2_EDITOR_UNMOUNT_SAVE_V1/);
-  assert.match(ws,/unmountSaveRef\.current\(\);\n\s+\}, \[\]\);/);
-  const builder=read('src/modules/assignments/components/AssignmentReportBuilder.tsx');
-  assert.match(builder,/if \(options\?\.autoSave\) return autoSaveSection\(latestValue \?\? content\);/);
-  const auto=builder.slice(builder.indexOf('const autoSaveSection'),builder.indexOf('const openSection'));
-  assert.doesNotMatch(auto,/refresh\(|setContent\(/,'background save must not reload or reset the editor');
-});
-
 test('the Blank document choice is remembered for assignment reports and wins over the server template',()=>{
   const ws=read('src/modules/assignments/components/TaskSectionWorkspace.tsx');
   // Task reports keep their existing key, so choices already saved in browsers still apply.

@@ -128,11 +128,6 @@
   display: block !important;
 }
 
-.research-workspace > .workspace-primary-tabs {
-  isolation: isolate;
-  pointer-events: auto !important;
-}
-
 .research-workspace > .research-workspace-tabs.research-workspace-stepper {
   display: grid !important;
   grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
@@ -185,13 +180,6 @@
 .section-document-stage::-webkit-scrollbar-track,
 .workspace-section-outline::-webkit-scrollbar-track {
   background: var(--surface-secondary);
-}
-
-.research-workspace > .workspace-primary-tabs > button {
-  position: relative;
-  z-index: 1;
-  pointer-events: auto !important;
-  touch-action: manipulation;
 }
 
 

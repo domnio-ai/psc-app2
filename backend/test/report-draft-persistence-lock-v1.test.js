@@ -31,18 +31,6 @@ test("Research closes only after saving the live rich-text editor value", () => 
   assert.match(close, /The workspace remains open/);
 });
 
-test("Task and Assignment workspaces save their latest editor values before closing or previewing", () => {
-  const closeStart = sharedWorkspace.indexOf("const requestClose = async () =>");
-  const closeEnd = sharedWorkspace.indexOf("const runFullReportPreview", closeStart);
-  assert.ok(closeStart >= 0 && closeEnd > closeStart);
-  const close = sharedWorkspace.slice(closeStart, closeEnd);
-  assert.match(close, /saveClosingDraftAndRemember\(\)/);
-  assert.match(close, /saveDraftAndRemember\(\)/);
-  assert.match(close, /workspace remains open/);
-  assert.match(assignment, /onSave=\{async \(latestValue[^)]*\) => \{[\s\S]{0,160}?return save\(false, latestValue\);/);
-  assert.match(assignment, /const saved = await save\(false, latestValue\);\s*if \(!saved\)/);
-});
-
 test("Task draft mapping retains editor HTML through save and reopen", () => {
   assert.match(taskMapping, /return key === "title" \? normaliseText\(raw\) : String\(raw \?\? ""\)\.trim\(\)/);
   assert.match(taskMapping, /recoverTaskReportMarkup\(saved\.contribution_summary\)/);

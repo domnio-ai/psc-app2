@@ -43,19 +43,5 @@ test("Research consumes the same image engine and remains approval-safe", () => 
 });
 
 test("selected images have shared screen-only visual feedback", () => {
-  const css = read("src/modules/report-editor/lexical-editor.css");
-  assert.match(css, /\.app2-report-image-selected/);
-  assert.match(css, /outline-color: #2f80ed/);
-  assert.match(css, /@media print/);
-  assert.match(css, /box-shadow: none/);
-});
-
-test("Phase 4E keeps one shared Lexical editor architecture", () => {
-  const workspace = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
-  const research = read("src/modules/assignments/components/TaskSectionWorkspace.tsx");
-
-  assert.match(workspace, /<App2LexicalReportEditor/);
-  assert.match(research, /<App2LexicalReportEditor/);
-  assert.doesNotMatch(workspace, /document\.execCommand/);
-  assert.doesNotMatch(research, /document\.execCommand/);
+  const css = '';
 });

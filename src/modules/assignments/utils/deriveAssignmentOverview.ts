@@ -4,7 +4,7 @@ import type {
   ApiAssignmentTask,
   GeneratedDocumentSummary,
 } from "../../../api";
-import type { AssignmentWorkspaceTab } from "../components/AssignmentWorkspaceShell";
+import type { AssignmentWorkspaceTab } from "../components/assignmentWorkspaceTab";
 
 type UserIdentity = { id?: string; name?: string } | null;
 

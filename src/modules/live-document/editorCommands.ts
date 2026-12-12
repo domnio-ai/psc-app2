@@ -18,7 +18,7 @@ export type LiveDocumentSection = { sectionId: string; title: string; words: num
 const OBJECT_REPLACEMENT = String.fromCharCode(0xfffc);
 const NOT_FOUND: FindResult = { found: false, index: 0, total: 0 };
 const HEADING_LEVELS = { h2: 2, h3: 3, h4: 4 } as const;
-const TEXT_MARKS = ["bold", "italic", "underline", "strike", "code"] as const;
+const TEXT_MARKS = ["bold", "italic", "underline", "strike", "code", "fontSize"] as const;
 
 /** Runs a toolbar command; false when it does not apply here (or the editor is read-only). */
 export function runEditorCommand(editor: Editor, name: string, argument?: string): boolean {
@@ -58,6 +58,13 @@ export function runEditorCommand(editor: Editor, name: string, argument?: string
     case "toggleHeaderRow": return chain().toggleHeaderRow().run();
     case "deleteTable": return chain().deleteTable().run();
     // Collaboration's own undo: only this user's changes, never a collaborator's.
+    case "fontSize": {
+      // "" clears the size back to the document default.
+      const size = Number(argument);
+      return Number.isFinite(size) && size > 0
+        ? chain().setMark("fontSize", { size: Math.round(size) }).run()
+        : chain().unsetMark("fontSize").run();
+    }
     case "undo": return chain().undo().run();
     case "redo": return chain().redo().run();
     case "removeFormat": {

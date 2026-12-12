@@ -136,7 +136,7 @@ import ResearchReportPreviewModal from "./modules/research/components/ResearchRe
 import { normalizeResearchReportSnapshot } from "./modules/research/utils/normalizeResearchReportSnapshot";
 import AssignmentSourceChoiceModal from "./modules/assignments/components/AssignmentSourceChoiceModal";
 import AssignmentEditorModal from "./modules/assignments/components/AssignmentEditorModal";
-import type { AssignmentWorkspaceTab } from "./modules/assignments/components/AssignmentWorkspaceShell";
+import type { AssignmentWorkspaceTab } from "./modules/assignments/components/assignmentWorkspaceTab";
 const AssignmentCreationWizard = lazy(() => import("./modules/assignments/AssignmentCreationWizard"));
 const AssignmentStepPage = lazy(() => import("./modules/assignments/steps/AssignmentStepPage"));
 const TaskWorkspaceEntry = lazy(() => import("./modules/tasks/TaskWorkspaceEntry"));

@@ -3,20 +3,13 @@ import {readFileSync} from 'node:fs'
 import test from 'node:test'
 
 const frontend=readFileSync(new URL('../../src/App.tsx',import.meta.url),'utf8')
-const workspaceShell=readFileSync(new URL('../../src/modules/assignments/components/AssignmentWorkspaceShell.tsx',import.meta.url),'utf8')
 const assignmentEditor=readFileSync(new URL('../../src/modules/assignments/components/AssignmentEditorModal.tsx',import.meta.url),'utf8')
 const assignmentReports=readFileSync(new URL('../../src/modules/assignments/components/AssignmentReportsPanel.tsx',import.meta.url),'utf8')
 const assignmentOverviewState=readFileSync(new URL('../../src/modules/assignments/utils/deriveAssignmentOverview.ts',import.meta.url),'utf8')
 const api=readFileSync(new URL('../../src/api.ts',import.meta.url),'utf8')
 const backend=readFileSync(new URL('../src/app.js',import.meta.url),'utf8')
 
-test('assignment workspace exposes the focused primary navigation tabs',()=>{
-  for(const label of ['Overview','Evidence','Reports','Activity'])assert.match(workspaceShell,new RegExp(`label: "${label}"`))
-  for(const legacy of ['Task Reports','Structure & Plan','Discussion','Contributions'])assert.doesNotMatch(workspaceShell,new RegExp(`label: "${legacy}"`))
-})
-
 test('assignment workspace reuses existing APIs for quick add and resources',()=>{
-  for(const action of ['Report','Note','Document','Comment'])assert.match(workspaceShell,new RegExp(`>\\s*${action}\\s*<`))
   assert.match(frontend,/linkKnowledgeToAssignment/)
   assert.match(api,/\/knowledge\/\$\{id\}\/assignments/)
   assert.match(frontend,/Assignment context: ID/)

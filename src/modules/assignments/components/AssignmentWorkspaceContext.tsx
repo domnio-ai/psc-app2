@@ -1,5 +1,5 @@
 import { whyDisabled } from "../../../components/whyDisabled";
-import type { AssignmentWorkspaceTab } from "./AssignmentWorkspaceShell";
+import type { AssignmentWorkspaceTab } from "./assignmentWorkspaceTab";
 
 type Props = {
   activeTab: AssignmentWorkspaceTab;

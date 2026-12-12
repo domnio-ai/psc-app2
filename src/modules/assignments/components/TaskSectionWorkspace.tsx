@@ -1841,6 +1841,22 @@ export default function TaskSectionWorkspace(props: Props) {
               <option value="h4">Minor heading</option>
               <option value="blockquote">Quote</option>
             </select>
+            {live && (
+              <select
+                aria-label="Font size"
+                title="Font size: select the words first"
+                className="doc-tools-font-size"
+                value=""
+                onChange={(event) => {
+                  command("fontSize", event.target.value === "default" ? "" : event.target.value);
+                  event.target.value = "";
+                }}
+              >
+                <option value="">Size</option>
+                <option value="default">Default</option>
+                {[8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32].map((size) => <option key={size} value={size}>{size} pt</option>)}
+              </select>
+            )}
             <span className="doc-tools-divider" aria-hidden="true" />
             <button type="button" aria-label="Bold" title="Bold (Ctrl+B)" data-format-button="bold" onMouseDown={keepSelection} onClick={() => command("bold")}><b>B</b></button>
             <button type="button" aria-label="Italic" title="Italic (Ctrl+I)" data-format-button="italic" onMouseDown={keepSelection} onClick={() => command("italic")}><i>I</i></button>

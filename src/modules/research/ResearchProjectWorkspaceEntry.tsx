@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ResearchListCounts, ResearchProject, ResearchReportVersion } from "../../api";
 import "./styles/research-workspace-readonly.css";
 import "./styles/research-workspace-visual-v1.css";
-import type { ResearchWorkspaceTab } from "./components/ResearchWorkspaceShell";
+import type { ResearchWorkspaceTab } from "./components/researchWorkspaceTab";
 import { researchStepForTab, researchTabForStep } from "./steps/researchStepRoutes.ts";
 import { nextActionFor } from "../workflow/steps/engine.ts";
 import { researchFacts, researchFlow, researchStepDefs, type ResearchStepKey } from "../workflow/steps/researchSteps.ts";

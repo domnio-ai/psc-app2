@@ -32,7 +32,7 @@ test('the compare dialog is available in the three editors and the assignment re
   assert.match(read('src/modules/assignments/components/AssignmentReportBuilder.tsx'),/versionCompare=\{\{ area: "assignment", id: report\.id \}\}/);
   assert.match(read('src/modules/tasks/TaskReportSectionPanel.tsx'),/versionCompare=\{taskId \? \{ area: "task", id: taskId \} : undefined\}/);
   // Research reports use the shared frame, which passes the report's own area to the compare view.
-  assert.match(read('src/App.tsx'),/versionCompare=\{\{ area: "research", id: selectedResearch\.id \}\}/);
+  assert.match(read('src/modules/research/components/LiveResearchReport.tsx'),/versionCompare=\{\{ area: "research", id: projectId \}\}/);
   assert.match(read('src/modules/assignments/components/AssignmentReportReader.tsx'),/<ReportVersionCompare area="assignment" id=\{document\.id\}/);
   const dialog=read('src/modules/report-editor/ReportVersionCompare.tsx');
   // Words are marked only inside paragraphs that are mostly the same.

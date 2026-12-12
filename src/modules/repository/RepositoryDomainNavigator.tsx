@@ -1,3 +1,4 @@
+import ScreenCrumb from "../../components/ScreenCrumb";
 import { useEffect, useMemo, useState } from "react";
 import { api, type RepositoryGroup } from "../../api";
 import "./repository-domain-navigator.css";
@@ -97,8 +98,8 @@ export default function RepositoryDomainNavigator({ token, onOpenDocument }: Pro
       {!loading && !error && selected && (
         <div className="repository-domain-detail">
           <header>
-            <button type="button" onClick={() => setSelectedId(null)}>← Back to {domains.find((item) => item.value === domain)?.label}</button>
             <div>
+              <ScreenCrumb parent={domains.find((item) => item.value === domain)?.label || "Documents"} current="Document group" onBack={() => setSelectedId(null)} />
               <small>{selected.domain} workspace</small>
               <h4>{selected.work_title}</h4>
               <span>{selected.owner_name || "Institutional document group"} · {selected.document_count} documents</span>

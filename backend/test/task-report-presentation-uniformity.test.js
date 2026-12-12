@@ -22,7 +22,7 @@ test("assignment, author, status and save timestamp are passed to the editor fra
 });
 
 test("blank preview uses the same title and metadata framing, without a Report body banner", () => {
-  assert.match(backend, /buildBlankTaskContributionReport=\(\{title,content,task,assignment,ownerName,preparedBy\}\)/);
+  assert.match(backend, /buildBlankTaskContributionReport=\(\{title,content,task,assignment,ownerName,preparedBy,contributors=\[\]\}\)/);
   assert.match(backend, /class="app2-task-report-title"/);
   assert.match(backend, /class="app2-task-report-meta"/);
   assert.doesNotMatch(backend, /class="app2-task-report-section-title">Report body/);

@@ -141,6 +141,7 @@ test.describe.serial("task reports on the live editor", () => {
     const view = await (await api(reviewerPage, "reviewer", "GET", `/assignments/${seed.assignmentId}/tasks/${taskId}/contribution-report`)).json();
     expect(view.html).toContain(BACKGROUND_TEXT);
     expect(view.html).toContain(FINDINGS_TEXT);
+    expect(view.html).toContain("Test owner (Lead author)");
     const submitted = (await pool.query("SELECT html FROM document_snapshots WHERE document_id=$1 AND reason='submit'", [(await documentRow()).id])).rows;
     expect(submitted).toHaveLength(1);
     expect(submitted[0].html).toContain(FINDINGS_TEXT);
@@ -195,6 +196,9 @@ test.describe.serial("task reports on the live editor", () => {
     const text = await pdfText(pdf);
     expect(text).toContain(BACKGROUND_TEXT);
     expect(text).toContain(`${FINDINGS_TEXT} Revised.`);
+    // The final report credits its contributors under Prepared by.
+    expect(text).toContain("Prepared by");
+    expect(text).toContain("Lead author");
     await reviewerPage.close();
   });
 });

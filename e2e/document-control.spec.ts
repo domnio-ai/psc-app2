@@ -68,6 +68,13 @@ test("the owner and a co-editing manager are both credited, in the report and in
   await expect(rows.nth(1)).toContainText(/Co-author.*edit/);
   await expect(control.getByText(/^TSK-[0-9A-F]{8}$/)).toBeVisible();
 
+  // The report preview (and so the submitted copy) credits both, with what each did.
+  const preview = await owner.page.request.post(`${seed.apiUrl}/assignments/${seed.assignmentId}/tasks/${taskId}/contribution-preview`, { headers: { Authorization: `Bearer ${token}` }, data: {} });
+  expect(preview.ok(), await preview.text()).toBe(true);
+  const previewHtml = String((await preview.json()).html);
+  expect(previewHtml).toContain("Test owner (Lead author), Test manager (Co-author)");
+  expect(previewHtml).toMatch(/<table class="app2-credit-table">[\s\S]*Test manager[\s\S]*Co-author[\s\S]*edit/);
+
   // Reports & Analytics counts the owner's authored report for the manager's team view.
   const managerSession = await loginSession(manager.page, seed, "manager");
   const intelligence = await (await manager.page.request.get(`${seed.apiUrl}/report-intelligence`, { headers: { Authorization: `Bearer ${managerSession.token}` } })).json();

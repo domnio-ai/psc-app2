@@ -81,3 +81,23 @@ export function describe(entry) {
   if (!parts.length) return entry.role === 'Lead author' ? 'Owns the report' : 'No edits recorded'
   return parts.join(' · ')
 }
+
+/** Contributors of a task report, from its live document; empty when it has none. */
+export async function taskReportContributors(taskId, run = query) {
+  const row = (await run(`SELECT id FROM documents WHERE kind='task_report' AND entity_id=$1`, [taskId])).rows[0]
+  return row ? documentContributors(row.id, run) : []
+}
+
+const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
+
+/** "Ann (Lead author), Ben (Co-author)": the one-line Prepared by. */
+export const creditLine = (contributors, fallback = 'Not recorded') =>
+  contributors.length ? contributors.map((person) => `${person.name} (${person.role})`).join(', ') : fallback
+
+/** The Prepared by credit as an HTML table: name, role and what each person did. */
+export const creditTableHtml = (contributors) =>
+  contributors.length
+    ? `<table class="app2-credit-table"><thead><tr><th>Name</th><th>Role</th><th>Contribution</th></tr></thead><tbody>${contributors
+        .map((person) => `<tr><td><strong>${escapeHtml(person.name)}</strong>${person.title ? `<br><small>${escapeHtml(person.title)}</small>` : ''}</td><td>${escapeHtml(person.role)}</td><td>${escapeHtml(person.contribution)}</td></tr>`)
+        .join('')}</tbody></table>`
+    : ''

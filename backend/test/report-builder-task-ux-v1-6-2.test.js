@@ -25,7 +25,7 @@ test("blank draft preview carries only freeform document content to the backend"
   assert.match(backend, /reportMode:z\.enum\(\['structured','blank'\]\)/);
   assert.match(backend, /blankContent:z\.string\(\)\.max\(5000000\)/);
   assert.match(backend, /if\(reportMode==='blank'\)return buildBlankTaskContributionReport/);
-  assert.match(backend, /const buildBlankTaskContributionReport=\(\{title,content,task,assignment,ownerName,preparedBy\}\)=>\{/);
+  assert.match(backend, /const buildBlankTaskContributionReport=\(\{title,content,task,assignment,ownerName,preparedBy,contributors=\[\]\}\)=>\{/);
   assert.match(backend, /const safeContent=taskReportContentHtml\(content\)/);
   assert.match(backend, /class="app2-task-report-section-content">\$\{safeContent\}/);
 });

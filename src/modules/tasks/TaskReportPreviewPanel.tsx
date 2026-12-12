@@ -1,7 +1,17 @@
 import { whyDisabled } from "../../components/whyDisabled";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import TaskReportReviewerPicker, { type TaskReportReviewerOption } from "./TaskReportReviewerPicker";
+import "./task-report-preview-reader.css";
+
+type ContentsEntry = { id: string; title: string; empty: boolean };
+
+/** A heading's section counts as unwritten when nothing but whitespace or a placeholder follows it. */
+const sectionIsEmpty = (heading: Element) => {
+  const section = heading.closest("section");
+  const text = (section && section !== heading ? section.textContent || "" : "").replace(heading.textContent || "", "").trim();
+  return !text || /^(not provided|not yet written|no content|—|-)\.?$/i.test(text);
+};
 
 type ReviewDecision = "Changes Requested" | "Rejected" | "Approved";
 
@@ -65,6 +75,9 @@ export default function TaskReportPreviewPanel({
   const previewFrameRef = useRef<HTMLIFrameElement | null>(null);
   const [maximized, setMaximized] = useState(false);
   const [zoomPercent, setZoomPercent] = useState(100);
+  const [contents, setContents] = useState<ContentsEntry[]>([]);
+  const [activeSectionId, setActiveSectionId] = useState("");
+  const [readProgress, setReadProgress] = useState(0);
   const ownerDraft = isOwner && contributionStatus === "Draft";
   const reviewerReady =
     isReviewer && contributionStatus === "Ready for Integration";
@@ -85,9 +98,40 @@ export default function TaskReportPreviewPanel({
     applyReaderZoom(previewFrameRef.current);
   }, [zoomPercent]);
 
+  // Contents and reading progress come from the report's own section headings, so the list always
+  // matches what the reviewer receives.
+  const followReading = useCallback(() => {
+    const frameDocument = previewFrameRef.current?.contentDocument;
+    const scroller = frameDocument?.scrollingElement;
+    if (!frameDocument || !scroller) return;
+    const range = scroller.scrollHeight - scroller.clientHeight;
+    setReadProgress(range > 0 ? Math.min(100, Math.round((scroller.scrollTop / range) * 100)) : 100);
+    let current = "";
+    for (const heading of Array.from(frameDocument.querySelectorAll<HTMLElement>("h2[data-reader-id]"))) {
+      if (heading.getBoundingClientRect().top <= 120) current = heading.dataset.readerId || "";
+      else break;
+    }
+    setActiveSectionId(current);
+  }, []);
+  const readContents = (frameDocument: Document) => {
+    const headings = Array.from(frameDocument.querySelectorAll<HTMLElement>("h2")).filter((heading) => heading.textContent?.trim());
+    setContents(headings.map((heading, index) => {
+      heading.dataset.readerId = `reader-section-${index + 1}`;
+      return { id: heading.dataset.readerId, title: heading.textContent!.trim(), empty: sectionIsEmpty(heading) };
+    }));
+    frameDocument.addEventListener("scroll", followReading, { passive: true });
+    followReading();
+  };
+  const goToSection = (id: string) => {
+    const heading = previewFrameRef.current?.contentDocument?.querySelector<HTMLElement>(`h2[data-reader-id="${id}"]`);
+    heading?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setActiveSectionId(id);
+  };
+  const writtenCount = contents.filter((entry) => !entry.empty).length;
+
   return createPortal(
     <div
-      className={`task-contribution-report-overlay${maximized ? " maximized" : ""}`}
+      className={`task-contribution-report-overlay task-report-reader-v2${maximized ? " maximized" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label="Contribution report preview"
@@ -146,7 +190,35 @@ export default function TaskReportPreviewPanel({
           </div>
         </header>
 
-        <div className={`task-contribution-report-body ${reviewerReady ? "has-reviewer-panel" : ""}`}>
+        <div className={`task-contribution-report-body ${reviewerReady ? "has-reviewer-panel" : ""}${contents.length ? " has-contents" : ""}`}>
+        {contents.length > 0 && (
+          <nav className="task-report-contents" aria-label="Report contents">
+            <div className="task-report-contents-head">
+              <strong>Contents</strong>
+              <span>{readProgress}% read</span>
+            </div>
+            <div className="task-report-contents-progress" role="progressbar" aria-label="Reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={readProgress}>
+              <span style={{ width: `${readProgress}%` }} />
+            </div>
+            <ol>
+              {contents.map((entry, index) => (
+                <li key={entry.id}>
+                  <button
+                    type="button"
+                    className={entry.id === activeSectionId ? "active" : undefined}
+                    aria-current={entry.id === activeSectionId ? "location" : undefined}
+                    onClick={() => goToSection(entry.id)}
+                  >
+                    <span className="task-report-contents-number">{index + 1}</span>
+                    <span className="task-report-contents-title">{entry.title}</span>
+                    {entry.empty && <span className="task-report-contents-empty">not written</span>}
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <p className="task-report-contents-foot">{writtenCount} of {contents.length} sections written</p>
+          </nav>
+        )}
         <div className="task-contribution-report-frame">
           <iframe
             ref={previewFrameRef}
@@ -156,6 +228,7 @@ export default function TaskReportPreviewPanel({
               const frameDocument = event.currentTarget.contentDocument;
               if (!frameDocument) return;
               applyReaderZoom(event.currentTarget);
+              readContents(frameDocument);
               if (copyBound.current) return;
               copyBound.current = true;
               frameDocument.addEventListener(
@@ -260,7 +333,7 @@ export default function TaskReportPreviewPanel({
                     ? reviewerNames.join(", ")
                     : "No active reviewer is currently assigned"}
                 </strong>
-                <span>{reviewerDetails.join(" Â· ")}</span>
+                <span>{reviewerDetails.join(" · ")}</span>
               </div>
 
               <div

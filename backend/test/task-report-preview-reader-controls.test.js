@@ -13,7 +13,7 @@ test("Task Report preview exposes accessible Maximise and Restore controls", () 
 });
 
 test("Task Report preview expands within its existing modal without replacing the document frame", () => {
-  assert.match(component, /task-contribution-report-overlay\$\{maximized \? " maximized" : ""\}/);
+  assert.match(component, /task-contribution-report-overlay(?: task-report-reader-v2)?\$\{maximized \? " maximized" : ""\}/);
   assert.match(component, /task-contribution-report-modal\$\{maximized \? " maximized" : ""\}/);
   assert.match(component, /srcDoc=\{html\}/);
   assert.match(styles, /\.task-contribution-report-overlay\.maximized\s*\{[^}]*place-items:\s*stretch/s);

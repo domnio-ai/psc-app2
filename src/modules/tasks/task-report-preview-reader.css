@@ -1,0 +1,252 @@
+/* Task report preview in the same reader design as the Assignment Report reader: a quiet header,
+   contents with reading progress on the left, one sheet of paper in the middle, the review panel on
+   the right, and a slim action bar. The ids in :not() lift these rules above the older stylesheets. */
+
+html body .task-report-reader-v2:not(#tr1):not(#tr2) {
+  --reader-ink: #17324d;
+  --reader-muted: #6b7684;
+  --reader-line: #e3ddcc;
+  --reader-paper: #fffdf8;
+  --reader-gold: #a77d1c;
+  --reader-desk: #eef0ec;
+  padding: 24px !important;
+  background: rgba(16, 28, 40, .55) !important;
+  backdrop-filter: blur(2px);
+}
+
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-modal {
+  display: grid !important;
+  grid-template-rows: auto minmax(0, 1fr) auto !important;
+  width: min(1480px, 100%) !important;
+  height: min(100%, 100dvh - 48px) !important;
+  max-height: none !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 1px solid var(--reader-line) !important;
+  border-radius: 14px !important;
+  background: var(--reader-paper) !important;
+  box-shadow: 0 24px 60px rgba(10, 20, 32, .35) !important;
+}
+html body .task-report-reader-v2.maximized:not(#tr1):not(#tr2) { padding: 0 !important; }
+html body .task-report-reader-v2.maximized:not(#tr1):not(#tr2) .task-contribution-report-modal {
+  width: 100dvw !important;
+  height: 100dvh !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+/* Header */
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-modal > header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  margin: 0 !important;
+  padding: 12px 20px !important;
+  border-bottom: 1px solid var(--reader-line) !important;
+  background: #fff !important;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-modal > header .workspace-eyebrow {
+  color: var(--reader-gold) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: .12em !important;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-modal > header h3 {
+  margin: 2px 0 0 !important;
+  color: var(--reader-ink) !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-modal > header p {
+  margin: 2px 0 0 !important;
+  color: var(--reader-muted) !important;
+  font-size: 13px !important;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-header-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: wrap;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-header-actions button {
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  border: 1px solid #d8d2c2 !important;
+  border-radius: 8px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  color: var(--reader-ink) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-header-actions button:hover:not(:disabled) { background: #f5efe0 !important; }
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-header-actions button:disabled { opacity: .45 !important; }
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-report-reader-sizing {
+  display: inline-flex !important;
+  gap: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-report-reader-sizing button { border-radius: 0 !important; margin-left: -1px !important; }
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-report-reader-sizing button:first-child { border-radius: 8px 0 0 8px !important; margin-left: 0 !important; }
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-report-reader-sizing button:last-child { border-radius: 0 8px 8px 0 !important; }
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-report-reader-zoom-value { min-width: 58px !important; font-variant-numeric: tabular-nums; }
+
+/* Body: contents | paper | review */
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-body {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  min-height: 0 !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  background: var(--reader-desk) !important;
+  overflow: hidden !important;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-body.has-contents { grid-template-columns: 248px minmax(0, 1fr) !important; }
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-body.has-reviewer-panel { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px) !important; }
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-body.has-contents.has-reviewer-panel { grid-template-columns: 248px minmax(0, 1fr) minmax(300px, 360px) !important; }
+
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-frame {
+  min-height: 0 !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--reader-desk) !important;
+  box-shadow: none !important;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-frame iframe {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--reader-desk) !important;
+}
+
+/* Contents */
+.task-report-contents {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 12px 18px 14px;
+  border-right: 1px solid #e3ddcc;
+  background: #fffdf8;
+  color: #17324d;
+  font-size: 13.5px;
+}
+.task-report-contents-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 8px; }
+.task-report-contents-head strong { font-size: 14px; }
+.task-report-contents-head span { color: #6b7684; font-size: 12px; font-variant-numeric: tabular-nums; }
+.task-report-contents-progress { height: 4px; margin: 8px 8px 12px; border-radius: 2px; background: #ece6d6; overflow: hidden; }
+.task-report-contents-progress span { display: block; height: 100%; border-radius: 2px; background: #a77d1c; transition: width .15s ease-out; }
+.task-report-contents ol { margin: 0; padding: 0; list-style: none; }
+.task-report-contents li { margin: 0; padding: 0; border: 0; }
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-report-contents button {
+  display: grid !important;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px;
+  width: 100%;
+  min-height: 0 !important;
+  margin: 1px 0 !important;
+  padding: 7px 8px !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #263544 !important;
+  font: inherit !important;
+  text-align: left !important;
+  cursor: pointer;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-report-contents button:hover { background: #f5efe0 !important; }
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-report-contents button.active { background: #f3e7c4 !important; color: #17324d !important; font-weight: 600 !important; }
+.task-report-contents-number { color: #8a7a55; font-variant-numeric: tabular-nums; }
+.task-report-contents-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.task-report-contents-empty { color: #8b95a1; font-size: 11px; font-weight: 400; white-space: nowrap; }
+.task-report-contents-foot { margin: auto 8px 0; padding-top: 14px; color: #6b7684; font-size: 12px; }
+
+/* Review panel */
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-preview-review-panel {
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  margin: 0 !important;
+  padding: 18px !important;
+  border: 0 !important;
+  border-left: 1px solid var(--reader-line) !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+
+/* Action bar */
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-modal > footer {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 12px !important;
+  margin: 0 !important;
+  padding: 12px 20px !important;
+  border-top: 1px solid var(--reader-line) !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-preview-reviewer-selection {
+  flex: 1 1 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-authorized-reviewers {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  color: var(--reader-ink) !important;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-authorized-reviewers small { color: var(--reader-muted) !important; font-size: 11px !important; letter-spacing: .1em !important; }
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-authorized-reviewers strong { display: block; font-size: 14px !important; font-weight: 600 !important; }
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-authorized-reviewers span { color: var(--reader-muted) !important; font-size: 12.5px !important; }
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-modal > footer .task-review-result {
+  margin: 0 !important;
+  padding: 7px 12px !important;
+  border-radius: 999px !important;
+  font-size: 13px !important;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-modal > footer > button {
+  min-height: 38px !important;
+  padding: 0 16px !important;
+  border-radius: 8px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-modal > footer > .task-modal-secondary {
+  border: 1px solid #d8d2c2 !important;
+  background: #fff !important;
+  color: var(--reader-ink) !important;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-modal > footer > .task-contribution-ready {
+  border: 1px solid #17324d !important;
+  background: #17324d !important;
+  color: #fff !important;
+}
+html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-modal > footer > .task-contribution-ready:disabled { opacity: .55 !important; }
+
+@media (max-width: 900px) {
+  html body .task-report-reader-v2:not(#tr1):not(#tr2) { padding: 0 !important; }
+  html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-body.has-contents,
+  html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-body.has-contents.has-reviewer-panel,
+  html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-body.has-reviewer-panel { grid-template-columns: minmax(0, 1fr) !important; }
+  html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-report-contents { display: none; }
+}

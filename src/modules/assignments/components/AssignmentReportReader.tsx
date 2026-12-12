@@ -1,10 +1,13 @@
 import { whyDisabled } from "../../../components/whyDisabled";
 import ReportVersionCompare from "../../report-editor/ReportVersionCompare";
 import ReportCommentsPanel from "../../report-editor/ReportCommentsPanel";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, type GeneratedDocument, type GeneratedDocumentControl } from "../../../api";
+import { PreparedByTable } from "../../live-document/DocumentControl";
+import { fetchAssignmentReportContributors, type DocumentContributor } from "../../live-document/liveDocumentApi";
 import "./assignment-report-workspace.css";
+import "./assignment-report-reader-outline.css";
 
 type Props = {
   token: string;
@@ -21,6 +24,12 @@ const normalize = (value: string) =>
     .replaceAll("\u00c3\u201a\u00c2\u00b7", "·")
     .replaceAll("\u00c2\u00b7", "·");
 
+/** A section is unwritten when it has no text, image or table. */
+const isUnwritten = (html: string) => {
+  if (/<(img|table|figure|iframe)\b/i.test(html)) return false;
+  return !html.replace(/<[^>]*>/g, " ").replace(/&nbsp;|&#160;/g, " ").trim();
+};
+
 export default function AssignmentReportReader({ token, document, assignmentTitle, onClose, onReviewComplete }: Props) {
   const [compareOpen, setCompareOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -33,6 +42,51 @@ export default function AssignmentReportReader({ token, document, assignmentTitl
   const [reviewComment, setReviewComment] = useState("");
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewNotice, setReviewNotice] = useState("");
+  const [contributors, setContributors] = useState<DocumentContributor[] | null>(null);
+  const [activeSectionId, setActiveSectionId] = useState(document.sections[0]?.id ?? "");
+  const [readProgress, setReadProgress] = useState(0);
+  const readerScrollRef = useRef<HTMLDivElement | null>(null);
+  const spyFrame = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    if (document.external_import) return;
+    void fetchAssignmentReportContributors(document.id, token)
+      .then((body) => { if (active) setContributors(body.contributors); })
+      .catch(() => { if (active) setContributors([]); });
+    return () => { active = false; };
+  }, [document.id, document.external_import, token]);
+
+  // Reading position: which section is at the top of the page, and how far through the report.
+  const followReading = () => {
+    cancelAnimationFrame(spyFrame.current);
+    spyFrame.current = requestAnimationFrame(() => {
+      const scroller = readerScrollRef.current;
+      if (!scroller) return;
+      const max = scroller.scrollHeight - scroller.clientHeight;
+      setReadProgress(max > 0 ? Math.min(100, Math.round((scroller.scrollTop / max) * 100)) : 100);
+      const line = scroller.getBoundingClientRect().top + scroller.clientHeight * 0.3;
+      let current = document.sections[0]?.id ?? "";
+      for (const section of document.sections) {
+        const node = window.document.getElementById(`reader-section-${section.id}`);
+        if (node && node.getBoundingClientRect().top <= line) current = section.id;
+      }
+      setActiveSectionId(current);
+    });
+  };
+  useEffect(() => () => cancelAnimationFrame(spyFrame.current), []);
+
+  const goToSection = (sectionId: string) => {
+    const scroller = readerScrollRef.current;
+    const target = window.document.getElementById(`reader-section-${sectionId}`);
+    if (!scroller || !target) return;
+    const top = target.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 16;
+    scroller.scrollTo({ top, behavior: "smooth" });
+    setActiveSectionId(sectionId);
+  };
+  const hasReviewPanel = (document.can_review_report || document.can_finalize_report || ["Submitted", "Under Review", "Changes Requested", "Rejected", "Final", "Approved"].includes(document.status));
+  const hasContents = !document.external_import && document.sections.length > 0;
+  const writtenCount = document.sections.filter((section) => !isUnwritten(section.content || "")).length;
 
   useEffect(() => {
     let active = true;
@@ -183,24 +237,6 @@ export default function AssignmentReportReader({ token, document, assignmentTitl
             <p>{assignmentTitle || document.reference} · Version {document.version} · {document.status}</p>
           </div>
           <div className="assignment-report-reader-tools">
-            {!document.external_import && document.sections.length > 1 && (
-              <label className="assignment-report-reader-contents">
-                <span>Contents</span>
-                <select
-                  aria-label="Go to section"
-                  value=""
-                  onChange={(event) => {
-                    const target = window.document.getElementById(`reader-section-${event.target.value}`);
-                    target?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
-                >
-                  <option value="">Go to section…</option>
-                  {document.sections.map((section, index) => (
-                    <option key={section.id} value={section.id}>{index + 1}. {section.title}</option>
-                  ))}
-                </select>
-              </label>
-            )}
             {!document.external_import && (
               <button
                 type="button"
@@ -228,7 +264,7 @@ export default function AssignmentReportReader({ token, document, assignmentTitl
         {(error || reviewNotice) && <div className={`assignment-report-reader-feedback ${error ? "error" : "success"}`} role="status">{error || reviewNotice}</div>}
         {loading && <div className="assignment-report-reader-loading">Opening review copy…</div>}
 
-        <div className="assignment-report-reader-workspace">
+        <div className={`assignment-report-reader-workspace${hasContents ? " has-contents" : ""}${hasReviewPanel ? " has-review" : " no-review"}`}>
         {!loading && document.external_import?.mime_type === "application/pdf" && pdfUrl && (
           <div className="assignment-report-reader-content"><iframe className="assignment-report-pdf-reader" src={pdfUrl} title={document.external_import.original_name} /></div>
         )}
@@ -238,7 +274,39 @@ export default function AssignmentReportReader({ token, document, assignmentTitl
         )}
 
         {!loading && !document.external_import && (
-          <div className="assignment-report-reader-content"><main className="assignment-report-internal-reader">
+          <>
+          {hasContents && !loading && (
+            <nav className="reader-contents" aria-label="Report contents">
+              <div className="reader-contents-head">
+                <strong>Contents</strong>
+                <span>{readProgress}% read</span>
+              </div>
+              <div className="reader-contents-progress" role="progressbar" aria-label="Reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={readProgress}>
+                <span style={{ width: `${readProgress}%` }} />
+              </div>
+              <ol>
+                {document.sections.map((section, index) => {
+                  const unwritten = isUnwritten(section.content || "");
+                  return (
+                    <li key={section.id}>
+                      <button
+                        type="button"
+                        className={section.id === activeSectionId ? "active" : undefined}
+                        aria-current={section.id === activeSectionId ? "location" : undefined}
+                        onClick={() => goToSection(section.id)}
+                      >
+                        <span className="reader-contents-number">{index + 1}</span>
+                        <span className="reader-contents-title">{normalize(section.title)}</span>
+                        {unwritten && <span className="reader-contents-empty">not written</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+              <p className="reader-contents-foot">{writtenCount} of {document.sections.length} sections written</p>
+            </nav>
+          )}
+          <div className="assignment-report-reader-content" ref={readerScrollRef} onScroll={followReading}><main className="assignment-report-internal-reader">
             <section className="assignment-report-cover" aria-label="Assignment report cover and document control">
               <div className="assignment-report-cover-brand">
                 <div className="assignment-report-psc-brand">
@@ -258,25 +326,34 @@ export default function AssignmentReportReader({ token, document, assignmentTitl
                 <dl>
                   <div><dt>Report reference</dt><dd>{document.reference || "Not recorded"}</dd></div>
                   <div><dt>Assignment</dt><dd>{assignmentTitle || document.title}</dd></div>
-                  <div><dt>Prepared by</dt><dd>{document.created_by_name || "Not recorded"}</dd></div>
+                  <div><dt>Prepared by</dt><dd>{contributors?.length ? contributors.map((person) => person.name).join(", ") : document.created_by_name || "Not recorded"}</dd></div>
                   <div><dt>Reviewer</dt><dd>{document.reviewer_name || "Not assigned"}</dd></div>
                   <div><dt>Version</dt><dd>v{document.version}</dd></div>
                   <div><dt>Status</dt><dd>{document.status}</dd></div>
                   <div><dt>Classification</dt><dd>{document.classification || "Official"}</dd></div>
                   <div><dt>Last updated</dt><dd>{new Date(document.updated_at).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" })}</dd></div>
                 </dl>
+                {!!contributors?.length && (
+                  <div className="reader-prepared-by">
+                    <strong>Prepared by: contributors and their contributions</strong>
+                    <PreparedByTable contributors={contributors} />
+                  </div>
+                )}
               </section>
               <footer>Public Service Commission · APP2 controlled publication</footer>
             </section>
             {document.sections.map((section) => (
               <section key={section.id} id={`reader-section-${section.id}`}>
                 <h2>{section.title}</h2>
-                <div dangerouslySetInnerHTML={{ __html: normalize(section.content || "") }} />
+                {isUnwritten(section.content || "")
+                  ? <p className="reader-unwritten">This section has not been written yet.</p>
+                  : <div dangerouslySetInnerHTML={{ __html: normalize(section.content || "") }} />}
               </section>
             ))}
           </main></div>
+          </>
         )}
-        {(document.can_review_report || document.can_finalize_report || ["Submitted", "Under Review", "Changes Requested", "Rejected", "Final", "Approved"].includes(document.status)) && (
+        {hasReviewPanel && (
           <aside className="assignment-report-review-panel" aria-label="Reviewer actions">
             <div className="assignment-report-review-main">
               <div className="assignment-report-review-heading">

@@ -9,13 +9,20 @@ const source = fs.readFileSync(path.join(root, "src/modules/assignments/componen
 const css = fs.readFileSync(path.join(root, "src/modules/assignments/components/assignment-report-workspace.css"), "utf8");
 
 test("reader and review panel share one workspace", () => {
-  const w = source.indexOf("<div className=\"assignment-report-reader-workspace\">");
+  // The wrapper's class gains has-contents / has-review modifiers.
+  const w = source.indexOf("<div className={`assignment-report-reader-workspace");
   const r = source.indexOf("className=\"assignment-report-reader-content\"", w);
   const p = source.indexOf("<aside className=\"assignment-report-review-panel\"", w);
   assert.ok(w >= 0, "workspace wrapper must exist");
   assert.ok(r > w, "report reader must be inside the workspace");
   assert.ok(p > r, "review panel must follow the reader");
   assert.match(source.slice(p), /<\/aside>\s*\)\}\s*<\/div>\s*<\/section>/);
+});
+
+test("the reader has a contents panel in place of the Go to section dropdown", () => {
+  assert.doesNotMatch(source, /Go to section/);
+  assert.match(source, /<nav className="reader-contents" aria-label="Report contents"/);
+  assert.match(source, /This section has not been written yet\./);
 });
 
 test("desktop workspace uses independent reader and review columns", () => {

@@ -53,6 +53,10 @@ async function submitFromPreview(page: Page) {
   await page.getByRole("button", { name: "Preview", exact: true }).click();
   // The workspace (with a Submit button of its own) is aria-hidden behind the preview.
   await page.getByRole("button", { name: "Submit to Reviewer", exact: true }).click();
+  // The review workflow asks the author to confirm that the report locks once submitted.
+  const confirm = page.getByRole("alertdialog", { name: /Submit this task report for review/ });
+  await confirm.getByRole("checkbox", { name: /report locks once submitted/ }).check();
+  await confirm.getByRole("button", { name: "Submit to reviewer", exact: true }).click();
 }
 
 const sectionBody = (page: Page, title: string) =>
@@ -85,7 +89,7 @@ test.describe.serial("task reports on the live editor", () => {
     const { page, close } = await openReport(browser);
     await expect(page.getByRole("button", { name: /Save Draft/ })).toHaveCount(0);
 
-    // The template is chosen at the top of the outline.
+    // With no template yet, the template picker is open in the outline.
     await page.getByRole("combobox", { name: "Document template" }).selectOption(templateId);
     const dialog = page.getByRole("dialog", { name: "Change template" });
     await expect(dialog).toBeVisible();
@@ -137,6 +141,7 @@ test.describe.serial("task reports on the live editor", () => {
     const view = await (await api(reviewerPage, "reviewer", "GET", `/assignments/${seed.assignmentId}/tasks/${taskId}/contribution-report`)).json();
     expect(view.html).toContain(BACKGROUND_TEXT);
     expect(view.html).toContain(FINDINGS_TEXT);
+    expect(view.html).toContain("Test owner (Lead author)");
     const submitted = (await pool.query("SELECT html FROM document_snapshots WHERE document_id=$1 AND reason='submit'", [(await documentRow()).id])).rows;
     expect(submitted).toHaveLength(1);
     expect(submitted[0].html).toContain(FINDINGS_TEXT);
@@ -191,6 +196,9 @@ test.describe.serial("task reports on the live editor", () => {
     const text = await pdfText(pdf);
     expect(text).toContain(BACKGROUND_TEXT);
     expect(text).toContain(`${FINDINGS_TEXT} Revised.`);
+    // The final report credits its contributors under Prepared by.
+    expect(text).toContain("Prepared by");
+    expect(text).toContain("Lead author");
     await reviewerPage.close();
   });
 });

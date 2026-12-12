@@ -11,7 +11,8 @@ const repository = fs.readFileSync("backend/src/private-draft-repository.js", "u
 test("blank Task Report editor shows presentation chrome outside the authored body", () => {
   assert.match(editor, /props\.reportDocumentMode === "blank"/);
   assert.match(editor, /app2-task-report-title/);
-  assert.match(editor, /app2-task-report-section-title">Report body/);
+  // The authored body follows the document control directly: no generic "Report body" banner.
+  assert.doesNotMatch(editor, /app2-task-report-section-title">Report body/);
 });
 
 test("assignment, author, status and save timestamp are passed to the editor frame", () => {
@@ -20,11 +21,12 @@ test("assignment, author, status and save timestamp are passed to the editor fra
   assert.match(panel, /documentFrameMeta=\{documentFrameMeta\}/);
 });
 
-test("blank preview uses the same title, metadata and Report body framing", () => {
-  assert.match(backend, /buildBlankTaskContributionReport=\(\{title,content,task,assignment,ownerName,preparedBy\}\)/);
+test("blank preview uses the same title and metadata framing, without a Report body banner", () => {
+  assert.match(backend, /buildBlankTaskContributionReport=\(\{title,content,task,assignment,ownerName,preparedBy,contributors=\[\]\}\)/);
   assert.match(backend, /class="app2-task-report-title"/);
   assert.match(backend, /class="app2-task-report-meta"/);
-  assert.match(backend, /class="app2-task-report-section-title">Report body/);
+  assert.doesNotMatch(backend, /class="app2-task-report-section-title">Report body/);
+  assert.match(backend, /class="app2-task-report-section app2-task-report-body"/);
   assert.match(backend, /const taskReportContentHtml=value=>/); assert.match(backend, /return sanitizeTaskReportHtml\(raw\)/); assert.match(backend, /const safeContent=taskReportContentHtml\(content\)/);
 });
 

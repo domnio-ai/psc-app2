@@ -61,6 +61,7 @@ import {createSnapshot,findAssignmentReportDocumentId,findResearchReportDocument
 import {writeLiveSectionsBack} from './live-documents/assignment-report-migration.js'
 import {writeResearchSectionsBack} from './live-documents/research-report-migration.js'
 import {flushLiveDocument} from './live-documents/store-flush.js'
+import {creditLine,creditTableHtml,taskReportContributors} from './live-documents/contributors.js'
 
 const escapeHtml=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 
@@ -383,7 +384,7 @@ const taskReportContentHtml=value=>{
   if(/<\/?(?:p|br|h[1-6]|strong|b|em|i|u|s|ul|ol|li|blockquote|table|thead|tbody|tr|th|td|colgroup|col|a|img|span|div|hr)\b/i.test(raw)||/&(?:amp;)*lt;\s*\/?\s*(?:p|br|h[1-6]|strong|b|em|i|u|s|ul|ol|li|blockquote|table|thead|tbody|tr|th|td|colgroup|col|a|img|span|div|hr)\b/i.test(raw))return sanitizeTaskReportHtml(raw)
   return contributionParagraphs(raw)
 }
-const buildBlankTaskContributionReport=({title,content,task,assignment,ownerName,preparedBy})=>{
+const buildBlankTaskContributionReport=({title,content,task,assignment,ownerName,preparedBy,contributors=[]})=>{
   const safeContent=taskReportContentHtml(content)||'<p class="app2-task-report-empty">&nbsp;</p>'
   const savedRaw=task?.contribution_updated_at||task?.updated_at
   // Readable Nairobi time instead of the raw Date string ("Wed Dec 02 2026 22:13:02 GMT+0300 ...").
@@ -391,7 +392,7 @@ const buildBlankTaskContributionReport=({title,content,task,assignment,ownerName
   const metadata=[
     ['Reference',task?.reference||(task?.id?`TSK-${String(task.id).slice(0,8).toUpperCase()}`:'Not recorded')],
     ['Assignment',assignment?.title||'Not specified'],
-    ['Prepared by',preparedBy||ownerName||'Not recorded'],
+    ['Prepared by',creditLine(contributors,preparedBy||ownerName||'Not recorded')],
     ['Status','Draft'],
     ['Saved',savedAt]
   ].map(([label,value])=>`<p class="app2-task-report-meta-item"><strong>${escapeContributionHtml(label)}:</strong><span>${escapeContributionHtml(value||'Not recorded')}</span></p>`).join('')
@@ -440,10 +441,11 @@ const buildBlankTaskContributionReport=({title,content,task,assignment,ownerName
   .app2-task-report-section-content img{max-width:100%;height:auto;object-fit:contain}
   .app2-task-report-section-content .empty,.app2-task-report-empty{color:#718096;font-style:italic}
   @media(max-width:640px){.page{width:calc(100% - 20px);min-height:0;margin:10px auto;padding:30px 18px 44px}.app2-task-report-meta-item{grid-template-columns:1fr;gap:3px}}
-  @media print{.page{width:100%;min-height:auto;margin:0;padding:20mm;box-shadow:none}}</style></head><body><article class="page"><div class="app2-psc-report-brand"><img src="/psc-logo.png" alt="Public Service Commission logo" width="118"><div><strong>PUBLIC SERVICE COMMISSION</strong><span>RESEARCH DEPARTMENT</span></div></div><div class="app2-task-report-draft"><p class="app2-task-report-kicker">TASK REPORT · WORKING DRAFT</p><h1 class="app2-task-report-title">${escapeContributionHtml(title)}</h1><div class="app2-task-report-meta">${metadata}</div><section class="app2-task-report-section"><h2 class="app2-task-report-section-title">Report body</h2><div class="app2-task-report-section-content">${safeContent}</div></section></div></article></body></html>`
+  @media print{.page{width:100%;min-height:auto;margin:0;padding:20mm;box-shadow:none}}
+  .app2-credit{margin:-12px 0 28px}.app2-credit h2{margin:0 0 6px;color:#10365f;font-size:12px;letter-spacing:.06em;text-transform:uppercase}.app2-credit-table{width:100%;border-collapse:collapse;font-size:13px}.app2-credit-table th,.app2-credit-table td{padding:7px 10px 7px 0;border-bottom:1px solid #e3e8ee;text-align:left;vertical-align:top}.app2-credit-table th{color:#5f6b7a;font-size:11.5px}.app2-credit-table small{color:#7b8794}</style></head><body><article class="page"><div class="app2-psc-report-brand"><img src="/psc-logo.png" alt="Public Service Commission logo" width="118"><div><strong>PUBLIC SERVICE COMMISSION</strong><span>RESEARCH DEPARTMENT</span></div></div><div class="app2-task-report-draft"><p class="app2-task-report-kicker">TASK REPORT · WORKING DRAFT</p><h1 class="app2-task-report-title">${escapeContributionHtml(title)}</h1><div class="app2-task-report-meta">${metadata}</div>${contributors.length?`<section class="app2-credit" aria-label="Prepared by"><h2>Prepared by</h2>${creditTableHtml(contributors)}</section>`:''}<section class="app2-task-report-section app2-task-report-body"><div class="app2-task-report-section-content">${safeContent}</div></section></div></article></body></html>`
   return {title,html}
 }
-const buildTaskContributionReport=({task,assignment,ownerName,preparedBy,override={}})=>{
+const buildTaskContributionReport=({task,assignment,ownerName,preparedBy,contributors=[],override={}})=>{
   const hasExplicitTitle = Object.prototype.hasOwnProperty.call(override, "contributionTitle") && override.contributionTitle !== undefined && override.contributionTitle !== null;
 const title = hasExplicitTitle
   ? plainTaskReportText(override.contributionTitle)
@@ -457,7 +459,7 @@ const title = hasExplicitTitle
   const workNotes=String(override.workNotes??task.notes??'')
   const reportMode=override.reportMode??task.report_mode??'structured'
   const blankContent=override.blankContent??task.blank_content??''
-  if(reportMode==='blank')return buildBlankTaskContributionReport({title,content:blankContent,task,assignment,ownerName,preparedBy})
+  if(reportMode==='blank')return buildBlankTaskContributionReport({title,content:blankContent,task,assignment,ownerName,preparedBy,contributors})
   const generated=new Date()
   const generatedText=new Intl.DateTimeFormat('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'}).format(generated)
   const html=`<!doctype html><html><head><meta charset="utf-8"><title>${escapeContributionHtml(title)}</title><style>
@@ -477,6 +479,7 @@ const title = hasExplicitTitle
 .app2-psc-report-brand span{display:block;margin-top:4px;color:#80600D;font-size:10px;letter-spacing:.12em}
 .app2-task-report-title,.app2-task-report-section-title{color:#8B6914}
 .app2-task-report-section-title{border-bottom:2px solid #C89B2C}
+.app2-credit{margin:-12px 0 28px}.app2-credit h2{margin:0 0 6px;color:#10365f;font-size:12px;letter-spacing:.06em;text-transform:uppercase}.app2-credit-table{width:100%;border-collapse:collapse;font-size:13px}.app2-credit-table th,.app2-credit-table td{padding:7px 10px 7px 0;border-bottom:1px solid #e3e8ee;text-align:left;vertical-align:top}.app2-credit-table th{color:#5f6b7a;font-size:11.5px}.app2-credit-table small{color:#7b8794}
 </style></head><body><article class="page"><div class="app2-psc-report-brand"><img src="/psc-logo.png" alt="Public Service Commission logo" width="118"><div><strong>PUBLIC SERVICE COMMISSION</strong><span>RESEARCH DEPARTMENT</span></div></div>
   <header class="head"><div class="eyebrow">APP2 · TASK CONTRIBUTION REPORT</div><h1>${escapeContributionHtml(title)}</h1><div class="sub">${escapeContributionHtml(task.title)}</div></header>
   <section class="meta">
@@ -485,9 +488,10 @@ const title = hasExplicitTitle
     <div><small>Exact assignment part</small><strong>${escapeContributionHtml(task.assignment_part||'Not yet specified')}</strong></div>
     <div><small>Feeds into output</small><strong>${escapeContributionHtml(task.target_document_title||'General Assignment Contribution')}</strong></div>
     <div><small>Target output section</small><strong>${escapeContributionHtml(task.target_section_title||'Not yet mapped')}</strong></div>
-    <div><small>Prepared by</small><strong>${escapeContributionHtml(preparedBy||ownerName||'APP2 user')}</strong></div>
+    <div><small>Prepared by</small><strong>${escapeContributionHtml(creditLine(contributors,preparedBy||ownerName||'APP2 user'))}</strong></div>
     <div><small>Generated</small><strong>${escapeContributionHtml(generatedText)}</strong></div>
   </section>
+  ${contributors.length?`<section class="app2-credit" style="padding:18px 34px 0;margin:0" aria-label="Prepared by"><h2>Prepared by</h2>${creditTableHtml(contributors)}</section>`:''}
   <main class="body">
     <section class="section"><h2>Task Purpose</h2><div class="callout">${contributionParagraphs(task.task_purpose||task.description)}</div></section>
     <section class="section"><h2>Instructions</h2>${contributionParagraphs(task.specific_instructions)}</section>
@@ -2565,7 +2569,7 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-preview',authenticate,
     previewOverride.blankContent=await inlineLiveDocumentImages(liveDocumentId,sanitizeTaskReportHtml(state?.html||''))
     previewOverride.contributionTitle=plainTaskReportText(task.contribution_title||`${task.title} - Task Report`).slice(0,300)
   }
-  res.json(buildTaskContributionReport({task,assignment,ownerName:task.owner_name,preparedBy:req.user.name||task.owner_name,override:previewOverride}))
+  res.json(buildTaskContributionReport({task,assignment,ownerName:task.owner_name,preparedBy:req.user.name||task.owner_name,contributors:await taskReportContributors(task.id),override:previewOverride}))
 }catch(error){next(error)}})
 
 app.get('/api/assignments/:id/tasks/:taskId/contribution-report',authenticate,async(req,res,next)=>{try{
@@ -2591,7 +2595,7 @@ app.get('/api/assignments/:id/tasks/:taskId/contribution-report',authenticate,as
       return res.json({html:immutable.html_snapshot,title:immutableTitle,version:versionNumber,generatedAt:task.contribution_report_generated_at||null,status:task.contribution_status})
     }
   }
-  const report=buildTaskContributionReport({task,assignment,ownerName:task.owner_name,preparedBy:task.owner_name})
+  const report=buildTaskContributionReport({task,assignment,ownerName:task.owner_name,preparedBy:task.owner_name,contributors:await taskReportContributors(task.id)})
   res.json({html:report.html,title:report.title,version:versionNumber,generatedAt:task.contribution_report_generated_at||new Date().toISOString(),status:task.contribution_status})
 }catch(error){next(error)}})
 
@@ -2649,9 +2653,10 @@ app.patch('/api/assignments/:id/tasks/:taskId/contribution',authenticate,validat
   }
   const assignment=(await query('SELECT title FROM assignments WHERE id=$1',[req.params.id])).rows[0]
   if(liveDocumentId)await flushLiveDocument(liveDocumentId)
+  const contributors=await taskReportContributors(current.id)
   const reportFor=()=>{
     const reportTask={...current,notes:clean.workNotes,contribution_title:clean.contributionTitle,contribution_summary:clean.contributionSummary,contribution_findings:clean.contributionFindings,contribution_recommendations:clean.contributionRecommendations,evidence_reviewed:clean.evidenceReviewed,contribution_challenges:clean.contributionChallenges,contribution_next_actions:clean.contributionNextActions,report_mode:clean.reportMode,blank_content:clean.blankContent}
-    return {reportTask,generated:buildTaskContributionReport({task:reportTask,assignment,ownerName:current.owner_name,preparedBy:req.user.name||current.owner_name})}
+    return {reportTask,generated:buildTaskContributionReport({task:reportTask,assignment,ownerName:current.owner_name,preparedBy:req.user.name||current.owner_name,contributors})}
   }
   let {reportTask,generated}=reportFor()
   const row=await transaction(async client=>{
@@ -2973,7 +2978,9 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-finalize',authenticate
   if(!approvedSnapshot||typeof approvedSnapshot!=='object')return res.status(409).json({error:'The approved task report snapshot is invalid and cannot be finalised.'})
   const approvedTask={...current,...approvedSnapshot}
   const assignment={title:current.assignment_title}
-  const report=buildTaskContributionReport({task:approvedTask,assignment,ownerName:current.owner_name,preparedBy:current.owner_name})
+  // Every contributor is credited in the final report, not only the task owner.
+  const contributors=await taskReportContributors(current.id)
+  const report=buildTaskContributionReport({task:approvedTask,assignment,ownerName:current.owner_name,preparedBy:current.owner_name,contributors})
   const approvalDate=new Date(current.contribution_integrated_at||Date.now())
   const approvalTime=new Intl.DateTimeFormat('en-KE',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Nairobi'}).format(approvalDate)
   const reviewerName=current.reviewer_name||req.user.name||'Authorised reviewer'
@@ -2985,10 +2992,12 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-finalize',authenticate
   const repositoryTitle=plainTaskReportText(current.contribution_title)||`${current.title} — Final Task Report`
   const approvedReportMode=approvedSnapshot.report_mode??current.report_mode??'structured'
   const approvedBlankContent=sanitizeTaskReportHtml(approvedSnapshot.blank_content??current.blank_content)
+  const creditSection=contributors.length?[{title:'Prepared by',content:creditTableHtml(contributors)}]:[]
   const approvalSection={title:'Review and Approval',content:`Status: FINAL — APPROVED\nReviewed and approved by: ${reviewerName}\nApproval date: ${approvalTime}\nTask report version: ${Number(current.contribution_report_version||1)}`}
   const repositorySections=approvedReportMode==='blank'
     ? [
         {title:'',content:approvedBlankContent,heading:false},
+        ...creditSection,
         approvalSection
       ]
     : [
@@ -3001,13 +3010,14 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-finalize',authenticate
         {title:'Challenges and Limitations',content:sanitizeTaskReportHtml(approvedTask.contribution_challenges)},
         {title:'Recommendations',content:sanitizeTaskReportHtml(approvedTask.contribution_recommendations)},
         {title:'Next Actions',content:sanitizeTaskReportHtml(approvedTask.contribution_next_actions)},
+        ...creditSection,
         approvalSection
       ]
   finalizationStage='generate-pdf'
   const finalPdf=await buildPscTaskFinalPdf(repositoryTitle,{
     Assignment:current.assignment_title,
     Task:current.title,
-    'Prepared by':current.owner_name||'Task owner',
+    'Prepared by':creditLine(contributors,current.owner_name||'Task owner'),
     'Reviewed and approved by':reviewerName,
     Status:'FINAL — APPROVED',
     Version:Number(current.contribution_report_version||1),
@@ -3030,7 +3040,7 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-finalize',authenticate
     if(!immutable)throw Object.assign(new Error('The approved immutable task report version is no longer available.'),{statusCode:409})
 
     const category=(await client.query("SELECT id FROM document_categories WHERE name='Assignment Reports' LIMIT 1")).rows[0]||null
-    const description=`Final approved task report for “${current.title}” under assignment “${current.assignment_title}”. Prepared by ${current.owner_name||'the task owner'} and approved by ${reviewerName}.`
+    const description=`Final approved task report for “${current.title}” under assignment “${current.assignment_title}”. Prepared by ${creditLine(contributors,current.owner_name||'the task owner')} and approved by ${reviewerName}.`
     const tags=['final-report','task-report','approved']
     const promotedTaskReport=await promotePrivateDraftToPublished({
       client,

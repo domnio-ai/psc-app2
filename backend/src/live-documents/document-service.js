@@ -46,7 +46,7 @@ const taskReportAccess = async (user, task) => {
   return (await canAccessAssignment(user, task.assignment_id)) ? 'read' : 'none'
 }
 
-const loadAssignmentReport = async (reportId, run = query) =>
+export const loadAssignmentReport = async (reportId, run = query) =>
   (
     await run(
       `SELECT id, context, context_id, created_by, reviewer_id, status, title, template_id
@@ -61,7 +61,7 @@ const loadAssignmentReport = async (reportId, run = query) =>
  * assignment). Editors are the union of today's per-section rules: the author, the Assignment
  * Lead, an authorised manager and every section owner.
  */
-const assignmentReportAccess = async (user, report) => {
+export const assignmentReportAccess = async (user, report) => {
   if (!user?.id || !report || report.context !== 'Assignment') return 'none'
   if (report.created_by === user.id) return 'edit'
   const readable =

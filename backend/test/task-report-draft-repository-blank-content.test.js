@@ -28,7 +28,7 @@ test("blank Task Report draft mirrors the authored rich-text body", () => {
 
   assert.match(body, /<h1[^>]*>Integration of app2 task - Task Report<\/h1>/);
   assert.match(body, /<strong>Assignment:<\/strong> Integration of app2/);
-  assert.match(body, /<h2[^>]*>Report body<\/h2>/);
+  assert.doesNotMatch(body, /Report body/);
   assert.match(body, /<p>This is my task report\.<\/p>\s*<p>I wrote this in the blank editor\.<\/p>/);
   assert.doesNotMatch(body, /STALE structured/);
   assert.doesNotMatch(body, /Unrelated task purpose/);

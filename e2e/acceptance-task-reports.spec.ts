@@ -282,8 +282,10 @@ test.describe.serial("acceptance: live task reports", () => {
     for (const menu of ["File", "Edit", "View", "Insert", "Format", "Tools"]) {
       await expect(menuBar.getByRole("button", { name: menu, exact: true })).toHaveCount(1);
     }
-    // The template is chosen in the outline.
-    await expect(page.getByRole("complementary", { name: "Task report outline" }).getByRole("combobox", { name: "Document template" })).toBeVisible();
+    // The template is chosen in the outline, under Template and structure (folded once a template is set).
+    const outline = page.getByRole("complementary", { name: "Task report outline" });
+    await outline.getByText("Template and structure").click();
+    await expect(outline.getByRole("combobox", { name: "Document template" })).toBeVisible();
 
     // Typing shows Saving… once, then Saved once it stops: not a flip on every key.
     await caretAtEnd(page, "Context");

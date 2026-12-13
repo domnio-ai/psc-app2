@@ -85,6 +85,7 @@ import ExternalResearchReader from "./ExternalResearchReader";
 import ResearchSourceChoiceModal from "./modules/research/components/ResearchSourceChoiceModal";
 import ResearchCreationWizard from "./modules/research/components/ResearchCreationWizard";
 import ResearchProjectWorkspaceEntry from "./modules/research/ResearchProjectWorkspaceEntry";
+import type { ResearchWorkspaceMode } from "./modules/research/ResearchWorkspaceEntry";
 import ResearchOverviewHome from "./modules/research/overview/ResearchOverviewHome";
 import ResearchTeamPanel from "./modules/research/components/ResearchTeamPanel";
 import ResearchBriefPanel from "./modules/research/components/ResearchBriefPanel";
@@ -1107,10 +1108,12 @@ export default function App() {
   const [documentActivityError, setDocumentActivityError] = useState("");
   const [researchRows, setResearchRows] = useState<ResearchProject[]>([]);
   const [researchEntryModeRequest, setResearchEntryModeRequest] =
-    useState<"Workspace" | "Imported">("Workspace");
+    useState<ResearchWorkspaceMode>("Workspace");
   const [researchEntryModeRequestKey, setResearchEntryModeRequestKey] = useState(0);
+  // A public feedback item to open in Research Workspace > Feedback (from a notification).
+  const [researchFeedbackFocusId, setResearchFeedbackFocusId] = useState<string | null>(null);
 
-  const requestResearchEntryMode = (mode: "Workspace" | "Imported") => {
+  const requestResearchEntryMode = (mode: ResearchWorkspaceMode) => {
     setResearchEntryModeRequest(mode);
     setResearchEntryModeRequestKey((current) => current + 1);
   };
@@ -3240,6 +3243,16 @@ export default function App() {
           if (/assigned|responsib/.test(text) && !looksLikeReview)
             await openNotification(item);
         }
+        return;
+      }
+      // Public feedback and public research requests open their tab in the Research Workspace.
+      if ((item.entity_type === "public_feedback" || item.entity_type === "public_research_submission") && item.entity_id) {
+        setSelectedResearch(null);
+        setSelectedExternalResearch(null);
+        setActive("Research Repository");
+        if (item.entity_type === "public_feedback") setResearchFeedbackFocusId(item.entity_id);
+        requestResearchEntryMode(item.entity_type === "public_feedback" ? "Feedback" : "Requests");
+        await openNotification(item);
         return;
       }
       if (item.entity_type === "external_research_import" && item.entity_id) {
@@ -11610,6 +11623,7 @@ export default function App() {
                 workScope={workScope}
                 requestedMode={researchEntryModeRequest}
                 modeRequestKey={researchEntryModeRequestKey}
+                feedbackFocusId={researchFeedbackFocusId}
                 onCreateResearch={() => setResearchSourceChoiceOpen(true)}
                 onImportExternal={() => {
                   requestResearchEntryMode("Imported");

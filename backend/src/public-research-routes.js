@@ -52,10 +52,13 @@ export function registerPublicResearchRoutes(app, {validate, limiter}) {
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,TRUE) RETURNING id,reference`,
         [reference, v.kind, v.title, v.description, v.organisation, v.name, v.email, v.phone])).rows[0]
         await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id,priority,target_workspace,target_tab,event_key)
-          SELECT id,'New public research submission',$1,'public_research_submission',$2,'Normal','Research Workspace','Requests','public-research:'||$2::text||':'||id::text
+          SELECT id,$4,$1,$5,$2,'Normal','Research Workspace',$6,'public-research:'||$2::text||':'||id::text
           FROM users WHERE active=TRUE AND role=ANY($3::text[])
           ON CONFLICT(user_id,event_key) WHERE event_key IS NOT NULL DO NOTHING`,
-        [`${reference}: ${v.organisation} sent ${v.kind === 'Feedback' ? 'feedback' : `a research ${v.kind.toLowerCase()}`}: “${v.title}”.`, created.id, TRIAGE_ROLES])
+        [`${reference}: ${v.organisation} sent ${v.kind === 'Feedback' ? 'feedback' : `a research ${v.kind.toLowerCase()}`}: “${v.title}”.`, created.id, TRIAGE_ROLES,
+          v.kind === 'Feedback' ? 'New feedback from the public' : 'New public research submission',
+          v.kind === 'Feedback' ? 'public_feedback' : 'public_research_submission',
+          v.kind === 'Feedback' ? 'Feedback' : 'Requests'])
         await audit(client, null, 'PUBLIC_RESEARCH_SUBMISSION_RECEIVED', 'public_research_submission', created.id, {reference, kind: v.kind, organisation: v.organisation})
         return created
       })

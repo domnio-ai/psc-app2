@@ -9,6 +9,7 @@ import ResearchPortfolioListRow from "./components/ResearchPortfolioListRow";
 import App2Tabs from "../../components/App2Tabs";
 import ResearchProposals from "./ResearchProposals";
 import ResearchRequests from "./ResearchRequests";
+import FeedbackInbox from "./FeedbackInbox";
 import {
   loadResearchScope,
   type ResearchScopeView,
@@ -16,7 +17,8 @@ import {
 import "./research-control-centre.css";
 import { currentResearchWorkflowStatuses, researchDeadlineState, researchStatusOf } from "./researchStatus";
 
-type Mode = "Workspace" | "Imported" | "Proposals" | "Requests";
+export type ResearchWorkspaceMode = "Workspace" | "Imported" | "Proposals" | "Requests" | "Feedback";
+type Mode = ResearchWorkspaceMode;
 type PortfolioView = "List" | "Cards";
 
 type Props = {
@@ -31,6 +33,8 @@ type Props = {
   workScope?: "mine" | "team";
   requestedMode: Mode;
   modeRequestKey: number;
+  /** A feedback item to open in the Feedback tab (from a notification). */
+  feedbackFocusId?: string | null;
   onCreateResearch: () => void;
   onImportExternal: () => void;
   onOpenWorkspace: (project: ResearchProject) => void;
@@ -66,6 +70,7 @@ export default function ResearchWorkspaceEntry({
   workScope = "team",
   requestedMode,
   modeRequestKey,
+  feedbackFocusId = null,
   onCreateResearch,
   onImportExternal,
   onOpenWorkspace,
@@ -74,6 +79,17 @@ export default function ResearchWorkspaceEntry({
   const [mode, setMode] = useState<Mode>("Workspace");
   const [proposalsAwaiting, setProposalsAwaiting] = useState(0);
   const [requestsWaiting, setRequestsWaiting] = useState(0);
+  const [feedbackWaiting, setFeedbackWaiting] = useState(0);
+  // The Feedback tab's badge before the tab is opened: new feedback for managers, assigned for officers.
+  useEffect(() => {
+    if (!active || !token) return;
+    let stopped = false;
+    api.publicFeedback(token).then((result) => {
+      if (stopped) return;
+      setFeedbackWaiting(result.rows.filter((row) => result.canManage ? row.status === "New" : row.status === "Assigned" && row.assigned_to === userId).length);
+    }).catch(() => {});
+    return () => { stopped = true; };
+  }, [active, token, userId]);
   useEffect(() => {
     if (!active) return;
     void api.researchProposals(token).then((rows) => setProposalsAwaiting(rows.filter((row) => row.can_decide).length)).catch(() => undefined);
@@ -346,6 +362,7 @@ export default function ResearchWorkspaceEntry({
             { id: "Imported", label: <>Imported Research <b>{externalResearchRows.length}</b></>, panelId: "research-imported-panel" },
             { id: "Proposals", label: <>Proposals{proposalsAwaiting > 0 && <b title="Awaiting your decision">{proposalsAwaiting}</b>}</>, panelId: "research-proposals-panel" },
             { id: "Requests", label: <>Requests{requestsWaiting > 0 && <b title="Waiting for triage">{requestsWaiting}</b>}</>, panelId: "research-requests-panel" },
+            { id: "Feedback", label: <>Feedback{feedbackWaiting > 0 && <b title="Waiting for you">{feedbackWaiting}</b>}</>, panelId: "research-feedback-panel" },
           ]}
         />
 
@@ -365,7 +382,7 @@ export default function ResearchWorkspaceEntry({
         )}
       </div>
 
-      {mode !== "Proposals" && mode !== "Requests" && <div className="research-control-toolbar research-control-toolbar-pro research-command-centre-toolbar">
+      {mode !== "Proposals" && mode !== "Requests" && mode !== "Feedback" && <div className="research-control-toolbar research-control-toolbar-pro research-command-centre-toolbar">
         <label className="research-control-search">
           <span>{mode === "Workspace" ? "Search research" : "Search imported research"}</span>
           <input
@@ -420,7 +437,9 @@ export default function ResearchWorkspaceEntry({
         </strong>
       </div>}
 
-      {mode === "Requests" ? (
+      {mode === "Feedback" ? (
+        <FeedbackInbox token={token} userId={userId} focusId={feedbackFocusId} focusKey={modeRequestKey} onCount={setFeedbackWaiting} />
+      ) : mode === "Requests" ? (
         <ResearchRequests onCount={setRequestsWaiting} onOpenProposals={() => changeMode("Proposals")} />
       ) : mode === "Proposals" ? (
         <ResearchProposals token={token} userId={userId} userRole={userRole} onCount={setProposalsAwaiting} onOpenProject={(projectId) => onOpenWorkspace({ id: projectId } as ResearchProject)} />

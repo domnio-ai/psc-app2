@@ -16,7 +16,8 @@ export default function PublicSubmissionsPanel({ onLogged }: { onLogged: () => v
 
   const load = async () => {
     try {
-      setRows(await api.publicResearchSubmissions());
+      // Feedback has its own inbox (the Feedback tab); this list is requests and proposals.
+      setRows((await api.publicResearchSubmissions()).filter((row) => row.kind !== "Feedback"));
       setError("");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Public submissions could not be loaded.");

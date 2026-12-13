@@ -34,7 +34,7 @@ test('only Deputy Directors, Directors and System Admins triage; declining needs
 
 test('the Research Workspace has a Requests tab with a triage count',()=>{
   const entry=read('src/modules/research/ResearchWorkspaceEntry.tsx');
-  assert.match(entry,/type Mode = "Workspace" \| "Imported" \| "Proposals" \| "Requests";/);
+  assert.match(entry,/type ResearchWorkspaceMode = "Workspace" \| "Imported" \| "Proposals" \| "Requests"[ |";A-Za-z]*;/);
   assert.match(entry,/<ResearchRequests onCount=\{setRequestsWaiting\} onOpenProposals=\{\(\) => changeMode\("Proposals"\)\} \/>/);
   const ui=read('src/modules/research/ResearchRequests.tsx');
   assert.match(ui,/Log a request/);

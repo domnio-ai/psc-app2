@@ -593,6 +593,16 @@ export type PublicResearchSubmission = {
   status: "New" | "Logged" | "Declined" | "Acknowledged"; decision_note: string; decided_by_name?: string | null;
   decided_at?: string | null; request_reference?: string | null; created_at: string;
 };
+/** Feedback from the public, handled in the Research Workspace's Feedback inbox. */
+export type PublicFeedbackStatus = "New" | "Assigned" | "Responded" | "Closed" | "Acknowledged";
+export type PublicFeedback = {
+  id: string; reference: string; title: string; description: string; organisation: string;
+  submitter_name: string; email: string; phone: string; status: PublicFeedbackStatus; decision_note: string;
+  created_at: string; assigned_to: string | null; assigned_to_name: string | null; assigned_at: string | null;
+  response_text: string; responded_at: string | null; responded_by_name: string | null;
+  reply_delivery: "Emailed" | "Manual" | null; closed_at: string | null; note_count: number;
+};
+export type PublicFeedbackEvent = { id: string; action: "Assigned" | "Note" | "Responded" | "Closed" | "Reopened"; body: string; created_at: string; user_name: string | null };
 /** A template's look: font for the body text, colour of section headings and of rules and accents. */
 export type TemplateStyle = { fontFamily?: string; headingColour?: string; accentColour?: string };
 export type DocumentTemplate = {
@@ -3290,6 +3300,22 @@ export const api = {
     request<PublicResearchSubmission[]>("/public-research-submissions", {}, storedSessionToken()),
   logPublicResearchSubmission: (id: string) =>
     request<{ requestReference: string }>(`/public-research-submissions/${id}/log`, { method: "POST" }, storedSessionToken()),
+  publicFeedback: (token: string) =>
+    request<{ canManage: boolean; emailReady: boolean; rows: PublicFeedback[] }>("/public-feedback", {}, token),
+  publicFeedbackItem: (token: string, id: string) =>
+    request<PublicFeedback & { events: PublicFeedbackEvent[] }>(`/public-feedback/${id}`, {}, token),
+  publicFeedbackAssignees: (token: string) =>
+    request<{ id: string; name: string; role: string }[]>("/public-feedback-assignees", {}, token),
+  assignPublicFeedback: (token: string, id: string, userId: string, note: string) =>
+    request<{ ok: boolean; status: PublicFeedbackStatus }>(`/public-feedback/${id}/assign`, { method: "POST", body: JSON.stringify({ userId, note }) }, token),
+  notePublicFeedback: (token: string, id: string, body: string) =>
+    request<{ ok: boolean }>(`/public-feedback/${id}/note`, { method: "POST", body: JSON.stringify({ body }) }, token),
+  respondPublicFeedback: (token: string, id: string, reply: string, sendEmail: boolean) =>
+    request<{ ok: boolean; delivery: "Emailed" | "Manual"; warning: string }>(`/public-feedback/${id}/respond`, { method: "POST", body: JSON.stringify({ reply, sendEmail }) }, token),
+  closePublicFeedback: (token: string, id: string, note: string) =>
+    request<{ ok: boolean }>(`/public-feedback/${id}/close`, { method: "POST", body: JSON.stringify({ note }) }, token),
+  reopenPublicFeedback: (token: string, id: string) =>
+    request<{ ok: boolean; status: PublicFeedbackStatus }>(`/public-feedback/${id}/reopen`, { method: "POST" }, token),
   acknowledgePublicResearchSubmission: (id: string, note: string) =>
     request<{ ok: boolean }>(`/public-research-submissions/${id}/acknowledge`, { method: "POST", body: JSON.stringify({ note }) }, storedSessionToken()),
   declinePublicResearchSubmission: (id: string, note: string) =>

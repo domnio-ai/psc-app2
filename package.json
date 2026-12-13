@@ -38,8 +38,8 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65",
-    "@types/react": "^19.1.16",
-    "@types/react-dom": "^19.1.9"
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0"
   },
   "overrides": {
     "postcss": {

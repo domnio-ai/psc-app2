@@ -101,3 +101,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .temporary-password-value code{flex:1;font-family:ui-monospace,Consolas,monospace;font-size:20px;letter-spacing:.06em;color:#123524;user-select:all}
 .temporary-password-value button{padding:8px 14px;border-radius:10px;border:1px solid #1d6b45;background:#fff;color:#1d6b45;font-weight:700;cursor:pointer}
 .temporary-password-note{font-size:13px;color:#8a1c12}
+.user-feedback-badge{margin-left:8px;padding:1px 8px;border-radius:999px;background:#e7ecff;color:#26408b;font-size:11px;font-style:normal;font-weight:700;vertical-align:middle}
+.account-switch-hint{display:block;font-size:12px;font-weight:400;color:#6a7a72}

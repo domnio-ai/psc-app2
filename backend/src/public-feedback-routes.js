@@ -11,7 +11,9 @@ import {TRIAGE_ROLES} from './research-requests-routes.js'
 // officer; the officer sees what is assigned to them, adds notes, replies and closes it.
 // The reply is emailed to the sender when email is set up; otherwise it is recorded for a manual reply.
 
-const isManager = (user) => TRIAGE_ROLES.includes(user.role)
+// Managers, and staff who hold the "Handles public feedback" responsibility, run the inbox.
+const isManager = async (user) => TRIAGE_ROLES.includes(user.role)
+  || Boolean((await query('SELECT handles_public_feedback FROM users WHERE id=$1', [user.id])).rows[0]?.handles_public_feedback)
 const fail = (statusCode, message) => Object.assign(new Error(message), {statusCode})
 const idOf = (req) => z.string().uuid().parse(req.params.id)
 
@@ -27,7 +29,7 @@ const SELECT_FEEDBACK = `SELECT s.id,s.reference,s.kind,s.anonymous,s.title,s.de
 const loadFeedback = async (client, user, id, {lock = false} = {}) => {
   const row = (await client.query(`SELECT * FROM public_research_submissions WHERE id=$1 AND kind='Feedback'${lock ? ' FOR UPDATE' : ''}`, [id])).rows[0]
   if (!row) throw fail(404, 'Feedback not found.')
-  if (!isManager(user) && row.assigned_to !== user.id) throw fail(403, 'Only managers and the officer it is assigned to can open this feedback.')
+  if (!(await isManager(user)) && row.assigned_to !== user.id) throw fail(403, 'Only managers and the officer it is assigned to can open this feedback.')
   return row
 }
 
@@ -52,7 +54,7 @@ const handle = (work) => async (req, res, next) => {
 export function registerPublicFeedbackRoutes(app, {validate}) {
   // The inbox: managers see all feedback, an officer sees what is assigned to them.
   app.get('/api/public-feedback', authenticate, handle(async (req) => {
-    const manager = isManager(req.user)
+    const manager = await isManager(req.user)
     const rows = (await query(`${SELECT_FEEDBACK} WHERE s.kind='Feedback' AND ($1::boolean OR s.assigned_to=$2)
       ORDER BY CASE s.status WHEN 'New' THEN 0 WHEN 'Assigned' THEN 1 WHEN 'Responded' THEN 2 ELSE 3 END, s.created_at DESC LIMIT 500`,
     [manager, req.user.id])).rows
@@ -70,14 +72,14 @@ export function registerPublicFeedbackRoutes(app, {validate}) {
 
   // Officers a manager can assign feedback to.
   app.get('/api/public-feedback-assignees', authenticate, handle(async (req) => {
-    if (!isManager(req.user)) throw fail(403, 'Only a Deputy Director, the Director or a System Admin assigns feedback.')
+    if (!(await isManager(req.user))) throw fail(403, 'Only managers and staff who handle public feedback assign it.')
     return (await query("SELECT id,name,role FROM users WHERE active=TRUE AND role<>'System Admin' ORDER BY name")).rows
   }))
 
   app.post('/api/public-feedback/:id/assign', authenticate,
     validate(z.object({userId: z.string().uuid('Choose who will handle it.'), note: z.string().trim().max(2000).default('')})),
     handle(async (req) => {
-      if (!isManager(req.user)) throw fail(403, 'Only a Deputy Director, the Director or a System Admin assigns feedback.')
+      if (!(await isManager(req.user))) throw fail(403, 'Only managers and staff who handle public feedback assign it.')
       const id = idOf(req)
       const {userId, note} = req.validated
       return transaction(async (client) => {
@@ -155,7 +157,7 @@ export function registerPublicFeedbackRoutes(app, {validate}) {
     }))
 
   app.post('/api/public-feedback/:id/reopen', authenticate, handle(async (req) => {
-    if (!isManager(req.user)) throw fail(403, 'Only a Deputy Director, the Director or a System Admin reopens feedback.')
+    if (!(await isManager(req.user))) throw fail(403, 'Only managers and staff who handle public feedback reopen it.')
     const id = idOf(req)
     return transaction(async (client) => {
       const row = await loadFeedback(client, req.user, id, {lock: true})

@@ -1419,7 +1419,7 @@ app.post('/api/auth/reset-password',validate(z.object({token:z.string().length(6
 
 const supervisorRoleFor={"Deputy Director":"Director","Assistant Director":"Deputy Director","Researcher":"Assistant Director"}
 const validateSupervisor=async(client,role,supervisorId,userId=null)=>{const required=supervisorRoleFor[role];if(!required){if(supervisorId)throw Object.assign(new Error(`${role} does not use this reporting tier.`),{statusCode:400});return null}if(!supervisorId)throw Object.assign(new Error(`${role} must report to an active ${required}.`),{statusCode:400});if(supervisorId===userId)throw Object.assign(new Error('A user cannot report to themselves.'),{statusCode:400});const supervisor=(await client.query('SELECT id,name,role,active FROM users WHERE id=$1',[supervisorId])).rows[0];if(!supervisor||!supervisor.active||supervisor.role!==required)throw Object.assign(new Error(`${role} must report to an active ${required}.`),{statusCode:400});return supervisor}
-app.get('/api/users',authenticate,authorize('System Admin','Director','Deputy Director','Deputy Director','Assistant Director'),async(req,res,next)=>{try{const scoped=await managedUserIds(req.user),all=scoped===null,ids=scoped||[req.user.id];const result=await query(`SELECT u.id,u.name,u.email,u.role,u.division,u.status,u.active,u.supervisor_id,s.name supervisor_name,s.role supervisor_role,
+app.get('/api/users',authenticate,authorize('System Admin','Director','Deputy Director','Deputy Director','Assistant Director'),async(req,res,next)=>{try{const scoped=await managedUserIds(req.user),all=scoped===null,ids=scoped||[req.user.id];const result=await query(`SELECT u.id,u.name,u.email,u.role,u.division,u.status,u.active,u.supervisor_id,u.handles_public_feedback,s.name supervisor_name,s.role supervisor_role,
 current_leave.leave_type_name,current_leave.start_date leave_start_date,current_leave.end_date leave_end_date,
 CASE WHEN current_leave.id IS NOT NULL THEN 'On Leave' ELSE u.status END availability_status,
 COUNT(am.assignment_id) FILTER(WHERE a.status!='Completed')::int active_assignments,COUNT(am.assignment_id) FILTER(WHERE a.status='Completed')::int completed_assignments
@@ -1448,7 +1448,7 @@ app.post('/api/users',authenticate,authorize('System Admin'),validate(z.object({
   res.status(201).json({...created,setup_email_sent:setupEmailSent})
 }catch(error){if(error.code==='23505'||error.code==='USER_EMAIL_CONFLICT')return res.status(409).json({error:'An account already exists for this email address.'});next(error)}})
 
-app.patch('/api/users/:id',authenticate,authorize('System Admin','Director','Deputy Director','Assistant Director'),validate(z.object({name:z.string().min(3).max(160),email:officialEmailSchema,role:z.enum(roles),division:z.string().min(2).max(160),supervisorId:z.string().uuid().nullable().default(null),status:z.enum(['Available','Busy','Away']),active:z.boolean()})),async(req,res,next)=>{try{
+app.patch('/api/users/:id',authenticate,authorize('System Admin','Director','Deputy Director','Assistant Director'),validate(z.object({name:z.string().min(3).max(160),email:officialEmailSchema,role:z.enum(roles),division:z.string().min(2).max(160),supervisorId:z.string().uuid().nullable().default(null),status:z.enum(['Available','Busy','Away']),active:z.boolean(),handlesPublicFeedback:z.boolean().optional()})),async(req,res,next)=>{try{
 if(!await canManageUser(req.user,req.params.id))return res.status(403).json({error:'You may edit only users inside your authorised reporting scope.'})
 const updated=await transaction(async client=>{
  const current=(await client.query('SELECT id,role,active,supervisor_id,email FROM users WHERE id=$1 FOR UPDATE',[req.params.id])).rows[0]
@@ -1459,11 +1459,14 @@ const updated=await transaction(async client=>{
  const nextRole=admin?req.validated.role:current.role,nextSupervisor=admin?req.validated.supervisorId:current.supervisor_id,nextActive=admin?req.validated.active:current.active
  if(current.role==='System Admin'&&(nextRole!=='System Admin'||!nextActive)){const count=Number((await client.query("SELECT COUNT(*) total FROM users WHERE role='System Admin' AND active=TRUE")).rows[0].total);if(count<=1)return {kind:'last-admin'}}
  const supervisor=admin?await validateSupervisor(client,nextRole,nextSupervisor,req.params.id):null
+ // "Handles public feedback" is a responsibility only a System Admin gives or removes.
+ const handlesFeedback=admin&&typeof req.validated.handlesPublicFeedback==='boolean'?req.validated.handlesPublicFeedback:null
  const row=(await client.query(`UPDATE users SET name=$1,email=lower($2),role=$3,division=$4,supervisor_id=$5,status=$6,active=$7,
+ handles_public_feedback=COALESCE($9::boolean,handles_public_feedback),
  token_version=CASE WHEN active<>$7 THEN token_version+1 ELSE token_version END,updated_at=NOW() WHERE id=$8
- RETURNING id,name,email,role,division,supervisor_id,status,active,must_change_password`,
- [req.validated.name.trim(),req.validated.email.trim(),nextRole,req.validated.division.trim(),admin?(supervisor?.id||null):current.supervisor_id,req.validated.status,nextActive,req.params.id])).rows[0]
- await audit(client,req.user.id,'USER_UPDATED','user',row.id,{managerScoped:!admin,previousEmail:current.email,email:row.email,role:row.role,division:row.division,status:row.status,active:row.active})
+ RETURNING id,name,email,role,division,supervisor_id,status,active,must_change_password,handles_public_feedback`,
+ [req.validated.name.trim(),req.validated.email.trim(),nextRole,req.validated.division.trim(),admin?(supervisor?.id||null):current.supervisor_id,req.validated.status,nextActive,req.params.id,handlesFeedback])).rows[0]
+ await audit(client,req.user.id,'USER_UPDATED','user',row.id,{managerScoped:!admin,previousEmail:current.email,email:row.email,role:row.role,division:row.division,status:row.status,active:row.active,handlesPublicFeedback:row.handles_public_feedback})
  return {kind:'updated',row}
 })
 if(updated.kind==='missing')return res.status(404).json({error:'Member not found.'})

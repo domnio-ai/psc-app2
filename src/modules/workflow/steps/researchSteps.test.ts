@@ -108,7 +108,13 @@ test("changes requested with the reviewer since removed: Report is current, not 
 test("pending milestones are named, with their owner", () => {
   const f = { ...base, pendingMilestones: 2, pendingMilestoneNames: ["Field visits (with Mary)", "Data cleaning"] };
   const labels = researchFlow(f).steps.find((s) => s.key === "plan")!.checks.filter((c) => !c.ok && c.id.startsWith("milestone-pending")).map((c) => c.label);
-  assert.deepEqual(labels, ['Milestone "Field visits (with Mary)" is still pending', 'Milestone "Data cleaning" is still pending']);
+  assert.deepEqual(labels, ['Milestone "Field visits (with Mary)" is still marked Pending: update its status', 'Milestone "Data cleaning" is still marked Pending: update its status']);
+});
+
+test("a pending milestone's Fix goes to that milestone's status", () => {
+  const f = { ...base, pendingMilestones: 1, pendingMilestoneNames: ["Field visits (with Mary)"], pendingMilestoneTitles: ["Field visits"] };
+  const fix = researchFlow(f).steps.find((s) => s.key === "plan")!.checks.find((c) => c.id === "milestone-pending:0")?.fix;
+  assert.equal(fix?.action, "milestone-status:Field visits");
 });
 
 test("researchFacts lists pending milestone names", () => {

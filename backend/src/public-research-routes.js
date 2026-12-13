@@ -71,7 +71,11 @@ export function registerPublicResearchRoutes(app, {validate, limiter}) {
         // Feedback goes straight to the public feedback handler (Settings) when one is set:
         // it is assigned to them and only they are told. Otherwise the managers are told.
         const handler = v.kind === 'Feedback'
-          ? (await client.query(`SELECT u.id,u.name FROM system_settings s JOIN users u ON u.id=s.public_feedback_handler_id AND u.active=TRUE WHERE s.id=1`)).rows[0]
+          // Shared among the staff who handle public feedback: the one with the fewest open items.
+          ? (await client.query(`SELECT u.id,u.name FROM users u
+              WHERE u.active=TRUE AND u.handles_public_feedback=TRUE
+              ORDER BY (SELECT COUNT(*) FROM public_research_submissions o WHERE o.assigned_to=u.id AND o.status IN('New','Assigned')),u.name
+              LIMIT 1`)).rows[0]
           : null
         if (handler) {
           await client.query("UPDATE public_research_submissions SET status='Assigned',assigned_to=$1,assigned_at=NOW() WHERE id=$2", [handler.id, created.id])

@@ -555,3 +555,25 @@
 .research-report-control-centre:not(#eg):not(#eg-rr) .report-outline button.active strong{color:#123524!important}
 .research-report-control-centre:not(#eg):not(#eg-rr) .report-outline button.active small{color:#36463e!important}
 .research-report-control-centre:not(#eg):not(#eg-rr) .report-outline{overflow-x:hidden!important}
+/* Research Report step: the outline as one list (number, title, state, words, Open). */
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline{margin-top:16px;border:1px solid #e3e6df;border-radius:14px;background:#fff;overflow:hidden}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline>header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid #eef0ec;background:#fbfaf6}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline>header h4{margin:0;font-size:15px;color:#123524}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline>header span{font-size:13px;color:#5a6a62}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline ol{list-style:none;margin:0;padding:0}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .research-outline-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid #f0f1ec}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .research-outline-row:last-child{border-bottom:0}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .research-outline-row:hover{background:#f8fbf8}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .research-outline-number{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#eef4ef;color:#1d6b45;font-weight:700;font-size:13px}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .research-outline-text strong{display:block;font-size:14.5px;color:#15221c}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .research-outline-text strong.untitled{font-style:italic;color:#8a8f88}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .research-outline-text small{display:block;margin-top:2px;font-size:12.5px;color:#6a7a72}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .research-outline-status{padding:3px 10px;border-radius:999px;background:#eceeec;color:#4b5650;font-size:12px;font-weight:700;white-space:nowrap}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .status-draft .research-outline-status,.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .status-in-progress .research-outline-status{background:#fff1cc;color:#6b4a00}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .status-ready-for-review .research-outline-status{background:#e7ecff;color:#26408b}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .status-approved .research-outline-status{background:#e4f2e9;color:#0f4d34}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .status-approved .research-outline-number{background:#1d6b45;color:#fff}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .research-outline-row>button{padding:7px 16px;border-radius:999px;border:1px solid #1d6b45;background:#fff;color:#1d6b45;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .research-outline-row>button:hover{background:#1d6b45;color:#fff}
+.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .research-outline-empty{margin:0;padding:18px;color:#5a6a62}
+@media(max-width:640px){.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .research-outline-row{grid-template-columns:34px minmax(0,1fr) auto;gap:10px;padding:12px 14px}.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .research-outline-status{grid-column:2;justify-self:start}.research-report-control-centre:not(#eg):not(#eg-rr) .research-outline .research-outline-row>button{grid-column:3;grid-row:1 / span 2}}

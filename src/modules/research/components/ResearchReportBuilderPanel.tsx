@@ -219,88 +219,49 @@ export default function ResearchReportBuilderPanel({
           </button>
         </div>
 
-        <div className="report-builder-layout research-report-control-layout">
-          <aside className="report-outline">
-            <header className="report-outline-head">
-              <small>REPORT OUTLINE</small>
-              <strong>{researchReport.length} sections · {estimatedPages} est. pages</strong>
-              <span>Select a section, then open it in Report Builder.</span>
-            </header>
-            {researchReport.map((section) => (
-              <button
-                key={section.id}
-                type="button"
-                className={selectedReportSection?.id === section.id ? "active" : ""}
-                onClick={() => selectSection(section)}
-              >
-                <span>{String(section.section_order).padStart(2, "0")}</span>
-                <div>
-                  <strong>{section.title}</strong>
-                  <small>
-                    {section.status}
-                    {section.owner_name ? ` · ${section.owner_name}` : " · Unassigned"}
-                    {` · ${Math.max(1, Math.ceil(wordCount(section.content) / 430))} p`}
-                  </small>
-                </div>
-              </button>
-            ))}
-          </aside>
-
-          <main className="research-report-control-summary">
-            {selectedReportSection ? (
-              <>
-                <header>
-                  <small>SELECTED SECTION</small>
-                  <h3>{selectedReportSection.title}</h3>
-                  <p>
-                    {selectedReportSection.status} · {wordCount(selectedReportSection.content)} words · {selectedReportSection.owner_name || "Unassigned owner"}
-                  </p>
-                </header>
-
-                <div className="research-section-readiness" aria-label="Selected section readiness">
-                  <h4>Section governance</h4>
-                  <div className="research-section-governance-grid">
-                    <div className="research-section-governance-item">
-                      <small>Owner</small>
-                      <strong>{selectedReportSection.owner_name || "Unassigned"}</strong>
-                    </div>
-                    <div className="research-section-governance-item">
-                      <small>Reviewer</small>
-                      <strong>{selectedReportSection.reviewer_name || selectedReviewer?.name || "Not assigned"}</strong>
-                    </div>
-                    <div className="research-section-governance-item">
-                      <small>Status</small>
-                      <strong>{selectedReportSection.status}</strong>
-                    </div>
-                  </div>
-                  <p className="research-section-status-message" role="status">
-                    {selectedReportSection.status === "Approved"
-                      ? "Approved and locked. Open the Report Builder to read the approved section."
-                      : selectedReportSection.content.trim()
-                        ? "Draft content exists. Continue editing in the governed Report Builder."
-                        : "No draft content yet. Open the Report Builder to write this section."}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  className="save-draft"
-                  onClick={() => {
-                    if (selectedReportSection.status === "Approved") onOpenSectionReview();
-                    else onOpenSectionEditor();
-                  }}
-                >
-                  {selectedReportSection.status === "Approved" ? "Open approved section" : "Open Report Builder"}
-                </button>
-              </>
-            ) : (
-              <div className="empty-state">
-                <strong>No report section selected</strong>
-                <p>Select a section from the Report Outline.</p>
-              </div>
-            )}
-          </main>
-        </div>
+        {/* The report's sections as one list: each row says what state it is in and opens it. */}
+        <section className="research-outline" aria-labelledby="research-outline-title">
+          <header>
+            <h4 id="research-outline-title">Report outline</h4>
+            <span>{researchReport.length} section{researchReport.length === 1 ? "" : "s"} · {draftedCount} written · about {estimatedPages} page{estimatedPages === 1 ? "" : "s"}</span>
+          </header>
+          {researchReport.length ? (
+            <ol>
+              {researchReport.map((section) => {
+                const words = wordCount(section.content);
+                const approved = section.status === "Approved";
+                const untitled = !section.title.trim() || section.title === "Untitled section";
+                return (
+                  <li key={section.id} className={`research-outline-row status-${section.status.toLowerCase().replace(/\s+/g, "-")}`}>
+                    <span className="research-outline-number" aria-hidden="true">{String(section.section_order).padStart(2, "0")}</span>
+                    <span className="research-outline-text">
+                      <strong className={untitled ? "untitled" : undefined}>{untitled ? "Untitled section" : section.title}</strong>
+                      <small>
+                        {words ? `${words} word${words === 1 ? "" : "s"}` : "Nothing written yet"}
+                        {section.owner_name ? ` · ${section.owner_name}` : ""}
+                        {untitled ? " · give it a title in the Report Builder" : ""}
+                      </small>
+                    </span>
+                    <span className="research-outline-status">{section.status}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        selectSection(section);
+                        if (approved) onOpenSectionReview();
+                        else void onOpenSectionEditor(section);
+                      }}
+                      aria-label={`${approved ? "Read" : "Open"} ${untitled ? "the untitled section" : section.title} in the Report Builder`}
+                    >
+                      {approved ? "Read" : words ? "Continue" : "Write"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className="research-outline-empty">No sections yet. Choose a report template above to start the outline.</p>
+          )}
+        </section>
 
         <details className="research-supporting-documents">
           <summary>

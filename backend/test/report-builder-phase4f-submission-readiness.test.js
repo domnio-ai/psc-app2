@@ -24,16 +24,17 @@ test("Submit button title explains the actual first blocker", () => {
   assert.match(workspace, /reviewerId[\s\S]*submissionReady|submissionReady[\s\S]*reviewerId/s);
 });
 
-test("Research exposes section reviewer/content/status readiness without changing workflow", () => {
+// 13 Dec 2026: the outline became one list; each row shows the section's status and words and opens it.
+test("Research outline shows each section's status and content and opens it, without changing workflow", () => {
   const research = read("src/modules/research/components/ResearchReportBuilderPanel.tsx");
 
-  assert.match(research, /Selected section readiness/);
-  assert.match(research, /selectedReviewer/);
-  assert.match(research, /selectedReportSection\.content\.trim\(\)/);
-  assert.match(research, /Section governance/);
-  assert.match(research, /<small>Reviewer<\/small>/);
-  assert.match(research, /No draft content yet/);
-  assert.match(research, /Approved and locked/);
+  assert.match(research, /Report outline/);
+  assert.match(research, /research-outline-status">\{section\.status\}/);
+  assert.match(research, /wordCount\(section\.content\)/);
+  assert.match(research, /Nothing written yet/);
+  assert.match(research, /section\.status === "Approved"/);
+  assert.match(research, /onOpenSectionReview\(\)/);
+  assert.match(research, /onOpenSectionEditor\(section\)/);
   assert.match(research, /onGoToReview/);
 });
 

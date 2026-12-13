@@ -18,6 +18,8 @@ export type ResearchFacts = {
   pendingMilestones: number;
   /** Pending milestones by name (with owner), when the record carries them. */
   pendingMilestoneNames?: string[];
+  /** Their plain titles, so a Fix can go to each one's status. */
+  pendingMilestoneTitles?: string[];
   oversightManagerId: string | null;
   /** Research sources plus linked published repository documents. */
   evidenceCount: number;
@@ -63,7 +65,9 @@ export const researchStepDefs: StepDefinition<ResearchStepKey, ResearchFacts>[] 
       check("oversight", "warn", Boolean(f.oversightManagerId), "Name an oversight manager", "edit-team", "plan"),
       // Milestones are managed on the Plan step, so their reminders belong to it.
       ...(f.pendingMilestoneNames?.length
-        ? f.pendingMilestoneNames.map((name, index) => check(`milestone-pending:${index}`, "warn", false, `Milestone "${name}" is still pending`, "open-plan", "plan"))
+        ? f.pendingMilestoneNames.map((name, index) => check(`milestone-pending:${index}`, "warn", false,
+          `Milestone "${name}" is still marked Pending: update its status`,
+          f.pendingMilestoneTitles?.[index] ? `milestone-status:${f.pendingMilestoneTitles[index]}` : "open-plan", "plan"))
         : [check("milestones-pending", "warn", f.pendingMilestones === 0,
           `${f.pendingMilestones} ${f.pendingMilestones === 1 ? "milestone is" : "milestones are"} still pending`, "open-plan", "plan")]),
     ],
@@ -141,6 +145,7 @@ export function researchFacts(
     milestoneCount: milestones.length,
     pendingMilestones: milestones.filter((m) => m.status === "Pending").length,
     pendingMilestoneNames: milestones.filter((m) => m.status === "Pending").map((m) => (m.owner_name ? `${m.title} (with ${m.owner_name})` : m.title)),
+    pendingMilestoneTitles: milestones.filter((m) => m.status === "Pending").map((m) => m.title),
     oversightManagerId: p.oversight_manager_id || null,
     evidenceCount: fromRecord ? (extra.sources || 0) + (extra.linkedDocs || 0) : Number(p.evidence_count || 0),
     reportStarted: extra.reportStarted ?? Boolean(p.report_started),

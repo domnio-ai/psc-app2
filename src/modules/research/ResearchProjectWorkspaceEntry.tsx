@@ -116,6 +116,12 @@ export default function ResearchProjectWorkspaceEntry(props: Props) {
 
   const onFix = (fix: StepFix) => {
     if (fix.step) select(fix.step as ResearchStepKey);
+    // A pending milestone: go straight to its status, which is what clears the reminder.
+    if (fix.action?.startsWith("milestone-status:")) {
+      const title = fix.action.slice("milestone-status:".length);
+      reveal(`select[aria-label="Status for ${title.replace(/["\\]/g, "\\$&")}"]`);
+      return;
+    }
     switch (fix.action) {
       case "open-report":
         props.onOpenReportBuilder();

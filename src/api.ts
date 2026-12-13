@@ -30,6 +30,8 @@ export type ApiUser = {
   id: string;
   name: string;
   email: string;
+  /** Holds the "Handles public feedback" responsibility (alongside their role). */
+  handles_public_feedback?: boolean;
   role: PermanentAccountRole;
   division: string;
   status: string;
@@ -2244,6 +2246,7 @@ export const api = {
       supervisorId: string | null;
       status: string;
       active: boolean;
+      handlesPublicFeedback?: boolean;
     },
   ) =>
     request<ApiUser>(

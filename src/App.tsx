@@ -1133,7 +1133,7 @@ export default function App() {
     if (!token || !user || user.mustChangePassword) { setPublicFeedbackAssigned(false); return; }
     let stopped = false;
     api.publicFeedback(token)
-      .then((result) => { if (!stopped) setPublicFeedbackAssigned(result.rows.some((row) => row.assigned_to === user.id)); })
+      .then((result) => { if (!stopped) setPublicFeedbackAssigned(result.canManage || result.rows.some((row) => row.assigned_to === user.id)); })
       .catch(() => { if (!stopped) setPublicFeedbackAssigned(false); });
     return () => { stopped = true; };
   }, [token, user?.id, user?.mustChangePassword]);
@@ -1825,6 +1825,7 @@ export default function App() {
     supervisorId: "",
     status: "Available",
     active: true,
+    handlesPublicFeedback: false,
   });
   const [userNotice, setUserNotice] = useState("");
   const [createdAccount, setCreatedAccount] = useState<{
@@ -7981,6 +7982,7 @@ export default function App() {
         supervisorId: member.supervisor_id || "",
         status: member.status,
         active: member.active,
+        handlesPublicFeedback: Boolean(member.handles_public_feedback),
       });
     } else {
       setUserEditor("new");
@@ -7992,6 +7994,7 @@ export default function App() {
         supervisorId: "",
         status: "Available",
         active: true,
+        handlesPublicFeedback: false,
       });
     }
     setAccountSetupMessage("");
@@ -8032,6 +8035,7 @@ export default function App() {
           supervisorId: userForm.supervisorId || null,
           status: userForm.status,
           active: userForm.active,
+          ...(canAdministerUsers ? { handlesPublicFeedback: userForm.handlesPublicFeedback } : {}),
         });
         setUserNotice("Account updated and audited.");
         setUserEditor(null);
@@ -10351,7 +10355,7 @@ export default function App() {
                           </span>
                         </div>
                         <div>
-                          <strong>{member.role}</strong>
+                          <strong>{member.role}{member.handles_public_feedback && <em className="user-feedback-badge" title="Handles public feedback">Feedback</em>}</strong>
                           <small>{member.division}</small>
                           {member.supervisor_name && <small className="user-reporting-line">Reports to {member.supervisor_name} · {member.supervisor_role}</small>}
                         </div>
@@ -12427,6 +12431,16 @@ export default function App() {
                         disabled={savingUser || !canAdministerUsers}
                       />
                       <span>Account active</span>
+                    </label>
+                    {/* A responsibility held alongside the role; only a System Admin changes it. */}
+                    <label className="account-switch">
+                      <input
+                        type="checkbox"
+                        checked={userForm.handlesPublicFeedback}
+                        onChange={(event) => setUserForm({ ...userForm, handlesPublicFeedback: event.target.checked })}
+                        disabled={savingUser || !canAdministerUsers}
+                      />
+                      <span>Handles public feedback <small className="account-switch-hint">Sees the Public Feedback page and receives a share of new feedback.</small></span>
                     </label>
                   </>
                 )}

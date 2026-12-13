@@ -80,9 +80,10 @@ test('public feedback is assigned, answered and closed in the Feedback inbox', a
     const reopened = await call(manager, 'POST', `/api/public-feedback/${id}/reopen`)
     assert.equal(reopened.body.status, 'Responded')
 
-    // With a public feedback handler set, new feedback is assigned to them and only they are told.
-    await db.pool.query('INSERT INTO system_settings(id) VALUES(1) ON CONFLICT (id) DO NOTHING')
-    await db.pool.query('UPDATE system_settings SET public_feedback_handler_id=$1 WHERE id=1', [officer.id])
+    // Staff who hold "Handles public feedback" run the inbox, and new feedback is shared among them:
+    // it goes to the holder with the fewest open items, and only they are told.
+    await db.pool.query('UPDATE users SET handles_public_feedback=TRUE WHERE id=ANY($1::uuid[])', [[officer.id, other.id]])
+    assert.equal((await call(other, 'GET', '/api/public-feedback')).body.canManage, true, 'a holder runs the inbox')
     const second = await call(null, 'POST', '/api/public/research-submissions', {
       kind: 'Feedback', title: 'Thank you for the internship report', description: 'The internship evaluation helped our county plan its own programme.',
       organisation: 'County Government', name: 'B Reader', email: 'reader2@example.test', phone: '', consent: true, website: '', elapsedMs: 9000,
@@ -90,12 +91,12 @@ test('public feedback is assigned, answered and closed in the Feedback inbox', a
     assert.equal(second.status, 201, JSON.stringify(second.body))
     const secondRow = (await db.pool.query("SELECT id,status,assigned_to FROM public_research_submissions WHERE title='Thank you for the internship report'")).rows[0]
     assert.equal(secondRow.status, 'Assigned')
-    assert.equal(secondRow.assigned_to, officer.id)
+    // The officer already has open feedback (reopened above); the other holder has none.
+    assert.equal(secondRow.assigned_to, other.id)
     const toldAbout = (await db.pool.query('SELECT user_id FROM notifications WHERE entity_id=$1', [secondRow.id])).rows.map((row) => row.user_id)
-    assert.deepEqual(toldAbout, [officer.id])
-    const secondEvents = (await call(officer, 'GET', `/api/public-feedback/${secondRow.id}`)).body.events
-    assert.equal(secondEvents[0].action, 'Assigned')
-    await db.pool.query('UPDATE system_settings SET public_feedback_handler_id=NULL WHERE id=1')
+    assert.deepEqual(toldAbout, [other.id])
+    assert.equal((await call(other, 'GET', `/api/public-feedback/${secondRow.id}`)).body.events[0].action, 'Assigned')
+    await db.pool.query('UPDATE users SET handles_public_feedback=FALSE')
 
     // Anonymous feedback: kept without name, email or phone, and it cannot be replied to.
     const anonymousRequest = await call(null, 'POST', '/api/public/research-submissions', {

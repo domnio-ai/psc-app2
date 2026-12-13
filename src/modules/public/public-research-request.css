@@ -113,3 +113,8 @@
 .login-purpose .login-talk:not(#eg) .login-talk-actions button{grid-column:auto;grid-row:auto}
 .login-purpose .login-talk:not(#eg) .login-talk-actions .login-track{background:transparent!important;border-color:rgba(245,181,68,.55)!important;color:#ffe3a8!important;font-weight:500;font-size:13px;padding:6px 14px}
 @media(max-width:520px){.login-purpose .login-talk:not(#eg) .login-talk-actions{grid-column:1;grid-row:auto;flex-direction:row;flex-wrap:wrap;margin-top:8px}}
+/* The two buttons side by side, centred against the label and text (14 Dec 2026). */
+.login-purpose .login-talk:not(#eg):not(#eg-talk){align-items:center;row-gap:2px}
+.login-purpose .login-talk:not(#eg):not(#eg-talk) .login-talk-actions{flex-direction:row;align-items:center;align-self:center;gap:8px}
+.login-purpose .login-talk:not(#eg):not(#eg-talk) .login-talk-actions button{margin:0}
+@media(max-width:900px){.login-purpose .login-talk:not(#eg):not(#eg-talk){grid-template-columns:1fr}.login-purpose .login-talk:not(#eg):not(#eg-talk) .login-talk-actions{grid-column:1;grid-row:auto;justify-content:flex-start;flex-wrap:wrap;margin-top:8px}}

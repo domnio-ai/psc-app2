@@ -91,6 +91,9 @@ const workflowLabel = (item: ApiNotification) => {
   if (type === "generated_document") return "Report";
   if (type === "knowledge" || type === "document" || type === "document_deletion_request") return "Repository";
   if (type === "notice") return "Notice";
+  if (type === "public_feedback") return "Public feedback";
+  if (type === "public_research_submission") return "Public request";
+  if (type === "external_research_import") return "Imported research";
   if (!type) return "System";
   return type.replaceAll("_", " ");
 };
@@ -397,8 +400,9 @@ export default function NotificationCenter({
                           <small>{item.body}</small>
                           <span className="notification-message-meta">
                             <NotificationDueChip item={item} />
-                            <b className={`priority priority-${(item.priority || "Normal").toLowerCase()}`}>{item.priority || "Normal"}</b>
-                            <b>{categoryOf(item)}</b>
+                            {/* Only priorities and categories that say something: not "Normal", not "Information". */}
+                            {(item.priority || "Normal") !== "Normal" && <b className={`priority priority-${(item.priority || "Normal").toLowerCase()}`}>{item.priority}</b>}
+                            {categoryOf(item) !== "Information" && <b>{categoryOf(item)}</b>}
                             <b>{workflowLabel(item)}</b>
                             {item.email_eligible && <b>{emailStateLabel(item)}</b>}
                           </span>

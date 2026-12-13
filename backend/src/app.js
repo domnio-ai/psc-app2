@@ -39,6 +39,7 @@ import {registerResearchProposalRoutes} from './research-proposals-routes.js'
 import {registerResearchRequestRoutes} from './research-requests-routes.js'
 import {registerPublicResearchRoutes} from './public-research-routes.js'
 import {registerPublicFeedbackRoutes} from './public-feedback-routes.js'
+import {registerOnboardingRoutes} from './onboarding-routes.js'
 import {registerWorkPlanRoutes} from './work-plan-routes.js'
 import {registerReferenceLibraryRoutes} from './reference-library-routes.js'
 import {registerResearchInstrumentRoutes} from './research-instruments-routes.js'
@@ -1369,6 +1370,7 @@ registerResearchRequestRoutes(app,{validate})
 // The sign-in page's public research request form (the only route open without signing in).
 registerPublicResearchRoutes(app,{validate,limiter:authRateLimiter})
 registerPublicFeedbackRoutes(app,{validate})
+registerOnboardingRoutes(app)
 registerWorkPlanRoutes(app,{validate})
 registerReportImportRoutes(app)
 registerLeaveManagementRoutes(app,{authenticate,validate})

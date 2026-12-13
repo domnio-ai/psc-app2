@@ -86,6 +86,9 @@ import ResearchSourceChoiceModal from "./modules/research/components/ResearchSou
 import ResearchCreationWizard from "./modules/research/components/ResearchCreationWizard";
 import ResearchProjectWorkspaceEntry from "./modules/research/ResearchProjectWorkspaceEntry";
 import type { ResearchWorkspaceMode } from "./modules/research/ResearchWorkspaceEntry";
+import { useOnboarding } from "./modules/onboarding/useOnboarding";
+import GettingStarted from "./modules/onboarding/GettingStarted";
+const WelcomeModal = lazy(() => import("./modules/onboarding/WelcomeModal"));
 import ResearchOverviewHome from "./modules/research/overview/ResearchOverviewHome";
 import ResearchTeamPanel from "./modules/research/components/ResearchTeamPanel";
 import ResearchBriefPanel from "./modules/research/components/ResearchBriefPanel";
@@ -1112,6 +1115,10 @@ export default function App() {
   const [researchEntryModeRequestKey, setResearchEntryModeRequestKey] = useState(0);
   // A public feedback item to open in Research Workspace > Feedback (from a notification).
   const [researchFeedbackFocusId, setResearchFeedbackFocusId] = useState<string | null>(null);
+  // New members: the first sign-in welcome and the dashboard's "Getting started" list.
+  const onboarding = useOnboarding(token && user && !user.mustChangePassword ? token : "", active);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
+  useEffect(() => { if (onboarding.state?.showWelcome) setWelcomeOpen(true); }, [onboarding.state?.showWelcome]);
 
   const requestResearchEntryMode = (mode: ResearchWorkspaceMode) => {
     setResearchEntryModeRequest(mode);
@@ -11821,6 +11828,14 @@ export default function App() {
                 </section>
               )}
               <ProgressiveDashboard
+                gettingStarted={onboarding.state?.checklist.visible ? (
+                  <GettingStarted
+                    checklist={onboarding.state.checklist}
+                    onOpen={(screen) => navigateTo(screen)}
+                    onShowWelcome={() => setWelcomeOpen(true)}
+                    onDismiss={onboarding.dismiss}
+                  />
+                ) : null}
                 initialModule={dashboardModule}
                 onModuleChange={setDashboardModule}
                 data={scopedPulseData}
@@ -11961,11 +11976,29 @@ export default function App() {
               >
                 Change password
               </button>
+              <button
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  void onboarding.replay();
+                }}
+              >
+                Show the welcome again
+              </button>
               <button className="account-sign-out" onClick={() => { setProfileMenuOpen(false); setShowLogout(true); }}>
                 Sign out everywhere
               </button>
             </section>
           </div>
+        )}
+        {welcomeOpen && onboarding.state && token && (
+          <Suspense fallback={null}>
+            <WelcomeModal
+              token={token}
+              profile={onboarding.state.profile}
+              onDone={async () => { await onboarding.finishWelcome(); setWelcomeOpen(false); }}
+              onOpen={(screen) => navigateTo(screen)}
+            />
+          </Suspense>
         )}
         {passwordMode === "change" && (
           <div className="modal-backdrop">

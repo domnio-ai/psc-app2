@@ -593,6 +593,18 @@ export type PublicResearchSubmission = {
   status: "New" | "Logged" | "Declined" | "Acknowledged"; decision_note: string; decided_by_name?: string | null;
   decided_at?: string | null; request_reference?: string | null; created_at: string;
 };
+/** New members: the first sign-in welcome and the dashboard's "Getting started" checklist. */
+export type OnboardingStep = { key: string; label: string; hint: string; destination?: string; done: boolean };
+export type OnboardingState = {
+  showWelcome: boolean;
+  checklist: { visible: boolean; daysLeft: number; steps: OnboardingStep[] };
+  profile: { name: string; email: string; role: string; division: string | null; supervisorName: string | null; supervisorRole: string | null };
+};
+export type OnboardingWelcome = {
+  people: { id: string; name: string; role: string; division: string | null; relation: string }[];
+  assignments: { id: string; title: string; status: string; due_date: string | null; member_role: string }[];
+  tasks: { id: string; title: string; status: string; due_date: string | null; assignment_title: string }[];
+};
 /** Feedback from the public, handled in the Research Workspace's Feedback inbox. */
 export type PublicFeedbackStatus = "New" | "Assigned" | "Responded" | "Closed" | "Acknowledged";
 export type PublicFeedback = {
@@ -3300,6 +3312,12 @@ export const api = {
     request<PublicResearchSubmission[]>("/public-research-submissions", {}, storedSessionToken()),
   logPublicResearchSubmission: (id: string) =>
     request<{ requestReference: string }>(`/public-research-submissions/${id}/log`, { method: "POST" }, storedSessionToken()),
+  onboarding: (token: string) => request<OnboardingState>("/onboarding", {}, token),
+  onboardingWelcome: (token: string) => request<OnboardingWelcome>("/onboarding/welcome", {}, token),
+  onboardingWelcomed: (token: string) => request<{ ok: boolean }>("/onboarding/welcomed", { method: "POST" }, token),
+  onboardingStep: (token: string, key: string) => request<{ ok: boolean }>(`/onboarding/steps/${key}`, { method: "POST" }, token),
+  onboardingDismiss: (token: string) => request<{ ok: boolean }>("/onboarding/dismiss", { method: "POST" }, token),
+  onboardingReplay: (token: string) => request<{ ok: boolean }>("/onboarding/replay", { method: "POST" }, token),
   publicFeedback: (token: string) =>
     request<{ canManage: boolean; emailReady: boolean; rows: PublicFeedback[] }>("/public-feedback", {}, token),
   publicFeedbackItem: (token: string, id: string) =>

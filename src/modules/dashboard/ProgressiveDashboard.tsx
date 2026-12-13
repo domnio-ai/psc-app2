@@ -65,7 +65,7 @@ const moduleMeta:Record<string,ModuleMeta>={
 
 
 export default function ProgressiveDashboard({
- data,error,onOpen,onNavigate,canSee,onRefresh,onCalendar,initialModule='',onModuleChange,
+ data,error,onOpen,onNavigate,canSee,onRefresh,onCalendar,initialModule='',onModuleChange,gettingStarted=null,
  showTaskRequestApprovalCard=false,taskRequestApprovalCount=0,taskRequestApprovalItems=[],onOpenTaskRequestApprovals,onOpenTaskDashboardShortcut,
 }:{
  initialModule?:string;
@@ -78,6 +78,8 @@ export default function ProgressiveDashboard({
  data:PulseData|null;
  error:string;
  onOpen:(r:PulseRow)=>void;
+ /** A new member's "Getting started" list, shown under the dashboard header. */
+ gettingStarted?:React.ReactNode;
  onNavigate:(s:string)=>void;
  canSee:(s:string)=>boolean;
  onRefresh:()=>void;
@@ -167,6 +169,7 @@ export default function ProgressiveDashboard({
         </div>
       </section>
 
+      {gettingStarted}
       <div className="psc-dash-layout">
 
       <div className="psc-frame psc-frame-workspaces">

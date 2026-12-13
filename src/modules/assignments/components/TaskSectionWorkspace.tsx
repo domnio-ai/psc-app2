@@ -29,6 +29,7 @@ import { LockedNotice, confirmAction } from "../../../components/ConfirmAction";
 // Task reports on the live collaborative editor (modules/live-document): loaded only when used.
 const LiveDocumentEditor = lazy(() => import("../../live-document/LiveDocumentEditor"));
 import DocumentControl from "../../live-document/DocumentControl";
+import MemoHeading, { type MemoHeadingFields } from "../../memos/MemoHeading";
 import { FONT_FAMILIES, HIGHLIGHT_COLOURS, TEXT_COLOURS } from "@live-schema/text-style.js";
 const TemplateChangeDialog = lazy(() => import("../../live-document/TemplateChangeDialog"));
 const VersionHistoryPanel = lazy(() => import("../../live-document/VersionHistoryPanel"));
@@ -95,6 +96,8 @@ type Props = {
   title: string;
   reportTitle: string;
   reportDocumentMode?: "blank" | "structured";
+  /** A memo shows the PSC internal-memo heading at the top of its page instead of the report block. */
+  memoHeading?: MemoHeadingFields;
   documentFrameMeta?: {
     reference?: string;
     assignment?: string;
@@ -2348,7 +2351,9 @@ export default function TaskSectionWorkspace(props: Props) {
                   </dl>
                 </section>
               )}
-              {live && props.documentFrameMeta ? (
+              {live && props.memoHeading ? (
+                <MemoHeading fields={props.memoHeading} />
+              ) : live && props.documentFrameMeta ? (
                 <DocumentControl
                   documentId={live.documentId}
                   token={live.token}

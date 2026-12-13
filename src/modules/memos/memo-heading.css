@@ -1,0 +1,16 @@
+/* The PSC internal-memo heading at the top of a memo's page in the editor (matches the PDF). */
+.memo-heading{display:grid;justify-items:center;gap:4px;margin:0 0 18px;font-family:"Times New Roman",Times,serif;color:#111}
+.memo-heading img{width:86px;height:86px;object-fit:contain;margin-bottom:6px}
+.memo-heading-org{font-size:17px;font-weight:700;letter-spacing:.02em}
+.memo-heading-kind{font-size:15px;font-weight:700;margin-top:4px}
+.memo-heading hr{justify-self:stretch;width:100%;margin:8px 0;border:0;border-top:2.5px solid #111}
+.memo-heading dl{justify-self:stretch;display:grid;gap:7px;margin:4px 0}
+.memo-heading dl div{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:start}
+.memo-heading dt{font-size:15px}
+.memo-heading dd{position:relative;margin:0;padding-left:22px;font-size:15px}
+.memo-heading dd::before{content:":";position:absolute;left:0;top:0}
+.memo-heading-subject dt,.memo-heading-subject dd{font-weight:700}
+.memo-heading-marking{margin:0 0 6px;font-family:Arial,sans-serif;font-size:12px;font-weight:700;letter-spacing:.12em;color:#8a1c12}
+/* Same side margins as the page's text. */
+.a4-document-page > .memo-heading{padding:0 96px}
+@media(max-width:700px){.a4-document-page > .memo-heading{padding:0 20px}.memo-heading dl div{grid-template-columns:78px minmax(0,1fr)}}

@@ -9,6 +9,7 @@ import { useMemoDocument } from "../live-document/useAssignmentReportDocument";
 import { userColour } from "../live-document/userColour";
 import { confirmAction } from "../../components/ConfirmAction";
 import MemoDetailsForm from "./MemoDetailsForm";
+import { memoDate } from "./MemoHeading";
 import {
   approveMemo,
   fetchMemo,
@@ -286,6 +287,15 @@ export default function LiveMemo({ token, memoId, currentUserId, currentUserName
         reportTitle={title}
         contextTitle={title}
         reportDocumentMode="blank"
+        memoHeading={{
+          from: memo.author ? [memo.author.role, memo.author.division].filter(Boolean).join(", ") || memo.author.name : "",
+          to: memo.to,
+          through: memo.approvers.map((approver) => [approver.name, approver.role].filter(Boolean).join(", ")).join("; "),
+          date: memoDate(memo.approvedAt ?? memo.submittedAt ?? null),
+          subject: memo.subject,
+          reference: memo.reference,
+          classification: memo.classification,
+        }}
         documentFrameMeta={{
           reference: memo.reference,
           assignment: memo.to ? `To: ${memo.to}` : undefined,
@@ -304,7 +314,7 @@ export default function LiveMemo({ token, memoId, currentUserId, currentUserName
         readySectionCount={view.sections.length}
         totalSectionCount={view.sections.length}
         sectionCount={view.sections.length}
-        closeLabel="Return to the Repository"
+        closeLabel="Back to Memos"
         onChange={() => {}}
         onClose={onClose}
         onSave={async () => true}

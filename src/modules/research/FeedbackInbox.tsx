@@ -55,7 +55,8 @@ export default function FeedbackInbox({ token, focusId, focusKey, userId, onCoun
       setCanManage(result.canManage);
       setEmailReady(result.emailReady);
       setError("");
-      onCount?.(result.rows.filter((row) => result.canManage ? row.status === "New" : row.status === "Assigned" && row.assigned_to === userId).length);
+      // Waiting for you: new feedback for managers, and anything assigned to you and not yet answered.
+      onCount?.(result.rows.filter((row) => (result.canManage && row.status === "New") || (row.status === "Assigned" && row.assigned_to === userId)).length);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Feedback could not be loaded.");
     } finally {
@@ -261,7 +262,7 @@ export default function FeedbackInbox({ token, focusId, focusKey, userId, onCoun
                   <li><b>Received</b><span>{stamp(detail.created_at)}</span><p>From {detail.submitter_name}, {detail.organisation}</p></li>
                   {detail.events.map((event) => (
                     <li key={event.id} className={`event-${event.action.toLowerCase()}`}>
-                      <b>{ACTION_LABEL[event.action]}</b><span>{event.user_name || "—"} · {stamp(event.created_at)}</span>
+                      <b>{ACTION_LABEL[event.action]}</b><span>{event.user_name || "REDESY"} · {stamp(event.created_at)}</span>
                       {event.body && <p>{event.body}</p>}
                     </li>
                   ))}

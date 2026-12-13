@@ -86,7 +86,7 @@ export default function ResearchWorkspaceEntry({
     let stopped = false;
     api.publicFeedback(token).then((result) => {
       if (stopped) return;
-      setFeedbackWaiting(result.rows.filter((row) => result.canManage ? row.status === "New" : row.status === "Assigned" && row.assigned_to === userId).length);
+      setFeedbackWaiting(result.rows.filter((row) => (result.canManage && row.status === "New") || (row.status === "Assigned" && row.assigned_to === userId)).length);
     }).catch(() => {});
     return () => { stopped = true; };
   }, [active, token, userId]);

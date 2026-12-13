@@ -1120,6 +1120,15 @@ export default function App() {
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   useEffect(() => { if (onboarding.state?.showWelcome) setWelcomeOpen(true); }, [onboarding.state?.showWelcome]);
 
+  // The open research project as saved now. Fetched by id, because the "my research" list does
+  // not hold projects the viewer only manages or reviews, so finding it there showed stale data.
+  const reloadedResearch = async (id: string) => {
+    try {
+      return await api.researchProject(token, id);
+    } catch {
+      return null;
+    }
+  };
   const requestResearchEntryMode = (mode: ResearchWorkspaceMode) => {
     setResearchEntryModeRequest(mode);
     setResearchEntryModeRequestKey((current) => current + 1);
@@ -8397,7 +8406,7 @@ export default function App() {
       setResearchReport(await api.researchReport(token, selectedResearch.id));
       const projects = await api.research(token);
       setResearchRows(projects);
-      setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
+      setSelectedResearch((await reloadedResearch(selectedResearch.id)) || selectedResearch);
       setResearchActivity(await api.researchActivity(token, selectedResearch.id));
       setNotifications(await api.notifications(token));
       setResearchWorkspaceNotice(`Research report submitted as a locked version. The project is now Under Review and awaits ${assignedReviewerName}’s decision.`);
@@ -8426,7 +8435,7 @@ export default function App() {
       setResearchReport(await api.researchReport(token, selectedResearch.id));
       const projects = await api.research(token);
       setResearchRows(projects);
-      setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
+      setSelectedResearch((await reloadedResearch(selectedResearch.id)) || selectedResearch);
       setResearchTab("Report");
       window.history.replaceState({}, "", `/research/${selectedResearch.id}/report`);
       // A recall is not a milestone (spec 2026-12-11, 5.6): a toast, not the next-action dialog.
@@ -13884,7 +13893,7 @@ export default function App() {
               onSaved={async () => {
                 const projects = await api.research(token);
                 setResearchRows(projects);
-                const refreshed = projects.find((item) => item.id === selectedResearch.id);
+                const refreshed = await reloadedResearch(selectedResearch.id);
                 if (refreshed) setSelectedResearch(refreshed);
                 setResearchActivity(await api.researchActivity(token, selectedResearch.id));
               }}
@@ -13914,7 +13923,7 @@ export default function App() {
                   await api.updateResearchMilestone(token, selectedResearch.id, milestoneId, status);
                   const projects = await api.research(token);
                   setResearchRows(projects);
-                  setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
+                  setSelectedResearch((await reloadedResearch(selectedResearch.id)) || selectedResearch);
                   setResearchActivity(await api.researchActivity(token, selectedResearch.id));
                   setResearchWorkspaceNotice("Milestone status updated.");
                 } catch (error) {
@@ -13929,7 +13938,7 @@ export default function App() {
                   });
                   const projects = await api.research(token);
                   setResearchRows(projects);
-                  setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
+                  setSelectedResearch((await reloadedResearch(selectedResearch.id)) || selectedResearch);
                   setResearchActivity(await api.researchActivity(token, selectedResearch.id));
                   setResearchMilestoneForm({ title: "", description: "", ownerId: "", dueDate: "", priority: "Normal" });
                   setResearchWorkspaceNotice("Milestone created with an accountable owner and deadline.");
@@ -13945,7 +13954,7 @@ export default function App() {
                   });
                   const projects = await api.research(token);
                   setResearchRows(projects);
-                  setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
+                  setSelectedResearch((await reloadedResearch(selectedResearch.id)) || selectedResearch);
                   setResearchActivity(await api.researchActivity(token, selectedResearch.id));
                   setResearchWorkspaceNotice("Milestone details updated.");
                 } catch (error) {
@@ -13983,7 +13992,7 @@ export default function App() {
                   await api.linkResearchAssignment(token, selectedResearch.id, researchAssignmentLinkId);
                   const projects = await api.research(token);
                   setResearchRows(projects);
-                  setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
+                  setSelectedResearch((await reloadedResearch(selectedResearch.id)) || selectedResearch);
                   setResearchAssignmentLinkId("");
                   setResearchActivity(await api.researchActivity(token, selectedResearch.id));
                   setResearchWorkspaceNotice("Assignment linked to this research project.");
@@ -13999,7 +14008,7 @@ export default function App() {
                   const [projects, assignments] = await Promise.all([api.research(token), api.assignments(token)]);
                   setResearchRows(projects);
                   setAssignmentRows(assignments);
-                  setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
+                  setSelectedResearch((await reloadedResearch(selectedResearch.id)) || selectedResearch);
                   setResearchAssignmentDraft({
                     title: "",
                     description: "",
@@ -14032,7 +14041,7 @@ export default function App() {
                   const [projects, assignments] = await Promise.all([api.research(token), api.assignments(token)]);
                   setResearchRows(projects);
                   setAssignmentRows(assignments);
-                  setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
+                  setSelectedResearch((await reloadedResearch(selectedResearch.id)) || selectedResearch);
                   setResearchWorkspaceNotice(`“${request.title}” approved and activated.`);
                 } catch (error) {
                   setResearchWorkspaceNotice(error instanceof Error ? error.message : "Proposal could not be approved.");
@@ -14045,7 +14054,7 @@ export default function App() {
                   await api.decideResearchAssignmentRequest(token, selectedResearch.id, request.id, "Rejected", comment);
                   const projects = await api.research(token);
                   setResearchRows(projects);
-                  setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
+                  setSelectedResearch((await reloadedResearch(selectedResearch.id)) || selectedResearch);
                   setResearchWorkspaceNotice(`“${request.title}” rejected with feedback.`);
                 } catch (error) {
                   setResearchWorkspaceNotice(error instanceof Error ? error.message : "Proposal could not be rejected.");
@@ -14069,7 +14078,7 @@ export default function App() {
                   await api.unlinkResearchAssignment(token, selectedResearch.id, assignment.id);
                   const projects = await api.research(token);
                   setResearchRows(projects);
-                  setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
+                  setSelectedResearch((await reloadedResearch(selectedResearch.id)) || selectedResearch);
                   setResearchActivity(await api.researchActivity(token, selectedResearch.id));
                   setResearchWorkspaceNotice("Assignment link removed. The assignment remains in REDESY.");
                 } catch (error) {
@@ -14414,7 +14423,7 @@ export default function App() {
                     setResearchReport(await api.researchReport(token, selectedResearch.id));
                     const projects = await api.research(token);
                     setResearchRows(projects);
-                    setSelectedResearch(projects.find((item) => item.id === selectedResearch.id) || selectedResearch);
+                    setSelectedResearch((await reloadedResearch(selectedResearch.id)) || selectedResearch);
                     setNotifications(await api.notifications(token));
                   }}
                 />

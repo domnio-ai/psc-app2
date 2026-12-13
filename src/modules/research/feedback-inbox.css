@@ -3,8 +3,8 @@
 .feedback-inbox-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;padding:16px 18px;border-radius:14px;background:linear-gradient(115deg,#0b3b28 0%,#0f4d34 55%,#1d5c38 100%);color:#fff;position:relative;overflow:hidden;box-shadow:0 10px 26px rgba(15,60,38,.18)}
 .feedback-inbox-head::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(260px 120px at 88% -30%,rgba(255,236,170,.6),transparent 70%);mix-blend-mode:screen}
 .feedback-inbox-head>*{position:relative}
-.feedback-inbox-head h3{margin:0;font-size:19px;color:#fff}
-.feedback-inbox-head p{margin:4px 0 0;font-size:14px;color:#dbe8df;max-width:62ch}
+.feedback-inbox-head:not(#eg):not(#eg-fb) h3{margin:0;font-size:19px;color:#fff!important;opacity:1!important}
+.feedback-inbox-head:not(#eg):not(#eg-fb) p{margin:4px 0 0;font-size:14px;color:#dbe8df!important;opacity:1!important;max-width:62ch}
 .feedback-inbox-filters{display:flex;gap:6px;flex-wrap:wrap}
 .feedback-inbox-filters button{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;font-weight:600;font-size:13px;cursor:pointer}
 .feedback-inbox-filters button b{min-width:20px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.18);font-size:12px;text-align:center}

@@ -51,14 +51,24 @@ export function registerPublicResearchRoutes(app, {validate, limiter}) {
         const created = (await client.query(`INSERT INTO public_research_submissions(reference,kind,title,description,organisation,submitter_name,email,phone,consent)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,TRUE) RETURNING id,reference`,
         [reference, v.kind, v.title, v.description, v.organisation, v.name, v.email, v.phone])).rows[0]
+        // Feedback goes straight to the public feedback handler (Settings) when one is set:
+        // it is assigned to them and only they are told. Otherwise the managers are told.
+        const handler = v.kind === 'Feedback'
+          ? (await client.query(`SELECT u.id,u.name FROM system_settings s JOIN users u ON u.id=s.public_feedback_handler_id AND u.active=TRUE WHERE s.id=1`)).rows[0]
+          : null
+        if (handler) {
+          await client.query("UPDATE public_research_submissions SET status='Assigned',assigned_to=$1,assigned_at=NOW() WHERE id=$2", [handler.id, created.id])
+          await client.query("INSERT INTO public_submission_events(submission_id,user_id,action,body) VALUES($1,NULL,'Assigned',$2)",
+            [created.id, `To ${handler.name}, who receives public feedback.`])
+        }
         await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id,priority,target_workspace,target_tab,event_key)
           SELECT id,$4,$1,$5,$2,'Normal','Research Workspace',$6,'public-research:'||$2::text||':'||id::text
-          FROM users WHERE active=TRUE AND role=ANY($3::text[])
+          FROM users WHERE active=TRUE AND (CASE WHEN $7::uuid IS NOT NULL THEN id=$7::uuid ELSE role=ANY($3::text[]) END)
           ON CONFLICT(user_id,event_key) WHERE event_key IS NOT NULL DO NOTHING`,
         [`${reference}: ${v.organisation} sent ${v.kind === 'Feedback' ? 'feedback' : `a research ${v.kind.toLowerCase()}`}: “${v.title}”.`, created.id, TRIAGE_ROLES,
           v.kind === 'Feedback' ? 'New feedback from the public' : 'New public research submission',
           v.kind === 'Feedback' ? 'public_feedback' : 'public_research_submission',
-          v.kind === 'Feedback' ? 'Feedback' : 'Requests'])
+          v.kind === 'Feedback' ? 'Feedback' : 'Requests', handler?.id || null])
         await audit(client, null, 'PUBLIC_RESEARCH_SUBMISSION_RECEIVED', 'public_research_submission', created.id, {reference, kind: v.kind, organisation: v.organisation})
         return created
       })

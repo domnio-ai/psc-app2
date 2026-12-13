@@ -4197,7 +4197,8 @@ app.get('/api/research/:id',authenticate,async(req,res,next)=>{try{
     WHERE p.id=$1`,[req.params.id])).rows[0]
   if(!row)return res.status(404).json({error:'Research project not found.'})
   res.set('Cache-Control','no-store')
-  res.json(row)
+  // The same "may edit" flag the research list carries, so a reloaded project keeps its buttons.
+  res.json({...row,can_manage:await canEditResearch(req.user,row.id)})
 }catch(error){next(error)}})
 const requireResearchProjectAccess=async(req,res,next)=>{
   try{

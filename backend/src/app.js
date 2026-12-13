@@ -77,7 +77,7 @@ const resolveAssignmentTaskReviewer=async(assignmentId,ownerId,requestedReviewer
   if(requestedReviewerId){
     if(requestedReviewerId===ownerId)throw Object.assign(new Error('The task owner cannot review their own work.'),{statusCode:400})
     if(!await isEligibleAssignmentTaskReviewer(assignmentId,ownerId,requestedReviewerId)){
-      throw Object.assign(new Error('Choose an eligible reviewer from the Assignment Lead or the owner\'s authorised oversight scope.'),{statusCode:400})
+      throw Object.assign(new Error('Choose an active staff member other than the owner as reviewer (System Admin accounts cannot review).'),{statusCode:400})
     }
     return {reviewerId:requestedReviewerId,source:'explicit'}
   }
@@ -555,8 +555,9 @@ const isEligibleAssignmentTaskReviewer=async(assignmentId,ownerId,reviewerId)=>{
   if(!ownerId||!reviewerId||ownerId===reviewerId)return false
   const reviewer=(await query("SELECT id FROM users WHERE id=$1 AND active=TRUE AND role<>'System Admin'",[reviewerId])).rows[0]
   if(!reviewer)return false
-  if((await query('SELECT 1 FROM assignment_members WHERE assignment_id=$1 AND user_id=$2',[assignmentId,reviewerId])).rowCount)return true
-  return (await immediateOversightReviewers(ownerId)).some(candidate=>candidate.id===reviewerId)
+  // 13 Dec 2026: any active staff member may review, not only the assignment's members and the
+  // owner's supervisors. Still never the owner themself, nor a System Admin account.
+  return true
 }
 const canAccessResearch=async(user,id)=>isOrganisationScopeRole(user.role)||isTeamScopeRole(user.role)&&await canManageResearch(user,id)||(await query('SELECT 1 FROM research_projects p WHERE p.id=$1 AND(p.lead_id=$2 OR p.oversight_id=$2 OR EXISTS(SELECT 1 FROM research_collaborators rc WHERE rc.project_id=p.id AND rc.user_id=$2) OR EXISTS(SELECT 1 FROM research_reviewers rr WHERE rr.project_id=p.id AND rr.reviewer_id=$2 AND rr.active=TRUE))',[id,user.id])).rowCount>0
 const canEditResearch=async(user,id)=>{
@@ -1915,12 +1916,12 @@ app.get('/api/assignments/:id/reviewer-candidates',authenticate,async(req,res,ne
     )::text)::uuid`,[req.params.id,requestedOwner])).rows[0]
   if(!owner)return res.status(400).json({error:'Choose an active assignment member as the task owner.'})
   const oversight=await immediateOversightReviewers(owner.id)
+  // Any active staff member may review (13 Dec 2026); the owner's supervisors are listed among them.
   const members=(await query(`SELECT u.id,u.name,u.email,u.role,u.division,u.status,u.active,u.supervisor_id,
       supervisor.name supervisor_name,supervisor.role supervisor_role
-    FROM assignment_members am
-    JOIN users u ON u.id=am.user_id
+    FROM users u
     LEFT JOIN users supervisor ON supervisor.id=u.supervisor_id
-    WHERE am.assignment_id=$1 AND u.active=TRUE AND u.id<>$2 AND u.role<>'System Admin'`,[req.params.id,owner.id])).rows
+    WHERE u.active=TRUE AND u.id<>$1 AND u.role<>'System Admin'`,[owner.id])).rows
   const candidates=[...oversight,...members]
     .filter((candidate,index,items)=>items.findIndex(item=>item.id===candidate.id)===index)
   const eligible=[]
@@ -1942,13 +1943,11 @@ app.get('/api/assignments/:id/report-reviewers',authenticate,async(req,res,next)
   const oversight=await immediateOversightReviewers(lead.id)
   const members=(await query(`SELECT u.id,u.name,u.email,u.role,u.division,u.status,u.active,u.supervisor_id,
       supervisor.name supervisor_name,supervisor.role supervisor_role
-    FROM assignment_members am
-    JOIN users u ON u.id=am.user_id
+    FROM users u
     LEFT JOIN users supervisor ON supervisor.id=u.supervisor_id
-    WHERE am.assignment_id=$1
-      AND u.active=TRUE
-      AND u.id<>$2
-      AND u.role<>'System Admin'`,[req.params.id,lead.id])).rows
+    WHERE u.active=TRUE
+      AND u.id<>$1
+      AND u.role<>'System Admin'`,[lead.id])).rows
 
   const candidates=[...oversight,...members]
     .filter(candidate=>candidate.id!==lead.id&&candidate.id!==req.user.id)
@@ -2014,7 +2013,7 @@ if(v.assignmentSectionId){
 }
 if(v.reviewerId){
   if(v.ownerId&&v.ownerId===v.reviewerId)throw Object.assign(new Error('The task assignee cannot review their own work.'),{statusCode:400})
-  if(!await isEligibleAssignmentTaskReviewer(req.params.id,v.ownerId,v.reviewerId))throw Object.assign(new Error("Choose a reviewer from the assignee's assignment or immediate reporting team."),{statusCode:400})
+  if(!await isEligibleAssignmentTaskReviewer(req.params.id,v.ownerId,v.reviewerId))throw Object.assign(new Error("Choose an active staff member other than the owner as reviewer (System Admin accounts cannot review)."),{statusCode:400})
 }
 const created=(await client.query(`INSERT INTO assignment_tasks(
   assignment_id,title,description,owner_id,priority,status,progress,start_date,due_date,notes,created_by,
@@ -2081,7 +2080,7 @@ if(manager&&v.assignmentSectionId){
   const assignmentSection=(await client.query('SELECT 1 FROM assignment_sections WHERE id=$1 AND assignment_id=$2 AND archived_at IS NULL',[v.assignmentSectionId,req.params.id])).rowCount
   if(!assignmentSection)throw Object.assign(new Error('Selected assignment section is not active in this assignment.'),{statusCode:400})
 }
-if(manager&&v.reviewerId&&!await isEligibleAssignmentTaskReviewer(req.params.id,v.ownerId||current.owner_id,v.reviewerId))throw Object.assign(new Error("Choose a reviewer from the assignee's assignment or immediate reporting team."),{statusCode:400})
+if(manager&&v.reviewerId&&!await isEligibleAssignmentTaskReviewer(req.params.id,v.ownerId||current.owner_id,v.reviewerId))throw Object.assign(new Error("Choose an active staff member other than the owner as reviewer (System Admin accounts cannot review)."),{statusCode:400})
 const updated=(await client.query(`UPDATE assignment_tasks SET
   title=CASE WHEN $1 THEN $2 ELSE title END,
   description=CASE WHEN $1 THEN $3 ELSE description END,
@@ -2130,7 +2129,7 @@ app.patch('/api/assignments/:id/tasks/:taskId/reviewer',authenticate,validate(as
   const reviewerId=req.validated.reviewerId
   if(reviewerId===req.user.id)return res.status(400).json({error:'The person completing or submitting this Task Report cannot review it.'})
   if(current.owner_id&&reviewerId===current.owner_id)return res.status(400).json({error:'The task assignee cannot review their own work.'})
-  if(!await isEligibleAssignmentTaskReviewer(req.params.id,current.owner_id,reviewerId))return res.status(400).json({error:"Choose a reviewer from the assignee's assignment or immediate reporting team."})
+  if(!await isEligibleAssignmentTaskReviewer(req.params.id,current.owner_id,reviewerId))return res.status(400).json({error:"Choose an active staff member other than the owner as reviewer (System Admin accounts cannot review)."})
 
   const updated=await transaction(async client=>{
     const row=(await client.query(`UPDATE assignment_tasks SET reviewer_id=$1,updated_at=NOW()
@@ -5211,7 +5210,7 @@ app.post('/api/assignment-reports/:id/submit',authenticate,validate(z.object({re
   if(!reviewer||!reviewer.active)return res.status(409).json({error:'Choose an active reviewer.'})
   if(reviewer.id===req.user.id)return res.status(409).json({error:'The report author/submitting officer cannot review their own report.'})
   const assignmentLead=await resolvedAssignmentLead(document.context_id)
-  if(!assignmentLead||!await isEligibleAssignmentTaskReviewer(document.context_id,assignmentLead.id,reviewer.id))return res.status(409).json({error:"Choose an assignment member, the Assignment Lead's immediate supervisor, or another active member of that supervisor's team."})
+  if(!assignmentLead||!await isEligibleAssignmentTaskReviewer(document.context_id,assignmentLead.id,reviewer.id))return res.status(409).json({error:"Choose an active staff member other than the Assignment Lead as reviewer (System Admin accounts cannot review)."})
   // A live report: the reviewer must see exactly what was submitted, including edits not yet stored.
   const liveDocumentId=await findAssignmentReportDocumentId(document.id)
   if(liveDocumentId)await flushLiveDocument(liveDocumentId)

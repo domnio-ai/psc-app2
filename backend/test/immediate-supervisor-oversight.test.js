@@ -27,11 +27,13 @@ test('system administrators are excluded from operational reviewer choices',()=>
   assert.match(scope,/candidate\.role<>'System Admin'/)
 })
 
-test('assignment task reviewers are limited to the assignee team scope',()=>{
+// 13 Dec 2026: any active staff member may review an assignment task or report (not only members
+// and supervisors); never the owner themself, and never a System Admin account.
+test('assignment task reviewers can be any active staff member except the owner and System Admins',()=>{
   assert.match(backend,/\/api\/assignments\/:id\/reviewer-candidates/)
   assert.match(backend,/await immediateOversightReviewers\(owner\.id\)/)
-  assert.match(backend,/FROM assignment_members am/)
-  assert.match(backend,/Choose a reviewer from the assignee's assignment or immediate reporting team/)
+  assert.match(backend,/WHERE u\.active=TRUE AND u\.id<>\$1 AND u\.role<>'System Admin'`,\[owner\.id\]/)
+  assert.match(backend,/Choose an active staff member other than the owner as reviewer/)
   assert.match(backend,/isEligibleAssignmentTaskReviewer/)
   assert.match(frontend,/api\.assignmentReviewerCandidates/)
   assert.match(frontend,/<option value="">Select reviewer<\/option>/)

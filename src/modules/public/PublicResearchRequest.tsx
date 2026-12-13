@@ -45,6 +45,7 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const [reference, setReference] = useState("");
+  const [trackingCode, setTrackingCode] = useState("");
   // When the form opened: a person takes longer than a few seconds to fill it in.
   const openedAt = useRef(Date.now());
   const firstField = useRef<HTMLInputElement | null>(null);
@@ -81,6 +82,7 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
         ? { kind: form.kind, title: form.title, description: form.description, organisation: form.organisation, anonymous: true, website: form.website, elapsedMs: Date.now() - openedAt.current }
         : { ...form, anonymous: false, elapsedMs: Date.now() - openedAt.current });
       setReference(result.reference);
+      setTrackingCode(result.trackingCode || "");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Your request could not be sent. Please try again.");
     } finally {
@@ -104,7 +106,8 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
           <div className="public-request-done" role="status">
             <span className="public-request-tick" aria-hidden="true">✓</span>
             <h3>Thank you. Your submission has been received.</h3>
-            <p>Your reference is <strong>{reference}</strong>. Keep it for any follow-up with the Research Department.</p>
+            <p>Your reference is <strong>{reference}</strong>{trackingCode && <> and your tracking code is <strong>{trackingCode}</strong></>}.</p>
+            <p>Keep both: use <b>Track a submission</b> on the sign-in page to follow it. The tracking code is shown only now.</p>
             <p>{anonymous ? "The Research Department will read it. As it was sent anonymously, we cannot reply." : "The Department will review it and contact you at the email address you gave."}</p>
             <button type="button" className="public-request-primary" onClick={onClose}>Close</button>
           </div>

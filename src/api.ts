@@ -3315,7 +3315,12 @@ export const api = {
     ),
   /** The sign-in page's public research request form (no account). */
   submitPublicResearchRequest: (input: Record<string, unknown>) =>
-    request<{ reference: string }>("/public/research-submissions", { method: "POST", body: JSON.stringify(input) }),
+    request<{ reference: string; trackingCode: string }>("/public/research-submissions", { method: "POST", body: JSON.stringify(input) }),
+  /** The public follow what they sent: reference plus tracking code (or the email used). */
+  trackPublicSubmission: (input: { reference: string; code?: string; email?: string }) =>
+    request<{ reference: string; kind: string; title: string; status: string; receivedAt: string;
+      steps: { label: string; at: string }[]; reply: string; researchRequest: string }>(
+      "/public/research-submissions/track", { method: "POST", body: JSON.stringify(input) }),
   publicResearchSubmissions: () =>
     request<PublicResearchSubmission[]>("/public-research-submissions", {}, storedSessionToken()),
   logPublicResearchSubmission: (id: string) =>

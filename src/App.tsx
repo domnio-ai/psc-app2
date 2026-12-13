@@ -225,6 +225,7 @@ import { deriveAssignmentOverview } from "./modules/assignments/utils/deriveAssi
 import ReviewsApprovalsWorkspace from "./modules/reviews/ReviewsApprovalsWorkspace";
 const TemplateManager = lazy(() => import("./modules/settings/TemplateManager"));
 const PublicResearchRequest = lazy(() => import("./modules/public/PublicResearchRequest"));
+const PublicTrackSubmission = lazy(() => import("./modules/public/PublicTrackSubmission"));
 import "./modules/public/public-research-request.css";
 import {
   displayFileName,
@@ -1866,6 +1867,7 @@ export default function App() {
   );
   // The public research request form on the sign-in page.
   const [publicRequestOpen, setPublicRequestOpen] = useState(false);
+  const [publicTrackOpen, setPublicTrackOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<
     "General" | "Themes" | "Email Notifications" | "Report templates" | "Maintenance" | "Updates"
   >("General");
@@ -8756,7 +8758,7 @@ export default function App() {
             <article><span>OUR VISION</span><strong>A values-driven, citizen-centric public service.</strong></article>
             <article><span>OUR MISSION</span><p>To ensure an efficient, effective, ethical and inclusive public service for delivery of quality services to the citizenry.</p></article>
             <div><span>CORE VALUES</span><p>{["Integrity","Transparency & Accountability","Innovation & Agility","Diversity, Equity & Inclusivity","Responsiveness","Teamwork"].map(value=><b key={value}>{value}</b>)}</p></div>
-            <div className="login-talk"><span>QUESTIONS OR FEEDBACK?</span><p>Research questions, ideas or feedback. No account needed.</p><button type="button" onClick={() => setPublicRequestOpen(true)}>Talk to us</button></div>
+            <div className="login-talk"><span>QUESTIONS OR FEEDBACK?</span><p>Research questions, ideas or feedback. No account needed.</p><div className="login-talk-actions"><button type="button" onClick={() => setPublicRequestOpen(true)}>Talk to us</button><button type="button" className="login-track" onClick={() => setPublicTrackOpen(true)}>Track a submission</button></div></div>
           </div>
         </section>
         <section className="login-card">
@@ -8833,6 +8835,11 @@ export default function App() {
         {publicRequestOpen && (
           <Suspense fallback={null}>
             <PublicResearchRequest onClose={() => setPublicRequestOpen(false)} />
+          </Suspense>
+        )}
+        {publicTrackOpen && (
+          <Suspense fallback={null}>
+            <PublicTrackSubmission onClose={() => setPublicTrackOpen(false)} />
           </Suspense>
         )}
         {passwordMode === "forgot" && (

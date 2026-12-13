@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import {z} from 'zod'
 import {authenticate} from './auth.js'
 import {audit} from './audit.js'
@@ -12,6 +13,27 @@ import {TRIAGE_ROLES} from './research-requests-routes.js'
 export const publicResearchPolicy = Object.freeze({windowMs: 60 * 60 * 1000, ipLimit: 5, subjectLimit: 3})
 // A person needs longer than this to fill in the form; a bot that posts at once is not stored.
 const MIN_FILL_MS = 4000
+// Tracking: each submission gets a private code (only its hash is kept); the sender looks it up
+// with the reference and the code, or the reference and their email.
+export const publicTrackPolicy = Object.freeze({windowMs: 60 * 60 * 1000, ipLimit: 30, subjectLimit: 10})
+const TRACK_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+const newTrackingCode = () => Array.from(crypto.randomBytes(8), (byte) => TRACK_LETTERS[byte % TRACK_LETTERS.length]).join('')
+const hashTrackingCode = (code) => crypto.createHash('sha256').update(String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '')).digest('hex')
+const trackSchema = z.object({
+  reference: z.string().trim().min(6).max(30),
+  code: z.string().trim().max(40).default(''),
+  email: z.string().trim().max(200).default(''),
+}).refine((value) => value.code || value.email, {message: 'Give your tracking code or the email address you used.'})
+// What the public sees: a plain status and dates, never staff names or internal notes.
+const publicStatus = (row) => ({
+  New: 'Received',
+  Assigned: 'Being handled',
+  Responded: 'Answered',
+  Closed: 'Closed',
+  Acknowledged: 'Closed',
+  Logged: 'Accepted for research',
+  Declined: 'Not taken forward',
+}[row.status] || 'Received')
 
 // Feedback may be sent anonymously (no name, email or phone is kept); requests and proposals need
 // someone to reply to, so they always carry contact details and consent.
@@ -52,7 +74,7 @@ export function registerPublicResearchRoutes(app, {validate, limiter}) {
       const v = req.validated
       res.set('Cache-Control', 'no-store')
       // Trap field filled, or posted faster than a person can type: look successful, store nothing.
-      if (v.website || v.elapsedMs < MIN_FILL_MS) return res.status(201).json({reference: 'PRQ-RECEIVED'})
+      if (v.website || v.elapsedMs < MIN_FILL_MS) return res.status(201).json({reference: 'PRQ-RECEIVED', trackingCode: newTrackingCode()})
       const ip = String(req.ip || req.socket?.remoteAddress || 'unknown')
       // Anonymous feedback has no email: it is limited per computer only.
       const limit = await limiter.consumeRequest({scope: 'publicResearchRequest', ip, subject: v.anonymous ? `anonymous:${ip}` : v.email.toLowerCase(), policy: publicResearchPolicy})
@@ -60,14 +82,15 @@ export function registerPublicResearchRoutes(app, {validate, limiter}) {
         res.set('Retry-After', String(limit.retryAfterSeconds))
         return res.status(429).json({error: 'Too many submissions from this computer or email address. Please try again later.'})
       }
+      const trackingCode = newTrackingCode()
       const row = await transaction(async (client) => {
         const reference = await nextReference(client, 'PRQ', 'public_research_submissions')
-        const created = (await client.query(`INSERT INTO public_research_submissions(reference,kind,title,description,organisation,submitter_name,email,phone,consent,anonymous)
-          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,reference`,
+        const created = (await client.query(`INSERT INTO public_research_submissions(reference,kind,title,description,organisation,submitter_name,email,phone,consent,anonymous,tracking_code_hash)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id,reference`,
         [reference, v.kind, v.title, v.description,
           v.anonymous ? (v.organisation || 'Not given') : v.organisation,
           v.anonymous ? 'Anonymous' : v.name, v.anonymous ? '' : v.email, v.anonymous ? '' : v.phone,
-          !v.anonymous, v.anonymous])).rows[0]
+          !v.anonymous, v.anonymous, hashTrackingCode(trackingCode)])).rows[0]
         // Feedback goes straight to the public feedback handler (Settings) when one is set:
         // it is assigned to them and only they are told. Otherwise the managers are told.
         const handler = v.kind === 'Feedback'
@@ -93,7 +116,41 @@ export function registerPublicResearchRoutes(app, {validate, limiter}) {
         await audit(client, null, 'PUBLIC_RESEARCH_SUBMISSION_RECEIVED', 'public_research_submission', created.id, {reference, kind: v.kind, organisation: v.organisation})
         return created
       })
-      res.status(201).json({reference: row.reference})
+      res.status(201).json({reference: row.reference, trackingCode})
+    } catch (error) { next(error) }
+  })
+
+  // Anyone may track their own submission with its reference and tracking code (or email).
+  app.post('/api/public/research-submissions/track', validate(trackSchema), async (req, res, next) => {
+    try {
+      res.set('Cache-Control', 'no-store')
+      const v = req.validated
+      const ip = String(req.ip || req.socket?.remoteAddress || 'unknown')
+      const limit = await limiter.consumeRequest({scope: 'publicResearchTrack', ip, subject: v.reference.toUpperCase(), policy: publicTrackPolicy})
+      if (!limit.allowed) {
+        res.set('Retry-After', String(limit.retryAfterSeconds))
+        return res.status(429).json({error: 'Too many look-ups from this computer. Please try again later.'})
+      }
+      const row = (await query(`SELECT s.*, r.reference request_reference FROM public_research_submissions s
+          LEFT JOIN research_requests r ON r.id=s.request_id WHERE upper(s.reference)=upper($1)`, [v.reference])).rows[0]
+      const codeMatches = row && v.code && row.tracking_code_hash && crypto.timingSafeEqual(Buffer.from(row.tracking_code_hash), Buffer.from(hashTrackingCode(v.code)))
+      const emailMatches = row && v.email && !row.anonymous && row.email && row.email.toLowerCase() === v.email.toLowerCase()
+      if (!codeMatches && !emailMatches) return res.status(404).json({error: 'We could not find a submission with those details. Check the reference and the code or email.'})
+      const steps = [{label: 'Received', at: row.created_at}]
+      if (row.assigned_at) steps.push({label: 'Being handled', at: row.assigned_at})
+      if (row.responded_at) steps.push({label: 'Answered', at: row.responded_at})
+      if (['Logged', 'Declined'].includes(row.status) && row.decided_at) steps.push({label: publicStatus(row), at: row.decided_at})
+      if (row.closed_at) steps.push({label: 'Closed', at: row.closed_at})
+      res.json({
+        reference: row.reference,
+        kind: row.kind,
+        title: row.title,
+        status: publicStatus(row),
+        receivedAt: row.created_at,
+        steps,
+        reply: row.kind === 'Feedback' && row.response_text ? row.response_text : '',
+        researchRequest: row.status === 'Logged' ? row.request_reference || '' : '',
+      })
     } catch (error) { next(error) }
   })
 

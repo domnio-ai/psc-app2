@@ -37,7 +37,7 @@ const KINDS: Record<Kind, { label: string; hint: string; titleLabel: string; tit
     bodyPlaceholder: "What you would like the Research Department to know.",
   },
 };
-const EMPTY = { kind: "Request" as Kind, title: "", description: "", organisation: "", name: "", email: "", phone: "", consent: false, website: "" };
+const EMPTY = { kind: "Request" as Kind, title: "", description: "", organisation: "", name: "", email: "", phone: "", consent: false, anonymous: false, website: "" };
 
 /** The sign-in page's public form: anyone can send the Commission a research request or proposal. */
 export default function PublicResearchRequest({ onClose }: { onClose: () => void }) {
@@ -57,7 +57,12 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
   }, [onClose]);
 
   const set = (patch: Partial<typeof EMPTY>) => setForm((current) => ({ ...current, ...patch }));
-  const missing = [
+  // Only feedback can be anonymous; then no contact details or consent are asked for.
+  const anonymous = form.kind === "Feedback" && form.anonymous;
+  const missing = anonymous ? [
+    form.title.trim().length < 5 && "a subject",
+    form.description.trim().length < 20 && "your feedback (20 characters or more)",
+  ].filter(Boolean) as string[] : [
     form.title.trim().length < 5 && (form.kind === "Feedback" ? "a subject" : "a title"),
     form.description.trim().length < 20 && (form.kind === "Feedback" ? "your feedback (20 characters or more)" : "a description (20 characters or more)"),
     form.organisation.trim().length < 2 && "your organisation",
@@ -72,7 +77,9 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
     setSending(true);
     setError("");
     try {
-      const result = await api.submitPublicResearchRequest({ ...form, elapsedMs: Date.now() - openedAt.current });
+      const result = await api.submitPublicResearchRequest(anonymous
+        ? { kind: form.kind, title: form.title, description: form.description, organisation: form.organisation, anonymous: true, website: form.website, elapsedMs: Date.now() - openedAt.current }
+        : { ...form, anonymous: false, elapsedMs: Date.now() - openedAt.current });
       setReference(result.reference);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Your request could not be sent. Please try again.");
@@ -98,7 +105,7 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
             <span className="public-request-tick" aria-hidden="true">✓</span>
             <h3>Thank you. Your submission has been received.</h3>
             <p>Your reference is <strong>{reference}</strong>. Keep it for any follow-up with the Research Department.</p>
-            <p>The Department will review it and contact you at the email address you gave.</p>
+            <p>{anonymous ? "The Research Department will read it. As it was sent anonymously, we cannot reply." : "The Department will review it and contact you at the email address you gave."}</p>
             <button type="button" className="public-request-primary" onClick={onClose}>Close</button>
           </div>
         ) : (
@@ -127,11 +134,18 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
             </label>
             </section>
             <section className="public-request-section" aria-labelledby="public-request-you">
-            <h3 id="public-request-you"><b>2</b> About you <small>So we can reply. Your details are used only for this submission.</small></h3>
+            <h3 id="public-request-you"><b>2</b> About you <small>{anonymous ? "Nothing that identifies you is kept, so we cannot reply." : "So we can reply. Your details are used only for this submission."}</small></h3>
+            {form.kind === "Feedback" && (
+              <label className="public-request-anonymous">
+                <input type="checkbox" checked={form.anonymous} onChange={(event) => set({ anonymous: event.target.checked })} />
+                <span><strong>Send anonymously</strong><small>Your name, email and phone are not asked for or kept. We will read your feedback but cannot reply to it.</small></span>
+              </label>
+            )}
             <div className="public-request-two">
-              <label>Organisation
+              <label>Organisation {anonymous && <span className="public-request-optional">(optional)</span>}
                 <input value={form.organisation} maxLength={200} onChange={(event) => set({ organisation: event.target.value })} placeholder="Ministry, county, institution or 'Member of the public'" />
               </label>
+              {!anonymous && <>
               <label>Your name
                 <input value={form.name} maxLength={160} autoComplete="name" onChange={(event) => set({ name: event.target.value })} />
               </label>
@@ -141,16 +155,17 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
               <label>Phone <span className="public-request-optional">(optional)</span>
                 <input type="tel" value={form.phone} maxLength={40} autoComplete="tel" onChange={(event) => set({ phone: event.target.value })} />
               </label>
+              </>}
             </div>
             </section>
             {/* Left empty by people; bots that fill every field are ignored. */}
             <label className="public-request-trap" aria-hidden="true">Website
               <input tabIndex={-1} autoComplete="off" value={form.website} onChange={(event) => set({ website: event.target.value })} />
             </label>
-            <label className="public-request-consent">
+            {!anonymous && <label className="public-request-consent">
               <input type="checkbox" checked={form.consent} onChange={(event) => set({ consent: event.target.checked })} />
               <span>I agree that the Public Service Commission may store my details and contact me about this submission, in line with the Data Protection Act, 2019.</span>
-            </label>
+            </label>}
             {error && <p className="public-request-error" role="alert">{error}</p>}
             <footer>
               <button type="button" className="public-request-secondary" onClick={onClose}>Cancel</button>

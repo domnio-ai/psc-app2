@@ -97,10 +97,26 @@ test('public feedback is assigned, answered and closed in the Feedback inbox', a
     assert.equal(secondEvents[0].action, 'Assigned')
     await db.pool.query('UPDATE system_settings SET public_feedback_handler_id=NULL WHERE id=1')
 
+    // Anonymous feedback: kept without name, email or phone, and it cannot be replied to.
+    const anonymousRequest = await call(null, 'POST', '/api/public/research-submissions', {
+      kind: 'Request', anonymous: true, title: 'An anonymous request', description: 'Please study something without knowing who asked.', website: '', elapsedMs: 9000,
+    })
+    assert.equal(anonymousRequest.status, 400, 'requests need contact details')
+    const anonymousFeedback = await call(null, 'POST', '/api/public/research-submissions', {
+      kind: 'Feedback', anonymous: true, title: 'The tables are hard to read', description: 'Several tables in the last report were too small to read on a phone.', website: '', elapsedMs: 9000,
+    })
+    assert.equal(anonymousFeedback.status, 201, JSON.stringify(anonymousFeedback.body))
+    const anonymousRow = (await db.pool.query("SELECT id,submitter_name,email,phone,consent,anonymous FROM public_research_submissions WHERE title='The tables are hard to read'")).rows[0]
+    assert.deepEqual({ name: anonymousRow.submitter_name, email: anonymousRow.email, phone: anonymousRow.phone, consent: anonymousRow.consent, anonymous: anonymousRow.anonymous },
+      { name: 'Anonymous', email: '', phone: '', consent: false, anonymous: true })
+    const noReply = await call(manager, 'POST', `/api/public-feedback/${anonymousRow.id}/respond`, { reply: 'Thank you for telling us about the tables.', sendEmail: false })
+    assert.equal(noReply.status, 409)
+    assert.equal((await call(manager, 'POST', `/api/public-feedback/${anonymousRow.id}/close`, { note: 'Passed to the editors.' })).status, 200)
+
     // Requests and proposals stay out of the Feedback inbox.
     await db.pool.query(`INSERT INTO public_research_submissions(reference,kind,title,description,organisation,submitter_name,email,consent)
       VALUES('PRQ-TEST-0002','Request','A request','Please study staff mobility between counties.','Ministry','Someone','someone@example.test',TRUE)`)
-    assert.equal((await call(manager, 'GET', '/api/public-feedback')).body.rows.length, 2)
+    assert.equal((await call(manager, 'GET', '/api/public-feedback')).body.rows.length, 3)
   } finally {
     server?.close()
     await appPool?.end().catch(() => {})

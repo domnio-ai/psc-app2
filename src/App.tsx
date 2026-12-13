@@ -12016,13 +12016,16 @@ export default function App() {
               >
                 Change password
               </button>
+              {/* Opens the welcome to read again; it shows by itself only on a new member's first sign-in. */}
               <button
+                disabled={!onboarding.state}
+                title={whyDisabled(!onboarding.state, [!onboarding.state, "Please wait: loading."])}
                 onClick={() => {
                   setProfileMenuOpen(false);
-                  void onboarding.replay();
+                  setWelcomeOpen(true);
                 }}
               >
-                Show the welcome again
+                Welcome to REDESY
               </button>
               <button className="account-sign-out" onClick={() => { setProfileMenuOpen(false); setShowLogout(true); }}>
                 Sign out everywhere

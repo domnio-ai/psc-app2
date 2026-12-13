@@ -608,7 +608,7 @@ export type OnboardingWelcome = {
 /** Feedback from the public, handled in the Research Workspace's Feedback inbox. */
 export type PublicFeedbackStatus = "New" | "Assigned" | "Responded" | "Closed" | "Acknowledged";
 export type PublicFeedback = {
-  id: string; reference: string; title: string; description: string; organisation: string;
+  id: string; reference: string; anonymous?: boolean; title: string; description: string; organisation: string;
   submitter_name: string; email: string; phone: string; status: PublicFeedbackStatus; decision_note: string;
   created_at: string; assigned_to: string | null; assigned_to_name: string | null; assigned_at: string | null;
   response_text: string; responded_at: string | null; responded_by_name: string | null;

@@ -88,3 +88,7 @@
 .public-submission-actions input{padding:8px 10px;border:1px solid #cfd9d2;border-radius:8px;font:inherit}
 .public-submission-kind.kind-proposal{background:#fff1cc;color:#6b4a00}
 .public-submission-kind.kind-feedback{background:#e7ecff;color:#26408b}
+.public-request:not(#eg):not(#eg-form) .public-request-anonymous{grid-template-columns:auto 1fr!important;align-items:start;gap:10px!important;padding:12px 14px;border:1px dashed #cdbf98;border-radius:12px;background:#fffbf0;font-weight:400!important;cursor:pointer}
+.public-request:not(#eg):not(#eg-form) .public-request-anonymous input{margin-top:3px;width:18px;height:18px;accent-color:#1d6b45}
+.public-request:not(#eg):not(#eg-form) .public-request-anonymous strong{display:block;font-size:14px;color:#123524}
+.public-request:not(#eg):not(#eg-form) .public-request-anonymous small{display:block;font-size:13px;color:#5a6a62}

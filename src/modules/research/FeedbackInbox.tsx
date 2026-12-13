@@ -144,7 +144,7 @@ export default function FeedbackInbox({ token, focusId, focusKey, userId, onCoun
               <button type="button" className={`feedback-inbox-row${row.id === selectedId ? " active" : ""}`} aria-current={row.id === selectedId} onClick={() => setSelectedId(row.id)}>
                 <span className={`feedback-status status-${row.status.toLowerCase()}`}>{STATUS_LABEL[row.status]}</span>
                 <strong>{row.title}</strong>
-                <small>{row.reference} · {row.organisation} · {stamp(row.created_at)}</small>
+                <small>{row.reference} · {row.anonymous ? "Anonymous" : row.organisation} · {stamp(row.created_at)}</small>
                 <small className="feedback-inbox-owner">{row.assigned_to_name ? `With ${row.assigned_to_name}` : "Not assigned yet"}{row.note_count ? ` · ${row.note_count} note${row.note_count === 1 ? "" : "s"}` : ""}</small>
               </button>
             </li>
@@ -163,9 +163,13 @@ export default function FeedbackInbox({ token, focusId, focusKey, userId, onCoun
               </header>
               <p className="feedback-detail-text">{detail.description}</p>
               <dl className="feedback-detail-from">
-                <div><dt>From</dt><dd>{detail.submitter_name}, {detail.organisation}</dd></div>
-                <div><dt>Email</dt><dd><a href={`mailto:${detail.email}`}>{detail.email}</a></dd></div>
-                {detail.phone && <div><dt>Phone</dt><dd>{detail.phone}</dd></div>}
+                {detail.anonymous ? (
+                  <div><dt>From</dt><dd>Anonymous{detail.organisation && detail.organisation !== "Not given" ? `, ${detail.organisation}` : ""}</dd></div>
+                ) : (<>
+                  <div><dt>From</dt><dd>{detail.submitter_name}, {detail.organisation}</dd></div>
+                  <div><dt>Email</dt><dd><a href={`mailto:${detail.email}`}>{detail.email}</a></dd></div>
+                  {detail.phone && <div><dt>Phone</dt><dd>{detail.phone}</dd></div>}
+                </>)}
                 <div><dt>Handled by</dt><dd>{detail.assigned_to_name || "Not assigned yet"}</dd></div>
               </dl>
 
@@ -198,7 +202,10 @@ export default function FeedbackInbox({ token, focusId, focusKey, userId, onCoun
                 </section>
               )}
 
-              {canWork && (
+              {canWork && detail.anonymous && (
+                <p className="feedback-anonymous-note">Sent anonymously, so there is no one to reply to. Add a note on what was done, then close it.</p>
+              )}
+              {canWork && !detail.anonymous && (
                 <section className="feedback-step">
                   <h5>{detail.response_text ? "Send another reply" : "Reply to the sender"}</h5>
                   <textarea rows={4} aria-label="Reply" value={reply} maxLength={6000} onChange={(event) => setReply(event.target.value)} placeholder={`Dear ${detail.submitter_name}, thank you for your feedback…`} />

@@ -13,17 +13,30 @@ export const publicResearchPolicy = Object.freeze({windowMs: 60 * 60 * 1000, ipL
 // A person needs longer than this to fill in the form; a bot that posts at once is not stored.
 const MIN_FILL_MS = 4000
 
+// Feedback may be sent anonymously (no name, email or phone is kept); requests and proposals need
+// someone to reply to, so they always carry contact details and consent.
 const submitSchema = z.object({
   kind: z.enum(['Proposal', 'Request', 'Feedback']),
+  anonymous: z.boolean().default(false),
   title: z.string().trim().min(5, 'Give a title of at least 5 characters.').max(240),
   description: z.string().trim().min(20, 'Describe the research in at least 20 characters.').max(6000),
-  organisation: z.string().trim().min(2, 'Name your organisation.').max(200),
-  name: z.string().trim().min(2, 'Give your name.').max(160),
-  email: z.string().trim().email('Give a valid email address.').max(200),
+  organisation: z.string().trim().max(200).default(''),
+  name: z.string().trim().max(160).default(''),
+  email: z.string().trim().max(200).default(''),
   phone: z.string().trim().max(40).regex(/^[0-9+()\-\s]*$/, 'Use digits, spaces, + or - in the phone number.').default(''),
-  consent: z.literal(true, {message: 'Tick the box to agree to how your details are used.'}),
+  consent: z.boolean().default(false),
   website: z.string().max(200).optional().default(''),
   elapsedMs: z.number().int().nonnegative().default(0),
+}).superRefine((value, context) => {
+  const need = (ok, path, message) => { if (!ok) context.addIssue({code: 'custom', path: [path], message}) }
+  if (value.anonymous) {
+    need(value.kind === 'Feedback', 'anonymous', 'Only feedback can be sent anonymously. Requests and proposals need your contact details.')
+    return
+  }
+  need(value.organisation.length >= 2, 'organisation', 'Name your organisation.')
+  need(value.name.length >= 2, 'name', 'Give your name.')
+  need(z.string().email().safeParse(value.email).success, 'email', 'Give a valid email address.')
+  need(value.consent === true, 'consent', 'Tick the box to agree to how your details are used.')
 })
 
 const nextReference = async (client, prefix, table) => {
@@ -41,16 +54,20 @@ export function registerPublicResearchRoutes(app, {validate, limiter}) {
       // Trap field filled, or posted faster than a person can type: look successful, store nothing.
       if (v.website || v.elapsedMs < MIN_FILL_MS) return res.status(201).json({reference: 'PRQ-RECEIVED'})
       const ip = String(req.ip || req.socket?.remoteAddress || 'unknown')
-      const limit = await limiter.consumeRequest({scope: 'publicResearchRequest', ip, subject: v.email.toLowerCase(), policy: publicResearchPolicy})
+      // Anonymous feedback has no email: it is limited per computer only.
+      const limit = await limiter.consumeRequest({scope: 'publicResearchRequest', ip, subject: v.anonymous ? `anonymous:${ip}` : v.email.toLowerCase(), policy: publicResearchPolicy})
       if (!limit.allowed) {
         res.set('Retry-After', String(limit.retryAfterSeconds))
         return res.status(429).json({error: 'Too many submissions from this computer or email address. Please try again later.'})
       }
       const row = await transaction(async (client) => {
         const reference = await nextReference(client, 'PRQ', 'public_research_submissions')
-        const created = (await client.query(`INSERT INTO public_research_submissions(reference,kind,title,description,organisation,submitter_name,email,phone,consent)
-          VALUES($1,$2,$3,$4,$5,$6,$7,$8,TRUE) RETURNING id,reference`,
-        [reference, v.kind, v.title, v.description, v.organisation, v.name, v.email, v.phone])).rows[0]
+        const created = (await client.query(`INSERT INTO public_research_submissions(reference,kind,title,description,organisation,submitter_name,email,phone,consent,anonymous)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id,reference`,
+        [reference, v.kind, v.title, v.description,
+          v.anonymous ? (v.organisation || 'Not given') : v.organisation,
+          v.anonymous ? 'Anonymous' : v.name, v.anonymous ? '' : v.email, v.anonymous ? '' : v.phone,
+          !v.anonymous, v.anonymous])).rows[0]
         // Feedback goes straight to the public feedback handler (Settings) when one is set:
         // it is assigned to them and only they are told. Otherwise the managers are told.
         const handler = v.kind === 'Feedback'
@@ -65,7 +82,7 @@ export function registerPublicResearchRoutes(app, {validate, limiter}) {
           SELECT id,$4,$1,$5::text,$2,'Normal',CASE WHEN $5::text='public_feedback' THEN 'Public Feedback' ELSE 'Research Workspace' END,$6,'public-research:'||$2::text||':'||id::text
           FROM users WHERE active=TRUE AND (CASE WHEN $7::uuid IS NOT NULL THEN id=$7::uuid ELSE role=ANY($3::text[]) END)
           ON CONFLICT(user_id,event_key) WHERE event_key IS NOT NULL DO NOTHING`,
-        [`${reference}: ${v.organisation} sent ${v.kind === 'Feedback' ? 'feedback' : `a research ${v.kind.toLowerCase()}`}: “${v.title}”.`, created.id, TRIAGE_ROLES,
+        [`${reference}: ${v.anonymous ? 'Someone (anonymous)' : v.organisation} sent ${v.kind === 'Feedback' ? 'feedback' : `a research ${v.kind.toLowerCase()}`}: “${v.title}”.`, created.id, TRIAGE_ROLES,
           v.kind === 'Feedback' ? 'New feedback from the public' : 'New public research submission',
           v.kind === 'Feedback' ? 'public_feedback' : 'public_research_submission',
           v.kind === 'Feedback' ? 'Feedback' : 'Requests', handler?.id || null])

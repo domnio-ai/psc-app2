@@ -66,3 +66,4 @@
 .feedback-inbox .feedback-inbox-filters button:not(#eg) b{background:#eef2ee;color:#123524}
 .feedback-inbox .feedback-inbox-filters button.active:not(#eg){background:#1d6b45;border-color:#1d6b45;color:#fff}
 .feedback-inbox .feedback-inbox-filters button.active:not(#eg) b{background:rgba(255,255,255,.22);color:#fff}
+.feedback-anonymous-note{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:#f5f2ea;border-left:4px solid #b8a36a;color:#4a4636;font-size:13.5px}

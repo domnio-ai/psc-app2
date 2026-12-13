@@ -15,7 +15,7 @@ const isManager = (user) => TRIAGE_ROLES.includes(user.role)
 const fail = (statusCode, message) => Object.assign(new Error(message), {statusCode})
 const idOf = (req) => z.string().uuid().parse(req.params.id)
 
-const SELECT_FEEDBACK = `SELECT s.id,s.reference,s.kind,s.title,s.description,s.organisation,s.submitter_name,s.email,s.phone,
+const SELECT_FEEDBACK = `SELECT s.id,s.reference,s.kind,s.anonymous,s.title,s.description,s.organisation,s.submitter_name,s.email,s.phone,
     s.status,s.decision_note,s.created_at,s.assigned_to,s.assigned_at,s.response_text,s.responded_at,s.reply_delivery,s.closed_at,
     assignee.name assigned_to_name,responder.name responded_by_name,
     (SELECT COUNT(*) FROM public_submission_events e WHERE e.submission_id=s.id AND e.action='Note')::int note_count
@@ -113,6 +113,7 @@ export function registerPublicFeedbackRoutes(app, {validate}) {
       const {reply, sendEmail} = req.validated
       const row = await loadFeedback({query}, req.user, id)
       if (row.status === 'Closed') throw fail(409, 'This feedback is closed. Reopen it first.')
+      if (row.anonymous) throw fail(409, 'This feedback was sent anonymously, so there is no one to reply to. Add a note and close it.')
       let delivery = 'Manual'
       let warning = ''
       if (sendEmail && mailStatus().ready) {

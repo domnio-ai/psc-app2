@@ -2257,6 +2257,9 @@ export const api = {
       { method: "PATCH", body: JSON.stringify({ role }) },
       token,
     ),
+  /** Manual reset: a one-time temporary password, shown once; the member chooses their own at next sign-in. */
+  setTemporaryPassword: (token: string, id: string) =>
+    request<{ temporaryPassword: string; name: string; email: string }>(`/users/${id}/temporary-password`, { method: "POST" }, token),
   resetUserPassword: (token: string, id: string, purpose: "reset" | "setup" = "reset") =>
     request<{ message: string; email: string; expiresInMinutes: number }>(
       `/users/${id}/reset-password`,

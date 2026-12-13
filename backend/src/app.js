@@ -1495,6 +1495,32 @@ app.post('/api/users/:id/reset-password',authenticate,authorize('System Admin','
   next(error)
 }})
 
+// Manual reset: when the email link cannot be used, a manager sets a one-time temporary password,
+// shown once, to hand over in person. Their sessions end and they choose their own at next sign-in.
+const temporaryPassword=()=>{
+  const letters='ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
+  for(;;){
+    const groups=[0,1,2].map(()=>Array.from(crypto.randomBytes(4),byte=>letters[byte%letters.length]).join(''))
+    const value=groups.join('-')
+    if(passwordSchema.safeParse(value).success)return value
+  }
+}
+app.post('/api/users/:id/temporary-password',authenticate,authorize('System Admin','Director','Deputy Director','Assistant Director'),async(req,res,next)=>{try{
+  if(!await canManageUser(req.user,req.params.id))return res.status(403).json({error:'You may reset passwords only for users inside your authorised reporting scope.'})
+  const target=(await query('SELECT id,name,email,role FROM users WHERE id=$1 AND active=TRUE',[req.params.id])).rows[0]
+  if(!target)return res.status(404).json({error:'Active member not found.'})
+  if(target.id===req.user.id)return res.status(409).json({error:'Use Change Password for your own account.'})
+  if(target.role==='System Admin'&&req.user.role!=='System Admin')return res.status(403).json({error:'Only a System Administrator can reset another System Administrator account.'})
+  const password=temporaryPassword()
+  const hash=await bcrypt.hash(password,12)
+  await transaction(async client=>{
+    await client.query('UPDATE users SET password_hash=$1,must_change_password=TRUE,token_version=token_version+1,updated_at=NOW() WHERE id=$2',[hash,target.id])
+    await audit(client,req.user.id,'USER_TEMPORARY_PASSWORD_SET','user',target.id,{managerScoped:req.user.role!=='System Admin'})
+  })
+  res.set('Cache-Control','no-store')
+  res.json({temporaryPassword:password,name:target.name,email:target.email})
+}catch(error){next(error)}})
+
 
 app.get('/api/assignments',authenticate,async(req,res,next)=>{try{const scoped=isManagementRole(req.user.role)?await managedUserIds(req.user):[req.user.id],all=scoped===null,scopeIds=scoped||[req.user.id];const result=await query(`SELECT a.*,creator.name created_by_name,ral.project_id research_id,rp.title research_title,ral.relation_type research_relation_type,
 COALESCE(json_agg(json_build_object('id',u.id,'name',u.name,'role',am.member_role,

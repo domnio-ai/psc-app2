@@ -8060,6 +8060,29 @@ export default function App() {
     }
   };
 
+  // Manual reset: shown once to the manager, who hands it over in person.
+  const [temporaryPasswordShown, setTemporaryPasswordShown] = useState<{ name: string; password: string; copied: boolean } | null>(null);
+  const setMemberTemporaryPassword = async (member: ApiUser) => {
+    if (!canManageTeamUsers) {
+      setUserNotice("You do not have authority to reset this account.");
+      return;
+    }
+    const confirmed = (await confirmAction({
+      title: `Set a temporary password for ${member.name}?`,
+      message: "Their current password stops working and all their sessions end. You will see the temporary password once, to give to them in person. They must choose their own password the next time they sign in.",
+      confirmLabel: "Set temporary password",
+    })) === true;
+    if (!confirmed) return;
+    try {
+      const result = await api.setTemporaryPassword(token, member.id);
+      setTemporaryPasswordShown({ name: result.name, password: result.temporaryPassword, copied: false });
+      setUserNotice(`A temporary password was set for ${result.name}. Their sessions were ended.`);
+      setUserRows(await api.users(token));
+    } catch (error) {
+      setUserNotice(error instanceof Error ? error.message : "The temporary password could not be set.");
+    }
+  };
+
   const resetMemberPassword = async (member: ApiUser) => {
     if (!canManageTeamUsers) {
       setUserNotice("You do not have authority to reset this account.");
@@ -10357,7 +10380,8 @@ export default function App() {
                           {canManageTeamUsers ? (
                             <>
                               <button data-tooltip="Edit this member's permitted profile details." onClick={() => openUserEditor(member)}>Edit member</button>
-                              <button className="user-reset-password-action" data-tooltip="Create a temporary password, end existing sessions and force change at next sign-in." onClick={() => resetMemberPassword(member)}>Reset password</button>
+                              <button className="user-reset-password-action" data-tooltip="Email a secure link to set a new password. Ends existing sessions." onClick={() => resetMemberPassword(member)}>Email reset link</button>
+                              <button className="user-reset-password-action" data-tooltip="Set a one-time temporary password to give in person. Ends existing sessions; they choose their own at next sign-in." onClick={() => void setMemberTemporaryPassword(member)}>Set temporary password</button>
                             </>
                           ) : <span className="user-view-only">View only</span>}
                         </div>
@@ -12030,6 +12054,31 @@ export default function App() {
               <button className="account-sign-out" onClick={() => { setProfileMenuOpen(false); setShowLogout(true); }}>
                 Sign out everywhere
               </button>
+            </section>
+          </div>
+        )}
+        {temporaryPasswordShown && (
+          <div className="modal-backdrop">
+            <section className="profile-modal temporary-password-modal" role="dialog" aria-modal="true" aria-labelledby="temporary-password-title">
+              <h2 id="temporary-password-title">Temporary password for {temporaryPasswordShown.name}</h2>
+              <p>Give this to {temporaryPasswordShown.name} in person or by phone. It is shown only now. They must choose their own password when they next sign in.</p>
+              <div className="temporary-password-value">
+                <code>{temporaryPasswordShown.password}</code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(temporaryPasswordShown.password)
+                      .then(() => setTemporaryPasswordShown((current) => current && { ...current, copied: true }))
+                      .catch(() => {});
+                  }}
+                >
+                  {temporaryPasswordShown.copied ? "Copied" : "Copy"}
+                </button>
+              </div>
+              <p className="temporary-password-note">Do not send it by email or post it in chat.</p>
+              <footer>
+                <button type="button" className="sign-in" onClick={() => setTemporaryPasswordShown(null)}>Done</button>
+              </footer>
             </section>
           </div>
         )}

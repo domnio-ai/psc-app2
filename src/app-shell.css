@@ -95,3 +95,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 
 .ribbon-tabs button{height:30px;padding:0 11px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--text-primary);font-size:12px;font-weight:700}.ribbon-tabs button:hover,.ribbon-tabs button.active{border-bottom-color:#d9ad2c;color:var(--text-primary);background:var(--surface-secondary)}
+/* Team & Users: the one-time temporary password window. */
+.temporary-password-modal:not(#eg){max-width:520px}
+.temporary-password-value{display:flex;align-items:center;gap:10px;margin:14px 0 8px;padding:12px 14px;border-radius:12px;border:1px dashed #cdbf98;background:#fffbf0}
+.temporary-password-value code{flex:1;font-family:ui-monospace,Consolas,monospace;font-size:20px;letter-spacing:.06em;color:#123524;user-select:all}
+.temporary-password-value button{padding:8px 14px;border-radius:10px;border:1px solid #1d6b45;background:#fff;color:#1d6b45;font-weight:700;cursor:pointer}
+.temporary-password-note{font-size:13px;color:#8a1c12}

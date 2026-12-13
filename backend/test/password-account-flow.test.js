@@ -44,22 +44,38 @@ test('manager user-administration exception never grants access to the role-chan
 
 test('administrator password reset sends a single-use link and returns no password', async () => {
   const app = await read('../src/app.js')
-  const reset = app.slice(app.indexOf("app.post('/api/users/:id/reset-password'"), app.indexOf("app.get('/api/assignments'"))
+  const reset = app.slice(app.indexOf("app.post('/api/users/:id/reset-password'"), app.indexOf('const temporaryPassword='))
   assert.match(reset, /canManageUser/)
   assert.match(reset, /must_change_password=TRUE,token_version=token_version\+1/)
   assert.match(reset, /passwordLinkService\.sendPasswordLink\(target/)
   assert.doesNotMatch(reset, /temporaryPassword|temporary_password/)
 })
 
-test('frontend consumes the email-link fragment, clears it from browser history and no longer displays temporary passwords', async () => {
+// Decided 13 Dec 2026: alongside the emailed link, a manager may set a one-time temporary password
+// (manual reset), shown once and never logged. It is the only place a password is ever shown.
+test('manual reset sets a one-time temporary password: scoped, forces a change, ends sessions, never logged', async () => {
+  const app = await read('../src/app.js')
+  const manual = app.slice(app.indexOf("app.post('/api/users/:id/temporary-password'"), app.indexOf("app.get('/api/assignments'"))
+  assert.match(manual, /canManageUser/)
+  assert.match(manual, /must_change_password=TRUE,token_version=token_version\+1/)
+  assert.match(manual, /Use Change Password for your own account/)
+  assert.match(manual, /USER_TEMPORARY_PASSWORD_SET/)
+  assert.doesNotMatch(manual.slice(manual.indexOf('audit(')), /temporaryPassword:password[^\n]*audit|audit\([^)]*password\b/)
+  assert.match(manual, /Cache-Control','no-store'/)
+})
+
+test('frontend consumes the email-link fragment, clears it from browser history and shows a password only in the manual reset window', async () => {
   const [front, api] = await Promise.all([read('../../src/App.tsx'), read('../../src/api.ts')])
   assert.match(front, /new URLSearchParams\(fragment\)\.get\("resetToken"\)/)
   assert.match(front, /window\.history\.replaceState/)
   assert.match(front, /Send \/ resend setup link/)
   const accountModal = front.slice(front.indexOf("{createdAccount && ("), front.indexOf("{userEditor && ("))
   assert.doesNotMatch(accountModal, /clipboard|Copy password|temporaryCredential|temporaryPassword|temporary_password/)
-  assert.doesNotMatch(front, /temporaryCredential|temporaryPassword|temporary_password|createdAccount\.password/)
-  assert.doesNotMatch(api, /temporaryPassword|temporary_password|resetToken\?:/)
+  assert.doesNotMatch(front, /temporaryCredential|temporary_password|createdAccount\.password/)
+  // A temporary password appears only in the manual reset: set, shown once, then cleared.
+  const outsideManualReset = front.replace(/const \[temporaryPasswordShown[\s\S]*?const resetMemberPassword/, '').replace(/\{temporaryPasswordShown && \([\s\S]*?\n        \)\}/, '')
+  assert.doesNotMatch(outsideManualReset, /temporaryPassword/)
+  assert.doesNotMatch(api.replace(/setTemporaryPassword:[\s\S]*?token\),/, ''), /temporaryPassword|temporary_password|resetToken\?:/)
 })
 
 test('mail service preserves the branded password-link HTML message', async () => {

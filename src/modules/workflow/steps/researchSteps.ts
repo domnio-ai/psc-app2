@@ -61,6 +61,11 @@ export const researchStepDefs: StepDefinition<ResearchStepKey, ResearchFacts>[] 
       check("reviewer", "block", f.reviewerIds.length > 0, "Choose at least one reviewer", "edit-reviewers", "plan"),
       check("milestones", "warn", f.milestoneCount > 0, "Add at least one milestone", "add-milestone", "plan"),
       check("oversight", "warn", Boolean(f.oversightManagerId), "Name an oversight manager", "edit-team", "plan"),
+      // Milestones are managed on the Plan step, so their reminders belong to it.
+      ...(f.pendingMilestoneNames?.length
+        ? f.pendingMilestoneNames.map((name, index) => check(`milestone-pending:${index}`, "warn", false, `Milestone "${name}" is still pending`, "open-plan", "plan"))
+        : [check("milestones-pending", "warn", f.pendingMilestones === 0,
+          `${f.pendingMilestones} ${f.pendingMilestones === 1 ? "milestone is" : "milestones are"} still pending`, "open-plan", "plan")]),
     ],
     actors: lead,
     waitingLabel: (f) => `Waiting for ${leadName(f)} to finish the plan`,
@@ -71,10 +76,6 @@ export const researchStepDefs: StepDefinition<ResearchStepKey, ResearchFacts>[] 
     unlockHint: "After the plan",
     checks: (f) => [
       check("evidence", "block", f.evidenceCount > 0, "Add at least one source or linked published document", "add-evidence", "evidence"),
-      ...(f.pendingMilestoneNames?.length
-        ? f.pendingMilestoneNames.map((name, index) => check(`milestone-pending:${index}`, "warn", false, `Milestone "${name}" is still pending`, "open-plan", "plan"))
-        : [check("milestones-pending", "warn", f.pendingMilestones === 0,
-          `${f.pendingMilestones} ${f.pendingMilestones === 1 ? "milestone is" : "milestones are"} still pending`, "open-plan", "plan")]),
     ],
     actors: lead,
     waitingLabel: (f) => `Waiting for ${leadName(f)} to gather the evidence`,

@@ -303,22 +303,6 @@ export default function ResearchWorkPlanPanel({
         </details>
       </section>
 
-      <details className="research-external-import-callout research-secondary-disclosure research-external-option">
-        <summary>External completion option</summary>
-        <div className="research-secondary-disclosure-body">
-          <div>
-            <small>EXTERNAL REPORT</small>
-            <h3>Import completed external research instead</h3>
-            <p>
-              Use this only when the research work was completed outside REDESY and a report already exists.
-              REDESY will still require formal review before publication.
-            </p>
-          </div>
-          <button type="button" className="research-import-action" onClick={onImportExternal}>
-            Import external report <span aria-hidden="true">→</span>
-          </button>
-        </div>
-      </details>
     </section>
   );
 }

@@ -147,16 +147,6 @@ export default function ResearchDiscussionPanel({
       </div>
       </details>
 
-      <footer className="research-work-handoff">
-        <div>
-          <small>NEXT STAGE</small>
-          <strong>Evidence</strong>
-          <span>Record controlled sources and Repository evidence for this research.</span>
-        </div>
-        <button type="button" onClick={onNext}>
-          Continue to Evidence <span aria-hidden="true">→</span>
-        </button>
-      </footer>
     </section>
   );
 }

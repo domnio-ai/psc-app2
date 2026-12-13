@@ -40,8 +40,8 @@ test("no evidence → evidence current, block", () => {
   assert.deepEqual(blocks(facts, "evidence"), ["evidence"]);
 });
 
-test("pending milestones warn on evidence", () => {
-  assert.equal(researchFlow({ ...base, pendingMilestones: 1 }).steps[2].checks.find((c) => c.id === "milestones-pending")?.ok, false);
+test("pending milestones warn on the plan step, where milestones are managed", () => {
+  assert.equal(researchFlow({ ...base, pendingMilestones: 1 }).steps[1].checks.find((c) => c.id === "milestones-pending")?.ok, false);
 });
 
 test("report started, not submitted → report current", () => {
@@ -107,7 +107,7 @@ test("changes requested with the reviewer since removed: Report is current, not 
 
 test("pending milestones are named, with their owner", () => {
   const f = { ...base, pendingMilestones: 2, pendingMilestoneNames: ["Field visits (with Mary)", "Data cleaning"] };
-  const labels = researchFlow(f).steps.find((s) => s.key === "evidence")!.checks.filter((c) => !c.ok).map((c) => c.label);
+  const labels = researchFlow(f).steps.find((s) => s.key === "plan")!.checks.filter((c) => !c.ok && c.id.startsWith("milestone-pending")).map((c) => c.label);
   assert.deepEqual(labels, ['Milestone "Field visits (with Mary)" is still pending', 'Milestone "Data cleaning" is still pending']);
 });
 

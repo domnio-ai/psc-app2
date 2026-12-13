@@ -14123,10 +14123,6 @@ export default function App() {
 
             </div>
 
-            <section className="research-documents-placeholder">
-              <h3>Evidence</h3>
-              <p>Use the Evidence tab to link Repository documents and record other research sources.</p>
-            </section>
 
             <ResearchDiscussionPanel
               comments={researchComments}

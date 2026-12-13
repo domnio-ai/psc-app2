@@ -29,7 +29,6 @@ export default function ResearchWorkSummary({ project }: Props) {
           <small>WORK EXECUTION</small>
           <strong>Research delivery</strong>
         </div>
-        <span>{project.title}</span>
       </div>
 
       <div className="research-work-inline-progress" aria-label={`${completion}% of milestones completed`}>

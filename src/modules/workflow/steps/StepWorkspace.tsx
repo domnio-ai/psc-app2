@@ -70,11 +70,35 @@ export function StepWorkspace<K extends string>(props: StepWorkspaceProps<K>) {
       <div className={props.toast ? "step-toast" : "step-toast-slot"} role="status">{props.toast}</div>
       <div className="step-body">
         <main className="step-main">
-          <NextStepCard
-            next={next}
-            moveOn={canOfferMoveOn ? { label: `Move on to ${following.label}`, onClick: () => setChecking(true) } : undefined}
-            onFix={props.onFix}
-          />
+          {selected === flow.current || !selectedView ? (
+            <NextStepCard
+              next={next}
+              moveOn={canOfferMoveOn ? { label: `Move on to ${following.label}`, onClick: () => setChecking(true) } : undefined}
+              onFix={props.onFix}
+            />
+          ) : (
+            // Looking at another step: say which, show its own reminders, and offer the way back,
+            // instead of repeating the current step's card on every page.
+            <section className="step-viewing" aria-label="Step you are viewing">
+              <div>
+                <small>{selectedView.state === "done" ? "Done" : selectedIndex < currentIndex ? "Earlier step" : "Coming up"}</small>
+                <h2>{selectedView.label}</h2>
+                {selectedView.checks.filter((check) => !check.ok).length > 0 && (
+                  <ul className="step-next-missing">
+                    {selectedView.checks.filter((check) => !check.ok).slice(0, 4).map((check) => (
+                      <li key={check.id} className={check.level}>
+                        <span>{check.level === "block" ? "Missing: " : "Worth checking: "}{check.label}</span>
+                        {next.mine && fixLink(check, props.onFix)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <button type="button" className="step-secondary" onClick={() => props.onSelect(flow.current)}>
+                Back to {currentView.label}: {next.mine ? next.title : next.waitingLabel || next.title}
+              </button>
+            </section>
+          )}
           {earlierOpen && earlierOpen.state !== "done" && (
             <p className="step-upcoming-note">This step comes after {earlierOpen.label}, which isn't done yet.{notReachedYet ? ` It opens once ${currentView.label} and ${earlierOpen.label} are done.` : ""}</p>
           )}

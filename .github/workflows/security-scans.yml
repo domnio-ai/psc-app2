@@ -369,17 +369,19 @@ jobs:
         with:
           node-version: 22
 
-      - name: Verify application copy uses APP2
+      # The product is named REDESY (decided 12 Dec 2026). The retired name "APP2" must not reappear in
+      # text people see; lowercase "app2" in code identifiers (package, storage keys, CSS classes) is fine.
+      - name: Verify application copy uses REDESY
         shell: pwsh
         run: |
-          $legacy = $brandingPaths = @('src', 'backend/src/mail-service.js', 'backend/src/notification-email-service.js', 'backend/src/password-link-service.js', 'backend/src/meetings/meetings-routes.js', 'backend/src/meetings/live-conference.js')
-          $legacy = Get-ChildItem -Path $brandingPaths -Recurse -File | Select-String -Pattern 'REDESY'
+          $brandingPaths = @('src', 'backend/src/mail-service.js', 'backend/src/notification-email-service.js', 'backend/src/password-link-service.js', 'backend/src/meetings/meetings-routes.js', 'backend/src/meetings/live-conference.js')
+          $legacy = Get-ChildItem -Path $brandingPaths -Recurse -File | Select-String -CaseSensitive -Pattern '\bAPP2\b'
           if ($legacy) {
-            $legacy | ForEach-Object { Write-Host "$($_.Path):$($_.LineNumber): legacy product name found" }
+            $legacy | ForEach-Object { Write-Host "$($_.Path):$($_.LineNumber): retired product name APP2 found" }
             exit 1
           }
-          if (Select-String -Path index.html -Pattern 'REDESY') {
-            Write-Error "index.html still contains the legacy product name."
+          if (-not (Select-String -Path index.html -CaseSensitive -Pattern 'REDESY')) {
+            Write-Error "index.html must name the product REDESY."
             exit 1
           }
 

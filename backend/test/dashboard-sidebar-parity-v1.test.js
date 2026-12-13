@@ -7,7 +7,7 @@ const dashboard=fs.readFileSync("src/modules/dashboard/ProgressiveDashboard.tsx"
 const notifications=fs.readFileSync("src/notifications.css","utf8");
 
 test("sidebar omits Needs My Attention while retaining the remaining module groups",()=>{
-  assert.match(app,/label: "Immediate Work"[\s\S]*items: \["Assignments", "Tasks", "Research Repository", "Reviews & Approvals"\]/);
+  assert.match(app,/label: "Immediate Work"[\s\S]*items: \["Assignments", "Tasks", "Research Repository", "Public Feedback", "Reviews & Approvals"\]/);
   assert.doesNotMatch(app,/\["warning", "Needs My Attention"\]/);
   assert.match(app,/label: "Awareness"[\s\S]*"Notifications", "Notice Board", "Calendar", "Reports & Analytics"/);
   assert.match(app,/label: "Tools & Knowledge"[\s\S]*"Document Repository", "Team & Users", "AI Researcher", "Felix Administration", "Audit Logs", "Settings"/);

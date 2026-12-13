@@ -63,7 +63,7 @@ import {registerMeetingsRoutes} from './meetings/meetings-routes.js'
 import {ASSET_MAX_BYTES,ASSET_TYPES,inlineLiveDocumentImages,registerLiveDocumentAssetAccess,registerLiveDocumentRoutes} from './live-documents/routes.js'
 import {createSnapshot,findAssignmentReportDocumentId,findResearchReportDocumentId,findTaskReportDocumentId} from './live-documents/document-service.js'
 import {writeLiveSectionsBack} from './live-documents/assignment-report-migration.js'
-import {jsonToHtml,ydocStateToJson} from './live-documents/render.js'
+import {jsonToHtml,ydocStateToJson,listSections} from './live-documents/render.js'
 import {writeResearchSectionsBack} from './live-documents/research-report-migration.js'
 import {flushLiveDocument} from './live-documents/store-flush.js'
 import {creditLine,creditTableHtml,taskReportContributors} from './live-documents/contributors.js'
@@ -5709,6 +5709,32 @@ app.get('/api/research/:id/report',authenticate,async(req,res,next)=>{
        ORDER BY rrs.section_order`,
       [req.params.id]
     )
+
+    // Once the report is written in the live editor, the live document is the report: answer with its
+    // sections (order, titles, text, owners), keeping each stored row's status and reviewer where the
+    // ids match. The stored rows alone never change after that, so counts and checks went stale.
+    const live=(await query(
+      `SELECT d.id,s.ydoc FROM documents d JOIN document_state s ON s.document_id=d.id
+        WHERE d.kind='research_report' AND d.entity_type='research_project' AND d.entity_id=$1`,
+      [req.params.id]
+    )).rows[0]
+    if(live?.ydoc){
+      const stored=new Map(sections.rows.map(row=>[row.id,row]))
+      const owners=new Map((await query(
+        `SELECT ds.id,ds.owner_id,u.name owner_name FROM document_sections ds LEFT JOIN users u ON u.id=ds.owner_id
+          WHERE ds.document_id=$1 AND ds.removed_at IS NULL`,[live.id])).rows.map(row=>[row.id,row]))
+      const outline=listSections(ydocStateToJson(live.ydoc)).filter(section=>section.sectionId)
+      return res.json(outline.map((section,index)=>{
+        const base=stored.get(section.sectionId)||{
+          section_key:section.templateKey||`live-${index+1}`,status:'Not Started',owner_id:null,reviewer_id:null,
+          updated_at:null,updated_by_name:null,owner_name:null,reviewer_name:null,
+        }
+        const owner=owners.get(section.sectionId)
+        const status=base.status==='Not Started'&&section.words>0?'Draft':base.status
+        return {...base,id:section.sectionId,title:section.title||base.title||'Untitled section',section_order:index+1,
+          content:section.text,status,owner_id:owner?.owner_id??base.owner_id,owner_name:owner?.owner_name??base.owner_name,live:true}
+      }))
+    }
 
     res.json(sections.rows)
   }catch(error){

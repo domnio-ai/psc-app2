@@ -9,7 +9,7 @@ export const WORK_SCOPE_STORAGE_KEY = "app2.sidebar.workScope";
 
 export const myWorkNavGroups: { label: string; items: string[] }[] = [
   { label: "Main", items: ["Dashboard"] },
-  { label: "My Work", items: ["Assignments", "Tasks", "Research Repository"] },
+  { label: "My Work", items: ["Assignments", "Tasks", "Research Repository", "Public Feedback"] },
   { label: "Updates", items: ["Notifications", "Calendar"] },
   { label: "Collaboration", items: ["Messages", "Meetings"] },
   { label: "Tools", items: ["Document Repository", "AI Researcher"] },
@@ -17,7 +17,7 @@ export const myWorkNavGroups: { label: string; items: string[] }[] = [
 
 export const manageTeamNavGroups: { label: string; items: string[] }[] = [
   { label: "Overview", items: ["Dashboard"] },
-  { label: "Oversight", items: ["Reviews & Approvals", "Assignments", "Tasks", "Research Repository"] },
+  { label: "Oversight", items: ["Reviews & Approvals", "Assignments", "Tasks", "Research Repository", "Public Feedback"] },
   { label: "Insight", items: ["Reports & Analytics", "Notice Board"] },
   { label: "People", items: ["Team & Users"] },
   { label: "Administration", items: ["Felix Administration", "Audit Logs", "Settings"] },

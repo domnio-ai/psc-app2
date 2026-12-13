@@ -117,14 +117,11 @@ export default function FeedbackInbox({ token, focusId, focusKey, userId, onCoun
   const canWork = Boolean(detail) && !isClosed && (canManage || mine);
 
   return (
-    <section id="research-feedback-panel" role="tabpanel" aria-labelledby="research-record-tab-feedback" className="feedback-inbox">
+    <section className="feedback-inbox" aria-label="Public feedback inbox">
       <header className="feedback-inbox-head">
-        <div>
-          <h3>Feedback from the public</h3>
-          <p>{canManage
-            ? "Sent with “Talk to us” on the sign-in page. Assign each item to an officer, who replies and closes it."
-            : "Feedback assigned to you. Reply to the sender, then close it."}</p>
-        </div>
+        <p className="feedback-inbox-lead">{canManage
+          ? "Assign each item to an officer, who replies to the sender and closes it."
+          : "Feedback assigned to you. Reply to the sender, then close it."}</p>
         <div className="feedback-inbox-filters" role="group" aria-label="Show feedback">
           {(["Waiting", "Responded", "Closed", "All"] as Filter[]).map((item) => (
             <button key={item} type="button" className={filter === item ? "active" : ""} aria-pressed={filter === item} onClick={() => setFilter(item)}>

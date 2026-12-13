@@ -539,3 +539,19 @@
     grid-template-columns:1fr !important;
   }
 }
+/* Research Report step: the outline in the REDESY look (no dark frame, readable titles, gold numbers). */
+.research-report-control-centre:not(#eg):not(#eg-rr) .report-builder-layout{border:1px solid #e3e6df!important;border-radius:14px;background:#fbfaf6!important;overflow:hidden}
+.research-report-control-centre:not(#eg):not(#eg-rr) .report-outline{padding:14px 12px!important;border-right:1px solid #e3e6df!important;background:#fbfaf6!important;scrollbar-width:thin;scrollbar-color:#d9c48a transparent}
+.research-report-control-centre:not(#eg):not(#eg-rr) .report-outline-head small{color:#8a6a1f!important;letter-spacing:.12em;font-weight:700}
+.research-report-control-centre:not(#eg):not(#eg-rr) .report-outline-head strong{color:#123524!important}
+.research-report-control-centre:not(#eg):not(#eg-rr) .report-outline-head span{color:#5a6a62!important}
+.research-report-control-centre:not(#eg):not(#eg-rr) .report-outline button{border:1px solid #e3e6df!important;border-radius:12px!important;background:#fff!important;color:#15221c!important;box-shadow:none!important}
+.research-report-control-centre:not(#eg):not(#eg-rr) .report-outline button:hover{border-color:#9cc4ad!important;background:#f5f9f6!important}
+.research-report-control-centre:not(#eg):not(#eg-rr) .report-outline button>span{flex:0 0 auto;width:32px;height:32px;border-radius:50%!important;background:#eef4ef!important;color:#1d6b45!important;font-weight:700}
+.research-report-control-centre:not(#eg):not(#eg-rr) .report-outline button strong{color:#15221c!important;font-weight:650}
+.research-report-control-centre:not(#eg):not(#eg-rr) .report-outline button small{color:#5a6a62!important}
+.research-report-control-centre:not(#eg):not(#eg-rr) .report-outline button.active{border-color:#1d6b45!important;background:#eef6f0!important;box-shadow:inset 3px 0 0 #1d6b45!important}
+.research-report-control-centre:not(#eg):not(#eg-rr) .report-outline button.active>span{background:linear-gradient(160deg,#f6d27a,#d9a93a)!important;color:#2b2105!important}
+.research-report-control-centre:not(#eg):not(#eg-rr) .report-outline button.active strong{color:#123524!important}
+.research-report-control-centre:not(#eg):not(#eg-rr) .report-outline button.active small{color:#36463e!important}
+.research-report-control-centre:not(#eg):not(#eg-rr) .report-outline{overflow-x:hidden!important}

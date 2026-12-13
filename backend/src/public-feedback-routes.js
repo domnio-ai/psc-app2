@@ -36,7 +36,7 @@ const addEvent = (client, submissionId, userId, action, body = '') =>
 
 const notify = (client, userId, title, body, submissionId, key) =>
   client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id,priority,target_workspace,target_tab,event_key)
-    VALUES($1,$2,$3,'public_feedback',$4,'Normal','Research Workspace','Feedback',$5)
+    VALUES($1,$2,$3,'public_feedback',$4,'Normal','Public Feedback','Feedback',$5)
     ON CONFLICT(user_id,event_key) WHERE event_key IS NOT NULL DO NOTHING`, [userId, title, body, submissionId, key])
 
 const handle = (work) => async (req, res, next) => {

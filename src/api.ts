@@ -2160,6 +2160,8 @@ export type ResearchReportSection = {
   id: string;
   section_key: string;
   title: string;
+  /** Read from the live report (the Report Builder) rather than the starting outline. */
+  live?: boolean;
   content: string;
   section_order: number;
   status:

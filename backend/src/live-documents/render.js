@@ -136,6 +136,10 @@ export const listSections = (json) => {
       templateKey: section.attrs.templateKey ?? null,
       position,
       words: (body.match(/\S+/g) || []).length,
+      // The body as plain text, one line per block (the title excluded).
+      text: section.childCount > 1
+        ? getText(section.cut(section.firstChild.nodeSize), { blockSeparator: '\n', textSerializers }).replace(/\n{2,}/g, '\n').trim()
+        : '',
     })
   })
   return sections

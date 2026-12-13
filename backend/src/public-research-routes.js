@@ -62,7 +62,7 @@ export function registerPublicResearchRoutes(app, {validate, limiter}) {
             [created.id, `To ${handler.name}, who receives public feedback.`])
         }
         await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id,priority,target_workspace,target_tab,event_key)
-          SELECT id,$4,$1,$5,$2,'Normal','Research Workspace',$6,'public-research:'||$2::text||':'||id::text
+          SELECT id,$4,$1,$5::text,$2,'Normal',CASE WHEN $5::text='public_feedback' THEN 'Public Feedback' ELSE 'Research Workspace' END,$6,'public-research:'||$2::text||':'||id::text
           FROM users WHERE active=TRUE AND (CASE WHEN $7::uuid IS NOT NULL THEN id=$7::uuid ELSE role=ANY($3::text[]) END)
           ON CONFLICT(user_id,event_key) WHERE event_key IS NOT NULL DO NOTHING`,
         [`${reference}: ${v.organisation} sent ${v.kind === 'Feedback' ? 'feedback' : `a research ${v.kind.toLowerCase()}`}: “${v.title}”.`, created.id, TRIAGE_ROLES,

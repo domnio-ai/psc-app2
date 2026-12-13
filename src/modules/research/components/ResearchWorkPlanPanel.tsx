@@ -1,5 +1,5 @@
 import { whyDisabled } from "../../../components/whyDisabled";
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { api, type ResearchMilestoneTask, type ResearchProject } from "../../../api";
 import ResearchWorkSummary from "../work/ResearchWorkSummary";
 import "../work/research-work-execution.css";
@@ -43,6 +43,8 @@ export default function ResearchWorkPlanPanel({
   const [taskNotice, setTaskNotice] = useState<Record<string, string>>({});
   const [editingMilestoneId, setEditingMilestoneId] = useState<string | null>(null);
   const [milestoneNotice, setMilestoneNotice] = useState("");
+  // The edit form sits below the list: bring it into view when "Edit details" is chosen.
+  const milestoneFormRef = useRef<HTMLDetailsElement | null>(null);
 
   const refreshMilestoneTasks = async (milestoneId: string) => {
     const result = await api.researchMilestoneTasks(token, project.id, milestoneId);
@@ -85,6 +87,13 @@ export default function ResearchWorkPlanPanel({
   const startEditingMilestone = (milestone: ResearchProject["milestones"][number]) => {
     setEditingMilestoneId(milestone.id);
     setMilestoneNotice("");
+    window.setTimeout(() => {
+      const form = milestoneFormRef.current;
+      if (!form) return;
+      form.open = true;
+      form.scrollIntoView({ behavior: "smooth", block: "start" });
+      form.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+    }, 0);
     setForm({
       title: milestone.title,
       description: milestone.description || "",
@@ -181,7 +190,10 @@ export default function ResearchWorkPlanPanel({
                   ))}
                   {!taskRows[milestone.id] && <small>{taskNotice[milestone.id] || "Loading milestone tasks…"}</small>}
                   {taskRows[milestone.id] && !taskRows[milestone.id].linked.length && <small>No tasks linked yet.</small>}
-                  {canManageTasks && (
+                  {canManageTasks && taskRows[milestone.id] && !taskRows[milestone.id].available.length && (
+                    <small className="research-milestone-task-hint">To link a task here, first link an assignment to this research (Related assignments, below); its tasks then appear in this list.</small>
+                  )}
+                  {canManageTasks && (!taskRows[milestone.id] || taskRows[milestone.id].available.length > 0) && (
                     <div className="research-milestone-task-controls">
                       <select aria-label={`Available task for ${milestone.title}`} value={taskSelections[milestone.id] || ""} onChange={(event) => setTaskSelections((current) => ({ ...current, [milestone.id]: event.target.value }))}>
                         <option value="">Choose a task from a linked assignment</option>
@@ -204,7 +216,7 @@ export default function ResearchWorkPlanPanel({
           )}
         </div>
 
-        <details className="research-secondary-disclosure research-add-milestone" open={Boolean(editingMilestoneId) || !project.milestones.length}>
+        <details ref={milestoneFormRef} className="research-secondary-disclosure research-add-milestone" open={Boolean(editingMilestoneId) || !project.milestones.length}>
           <summary>{editingMilestoneId ? "Edit milestone details" : project.milestones.length ? "Add another milestone" : "Add first milestone"}</summary>
           <div className="research-milestone-guidance">
             <strong>What makes a good milestone?</strong>

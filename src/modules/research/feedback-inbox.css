@@ -57,3 +57,12 @@
 .feedback-history span{font-size:12px;color:#5a6a62}
 .feedback-history p{margin:2px 0 0;font-size:13.5px;white-space:pre-wrap;color:#36463e}
 @media(max-width:900px){.feedback-inbox-body{grid-template-columns:minmax(0,1fr)}.feedback-inbox-list{max-height:none}.feedback-step-row{grid-template-columns:minmax(0,1fr)}}
+
+/* On its own page the page header names it: the inbox head is a light filter bar. */
+.feedback-inbox .feedback-inbox-head:not(#eg):not(#eg-fb){align-items:center;padding:12px 16px;background:#fff!important;border:1px solid #e3e6df;box-shadow:none}
+.feedback-inbox .feedback-inbox-head:not(#eg):not(#eg-fb)::before{content:none}
+.feedback-inbox .feedback-inbox-head:not(#eg):not(#eg-fb) .feedback-inbox-lead{margin:0;font-size:14px;color:#36463e!important}
+.feedback-inbox .feedback-inbox-filters button:not(#eg){border-color:#d6dfd8;background:#fff;color:#123524}
+.feedback-inbox .feedback-inbox-filters button:not(#eg) b{background:#eef2ee;color:#123524}
+.feedback-inbox .feedback-inbox-filters button.active:not(#eg){background:#1d6b45;border-color:#1d6b45;color:#fff}
+.feedback-inbox .feedback-inbox-filters button.active:not(#eg) b{background:rgba(255,255,255,.22);color:#fff}

@@ -2,7 +2,7 @@ import { whyDisabled } from "./components/whyDisabled";
 import type {PulseRow, PulseCalendar} from "./modules/dashboard/pulseTypes";
 import {
   ArrowRight, Bell, Bot, BriefcaseBusiness, CalendarDays, CalendarOff, ChartColumn, ClipboardCheck, Clock,
-  FileText, FlaskConical, LayoutDashboard, Library, ListChecks, Megaphone, Menu, MessagesSquare, Plus,
+  FileText, FlaskConical, Inbox, LayoutDashboard, Library, ListChecks, Megaphone, Menu, MessagesSquare, Plus,
   Presentation, ScrollText, Search, Settings, Sparkles, TriangleAlert, Upload, Users, type LucideIcon,
 } from "lucide-react";
 import ProgressiveDashboard, {PulseBell} from "./modules/dashboard/ProgressiveDashboard";
@@ -87,6 +87,7 @@ import ResearchCreationWizard from "./modules/research/components/ResearchCreati
 import ResearchProjectWorkspaceEntry from "./modules/research/ResearchProjectWorkspaceEntry";
 import type { ResearchWorkspaceMode } from "./modules/research/ResearchWorkspaceEntry";
 import { useOnboarding } from "./modules/onboarding/useOnboarding";
+import FeedbackInbox from "./modules/research/FeedbackInbox";
 import GettingStarted from "./modules/onboarding/GettingStarted";
 const WelcomeModal = lazy(() => import("./modules/onboarding/WelcomeModal"));
 import ResearchOverviewHome from "./modules/research/overview/ResearchOverviewHome";
@@ -470,6 +471,7 @@ const icons = {
   tasks: ListChecks,
   knowledge: Library,
   research: FlaskConical,
+  feedback: Inbox,
   ai: Sparkles,
   felix: Bot,
   documents: FileText,
@@ -501,6 +503,7 @@ const navItems: [IconName, string][] = [
   ["check", "Reviews & Approvals"],
   ["knowledge", "Document Repository"],
   ["research", "Research Repository"],
+  ["feedback", "Public Feedback"],
   ["ai", "AI Researcher"],
   ["felix", "Felix Administration"],
   ["team", "Team & Users"],
@@ -523,7 +526,7 @@ const navGroups: { label: string; items: string[] }[] = [
   { label: "Main", items: ["Dashboard"] },
   {
     label: "Immediate Work",
-    items: ["Assignments", "Tasks", "Research Repository", "Reviews & Approvals"],
+    items: ["Assignments", "Tasks", "Research Repository", "Public Feedback", "Reviews & Approvals"],
   },
   {
     label: "Awareness",
@@ -588,6 +591,8 @@ const navigationDescriptions: Record<string, string> = {
   "Research Repository":
     "Open the Research Workspace to plan, conduct, review and manage research projects, evidence and outputs.",
   "AI Researcher": "Open the separate AI-assisted research planning workspace.",
+  "Public Feedback":
+    "Read, assign and answer feedback the public sends with “Talk to us” on the sign-in page.",
   Documents:
     "Upload, review, approve, retain and archive controlled documents.",
   "Felix Administration":
@@ -648,6 +653,12 @@ const workspaceMeta: Record<
     subtitle:
       "Assigned decisions, completed review history and controlled finalisation.",
     icon: "check",
+  },
+  "Public Feedback": {
+    title: "Public Feedback",
+    subtitle:
+      "Feedback from the public on the Commission's research, publications and service.",
+    icon: "feedback",
   },
   "Research Repository": {
     title: "Research Workspace",
@@ -1115,6 +1126,17 @@ export default function App() {
   const [researchEntryModeRequestKey, setResearchEntryModeRequestKey] = useState(0);
   // A public feedback item to open in Research Workspace > Feedback (from a notification).
   const [researchFeedbackFocusId, setResearchFeedbackFocusId] = useState<string | null>(null);
+  const [feedbackFocusKey, setFeedbackFocusKey] = useState(0);
+  // Staff outside management see "Public Feedback" in the sidebar when feedback is assigned to them.
+  const [publicFeedbackAssigned, setPublicFeedbackAssigned] = useState(false);
+  useEffect(() => {
+    if (!token || !user || user.mustChangePassword) { setPublicFeedbackAssigned(false); return; }
+    let stopped = false;
+    api.publicFeedback(token)
+      .then((result) => { if (!stopped) setPublicFeedbackAssigned(result.rows.some((row) => row.assigned_to === user.id)); })
+      .catch(() => { if (!stopped) setPublicFeedbackAssigned(false); });
+    return () => { stopped = true; };
+  }, [token, user?.id, user?.mustChangePassword]);
   // New members: the first sign-in welcome and the dashboard's "Getting started" list.
   const onboarding = useOnboarding(token && user && !user.mustChangePassword ? token : "", active);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
@@ -1892,6 +1914,7 @@ export default function App() {
       user &&
         !(user.role === "Researcher" && label === "Team & Users") &&
         (label === "Leave" || roleNavigation[user.role].includes(label) || label === "Reviews & Approvals" ||
+          (label === "Public Feedback" && publicFeedbackAssigned) ||
           (label === "Assignments" && canAccessAssignmentsWorkspace)),
     );
   const assignedResearchReviewerIds = new Set(
@@ -3262,12 +3285,18 @@ export default function App() {
         return;
       }
       // Public feedback and public research requests open their tab in the Research Workspace.
-      if ((item.entity_type === "public_feedback" || item.entity_type === "public_research_submission") && item.entity_id) {
+      if (item.entity_type === "public_feedback" && item.entity_id) {
+        setResearchFeedbackFocusId(item.entity_id);
+        setFeedbackFocusKey((current) => current + 1);
+        setActive("Public Feedback");
+        await openNotification(item);
+        return;
+      }
+      if (item.entity_type === "public_research_submission" && item.entity_id) {
         setSelectedResearch(null);
         setSelectedExternalResearch(null);
         setActive("Research Repository");
-        if (item.entity_type === "public_feedback") setResearchFeedbackFocusId(item.entity_id);
-        requestResearchEntryMode(item.entity_type === "public_feedback" ? "Feedback" : "Requests");
+        requestResearchEntryMode("Requests");
         await openNotification(item);
         return;
       }
@@ -10515,6 +10544,9 @@ export default function App() {
               </Suspense>
               </section>
             )}
+            {active === "Public Feedback" && token && (
+              <FeedbackInbox token={token} userId={user?.id || null} focusId={researchFeedbackFocusId} focusKey={feedbackFocusKey} />
+            )}
             {active === "Reports & Analytics" && (
               <>
                 {dashboardReportContext && (
@@ -11637,7 +11669,6 @@ export default function App() {
                 workScope={workScope}
                 requestedMode={researchEntryModeRequest}
                 modeRequestKey={researchEntryModeRequestKey}
-                feedbackFocusId={researchFeedbackFocusId}
                 onCreateResearch={() => setResearchSourceChoiceOpen(true)}
                 onImportExternal={() => {
                   requestResearchEntryMode("Imported");

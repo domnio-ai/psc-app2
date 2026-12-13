@@ -111,7 +111,8 @@ test('listSections returns ids, titles, template keys, positions and body word c
   const sections = listSections(fixture)
   for (const section of sections) assert.ok(Number.isInteger(section.words) && section.words >= 0)
   assert.ok(sections[0].words > 0, 'the Summary body has words')
-  assert.deepEqual(sections.map(({ words: _words, ...rest }) => rest), [
+  for (const section of sections) assert.equal(typeof section.text, 'string')
+  assert.deepEqual(sections.map(({ words: _words, text: _text, ...rest }) => rest), [
     { sectionId: SECTION_IDS[0], title: 'Summary', templateKey: 'summary', position: 0 },
     { sectionId: SECTION_IDS[1], title: 'Findings', templateKey: 'findings', position: 1 },
     { sectionId: SECTION_IDS[2], title: 'Annex', templateKey: null, position: 2 },

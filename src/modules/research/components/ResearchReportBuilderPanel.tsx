@@ -103,6 +103,8 @@ export default function ResearchReportBuilderPanel({
   const totalWords = researchReport.reduce((sum, section) => sum + wordCount(section.content), 0);
   const estimatedPages = Math.max(1, Math.ceil(totalWords / 430));
   const hasDraftContent = draftedCount > 0;
+  // Once the report is written in the Report Builder its sections are changed there, not by a template.
+  const reportStarted = researchReport.some((section) => section.live);
   const latestVersion = researchReportVersions[0];
   const selectedReviewer = selectedReportSection?.reviewer_id
     ? reviewerOptions.find((item) => item.id === selectedReportSection.reviewer_id)
@@ -131,7 +133,8 @@ export default function ResearchReportBuilderPanel({
             <span>Report template</span>
             <select
               value={researchTemplateDownloadId}
-              disabled={researchTemplateApplying}
+              disabled={researchTemplateApplying || reportStarted}
+              title={reportStarted ? "The report is being written in the Report Builder. Add, rename or reorder its sections there." : undefined}
               onChange={async (event) => {
                 const templateKey = event.target.value;
                 setResearchTemplateDownloadId(templateKey);
@@ -191,7 +194,7 @@ export default function ResearchReportBuilderPanel({
                 </option>
               ))}
             </select>
-            <small>{researchTemplateLibrary.length} governed report structures</small>
+            <small>{reportStarted ? "Set when the report was started. Change sections in the Report Builder." : `${researchTemplateLibrary.length} governed report structures`}</small>
           </label>
         </div>
 

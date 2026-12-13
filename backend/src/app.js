@@ -2755,6 +2755,16 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-preview',authenticate,
   res.json(buildTaskContributionReport({task,assignment,ownerName:task.owner_name,preparedBy:req.user.name||task.owner_name,contributors:await taskReportContributors(task.id),override:previewOverride}))
 }catch(error){next(error)}})
 
+// The copy frozen at submission was taken while the report still read "Draft"; show its status now
+// (the stored copy itself is never changed).
+const TASK_REPORT_STATUS_LABELS={'Ready for Integration':['SUBMITTED FOR REVIEW','Pending review'],Accepted:['APPROVED','Approved'],Integrated:['APPROVED','Approved']}
+function withCurrentTaskReportStatus(html,status){
+  const label=TASK_REPORT_STATUS_LABELS[status]
+  if(!label||typeof html!=='string')return html
+  return html
+    .replace(/(<p class="app2-task-report-kicker">TASK REPORT · )WORKING DRAFT(<\/p>)/,`$1${label[0]}$2`)
+    .replace(/(<strong>Status:<\/strong><span>)Draft(<\/span>)/,`$1${label[1]}$2`)
+}
 app.get('/api/assignments/:id/tasks/:taskId/contribution-report',authenticate,async(req,res,next)=>{try{
   const task=(await query(`SELECT t.*,u.name owner_name,gd.title target_document_title,gds.title target_section_title
     FROM assignment_tasks t LEFT JOIN users u ON u.id=t.owner_id
@@ -2775,7 +2785,7 @@ app.get('/api/assignments/:id/tasks/:taskId/contribution-report',authenticate,as
     if(immutable?.html_snapshot){
       const snapshot=immutable.report_snapshot||{}
       const immutableTitle=plainTaskReportText(snapshot.contribution_title||task.contribution_title)||`${task.title} — Contribution Report`
-      return res.json({html:immutable.html_snapshot,title:immutableTitle,version:versionNumber,generatedAt:task.contribution_report_generated_at||null,status:task.contribution_status})
+      return res.json({html:withCurrentTaskReportStatus(immutable.html_snapshot,task.contribution_status),title:immutableTitle,version:versionNumber,generatedAt:task.contribution_report_generated_at||null,status:task.contribution_status})
     }
   }
   const live=await liveTaskReportOverride(task)

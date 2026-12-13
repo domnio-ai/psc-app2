@@ -53,6 +53,6 @@ test("submitted Task Report preview consumes the immutable snapshot", () => {
   const backend = read("backend/src/app.js");
   assert.match(backend, /SELECT html_snapshot,report_snapshot\s+FROM task_report_versions/s);
   assert.match(backend, /if\(immutable\?\.html_snapshot\)/);
-  assert.match(backend, /return res\.json\(\{html:immutable\.html_snapshot/);
+  assert.match(backend, /return res\.json\(\{html:withCurrentTaskReportStatus\(immutable\.html_snapshot,task\.contribution_status\)/);
 });
 

@@ -8675,7 +8675,7 @@ export default function App() {
             <article><span>OUR VISION</span><strong>A values-driven, citizen-centric public service.</strong></article>
             <article><span>OUR MISSION</span><p>To ensure an efficient, effective, ethical and inclusive public service for delivery of quality services to the citizenry.</p></article>
             <div><span>CORE VALUES</span><p>{["Integrity","Transparency & Accountability","Innovation & Agility","Diversity, Equity & Inclusivity","Responsiveness","Teamwork"].map(value=><b key={value}>{value}</b>)}</p></div>
-            <div className="login-talk"><span>TALK TO US</span><p>Research questions, ideas or feedback. No account needed.</p><button type="button" onClick={() => setPublicRequestOpen(true)}>Talk to us</button></div>
+            <div className="login-talk"><span>QUESTIONS OR FEEDBACK?</span><p>Research questions, ideas or feedback. No account needed.</p><button type="button" onClick={() => setPublicRequestOpen(true)}>Talk to us</button></div>
           </div>
         </section>
         <section className="login-card">
@@ -8693,7 +8693,7 @@ export default function App() {
                 list="app2-login-directory"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Search or enter an official email"
+                placeholder="Your official email address"
                 autoComplete="username"
                 required
               />
@@ -8702,7 +8702,7 @@ export default function App() {
                   <option key={member.email} value={member.email}>{member.name} — {member.role}</option>
                 ))}
               </datalist>
-              <small className="login-account-help">Choose an active REDESY account or enter an official email address.</small>
+              <small className="login-account-help">Use the email address of your Commission account.</small>
             </label>
             <label className="login-password-field">
               Password
@@ -8744,12 +8744,10 @@ export default function App() {
               {!loggingIn && <Icon name="arrow" />}
             </button>
           </form>
-          {loginDirectory.length > 0 && (
-            <div className="login-directory-status" aria-live="polite">
-              <strong>{loginDirectory.length} active staff accounts available</strong>
-              <span>Usernames are populated from REDESY. Passwords remain private and are never displayed.</span>
-            </div>
-          )}
+          <aside className="login-new-staff" aria-label="New to REDESY">
+            <span>NEW TO REDESY?</span>
+            <p>Your System Administrator sets up your account and gives you a temporary password. You choose your own password the first time you sign in.</p>
+          </aside>
         </section>
         {publicRequestOpen && (
           <Suspense fallback={null}>

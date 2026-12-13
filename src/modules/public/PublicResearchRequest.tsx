@@ -1,9 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { api } from "../../api";
 import { whyDisabled } from "../../components/whyDisabled";
 import "./public-research-request.css";
 
 type Kind = "Request" | "Proposal" | "Feedback";
+/** Small line icons for the three choices (decorative). */
+const KIND_ICONS: Record<"Request" | "Proposal" | "Feedback", ReactElement> = {
+  Request: <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /><path d="M9.2 9.3a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4" /><path d="M11 14.6v.1" /></svg>,
+  Proposal: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4v13H7z" /><path d="M14 3.5v4h4" /><path d="M9.5 12h6M9.5 15h6M9.5 18h3.5" /></svg>,
+  Feedback: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 5.5h15v10h-8l-4 3.5v-3.5h-3z" /><path d="M8 9.5h8M8 12.5h5" /></svg>,
+};
 /** What each choice means, in plain words, and how the form reads for it. */
 const KINDS: Record<Kind, { label: string; hint: string; titleLabel: string; titlePlaceholder: string; bodyLabel: string; bodyPlaceholder: string }> = {
   Request: {
@@ -82,7 +88,7 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
           <div>
             <small>PUBLIC SERVICE COMMISSION · RESEARCH DEPARTMENT</small>
             <h2 id="public-request-title">Talk to us</h2>
-            <p>Ask us to research a question, propose a study, or give feedback. The Research Department reads every submission.</p>
+            <p>Ask us to research a question, propose a study, or give feedback. The Research Department reads every submission. No account needed.</p>
           </div>
           <button type="button" className="public-request-close" aria-label="Close" onClick={onClose}>×</button>
         </header>
@@ -98,21 +104,30 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
         ) : (
           <form className="public-request-form" onSubmit={submit} noValidate>
             <fieldset className="public-request-kind">
-              <legend>What are you sending?</legend>
+              <legend>What would you like to do?</legend>
               {(Object.keys(KINDS) as Kind[]).map((kind) => (
                 <label key={kind} className={form.kind === kind ? "active" : ""}>
                   <input type="radio" name="public-request-kind" checked={form.kind === kind} onChange={() => set({ kind })} />
+                  <span className="public-request-kind-icon">{KIND_ICONS[kind]}</span>
                   <strong>{KINDS[kind].label}</strong>
                   <small>{KINDS[kind].hint}</small>
                 </label>
               ))}
             </fieldset>
+            <section className="public-request-section" aria-labelledby="public-request-about">
+            <h3 id="public-request-about"><b>1</b> What it is about</h3>
             <label>{KINDS[form.kind].titleLabel}
               <input ref={firstField} value={form.title} maxLength={240} onChange={(event) => set({ title: event.target.value })} placeholder={KINDS[form.kind].titlePlaceholder} />
             </label>
             <label>{KINDS[form.kind].bodyLabel}
               <textarea rows={5} value={form.description} maxLength={6000} onChange={(event) => set({ description: event.target.value })} placeholder={KINDS[form.kind].bodyPlaceholder} />
+              <span className={`public-request-count${form.description.trim().length >= 20 ? " ok" : ""}`}>
+                {form.description.trim().length < 20 ? `At least 20 characters · ${form.description.trim().length} so far` : `${form.description.length} of 6000 characters`}
+              </span>
             </label>
+            </section>
+            <section className="public-request-section" aria-labelledby="public-request-you">
+            <h3 id="public-request-you"><b>2</b> About you <small>So we can reply. Your details are used only for this submission.</small></h3>
             <div className="public-request-two">
               <label>Organisation
                 <input value={form.organisation} maxLength={200} onChange={(event) => set({ organisation: event.target.value })} placeholder="Ministry, county, institution or 'Member of the public'" />
@@ -127,6 +142,7 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
                 <input type="tel" value={form.phone} maxLength={40} autoComplete="tel" onChange={(event) => set({ phone: event.target.value })} />
               </label>
             </div>
+            </section>
             {/* Left empty by people; bots that fill every field are ignored. */}
             <label className="public-request-trap" aria-hidden="true">Website
               <input tabIndex={-1} autoComplete="off" value={form.website} onChange={(event) => set({ website: event.target.value })} />
@@ -138,7 +154,7 @@ export default function PublicResearchRequest({ onClose }: { onClose: () => void
             {error && <p className="public-request-error" role="alert">{error}</p>}
             <footer>
               <button type="button" className="public-request-secondary" onClick={onClose}>Cancel</button>
-              <button type="submit" className="public-request-primary" disabled={sending} title={whyDisabled(sending, [sending, "Sending…"])}>{sending ? "Sending…" : "Send submission"}</button>
+              <button type="submit" className="public-request-primary" disabled={sending} title={whyDisabled(sending, [sending, "Sending…"])}>{sending ? "Sending…" : form.kind === "Feedback" ? "Send feedback" : form.kind === "Proposal" ? "Send proposal" : "Send question"}</button>
             </footer>
           </form>
         )}

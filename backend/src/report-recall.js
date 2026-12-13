@@ -1,9 +1,12 @@
 // Recall: the person who submitted a report may take it back until the reviewer acts on it.
-// The reviewer has acted once they start the review, comment on it, or record a decision
-// (approve, return or reject); after that only the reviewer's return route opens the report.
+// The reviewer has acted once they comment on it or record a decision (approve, return or
+// reject); after that only the reviewer's return route opens the report. For a task report,
+// opening it to read is not acting on it (13 Dec 2026), and the task owner or a manager of the
+// assignment may recall it as well as the person who submitted it.
 // The recalled submission keeps its record, marked 'Recalled', and the reviewer is told.
 import {audit} from './audit.js'
 import {query, transaction} from './db.js'
+import {canManageAssignment} from './scope.js'
 
 const fail = (statusCode, message) => Object.assign(new Error(message), {statusCode})
 const ACTED = 'The reviewer has already acted on this report, so it can no longer be recalled. Ask the reviewer to return it for changes.'
@@ -50,13 +53,11 @@ export function registerReportRecallRoutes(app, {authenticate, loadGeneratedDocu
       `SELECT * FROM task_report_versions WHERE task_id=$1 AND version_number=$2 FOR UPDATE`,
       [task.id, Number(task.contribution_report_version || 0)])).rows[0]
     const submitter = version?.submitted_by || task.owner_id
-    if (req.user.id !== submitter && req.user.id !== task.owner_id) throw fail(403, 'Only the person who submitted this report can recall it.')
+    if (req.user.id !== submitter && req.user.id !== task.owner_id && !(await canManageAssignment(req.user, task.assignment_id))) {
+      throw fail(403, 'Only the person who submitted this report, the task owner or a manager can recall it.')
+    }
     if (version && version.status !== 'Submitted') throw fail(409, ACTED)
-    const started = (await client.query(
-      `SELECT 1 FROM assignment_history WHERE assignment_id=$1 AND action='TASK_REPORT_REVIEW_STARTED'
-         AND details->>'taskId'=$2 AND details->>'reportVersion'=$3 LIMIT 1`,
-      [task.assignment_id, task.id, String(Number(task.contribution_report_version || 0))])).rowCount > 0
-    if (started || await reviewerCommentedSince(client, 'task', task.id, task.reviewer_id, version?.submitted_at || task.contribution_ready_at)) throw fail(409, ACTED)
+    if (await reviewerCommentedSince(client, 'task', task.id, task.reviewer_id, version?.submitted_at || task.contribution_ready_at)) throw fail(409, ACTED)
     const updated = (await client.query(
       `UPDATE assignment_tasks SET contribution_status='Draft', contribution_ready_at=NULL, updated_at=NOW()
         WHERE id=$1 RETURNING *`, [task.id])).rows[0]

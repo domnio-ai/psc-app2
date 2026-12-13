@@ -11,7 +11,7 @@ export const myWorkNavGroups: { label: string; items: string[] }[] = [
   { label: "Main", items: ["Dashboard"] },
   { label: "My Work", items: ["Assignments", "Tasks", "Research Repository", "Public Feedback"] },
   { label: "Updates", items: ["Notifications", "Calendar"] },
-  { label: "Collaboration", items: ["Messages", "Meetings"] },
+  { label: "Collaboration", items: ["Messages", "Meetings", "Memos"] },
   { label: "Tools", items: ["Document Repository", "AI Researcher"] },
 ];
 

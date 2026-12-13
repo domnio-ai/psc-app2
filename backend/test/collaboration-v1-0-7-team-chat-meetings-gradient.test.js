@@ -11,7 +11,7 @@ const meetCss = fs.readFileSync(path.join(root,"src","modules","meetings","meeti
 
 test("Team Chat is displayed under Collaboration without changing Messages routing",()=>{
   assert.match(app,/label: "Awareness"[\s\S]*items: \["Notifications", "Notice Board", "Calendar", "Reports & Analytics"\]/);
-  assert.match(app,/label: "Collaboration"[\s\S]*items: \["Messages", "Meetings"\]/);
+  assert.match(app,/label: "Collaboration"[\s\S]*items: \["Messages", "Meetings"(?:, "Memos")?\]/);
   assert.match(app,/label === "Messages" \? "Team Chat"/);
   assert.match(app,/active === "Messages"/);
   assert.match(app,/MessagesWorkspace/);

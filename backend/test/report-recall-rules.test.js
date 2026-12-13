@@ -30,12 +30,15 @@ test('recall routes are registered for every report area', () => {
   assert.match(meetings, /\/api\/meetings\/:id\/minutes\/recall/)
 })
 
-test('a task report cannot be recalled once the reviewer started, commented or decided', () => {
+// 13 Dec 2026: opening a task report to read it no longer blocks a recall; a comment or decision does.
+// The task owner or a manager of the assignment may recall it as well as the submitter.
+test('a task report cannot be recalled once the reviewer commented or decided', () => {
   const body = routeBody(recall, "'/api/assignments/:id/tasks/:taskId/recall-report'")
   assert.match(body, /contribution_status !== 'Ready for Integration'/)
   assert.match(body, /version\.status !== 'Submitted'\) throw fail\(409, ACTED\)/)
-  assert.match(body, /TASK_REPORT_REVIEW_STARTED/)
+  assert.doesNotMatch(body, /TASK_REPORT_REVIEW_STARTED/)
   assert.match(body, /reviewerCommentedSince\(client, 'task'/)
+  assert.match(body, /canManageAssignment\(req\.user, task\.assignment_id\)/)
 })
 
 test('an assignment report can be recalled only while it is Submitted and uncommented', () => {
@@ -81,7 +84,7 @@ test('every submit asks first, with an acknowledgement tick', () => {
 })
 
 test('locked work shows who reopens it, and Recall only for the submitter', () => {
-  assert.match(appTsx, /<LockedNotice[\s\S]{0,400}recallSelectedTaskReport/)
+  assert.match(appTsx, /<LockedNotice[\s\S]{0,600}recallSelectedTaskReport/)
   assert.match(appTsx, /<LockedNotice[\s\S]{0,600}recallCompleteResearchReport/)
   assert.match(builder, /report\.status === "Submitted" && [^\n]*report\.submitted_by === currentUserId/)
   assert.match(minutesUi, /<LockedNotice[\s\S]{0,400}recallMinutes/)

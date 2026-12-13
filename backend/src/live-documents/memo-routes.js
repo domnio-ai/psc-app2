@@ -9,6 +9,7 @@ import { query, transaction } from '../db.js'
 import { storeDocument, validateDocumentUpload } from '../document-storage.js'
 import { sanitizeTaskReportHtml } from '../task-report-formatting.js'
 import { exportFileName, reportSectionsOfHtml } from './export.js'
+import { buildPscMemoPdf } from '../task-report-pdf.js'
 import { flushLiveDocument } from './store-flush.js'
 import {
   MEMO,
@@ -217,6 +218,29 @@ export async function memoExportHeading(document, run = query) {
       Status: memo.status === 'Approved' ? 'Approved' : memo.status,
     },
   }
+}
+
+/**
+ * The memo in the standard PSC internal-memo layout (From / To / Through / Date / SUBJECT, body,
+ * signatory, Copy to). Used for the download at any stage and for the PDF published on approval.
+ */
+export async function memoPdf(memo, html, run = query) {
+  const approvers = await loadApprovers(memo.id, run)
+  const author = (await run('SELECT name, role, division FROM users WHERE id=$1', [memo.author_id])).rows[0]
+  const office = author ? [author.role, author.division].filter(Boolean).join(', ') : ''
+  return Buffer.from(await buildPscMemoPdf({
+    from: office || author?.name || '',
+    to: memo.to_line || '',
+    through: approvers.map((approver) => [approver.name, approver.role].filter(Boolean).join(', ')).join('; '),
+    date: memo.approved_at ?? memo.submitted_at ?? new Date(),
+    subject: memo.subject,
+    reference: memo.reference,
+    sections: reportSectionsOfHtml(html),
+    signatoryName: author?.name || '',
+    signatoryTitle: office,
+    copyTo: String(memo.cc_line || '').split(/[;\n]+/).map((line) => line.trim()).filter(Boolean),
+    classification: memo.classification,
+  }))
 }
 
 const recordCode = (value) =>
@@ -455,6 +479,26 @@ export function registerMemoRoutes(app, { exportReport, documentView, inlineImag
     }),
   )
 
+  // The memo as a PSC internal-memo PDF, at any stage, for anyone who may open it.
+  app.get(
+    '/api/memos/:id/pdf',
+    authenticate,
+    uuidParams,
+    route(async (req, res) => {
+      const { memo } = await requireMemo(req.user, req.params.id)
+      const document = await findMemoDocument(memo.id)
+      if (!document) throw httpError(404, 'This memo has no text yet.')
+      if (!document.locked) await flushLiveDocument(document.id)
+      const state = (await query('SELECT html FROM document_state WHERE document_id=$1', [document.id])).rows[0]
+      const html = inlineImages ? await inlineImages(document.id, sanitizeTaskReportHtml(state?.html ?? '')) : sanitizeTaskReportHtml(state?.html ?? '')
+      const bytes = await memoPdf(memo, html)
+      res.set('Content-Type', 'application/pdf')
+      res.set('Content-Disposition', `attachment; filename="${exportFileName(`Memo ${memo.reference}`, 'pdf')}"`)
+      res.set('Cache-Control', 'no-store')
+      res.send(bytes)
+    }),
+  )
+
   app.post(
     '/api/memos/:id/approve',
     authenticate,
@@ -473,11 +517,8 @@ export function registerMemoRoutes(app, { exportReport, documentView, inlineImag
         if (!exportReport) throw httpError(503, 'Publishing is not available.')
         const state = (await query('SELECT html FROM document_state WHERE document_id=$1', [document.id])).rows[0]
         const html = await inlineImages(document.id, sanitizeTaskReportHtml(state?.html ?? ''))
-        const heading = await memoExportHeading(document)
-        heading.metadata.Status = 'Approved'
-        heading.metadata.Date = new Date().toISOString().slice(0, 10)
-        heading.metadata['Approved by'] = approvers.map((approver) => approver.name).join('; ')
-        const pdfBytes = Buffer.from(await exportReport('pdf', { title: heading.title, metadata: heading.metadata, sections: reportSectionsOfHtml(html) }))
+        // Published in the standard PSC memo layout, dated the day it is approved.
+        const pdfBytes = await memoPdf({ ...memo, approved_at: new Date() }, html)
         const checked = validateDocumentUpload(pdfBytes, exportFileName(`Memo ${memo.reference}`, 'pdf'), 'application/pdf')
         prepared = { pdfBytes, checked, stored: await storeDocument(pdfBytes, checked.extension) }
       }

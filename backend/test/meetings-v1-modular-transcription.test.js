@@ -54,6 +54,6 @@ test('Meetings V1.0.1 guards the modular mount on a resolved signed-in user id',
 
 test('Meetings preserves the protected Awareness and Collaboration navigation contracts',()=>{
   assert.match(front,/label: "Awareness"[\s\S]*items: \["Notifications", "Notice Board", "Calendar", "Reports & Analytics"\]/)
-  assert.match(front,/label: "Collaboration"[\s\S]*items: \["Messages", "Meetings"\]/)
-  assert.match(front,/label: "Collaboration", items: \["Messages", "Meetings"\]/)
+  assert.match(front,/label: "Collaboration"[\s\S]*items: \["Messages", "Meetings"(?:, "Memos")?\]/)
+  assert.match(front,/label: "Collaboration", items: \["Messages", "Meetings"(?:, "Memos")?\]/)
 })

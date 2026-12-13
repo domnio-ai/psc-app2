@@ -513,6 +513,7 @@ const navItems: [IconName, string][] = [
   ["announce", "Notice Board"],
   ["calendar", "Calendar"],
   ["meetings", "Meetings"],
+  ["documents", "Memos"],
   ["audit", "Audit Logs"],
   ["settings", "Settings"],
 ];
@@ -532,7 +533,7 @@ const navGroups: { label: string; items: string[] }[] = [
     label: "Awareness",
     items: ["Notifications", "Notice Board", "Calendar", "Reports & Analytics"],
   },
-  { label: "Collaboration", items: ["Messages", "Meetings"] },
+  { label: "Collaboration", items: ["Messages", "Meetings", "Memos"] },
   {
     label: "Tools & Knowledge",
     items: ["Document Repository", "Team & Users", "AI Researcher", "Felix Administration", "Audit Logs", "Settings"],
@@ -559,6 +560,7 @@ const roleNavigation: Record<Role, string[]> = {
     "Notice Board",
     "Calendar",
     "Meetings",
+    "Memos",
     "Settings",
   ],
 };
@@ -610,6 +612,7 @@ const navigationDescriptions: Record<string, string> = {
   Leave: "Request leave, review your balance and track your own leave history.",
   Calendar: "Open live assignment deadlines and approved notice events.",
   Meetings: "Schedule governed meetings, manage agendas and participants, transcribe recordings and prepare minutes and actions.",
+  Memos: "Write internal memos, send them through their approvers and download them in the PSC memo layout.",
   "Audit Logs": "Inspect the read-only record of security and system activity.",
   Settings:
     "Configure organization defaults, themes, email, maintenance and updates.",
@@ -683,6 +686,12 @@ const workspaceMeta: Record<
     subtitle:
       "Schedule, transcribe and govern meetings, minutes, decisions and actions.",
     icon: "calendar",
+  },
+  Memos: {
+    title: "Memos",
+    subtitle:
+      "Internal memos: write, route through approvers and download in the standard PSC layout.",
+    icon: "documents",
   },
   "Document Repository": {
     title: "Document Repository",
@@ -10572,6 +10581,11 @@ export default function App() {
               </Suspense>
               </section>
             )}
+            {active === "Memos" && token && user?.id && (
+              <Suspense fallback={<div className="report-loading">Loading memos...</div>}>
+                <MemosPanel token={token} currentUserId={user.id} currentUserName={user.name || ""} />
+              </Suspense>
+            )}
             {active === "Public Feedback" && token && (
               <FeedbackInbox token={token} userId={user?.id || null} focusId={researchFeedbackFocusId} focusKey={feedbackFocusKey} />
             )}
@@ -10723,11 +10737,6 @@ export default function App() {
                 onSearchChange={setDocumentSearch}
               />
 
-              {token && user?.id && (
-                <Suspense fallback={<div className="report-loading">Loading memos...</div>}>
-                  <MemosPanel token={token} currentUserId={user.id} currentUserName={user.name || ""} />
-                </Suspense>
-              )}
 
               <details className="repository-administration-hub">
                 <summary>
@@ -15518,7 +15527,7 @@ export default function App() {
                               reason={`it was submitted to ${selectedAssignmentTask.reviewer_name || "the reviewer"} for review`}
                               actor={selectedAssignmentTask.reviewer_name || "the reviewer"}
                               opensFor="returns it for changes"
-                              onRecall={isSelectedTaskOwner ? () => void recallSelectedTaskReport() : undefined}
+                              onRecall={canEditSelectedTaskReport && selectedAssignmentTask.reviewer_id !== user?.id ? () => void recallSelectedTaskReport() : undefined}
                               recallBusy={taskReportRecallBusy}
                             />
                           ) : undefined,

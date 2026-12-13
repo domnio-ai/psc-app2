@@ -103,4 +103,31 @@ export const approveMemo = (token: string, memoId: string, note: string) =>
   request<Memo>(`/memos/${id(memoId)}/approve`, token, json("POST", { note }));
 export const returnMemo = (token: string, memoId: string, note: string) =>
   request<Memo>(`/memos/${id(memoId)}/return`, token, json("POST", { note }));
+/** Saves the memo as a PDF in the standard PSC internal-memo layout. */
+export async function downloadMemoPdf(token: string, memoId: string, reference: string) {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/memos/${id(memoId)}/pdf`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+  } catch {
+    throw new Error("REDESY could not reach its API.");
+  }
+  if (!response.ok) {
+    let message = `The PDF could not be made (${response.status}).`;
+    try {
+      const body = await response.json();
+      if (body && typeof body.error === "string") message = body.error;
+    } catch {
+      /* not JSON */
+    }
+    throw new Error(message);
+  }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `Memo ${reference}.pdf`.replace(/[\\/:*?"<>|]+/g, "-");
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
 export const withdrawMemo = (token: string, memoId: string) => request<Memo>(`/memos/${id(memoId)}/withdraw`, token, json("POST", {}));

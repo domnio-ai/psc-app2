@@ -18,6 +18,7 @@ import {
   withdrawMemo,
   type ApproverOption,
   type Memo,
+  downloadMemoPdf,
 } from "./memoApi";
 import "./memos.css";
 
@@ -185,6 +186,22 @@ export default function LiveMemo({ token, memoId, currentUserId, currentUserName
               <dd>{memo.classification.charAt(0) + memo.classification.slice(1).toLowerCase()}</dd>
             </dl>
           )}
+          {/* The memo in the standard PSC internal-memo layout, at any stage. */}
+          <button
+            type="button"
+            className="secondary memo-download"
+            disabled={busy}
+            title={whyDisabled(busy, [busy, "Please wait: the memo is being saved."])}
+            onClick={() => {
+              setMessage("");
+              void downloadMemoPdf(token, memo.id, memo.reference).catch((error) => {
+                setTone("error");
+                setMessage(error instanceof Error ? error.message : "The PDF could not be made.");
+              });
+            }}
+          >
+            Download PDF
+          </button>
           {memo.permissions.edit && !editingDetails && (
             <button type="button" className="secondary" onClick={() => setEditingDetails(true)} disabled={busy} title={whyDisabled(busy, [busy, "Please wait: the memo is being saved."])}>
               Edit details and approvers

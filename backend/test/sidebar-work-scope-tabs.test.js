@@ -33,7 +33,7 @@ test('My work keeps only owned or review rows and recounts the cards', async()=>
 test('the two tabs split the sidebar items as agreed', async()=>{
   const {myWorkNavGroups,manageTeamNavGroups,scopeNavLabel}=await loadWorkScope();
   const items=(groups)=>groups.flatMap(g=>g.items);
-  assert.deepEqual(items(myWorkNavGroups),['Dashboard','Assignments','Tasks','Research Repository','Public Feedback','Notifications','Calendar','Messages','Meetings','Document Repository','AI Researcher']);
+  assert.deepEqual(items(myWorkNavGroups),['Dashboard','Assignments','Tasks','Research Repository','Public Feedback','Notifications','Calendar','Messages','Meetings','Memos','Document Repository','AI Researcher']);
   assert.deepEqual(items(manageTeamNavGroups),['Dashboard','Reviews & Approvals','Assignments','Tasks','Research Repository','Public Feedback','Reports & Analytics','Notice Board','Team & Users','Felix Administration','Audit Logs','Settings']);
   assert.equal(scopeNavLabel('team','Dashboard'),'Team overview');
   assert.equal(scopeNavLabel('mine','Dashboard'),undefined);

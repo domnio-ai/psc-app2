@@ -3050,6 +3050,26 @@ app.post('/api/assignments/:id/tasks/:taskId/contribution-review',authenticate,v
           VALUES($1::uuid,$2::varchar,$3::text,'assignment_task',$4::uuid)`,[row.owner_id,notificationTitle,notificationBody,row.id])
       }
 
+      // Everyone else who worked on the report hears the outcome too: whoever wrote in the live report
+      // or submitted it to the reviewer (the owner is told above; the reviewer made the decision).
+      {
+        reviewStage='contributor-notification'
+        const otherTitle=decision==='Approved'?'A task report you worked on was approved':decision==='Rejected'?'A task report you worked on was rejected':'Changes requested on a task report you worked on'
+        const otherBody=decision==='Approved'
+          ? `“${row.title}” was approved.`
+          : decision==='Rejected'
+            ? `“${row.title}” was rejected. Reason: ${comments}.`
+            : `Changes were requested on “${row.title}”. ${comments}`
+        await client.query(`INSERT INTO notifications(user_id,title,body,entity_type,entity_id)
+          SELECT DISTINCT u.id,$1::varchar,$2::text,'assignment_task',$3::uuid
+          FROM users u
+          WHERE u.active=TRUE AND u.id<>$4::uuid AND u.id IS DISTINCT FROM $5::uuid
+            AND (u.id IN(SELECT l.user_id FROM documents d JOIN document_edit_log l ON l.document_id=d.id
+                          WHERE d.kind='task_report' AND d.entity_type='assignment_task' AND d.entity_id=$3::uuid)
+              OR u.id IN(SELECT a.user_id FROM audit_logs a WHERE a.entity_id=($3::uuid)::text AND a.action='TASK_REPORT_SUBMITTED_TO_REVIEWER'))`,
+          [otherTitle,otherBody,row.id,req.user.id,row.owner_id||null])
+      }
+
       if(decision==='Rejected'){
         reviewStage='manager-notification'
         const managerBody=`“${row.title}” was rejected by ${req.user.name||'the assigned reviewer'}. Review the reason and reopen for revision or reassign the task.`

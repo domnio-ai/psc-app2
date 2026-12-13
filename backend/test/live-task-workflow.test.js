@@ -116,6 +116,20 @@ test('task report workflow on a live document', async (t) => {
       assert.match(taken.at(-1).html, /second submission with the method/)
     })
 
+    await t.test('a decision reaches everyone who worked on the report, not only the owner', async () => {
+      const { users, document, submit, review, taskId } = await setup()
+      // The owner and a team member both write; the reviewer then asks for changes.
+      await write(document.id, doc(section(null, 'Findings', 'owner text')), users.owner.id)
+      await write(document.id, doc(section(null, 'Findings', 'owner text and the member\'s method')), users.member.id)
+      assert.equal((await submit('<p>x</p>')).status, 200)
+      assert.equal((await review('Changes Requested', 'Add the sample size.')).status, 200)
+      const told = (await db.pool.query('SELECT user_id, title FROM notifications WHERE entity_id=$1 AND title ILIKE $2', [taskId, '%changes requested%'])).rows
+      const byUser = Object.fromEntries(told.map((row) => [row.user_id, row.title]))
+      assert.equal(byUser[users.owner.id], 'Changes requested on task report')
+      assert.equal(byUser[users.member.id], 'Changes requested on a task report you worked on')
+      assert.equal(byUser[users.reviewer.id], undefined, 'the reviewer made the decision')
+    })
+
     await t.test('the preview panel submits with no text of its own: the document provides it', async () => {
       const { users, document, task, submit } = await setup()
       await write(document.id, doc(section(null, 'Findings', 'text only the document has')), users.owner.id)

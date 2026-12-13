@@ -549,3 +549,144 @@ export const buildPscTaskFinalPdf = async (title, metadata = {}, sections = [], 
   pdf.end();
   return completed;
 };
+
+// ---------------------------------------------------------------------------------------------
+// The standard PSC internal memo (13 Dec 2026, from the Commission's own memos): logo, "PUBLIC
+// SERVICE COMMISSION" and "INTERNAL MEMO", a heavy rule, From / To / Through / Date / SUBJECT with
+// aligned colons, a heavy rule, the justified body, the signatory (name underlined, then role),
+// "Copy to:" and page numbers. Confidential and restricted memos carry their marking on each page.
+
+const ordinalDay = (day) => {
+  const remainder = day % 100;
+  if (remainder >= 11 && remainder <= 13) return `${day}th`;
+  return `${day}${{ 1: "st", 2: "nd", 3: "rd" }[day % 10] || "th"}`;
+};
+/** "10th December, 2026", as PSC memos write dates. */
+export const pscMemoDate = (value) => {
+  const date = value ? new Date(value) : new Date();
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Nairobi", day: "numeric", month: "long", year: "numeric" }).formatToParts(date);
+  const pick = (type) => parts.find((part) => part.type === type)?.value || "";
+  return `${ordinalDay(Number(pick("day")))} ${pick("month")}, ${pick("year")}`;
+};
+
+/**
+ * @param {{ from: string, to: string, through?: string, date?: string|Date, subject: string,
+ *   sections: {title?: string, content: string, heading?: boolean}[], signatoryName?: string,
+ *   signatoryTitle?: string, copyTo?: string[], reference?: string, classification?: string }} memo
+ */
+export const buildPscMemoPdf = async (memo) => {
+  const logo = await readFile(new URL("../../public/psc-logo.png", import.meta.url)).catch(() => null);
+  const pdf = new PDFDocument({
+    size: "A4",
+    margin: PAGE_MARGIN,
+    bufferPages: true,
+    info: { Title: `Internal memo: ${memo.subject || ""}`.slice(0, 300), Author: "Public Service Commission", Subject: "Internal memo" },
+  });
+  await registerTimesFonts(pdf);
+  const chunks = [];
+  pdf.on("data", (chunk) => chunks.push(chunk));
+  const completed = new Promise((resolve, reject) => {
+    pdf.on("end", () => resolve(Buffer.concat(chunks)));
+    pdf.on("error", reject);
+  });
+  const width = pdf.page.width - PAGE_MARGIN * 2;
+  const rule = (weight) => {
+    pdf.strokeColor("#111111").lineWidth(weight).moveTo(PAGE_MARGIN, pdf.y).lineTo(PAGE_MARGIN + width, pdf.y).stroke();
+  };
+
+  // Letterhead.
+  if (logo) {
+    try {
+      pdf.image(logo, (pdf.page.width - 92) / 2, 40, { fit: [92, 92] });
+      pdf.y = 140;
+    } catch {
+      pdf.y = 60;
+    }
+  } else {
+    pdf.y = 60;
+  }
+  pdf.font("TNR-Bold").fontSize(13).fillColor(INK).text("PUBLIC SERVICE COMMISSION", PAGE_MARGIN, pdf.y, { width, align: "center" });
+  pdf.moveDown(0.55);
+  pdf.font("TNR-Bold").fontSize(12).text("INTERNAL MEMO", { width, align: "center" });
+  pdf.moveDown(0.5);
+  rule(2.2);
+  pdf.moveDown(0.7);
+
+  // From / To / Through / Date / SUBJECT, colons aligned.
+  const labelWidth = 70;
+  const colonX = PAGE_MARGIN + labelWidth;
+  const valueX = colonX + 16;
+  const valueWidth = PAGE_MARGIN + width - valueX;
+  const field = (label, value, { bold = false } = {}) => {
+    if (!String(value || "").trim()) return;
+    const y = pdf.y;
+    pdf.font(bold ? "TNR-Bold" : "TNR").fontSize(11.5).fillColor(INK).text(label, PAGE_MARGIN, y, { width: labelWidth, lineBreak: false });
+    pdf.font(bold ? "TNR-Bold" : "TNR").text(":", colonX, y, { lineBreak: false });
+    pdf.font(bold ? "TNR-Bold" : "TNR").text(String(value), valueX, y, { width: valueWidth, lineGap: 2 });
+    pdf.y = Math.max(pdf.y, y + 16);
+    pdf.moveDown(0.45);
+  };
+  field("From", memo.from);
+  field("To", memo.to);
+  field("Through", memo.through);
+  field("Date", typeof memo.date === "string" && /\d(st|nd|rd|th)\b/.test(memo.date) ? memo.date : pscMemoDate(memo.date));
+  if (memo.reference) field("Ref", memo.reference);
+  field("SUBJECT", String(memo.subject || "").toUpperCase(), { bold: true });
+  pdf.moveDown(0.1);
+  rule(2.2);
+  pdf.moveDown(1);
+  pdf.x = PAGE_MARGIN;
+
+  // Body: justified paragraphs; a titled section (other than a lone one) keeps its title in bold.
+  const sections = (memo.sections || []).filter((section) => String(section.content || "").trim() || section.title);
+  const showTitles = sections.length > 1;
+  for (const section of sections) {
+    if (showTitles && section.title) {
+      ensureRoom(pdf, 30);
+      pdf.font("TNR-Bold").fontSize(11.5).fillColor(INK).text(section.title, PAGE_MARGIN, pdf.y, { width });
+      pdf.moveDown(0.3);
+    }
+    for (const block of taskReportHtmlToPdfBlocks(section.content || "")) {
+      if (block.type === "paragraph" && !block.heading && !block.list && !block.align) block.align = "justify";
+      drawBlock(pdf, block, () => {}, {});
+    }
+  }
+
+  // Signatory.
+  if (memo.signatoryName) {
+    ensureRoom(pdf, 90);
+    pdf.moveDown(2.6);
+    pdf.font("TNR-Bold").fontSize(11.5).fillColor(INK).text(memo.signatoryName, PAGE_MARGIN, pdf.y, { underline: true });
+    if (memo.signatoryTitle) pdf.font("TNR").fontSize(11).text(memo.signatoryTitle, PAGE_MARGIN, pdf.y + 2);
+  }
+
+  // Copy to:
+  const copies = (memo.copyTo || []).map((line) => String(line).trim()).filter(Boolean);
+  if (copies.length) {
+    ensureRoom(pdf, 30 + copies.length * 15);
+    pdf.moveDown(1.6);
+    const top = pdf.y;
+    pdf.font("TNR").fontSize(11).fillColor(INK).text("Copy to:", PAGE_MARGIN, top, { width: labelWidth + 16 });
+    pdf.y = top;
+    copies.forEach((line) => pdf.text(line, valueX, pdf.y, { width: valueWidth, lineGap: 1 }));
+  }
+
+  // Page numbers (bottom right) and, when required, the classification on every page.
+  const range = pdf.bufferedPageRange();
+  const marking = ["CONFIDENTIAL", "RESTRICTED"].includes(String(memo.classification || "").toUpperCase())
+    ? String(memo.classification).toUpperCase() : "";
+  for (let index = range.start; index < range.start + range.count; index += 1) {
+    pdf.switchToPage(index);
+    const bottom = pdf.page.height - 40;
+    if (range.count > 1) {
+      pdf.font("TNR").fontSize(10).fillColor(INK).text(String(index + 1), PAGE_MARGIN, bottom, { width, align: "right", lineBreak: false });
+    }
+    if (marking) {
+      pdf.font("TNR-Bold").fontSize(9).fillColor("#8a1c12");
+      pdf.text(marking, PAGE_MARGIN, 22, { width, align: "center", lineBreak: false });
+      pdf.text(marking, PAGE_MARGIN, bottom, { width, align: "center", lineBreak: false });
+    }
+  }
+  pdf.end();
+  return completed;
+};

@@ -102,6 +102,15 @@ test('memos on live documents', async (t) => {
       assert.equal(changed.status, 403)
     })
 
+    await t.test('the memo downloads as a PSC internal-memo PDF for those who may open it', async () => {
+      const { memo, users, tokens } = await setup()
+      await write(memo.documentId, users.owner.id, 'The registry opens on Saturdays from January.')
+      const pdf = await call('GET', `/api/memos/${memo.id}/pdf`, { token: tokens.reviewer })
+      assert.equal(pdf.status, 200)
+      assert.equal(Buffer.from(pdf.data).subarray(0, 5).toString(), '%PDF-')
+      assert.equal((await call('GET', `/api/memos/${memo.id}/pdf`, { token: tokens.outsider })).status, 403)
+    })
+
     await t.test('the chain refuses the author, repeats and more than five approvers', async () => {
       const { memo, users, tokens } = await setup()
       const own = await call('PATCH', `/api/memos/${memo.id}`, { token: tokens.owner, body: { approverIds: [users.owner.id] } })

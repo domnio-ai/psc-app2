@@ -6,6 +6,14 @@ import LeaveApprovalQueue from "./LeaveApprovalQueue";
 import MeetingScheduleApprovalQueue from "./MeetingScheduleApprovalQueue";
 import "./reviews-approvals.css";
 
+/** Staff-facing names for internal report states ("Ready for Integration" is a submitted task report). */
+const REVIEW_STATUS_LABELS: Record<string, string> = {
+  "Ready for Integration": "Pending review",
+  Accepted: "Approved",
+  Integrated: "Approved",
+};
+const reviewStatusLabel = (status?: string | null) => (status && REVIEW_STATUS_LABELS[status]) || status || "";
+
 type Props = {
   token: string;
   currentUserId: string;
@@ -231,7 +239,7 @@ export default function ReviewsApprovalsWorkspace({
                 </span>
 
                 <span>
-                  <b>{item.status}</b>
+                  <b>{reviewStatusLabel(item.status)}</b>
                   <small>
                     {item.reviewer_name
                       ? "Reviewer: " + item.reviewer_name
@@ -307,7 +315,7 @@ export default function ReviewsApprovalsWorkspace({
                   </span>
 
                   <span>
-                    <b>{item.status}</b>
+                    <b>{reviewStatusLabel(item.status)}</b>
                     <small>Open oversight</small>
                   </span>
                 </button>
@@ -427,7 +435,7 @@ function ReviewList({
             </span>
 
             <span>
-              <b>{item.status}</b>
+              <b>{reviewStatusLabel(item.status)}</b>
 
               {reviewTimingLabel(item) && (
                 <small className="reviews-timing">

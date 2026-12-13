@@ -250,3 +250,14 @@ html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-m
   html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-contribution-report-body.has-reviewer-panel { grid-template-columns: minmax(0, 1fr) !important; }
   html body .task-report-reader-v2:not(#tr1):not(#tr2) .task-report-contents { display: none; }
 }
+/* Review decision panel in the REDESY look (14 Dec 2026). */
+.task-preview-review-panel .task-preview-review-heading > div:not(#eg){display:grid;gap:3px}
+.task-preview-review-panel .task-preview-review-heading small:not(#eg){color:#9a6a12;font-size:10px;font-weight:800;letter-spacing:.14em}
+.task-preview-review-panel .task-preview-review-heading strong:not(#eg){color:#123d2b;font-size:15px}
+.task-preview-review-hint:not(#eg){margin:6px 0 0;color:#6b6457;font-size:12px;line-height:1.4}
+.task-preview-review-actions:not(#eg) button{border-radius:10px!important;font-weight:700!important;min-height:38px}
+.task-preview-review-actions:not(#eg) .task-review-accept{background:#14533a!important;border:1px solid #14533a!important;color:#fff!important}
+.task-preview-review-actions:not(#eg) .task-review-accept:hover:not(:disabled){background:#0f4430!important}
+.task-preview-review-actions:not(#eg) .task-review-changes{background:#fff!important;border:1px solid #c9952e!important;color:#7a5410!important}
+.task-preview-review-actions:not(#eg) .task-review-reject{background:#fff!important;border:1px solid #c2493b!important;color:#9b2c20!important}
+.task-preview-review-actions:not(#eg) button:disabled{opacity:.45;cursor:not-allowed}

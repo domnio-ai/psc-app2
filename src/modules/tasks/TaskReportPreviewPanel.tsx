@@ -139,9 +139,11 @@ export default function TaskReportPreviewPanel({
       <section className={`task-contribution-report-modal${maximized ? " maximized" : ""}`}>
         <header>
           <div>
-            <span className="workspace-eyebrow">TASK REPORT PREVIEW</span>
+            <span className="workspace-eyebrow">{isReviewer ? "TASK REPORT FOR YOUR REVIEW" : "TASK REPORT PREVIEW"}</span>
             <h3>{title}</h3>
-            <p>Check the report exactly as the assigned reviewer will receive it.</p>
+            <p>{isReviewer
+              ? "Read the full report, then record your decision on the right."
+              : "Check the report exactly as the assigned reviewer will receive it."}</p>
           </div>
           <div className="task-contribution-report-header-actions">
             <div className="task-report-reader-sizing" role="group" aria-label="Reader page sizing">
@@ -265,6 +267,9 @@ export default function TaskReportPreviewPanel({
                   placeholder="Add an approval note, or describe corrections required."
                 />
               </label>
+              {!reviewComment.trim() && (
+                <p className="task-preview-review-hint">Write a comment to request changes or reject. Approving does not need one.</p>
+              )}
 
               <div className="task-preview-review-actions">
                 <button title={whyDisabled(reviewSaving || !reviewComment.trim(), [reviewSaving, "Please wait: recording your decision."], [!reviewComment.trim(), "Write what needs to change first."])}

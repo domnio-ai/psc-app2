@@ -1,0 +1,135 @@
+/* Reader: contents panel with reading progress, one continuous wide paper, quiet empty sections. */
+
+.assignment-report-reader-workspace.has-contents.has-review { grid-template-columns: 248px minmax(0, 1fr) minmax(300px, 360px) !important; }
+.assignment-report-reader-workspace.has-contents.no-review { grid-template-columns: 248px minmax(0, 1fr) !important; }
+
+.reader-contents {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 12px 18px 14px;
+  border-right: 1px solid #e3ddcc;
+  background: #fffdf8;
+  color: #17324d;
+  font-size: 13.5px;
+}
+.reader-contents-head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 8px; }
+.reader-contents-head strong { font-size: 14px; }
+.reader-contents-head span { color: #6b7684; font-size: 12px; font-variant-numeric: tabular-nums; }
+.reader-contents-progress { height: 4px; margin: 8px 8px 12px; border-radius: 2px; background: #ece6d6; overflow: hidden; }
+.reader-contents-progress span { display: block; height: 100%; border-radius: 2px; background: #a77d1c; transition: width .15s ease-out; }
+.reader-contents ol { margin: 0; padding: 0; list-style: none; }
+.reader-contents li { margin: 0; padding: 0; border: 0; }
+.assignment-report-reader .reader-contents button {
+  display: grid !important;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px;
+  width: 100%;
+  margin: 1px 0;
+  padding: 7px 8px !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #263544 !important;
+  font: inherit !important;
+  text-align: left;
+  cursor: pointer;
+}
+.assignment-report-reader .reader-contents button:hover { background: #f5efe0 !important; }
+.assignment-report-reader .reader-contents button.active { background: #f3e7c4 !important; color: #17324d !important; font-weight: 600 !important; }
+.reader-contents-number { color: #8a7a55; font-variant-numeric: tabular-nums; }
+.reader-contents-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.reader-contents-empty { color: #8b95a1; font-size: 11px; font-weight: 400; white-space: nowrap; }
+.reader-contents-foot { margin: auto 8px 0; padding-top: 14px; color: #6b7684; font-size: 12px; }
+
+/* One continuous sheet of paper, wider, with real page margins. */
+html body .assignment-report-reader .assignment-report-internal-reader { padding: 32px clamp(12px, 3vw, 40px) 80px !important; }
+html body .assignment-report-reader .assignment-report-internal-reader > section {
+  width: min(100%, 900px) !important;
+  margin: 0 auto !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+}
+html body .assignment-report-reader .assignment-report-internal-reader > section.assignment-report-cover { margin-bottom: 0 !important; box-shadow: 0 2px 14px rgba(29, 43, 58, .10); }
+html body .assignment-report-reader .assignment-report-internal-reader > section:not(.assignment-report-cover) {
+  padding: 8px 80px 28px !important;
+  border-top: 0 !important;
+  box-shadow: 0 10px 14px -10px rgba(29, 43, 58, .10), 0 -10px 14px -10px transparent;
+  scroll-margin-top: 16px;
+}
+html body .assignment-report-reader .assignment-report-internal-reader > section:last-child { padding-bottom: 80px !important; }
+html body .assignment-report-reader .assignment-report-internal-reader > section:not(.assignment-report-cover) h2 {
+  margin: 24px 0 10px !important;
+  padding: 0 !important;
+  border-left: 0 !important;
+  color: #14324f !important;
+  font-size: 20px !important;
+}
+.assignment-report-internal-reader .reader-unwritten {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px dashed #cfd5dc;
+  border-radius: 6px;
+  background: #f7f8fa;
+  color: #6b7684;
+  font-style: italic;
+}
+
+/* Credit in the document control. */
+.reader-prepared-by { margin-top: 16px; }
+.reader-prepared-by > strong { display: block; margin-bottom: 6px; color: #17324d; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.reader-prepared-by .prepared-by-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.reader-prepared-by .prepared-by-table th,
+.reader-prepared-by .prepared-by-table td { padding: 6px 8px; border-bottom: 1px solid #e8e3d4; text-align: left; vertical-align: top; background: transparent; color: #1f2933; }
+.reader-prepared-by .prepared-by-table thead th { color: #6b7684; font-size: 11.5px; font-weight: 600; }
+.reader-prepared-by .prepared-by-table tbody th { font-weight: 600; white-space: nowrap; }
+.reader-prepared-by .prepared-by-table tbody th small { display: block; color: #7b8794; font-weight: 400; }
+
+@media (max-width: 1100px) {
+  .assignment-report-reader-workspace.has-contents.has-review { grid-template-columns: 210px minmax(0, 1fr) minmax(280px, 320px) !important; }
+  html body .assignment-report-reader .assignment-report-internal-reader > section:not(.assignment-report-cover) { padding: 8px 40px 24px !important; }
+}
+@media (max-width: 760px) {
+  .assignment-report-reader-workspace.has-contents.has-review,
+  .assignment-report-reader-workspace.has-contents.no-review { grid-template-columns: minmax(0, 1fr) !important; }
+  .reader-contents { display: none; }
+}
+@media print {
+  .reader-contents { display: none !important; }
+  .reader-unwritten { border: 0; background: none; }
+}
+
+/* The older reader sheets style every button and table with !important: win over them here. */
+html body .assignment-report-reader:not(#rr1):not(#rr2) .reader-contents button {
+  border: 0 !important;
+  outline: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  min-height: 0 !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+}
+html body .assignment-report-reader:not(#rr1):not(#rr2) .reader-contents button:hover { background: #f5efe0 !important; }
+html body .assignment-report-reader:not(#rr1):not(#rr2) .reader-contents button.active { background: #f3e7c4 !important; }
+html body .assignment-report-reader:not(#rr1):not(#rr2) .reader-contents button:focus-visible { outline: 2px solid #a77d1c; outline-offset: 1px; }
+
+html body .assignment-report-reader:not(#rr1):not(#rr2) .reader-prepared-by .prepared-by-table { display: table !important; width: 100% !important; margin: 0 !important; border: 0 !important; border-collapse: collapse !important; table-layout: auto !important; }
+html body .assignment-report-reader:not(#rr1):not(#rr2) .reader-prepared-by .prepared-by-table :is(thead, tbody, tr) { background: transparent !important; border: 0 !important; }
+html body .assignment-report-reader:not(#rr1):not(#rr2) .reader-prepared-by .prepared-by-table :is(th, td) {
+  padding: 7px 10px 7px 0 !important;
+  border: 0 !important;
+  border-bottom: 1px solid #e8e3d4 !important;
+  background: transparent !important;
+  color: #1f2933 !important;
+  font-size: 13px !important;
+  letter-spacing: normal !important;
+  text-transform: none !important;
+  text-align: left !important;
+  vertical-align: top !important;
+}
+html body .assignment-report-reader:not(#rr1):not(#rr2) .reader-prepared-by .prepared-by-table thead th { color: #6b7684 !important; font-size: 11.5px !important; font-weight: 600 !important; }
+html body .assignment-report-reader:not(#rr1):not(#rr2) .reader-prepared-by .prepared-by-table tbody th { font-weight: 600 !important; white-space: nowrap; }
+html body .assignment-report-reader:not(#rr1):not(#rr2) .reader-prepared-by .prepared-by-table tbody th small { display: block; color: #7b8794 !important; font-size: 11px !important; font-weight: 400 !important; }

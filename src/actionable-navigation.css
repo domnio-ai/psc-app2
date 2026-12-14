@@ -1,0 +1,53 @@
+/* ============================================================
+   REDESY ROLE-AWARE NAVIGATION & LAYOUT ENFORCEMENT V1
+   Dashboard content stays on Dashboard. Module workspaces get the
+   full content canvas. Counts open exact action queues.
+   ============================================================ */
+
+/* Hard route isolation: dashboard widgets must never leak into modules. */
+.dashboard-content:not(.dashboard-active) > .management-area,
+.dashboard-content:not(.dashboard-active) > .primary-grid,
+.dashboard-content:not(.dashboard-active) > .dashboard-research-status,
+.dashboard-content:not(.dashboard-active) > .bottom-grid {
+  display: none !important;
+}
+
+/* Dashboard does not render module bodies behind its own cards. */
+.dashboard-active > .assignment-management-view,
+.dashboard-active > .research-management-view,
+.dashboard-active > .ai-research-management-view,
+.dashboard-active > .document-management-view,
+.dashboard-active > .notification-management-view,
+.dashboard-active > .notice-board-view,
+.dashboard-active > .calendar-management-view,
+.dashboard-active > .reports-management-view,
+.dashboard-active > .user-management-view,
+.dashboard-active > .audit-management-view,
+.dashboard-active > .settings-management-view {
+  display: none !important;
+}
+
+/* Non-dashboard workspaces own the full available canvas. */
+.dashboard-content:not(.dashboard-active) > .assignment-management-view,
+.dashboard-content:not(.dashboard-active) > .research-management-view,
+.dashboard-content:not(.dashboard-active) > .ai-research-management-view,
+.dashboard-content:not(.dashboard-active) > .document-management-view,
+.dashboard-content:not(.dashboard-active) > .notification-management-view,
+.dashboard-content:not(.dashboard-active) > .notice-board-view,
+.dashboard-content:not(.dashboard-active) > .calendar-management-view,
+.dashboard-content:not(.dashboard-active) > .reports-management-view,
+.dashboard-content:not(.dashboard-active) > .user-management-view,
+.dashboard-content:not(.dashboard-active) > .audit-management-view,
+.dashboard-content:not(.dashboard-active) > .settings-management-view {
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+}
+
+/* Manager personal reviews are a full-width action queue, never a sidebar. */
+
+/* Keep dashboard rows concise: details belong in the opened record. */
+
+/* Exact-record action queue shown from dashboard totals. */
+
+/* Notifications: one authoritative list, with direct actions. */

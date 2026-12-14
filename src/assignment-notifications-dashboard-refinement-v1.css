@@ -1,0 +1,176 @@
+/*
+  App2 Assignment + Notifications + Dashboard Refinement V1.
+  Presentation-only dashboard changes. No RBAC or workflow behavior.
+*/
+
+.assignment-workspace .assignment-workspace-context-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-default, rgba(120, 134, 154, 0.28));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-card, #fff) 92%, transparent);
+}
+
+.assignment-workspace .assignment-workspace-context-strip > span {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.assignment-workspace .assignment-workspace-context-strip small {
+  font-size: 12px;
+  opacity: 0.68;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.assignment-workspace .assignment-workspace-context-strip strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assignment-workspace .assignment-deadline-badge {
+  font-weight: 750;
+  border-radius: 999px;
+  padding: 4px 9px;
+}
+
+.assignment-workspace .assignment-deadline-danger {
+  background: rgba(176, 30, 45, 0.12);
+  color: var(--danger-text, #9f1d2f);
+}
+
+.assignment-workspace .assignment-deadline-warning {
+  background: rgba(190, 112, 0, 0.14);
+  color: var(--warning-text, #8c5700);
+}
+
+.assignment-workspace .assignment-deadline-healthy {
+  background: rgba(30, 126, 79, 0.12);
+  color: var(--success-text, #176d45);
+}
+
+.assignment-workspace .assignment-deadline-neutral {
+  background: rgba(96, 108, 126, 0.10);
+}
+
+/* Main Dashboard: clearer attention hierarchy using existing cards/data. */
+
+@media (max-width: 860px) {
+  .assignment-workspace .assignment-workspace-context-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .assignment-workspace .assignment-workspace-context-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* Phase 2: operational attention and notification triage */
+
+.assignment-workspace .assignment-workspace-attention {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-default, rgba(120, 134, 154, 0.22));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-card, #fff) 94%, transparent);
+}
+
+.assignment-workspace .assignment-workspace-attention > div {
+  display: grid;
+  gap: 3px;
+}
+
+.assignment-workspace .assignment-workspace-attention small {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.68;
+}
+
+.assignment-workspace .assignment-workspace-attention strong {
+  font-size: 14px;
+}
+
+.assignment-workspace .assignment-workspace-attention p {
+  margin: 0;
+  max-width: 74ch;
+}
+
+.assignment-workspace .assignment-workspace-attention-danger {
+  border-left: 4px solid var(--danger-text, #9f1d2f);
+  background: rgba(176, 30, 45, 0.07);
+}
+
+.assignment-workspace .assignment-workspace-attention-warning {
+  border-left: 4px solid var(--warning-text, #8c5700);
+  background: rgba(190, 112, 0, 0.07);
+}
+
+.assignment-workspace .assignment-workspace-attention-info {
+  border-left: 4px solid var(--accent-strong, #59429b);
+}
+
+.assignment-workspace .assignment-workspace-attention-success {
+  border-left: 4px solid var(--success-text, #176d45);
+  background: rgba(30, 126, 79, 0.06);
+}
+
+@media (max-width: 700px) {
+  .assignment-workspace .assignment-workspace-attention {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .assignment-workspace .assignment-workspace-attention button {
+    width: 100%;
+  }
+}
+
+
+/* Phase 3: unified dashboard command centre */
+
+
+/* ==========================================================
+   Phase 4: dashboard + notification status background colours
+   Completed = green, Almost overdue = amber, Overdue = red.
+   Presentation only; no workflow or RBAC logic.
+   ========================================================== */
+
+/* Dashboard deadline/work rows */
+
+/* Preserve readable hover state while keeping status identity. */
+
+/* Notification rows already expose tone classes from NotificationCenter.tsx. */
+
+/* Dashboard completed-work panels get a restrained green identity. */
+
+/* Keep all status cards legible in dark themes as well. */
+
+
+/* ==========================================================
+   V5: actual dashboard row/status selectors
+   Fixes Management Attention, Team Workload and KPI backgrounds.
+   ========================================================== */
+
+/* KPI cards */
+
+/* Management attention rows - colour the entire row from the existing risk dot */
+
+/* Team workload rows */
+
+/* Strengthen notification full-row status backgrounds */
+
+/* Dark-theme equivalents */

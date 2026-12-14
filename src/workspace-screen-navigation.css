@@ -1,0 +1,67 @@
+/* Shared workspace ergonomics for Assignment and Research.
+   Module styles retain their visual identity; this file owns common navigation,
+   focus, density and responsive behaviour only. */
+
+.governed-workspace {
+  --workspace-gap: clamp(10px, 1.2vw, 16px);
+  --workspace-radius: var(--radius-md, 8px);
+  min-width: 0;
+  color: var(--text-primary, var(--text));
+  overflow-wrap: anywhere;
+}
+
+.research-workspace,
+.assignment-workspace .assignment-phase4 {
+  overscroll-behavior-y: contain !important;
+  scrollbar-gutter: stable !important;
+  touch-action: pan-y !important;
+  pointer-events: auto !important;
+}
+
+.governed-workspace :is(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--info, var(--accent-primary, #3e6f9e)) 68%, white) !important;
+  outline-offset: 2px !important;
+}
+
+.governed-workspace .workspace-notice {
+  border-radius: var(--workspace-radius, 8px) !important;
+  box-shadow: none !important;
+}
+
+.governed-workspace :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  min-height: 40px;
+  border-color: var(--border-default, var(--border));
+  color: var(--text-primary, var(--text));
+}
+
+.governed-workspace textarea {
+  line-height: 1.55;
+}
+
+/* Builders preserve the writing surface before secondary panels. */
+.governed-workspace :is(.report-builder-layout, .assignment-report-builder-layout),
+.governed-workspace :is(.report-editor, .report-outline, .report-evidence) {
+  min-width: 0;
+}
+
+@media (max-width: 980px) {
+  .governed-workspace :is(.report-builder-layout, .assignment-report-builder-layout) {
+    grid-template-columns: minmax(180px, 0.32fr) minmax(0, 1fr) !important;
+  }
+
+  .governed-workspace :is(.report-evidence, .assignment-report-evidence) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 700px) {
+
+  .governed-workspace :is(.report-builder-layout, .assignment-report-builder-layout) {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .governed-workspace :is(.report-outline, .report-evidence, .assignment-report-evidence) {
+    grid-column: 1 !important;
+    max-height: 240px;
+  }
+}

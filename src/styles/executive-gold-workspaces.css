@@ -1,0 +1,222 @@
+/* =============================================================================
+   Executive Gold · workspaces
+   Shared patterns for every workspace screen, built on the PSC brand layer:
+   the workspace overview tiles, ledger tables, sticky tool bars and the
+   phone layouts. Loads after executive-gold-psc-brand.css.
+   ============================================================================= */
+html[data-theme="executive-gold"] {
+  --ws-surface: #ffffff;
+  --ws-hairline: #eee4cd;
+  --ws-head-fill: #fbf7ee;
+  --ws-row-hover: #fffaf0;
+  --ws-ink-3: #6f6757;
+  --ws-neutral-rail: #d9cfb8;
+  --ws-topbar-clear: 104px;   /* sticky bars sit below the floating top bar */
+}
+
+/* ---------- Top bar: calmer sub-title ---------- */
+html[data-theme="executive-gold"] .topbar .title p {
+  letter-spacing: .01em !important;
+  font-weight: 550 !important;
+  font-size: 12.5px !important;
+  color: var(--ws-ink-3) !important;
+}
+
+/* ---------- Workspace overview tiles (Dashboard › Tasks, Calendar, …) ----------
+   The rail says the state: red when something is late or returned, gold when it
+   needs attention soon, green when it is done, a quiet neutral when it is empty. */
+html[data-theme="executive-gold"] .pulse-child-cards > .pulse-child-card { --tone: var(--ws-neutral-rail); }
+html[data-theme="executive-gold"] .pulse-child-cards > .pulse-child-card.pulse-highlight { --tone: var(--psc-gold); }
+html[data-theme="executive-gold"] .pulse-child-cards > .pulse-child-card.pulse-positive { --tone: var(--psc-green); }
+html[data-theme="executive-gold"] .pulse-child-cards > .pulse-child-card.pulse-critical { --tone: var(--psc-red); }
+html[data-theme="executive-gold"] .pulse-child-cards > .pulse-child-card.pulse-critical strong { color: var(--psc-red) !important; }
+html[data-theme="executive-gold"] .pulse-child-cards > .pulse-child-card:not(#eg) { min-height: 104px; }
+html[data-theme="executive-gold"] .pulse-child-cards > .pulse-child-card .pulse-card-title { font-size: 13px; font-weight: 650; color: var(--psc-black); }
+html[data-theme="executive-gold"] .pulse-child-cards > .pulse-child-card > strong { font-size: 28px !important; letter-spacing: -.02em; line-height: 1.1; }
+/* The count is already the big number; keep the unit for screen readers only */
+html[data-theme="executive-gold"] .pulse-child-cards > .pulse-child-card > small {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+html[data-theme="executive-gold"] .pulse-child-cards > .pulse-child-card .pulse-card-open {
+  margin-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ws-ink-3);
+}
+html[data-theme="executive-gold"] .pulse-child-cards > .pulse-child-card:hover .pulse-card-open { color: var(--psc-gold-text); }
+html[data-theme="executive-gold"] .pulse-child-cards {
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)) !important;
+}
+
+/* ---------- Ledger tables: one framed surface, hairline rows ---------- */
+html[data-theme="executive-gold"] .assignment-list-view:not(#eg) {
+  padding: 0;
+  overflow-x: auto;
+  border: 1px solid var(--card-edge) !important;
+  border-radius: 18px;
+  background: var(--ws-surface) !important;
+  box-shadow: var(--card-inner), var(--eg-float) !important;
+}
+html[data-theme="executive-gold"] .assignment-list-view > :is(article, header, div):not(#eg) {
+  min-width: 1000px;
+  grid-template-columns:
+    minmax(170px, 2.1fr) minmax(76px, .8fr) minmax(120px, 1.3fr) 78px minmax(96px, 1fr) 100px 80px 222px !important;
+  column-gap: 12px !important;
+}
+html[data-theme="executive-gold"] .assignment-list-view > .assignment-list-head:not(#eg) {
+  padding: 11px 16px !important;
+  border-bottom: 1px solid var(--ws-hairline);
+  background: var(--ws-head-fill) !important;
+  font-size: 11.5px !important;
+  font-weight: 650 !important;
+  letter-spacing: .02em !important;
+  text-transform: none !important;
+  color: var(--ws-ink-3) !important;
+}
+html[data-theme="executive-gold"] .assignment-list-view > article:not(#eg) {
+  margin: 0;
+  padding: 12px 16px !important;
+  border: 0 !important;
+  border-top: 1px solid var(--ws-hairline) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: background-color .15s ease;
+}
+html[data-theme="executive-gold"] .assignment-list-view > .assignment-list-head + article:not(#eg) { border-top: 0 !important; }
+html[data-theme="executive-gold"] .assignment-list-view > article:not(#eg):hover {
+  background: var(--ws-row-hover) !important;
+  box-shadow: inset 3px 0 0 var(--psc-gold) !important;
+}
+html[data-theme="executive-gold"] .assignment-list-view .assignment-name-cell:not(#eg) {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] .assignment-list-view .assignment-name-cell small {
+  font-size: 11.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .03em;
+  color: var(--psc-gold-text) !important;
+}
+html[data-theme="executive-gold"] .assignment-list-view .assignment-name-cell strong { font-size: 13.5px; font-weight: 600; color: var(--psc-black); }
+html[data-theme="executive-gold"] .assignment-list-view article > span strong { font-variant-numeric: tabular-nums; }
+html[data-theme="executive-gold"] .assignment-list-view :is(.assignment-priority, .assignment-health):not(#eg) {
+  justify-self: start;
+  padding: 3px 10px !important;
+  border-radius: 999px !important;
+  font-size: 11.5px !important;
+  font-weight: 650;
+  line-height: 1.4;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] .assignment-list-view .assignment-health.overdue:not(#eg) { border-color: #e7bcbc !important; background: var(--psc-red-soft) !important; color: var(--psc-red) !important; }
+html[data-theme="executive-gold"] .assignment-list-view .assignment-health.on-track:not(#eg) { border-color: #b9d8c6 !important; background: var(--psc-green-soft) !important; color: var(--psc-green) !important; }
+html[data-theme="executive-gold"] .assignment-list-view .assignment-priority.high:not(#eg) { border-color: #f0cf96 !important; background: var(--psc-gold-soft) !important; color: var(--psc-gold-text) !important; }
+html[data-theme="executive-gold"] .assignment-list-view .assignment-priority.critical:not(#eg) { border-color: #e7bcbc !important; background: var(--psc-red-soft) !important; color: var(--psc-red) !important; }
+
+/* Row actions on one line: the primary action, then quiet secondary actions */
+html[data-theme="executive-gold"] .assignment-list-view .assignment-row-actions:not(#eg) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+html[data-theme="executive-gold"] .assignment-list-view .assignment-row-actions > button:not(#eg) {
+  min-height: 30px;
+  padding: 5px 10px !important;
+  border-radius: 9px !important;
+  font-size: 12px !important;
+  font-weight: 650;
+  white-space: nowrap;
+}
+html[data-theme="executive-gold"] .assignment-list-view .assignment-row-actions > button:not(:first-child):not(.danger):not(#eg) {
+  border: 1px solid #e3d6b6 !important;
+  background: #ffffff !important;
+  color: var(--psc-black) !important;
+  box-shadow: none !important;
+}
+html[data-theme="executive-gold"] .assignment-list-view .assignment-row-actions > button.danger:not(#eg):not(:hover) { background: #ffffff !important; box-shadow: none !important; }
+
+/* ---------- Sticky tool bars clear the floating top bar ---------- */
+html[data-theme="executive-gold"] .assignment-command-bar:not(#eg) {
+  top: var(--ws-topbar-clear) !important;
+  z-index: 12 !important;
+  border-radius: 16px;
+  background: rgba(255, 253, 249, .94) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 760px) {
+  html[data-theme="executive-gold"] { --ws-topbar-clear: 92px; }
+
+  /* Dashboard: compact two-column workspace tiles so priorities are reachable */
+  html[data-theme="executive-gold"] .pulse-card-first-header:not(#eg) { padding: 18px !important; }
+  html[data-theme="executive-gold"] .pulse-card-first-header h1 { font-size: 24px !important; }
+  html[data-theme="executive-gold"] .psc-frame-workspaces .pulse-card-first-grid:not(#eg) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+  html[data-theme="executive-gold"] .pulse-card-first-card:not(#eg) {
+    min-height: 0;
+    padding: 14px 14px 12px !important;
+    border-radius: 16px !important;
+  }
+  html[data-theme="executive-gold"] .pulse-card-first-card > :is(span, small, em) { display: none !important; }
+  html[data-theme="executive-gold"] .pulse-card-first-card > strong { margin-top: 0; padding-right: 34px; font-size: 13.5px; line-height: 1.3; }
+  html[data-theme="executive-gold"] .pulse-card-first-card > b { margin-top: 6px; font-size: 26px; }
+  html[data-theme="executive-gold"] .pulse-card-first-card .psc-card-icon { top: 12px; right: 12px; width: 28px; height: 28px; border-radius: 9px; }
+  html[data-theme="executive-gold"] .pulse-card-first-card .psc-card-icon svg { width: 15px; height: 15px; }
+  html[data-theme="executive-gold"] .psc-frame-head { flex-wrap: wrap; }
+
+  /* KPI strips: two compact columns */
+  html[data-theme="executive-gold"] .module-kpi-strip:not(.pulse-card-first-grid):not(#eg) {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    padding: 8px !important;
+  }
+  html[data-theme="executive-gold"] .module-kpi-strip > button:not(.pulse-card-first-card):not(#eg) {
+    min-height: 0 !important;
+    padding: 10px 10px 10px 14px !important;
+    border-radius: 13px !important;
+  }
+  html[data-theme="executive-gold"] .module-kpi-strip > button:not(.pulse-card-first-card) strong { font-size: 22px !important; }
+  html[data-theme="executive-gold"] .module-kpi-strip > button:not(.pulse-card-first-card) small { font-size: 10px !important; }
+
+  /* Ledger rows become stacked record cards */
+  html[data-theme="executive-gold"] .assignment-phase3:not(#eg) { grid-template-columns: minmax(0, 1fr) !important; }
+  html[data-theme="executive-gold"] .assignment-list-view:not(#eg) { overflow: visible; min-width: 0; max-width: 100%; border-radius: 16px; }
+  html[data-theme="executive-gold"] .assignment-list-view > .assignment-list-head { display: none !important; }
+  html[data-theme="executive-gold"] .assignment-list-view > article:not(#eg) {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    grid-template-areas:
+      "name name"
+      "lead due"
+      "status chips"
+      "actions actions";
+    row-gap: 8px;
+    padding: 14px !important;
+  }
+  html[data-theme="executive-gold"] .assignment-list-view > article > .assignment-name-cell { grid-area: name; }
+  html[data-theme="executive-gold"] .assignment-list-view > article > span:nth-of-type(1) { display: none; }
+  html[data-theme="executive-gold"] .assignment-list-view > article > span:nth-of-type(2) { grid-area: lead; }
+  html[data-theme="executive-gold"] .assignment-list-view > article > span:nth-of-type(3) { grid-area: status; align-self: center; }
+  html[data-theme="executive-gold"] .assignment-list-view > article > span:nth-of-type(4) { grid-area: due; text-align: right; }
+  html[data-theme="executive-gold"] .assignment-list-view > article > .assignment-priority { display: none; }
+  html[data-theme="executive-gold"] .assignment-list-view > article > .assignment-health { grid-area: chips; justify-self: end; }
+  html[data-theme="executive-gold"] .assignment-list-view .assignment-row-actions:not(#eg) { grid-area: actions; justify-content: stretch; }
+  html[data-theme="executive-gold"] .assignment-list-view .assignment-row-actions > button:first-child { flex: 1; }
+}

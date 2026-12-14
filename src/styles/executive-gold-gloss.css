@@ -1,0 +1,101 @@
+/* =============================================================================
+   Executive Gold · gloss
+   Subtle shine: metallic gold, glossy card sheen, glass sidebar reflection
+   and a light sweep on hover (off when the user prefers reduced motion).
+   ============================================================================= */
+html[data-theme="executive-gold"] {
+  --gloss-gold: linear-gradient(180deg, #ffe592 0%, #ffd04d 38%, #f2b318 62%, #f7c84a 100%);
+  --gloss-gold-hover: linear-gradient(180deg, #ffeaa6 0%, #ffd65f 38%, #f5ba22 62%, #f9cf5c 100%);
+  --gloss-gold-edge: inset 0 1px 0 rgba(255, 255, 255, .75), inset 0 -1px 0 rgba(160, 105, 0, .35);
+  --gloss-sheen: linear-gradient(180deg, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .55) 42%, rgba(255, 255, 255, 0) 43%);
+}
+
+/* ---------- Metallic gold ---------- */
+html[data-theme="executive-gold"] .sidebar nav button.active:not(#eg),
+html[data-theme="executive-gold"] :is(.primary, .primary-action, .app-action-primary, .settings-save, .sign-in):not(#eg):not(:disabled),
+html[data-theme="executive-gold"] .assignment-row-actions > button:first-child:not(.danger):not(#eg),
+html[data-theme="executive-gold"] .psc-attention > header > b {
+  background: var(--gloss-gold) !important;
+  border-color: #e0a316 !important;
+  box-shadow: var(--gloss-gold-edge), 0 8px 18px -10px rgba(214, 150, 0, .9) !important;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .45);
+}
+html[data-theme="executive-gold"] .sidebar nav button.active:not(#eg):hover,
+html[data-theme="executive-gold"] :is(.primary, .primary-action, .app-action-primary, .settings-save, .sign-in):not(#eg):hover:not(:disabled),
+html[data-theme="executive-gold"] .assignment-row-actions > button:first-child:not(.danger):not(#eg):hover {
+  background: var(--gloss-gold-hover) !important;
+}
+
+/* ---------- Glossy cards ---------- */
+html[data-theme="executive-gold"] :is(.pulse-card-first-card, .module-kpi-strip > button:not(.pulse-card-first-card), .psc-attention, .psc-today):not(#eg) {
+  background-image: linear-gradient(180deg, #ffffff 0%, #ffffff 46%, #fbf7ee 100%) !important;
+  background-color: #ffffff !important;
+}
+html[data-theme="executive-gold"] :is(.pulse-card-first-card, .module-kpi-strip > button:not(.pulse-card-first-card)):not(#eg) {
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 0 0 0 1px rgba(255, 255, 255, .85),
+    inset 0 -10px 18px -14px rgba(184, 137, 47, .18),
+    var(--eg-float) !important;
+}
+
+/* Light sweep across a card on hover */
+html[data-theme="executive-gold"] .pulse-card-first-card:not(#eg)::after {
+  content: "" !important;
+  display: block !important;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .7) 48%, transparent 66%);
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+html[data-theme="executive-gold"] .pulse-card-first-card:not(#eg):hover::after {
+  opacity: 1;
+  animation: eg-sheen .9s ease forwards;
+}
+@keyframes eg-sheen { from { background-position: 130% 0; } to { background-position: -30% 0; } }
+
+/* Glossy icon tiles */
+html[data-theme="executive-gold"] .pulse-card-first-card .psc-card-icon {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, 0) 60%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 4px 10px -6px rgba(0, 0, 0, .25);
+}
+
+/* ---------- Hero: soft glass reflection ---------- */
+html[data-theme="executive-gold"] .pulse-card-first-header:not(#eg) {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .85) 0%, rgba(255, 255, 255, 0) 55%),
+    radial-gradient(70% 160% at 100% 0%, rgba(242, 179, 24, .20), transparent 60%),
+    linear-gradient(180deg, #ffffff, #fff7e6) !important;
+}
+
+/* ---------- Glass sidebar ---------- */
+html[data-theme="executive-gold"] .dashboard-shell > .sidebar {
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, .16) 0%, rgba(255, 255, 255, .05) 26%, rgba(255, 255, 255, 0) 27%),
+    radial-gradient(120% 28% at 0% 0%, rgba(255, 211, 107, .22), transparent 70%),
+    linear-gradient(180deg, #2f5798 0%, #234681 55%, #1f3f75 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .35),
+    inset 1px 0 0 rgba(255, 255, 255, .12),
+    0 2px 4px rgba(18, 38, 74, .10),
+    0 24px 44px -22px rgba(18, 38, 74, .55) !important;
+}
+html[data-theme="executive-gold"] .sidebar nav button:not(.active) .icon {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .06)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28);
+}
+
+/* ---------- Polished top bar ---------- */
+html[data-theme="executive-gold"] .topbar:not(#eg) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .96), rgba(255, 252, 245, .84)) !important;
+  box-shadow: inset 0 1px 0 #ffffff, var(--eg-float) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="executive-gold"] .pulse-card-first-card:not(#eg):hover::after { animation: none; opacity: 0; }
+}

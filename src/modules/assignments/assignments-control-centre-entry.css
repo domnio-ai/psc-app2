@@ -1,0 +1,32 @@
+/*
+  Assignments Control Centre V1.3
+  Component-owned presentation for the top-level Assignments portfolio entry.
+*/
+
+.assignments-control-centre-entry {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+
+/* V1.4 portfolio module ownership */
+.assignments-control-centre-entry .assignment-phase3 {
+  width: 100%;
+  min-width: 0;
+}
+
+.assignments-portfolio-icon-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border-default, currentColor);
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 800;
+  opacity: 0.72;
+  flex: 0 0 auto;
+}
+.assignment-draft-card{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 14px;padding:12px 16px;border:1px dashed #b88a22;border-radius:10px;background:color-mix(in srgb,#e0bd58 10%,var(--surface-elevated,#fff))}.assignment-draft-card>div{flex:1 1 280px;min-width:0}.assignment-draft-card small,.assignment-draft-card strong,.assignment-draft-card span{display:block}.assignment-draft-card small{color:#8a6a1c;font-size:11px;font-weight:900;letter-spacing:.06em}.assignment-draft-card strong{margin-top:3px;font-size:14px}.assignment-draft-card span{margin-top:2px;color:var(--text-secondary);font-size:12px}.assignment-draft-card button{min-height:36px;padding:7px 14px;border:1px solid var(--border-default);border-radius:8px;background:var(--surface-elevated,#fff);color:var(--text-primary);font-weight:800}.assignment-draft-card button.primary{border-color:#e0bd58;background:linear-gradient(135deg,#e0bd58,#b88a22);color:#17130a}

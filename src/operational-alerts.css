@@ -1,0 +1,120 @@
+/* Shared high-visibility alerts for all App2 roles. */
+.app-attention-notice,
+.assignment-review-returned-note,
+.task-report-access-notice.review,
+.task-report-access-notice.waiting{
+  border:2px solid var(--warning)!important;
+  border-left-width:6px!important;
+  background:color-mix(in srgb,var(--warning) 18%,var(--surface-primary))!important;
+  color:color-mix(in srgb,var(--warning) 78%,var(--text-primary))!important;
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--warning) 12%,transparent)!important;
+  font-weight:700!important;
+}
+.app-attention-notice strong,
+.assignment-review-returned-note strong,
+.task-report-access-notice.review strong,
+.task-report-access-notice.waiting strong{color:color-mix(in srgb,#ffc247 84%,var(--text-primary))!important;font-weight:900!important}
+.notification-detail.notification-attention,
+.notification-detail.notification-warning{border-top:5px solid var(--warning)!important}
+.notification-detail.notification-danger{border-top:5px solid var(--danger)!important}
+.notification-detail.notification-success{border-top:5px solid var(--success)!important}
+.notification-detail.notification-attention h3,
+.notification-detail.notification-warning h3{color:color-mix(in srgb,#ffc247 82%,var(--text-primary))!important}
+.notification-detail.notification-danger h3{color:color-mix(in srgb,#ff7479 84%,var(--text-primary))!important}
+.notification-detail.notification-success h3{color:color-mix(in srgb,#57cb8b 80%,var(--text-primary))!important}
+@keyframes notificationBellPulse{0%,100%{transform:rotate(0) scale(1)}10%{transform:rotate(-7deg) scale(1.05)}20%{transform:rotate(7deg) scale(1.05)}30%{transform:rotate(0) scale(1)}50%{box-shadow:0 0 0 3px rgba(240,160,0,.16),0 0 8px rgba(240,160,0,.25)}}
+@keyframes newNotificationGlow{0%,100%{box-shadow:0 0 0 0 rgba(246,178,20,.12)}50%{box-shadow:0 0 0 4px rgba(246,178,20,.16),0 0 20px rgba(246,178,20,.16)}}
+@keyframes dashboardActionGlow{0%,100%{box-shadow:inset 0 0 0 0 rgba(240,140,0,.1)}50%{box-shadow:inset 0 0 24px rgba(240,140,0,.20)}}
+
+/* APP2_NOTIFICATION_CONTRAST_FIX_V1 */
+/*
+  Light-theme readability correction.
+  Do not fade entire notification/alert rows. Accent colours remain structural
+  (border/dot/background tint); primary text uses the theme's readable text colours.
+*/
+html[data-theme="executive-gold"] :is(
+  .app-attention-notice,
+  .assignment-review-returned-note,
+  .task-report-access-notice.review,
+  .task-report-access-notice.waiting
+),
+html[data-theme="sage-ivory"] :is(
+  .app-attention-notice,
+  .assignment-review-returned-note,
+  .task-report-access-notice.review,
+  .task-report-access-notice.waiting
+),
+html[data-theme="gold-grey"] :is(
+  .app-attention-notice,
+  .assignment-review-returned-note,
+  .task-report-access-notice.review,
+  .task-report-access-notice.waiting
+),
+html[data-theme="light"] :is(
+  .app-attention-notice,
+  .assignment-review-returned-note,
+  .task-report-access-notice.review,
+  .task-report-access-notice.waiting
+){
+  color:var(--text-primary)!important;
+  background:color-mix(in srgb,var(--warning) 10%,var(--surface-primary))!important;
+  border-color:color-mix(in srgb,var(--warning) 78%,var(--text-primary))!important;
+  opacity:1!important;
+}
+
+html[data-theme="executive-gold"] :is(
+  .app-attention-notice,
+  .assignment-review-returned-note,
+  .task-report-access-notice.review,
+  .task-report-access-notice.waiting
+) strong,
+html[data-theme="sage-ivory"] :is(
+  .app-attention-notice,
+  .assignment-review-returned-note,
+  .task-report-access-notice.review,
+  .task-report-access-notice.waiting
+) strong,
+html[data-theme="gold-grey"] :is(
+  .app-attention-notice,
+  .assignment-review-returned-note,
+  .task-report-access-notice.review,
+  .task-report-access-notice.waiting
+) strong,
+html[data-theme="light"] :is(
+  .app-attention-notice,
+  .assignment-review-returned-note,
+  .task-report-access-notice.review,
+  .task-report-access-notice.waiting
+) strong{
+  color:var(--text-primary)!important;
+}
+
+html[data-theme="executive-gold"] :is(
+  .notification-detail.notification-attention,
+  .notification-detail.notification-warning,
+  .notification-detail.notification-danger,
+  .notification-detail.notification-success
+) h3,
+html[data-theme="sage-ivory"] :is(
+  .notification-detail.notification-attention,
+  .notification-detail.notification-warning,
+  .notification-detail.notification-danger,
+  .notification-detail.notification-success
+) h3,
+html[data-theme="gold-grey"] :is(
+  .notification-detail.notification-attention,
+  .notification-detail.notification-warning,
+  .notification-detail.notification-danger,
+  .notification-detail.notification-success
+) h3,
+html[data-theme="light"] :is(
+  .notification-detail.notification-attention,
+  .notification-detail.notification-warning,
+  .notification-detail.notification-danger,
+  .notification-detail.notification-success
+) h3{
+  color:var(--text-primary)!important;
+  opacity:1!important;
+}
+
+/* Read items may be visually quieter, but never low-contrast. */

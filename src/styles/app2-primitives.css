@@ -1,0 +1,18 @@
+.app2-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.app2-tabs > button {
+  min-height: 38px;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.app2-tabs > button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--info, #3468aa) 28%, transparent);
+  outline-offset: 2px;
+}

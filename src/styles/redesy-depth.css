@@ -1,0 +1,495 @@
+/* REDESY depth layer: gives the whole app contrast and depth instead of cream-on-cream.
+   Loaded after every other stylesheet. Commission green and gold stay the identity:
+   - a cooler canvas so white surfaces stand out;
+   - deep green page headers with a gold rule;
+   - white cards with layered shadows, a coloured accent and a lift on hover;
+   - clear buttons, tabs and tables.
+   Light theme rules are scoped to :not([data-theme="dark"]); dark theme has its own block. */
+
+:root {
+  --rd-green-900: #0b3b28;
+  --rd-green-800: #0f4d34;
+  --rd-green-700: #136343;
+  --rd-green-50: #edf5f0;
+  --rd-gold: #c8962a;
+  --rd-gold-soft: #f3e3b8;
+  --rd-ink: #15221c;
+  --rd-muted: #5a6a62;
+  --rd-canvas: #eef1ec;
+  --rd-surface: #ffffff;
+  --rd-line: #dbe3dd;
+  --rd-shadow-1: 0 1px 2px rgba(15, 40, 28, .06), 0 2px 6px rgba(15, 40, 28, .05);
+  --rd-shadow-2: 0 2px 4px rgba(15, 40, 28, .06), 0 10px 28px rgba(15, 40, 28, .10);
+  --rd-shadow-3: 0 4px 8px rgba(15, 40, 28, .08), 0 18px 40px rgba(15, 40, 28, .16);
+}
+
+/* ---------- Canvas ---------- */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3),
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell,
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .dashboard-content,
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell > main,
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) #root > div {
+  background-color: var(--rd-canvas) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell {
+  background-image:
+    radial-gradient(1200px 380px at 70% -120px, rgba(19, 99, 67, .10), transparent 70%),
+    radial-gradient(700px 300px at 0% 0%, rgba(200, 150, 42, .08), transparent 70%) !important;
+  background-attachment: fixed !important;
+}
+
+/* ---------- Top bar: frosted white strip ---------- */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell .topbar {
+  background: rgba(255, 255, 255, .86) !important;
+  backdrop-filter: saturate(1.4) blur(10px);
+  border: 1px solid rgba(219, 227, 221, .9) !important;
+  box-shadow: var(--rd-shadow-2) !important;
+}
+
+/* ---------- Page headers: deep green band with a gold rule ---------- */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.workspace-header, .pulse-card-first-header, .pulse-module-hero, .research-wizard-header, .meetings-command-head, .team-chat-command-head) {
+  position: relative;
+  overflow: hidden;
+  /* Green warmed with a yellow-gold shade: a gold glow top right and an olive-gold finish. */
+  background: linear-gradient(115deg, var(--rd-green-900) 0%, var(--rd-green-800) 48%, #1d5c38 100%) !important;
+  border: 0 !important;
+  border-radius: 18px !important;
+  box-shadow: var(--rd-shadow-3) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.workspace-header, .pulse-card-first-header, .pulse-module-hero, .research-wizard-header, .meetings-command-head, .team-chat-command-head)::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--rd-gold), #e9c46a 50%, var(--rd-gold));
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.workspace-header, .pulse-card-first-header, .pulse-module-hero, .research-wizard-header, .meetings-command-head, .team-chat-command-head)::before {
+  /* A warm yellow light shining down on the green: a bright spot above the top-right edge,
+     a soft pool where it lands and a faint beam across the band. */
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(260px 140px at 82% -18%, rgba(255, 244, 196, .95), rgba(255, 221, 120, .55) 38%, transparent 72%),
+    radial-gradient(640px 260px at 78% 0%, rgba(255, 214, 92, .42), rgba(240, 190, 60, .18) 45%, transparent 75%),
+    linear-gradient(105deg, transparent 38%, rgba(255, 226, 130, .10) 52%, rgba(255, 226, 130, .18) 62%, transparent 78%);
+  mix-blend-mode: screen;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.workspace-header, .pulse-card-first-header, .pulse-module-hero, .research-wizard-header, .meetings-command-head, .team-chat-command-head) :is(h1, h2, strong) {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.workspace-header, .pulse-card-first-header, .pulse-module-hero, .research-wizard-header, .meetings-command-head, .team-chat-command-head) :is(p, span, small, li, a, button, nav) {
+  color: rgba(255, 255, 255, .82) !important;
+  -webkit-text-fill-color: rgba(255, 255, 255, .82) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.workspace-header, .pulse-card-first-header, .pulse-module-hero, .research-wizard-header, .meetings-command-head, .team-chat-command-head) :is(button, a):hover {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.workspace-header, .pulse-card-first-header, .pulse-module-hero, .research-wizard-header, .meetings-command-head, .team-chat-command-head) [class*="icon"] {
+  background: rgba(255, 255, 255, .12) !important;
+  border-color: rgba(255, 255, 255, .25) !important;
+}
+
+/* ---------- Cards and panels: white, layered, with an accent ---------- */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(
+  .module-command-centre-head:not(.pulse-card-first-header):not(.pulse-module-hero):not(.meetings-command-head), .research-control-hero,
+  .psc-frame, .psc-attention, .psc-today, .module-action-centre, .module-delivery-health,
+  .assignment-command-bar, .assignment-filters, .tasks-filters, .research-control-toolbar,
+  .dashboard-task-requests, .template-manager-form, .institutional-filter, .ra-toolbar,
+  .step-side, .step-main > section, .next-step-card, .settings-panel, .settings-section,
+  .ra-card, .ra-tile, .ra-decisions, .ra-deeper, .institutional-grid > article, .report-centre, .ra-rates > article
+) {
+  background: var(--rd-surface) !important;
+  background-image: none !important;
+  border: 1px solid var(--rd-line) !important;
+  box-shadow: var(--rd-shadow-2) !important;
+}
+
+/* Dashboard work-area cards and KPI tiles: colour accent on top, lift on hover. */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.pulse-card-first-card, .module-kpi-strip > *) {
+  --rd-accent: var(--rd-green-700);
+  position: relative;
+  overflow: hidden;
+  background: var(--rd-surface) !important;
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--rd-accent) 7%, #fff) 0%, #fff 60%) !important;
+  border: 1px solid var(--rd-line) !important;
+  border-top: 0 !important;
+  box-shadow: var(--rd-shadow-2) !important;
+  transition: transform .18s ease, box-shadow .18s ease !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.pulse-card-first-card, .module-kpi-strip > *)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: var(--rd-accent);
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.pulse-card-first-card, .module-kpi-strip > *):hover {
+  transform: translateY(-3px);
+  box-shadow: var(--rd-shadow-3) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.pulse-card-first-card, .module-kpi-strip > *) :is(strong, b) {
+  color: var(--rd-ink) !important;
+}
+.pulse-tone-blue, .kpi-blue { --rd-accent: #2563a8 !important; }
+.pulse-tone-teal, .kpi-teal { --rd-accent: #0f8a7e !important; }
+.pulse-tone-violet, .kpi-violet { --rd-accent: #6d4bb5 !important; }
+.pulse-tone-amber, .kpi-amber, .kpi-orange { --rd-accent: #d48a16 !important; }
+.pulse-tone-indigo { --rd-accent: #3d4fb8 !important; }
+.pulse-tone-cyan { --rd-accent: #1590b5 !important; }
+.pulse-tone-plum { --rd-accent: #9b3d7c !important; }
+.pulse-tone-gold { --rd-accent: var(--rd-gold) !important; }
+.pulse-tone-slate { --rd-accent: #51606e !important; }
+.pulse-tone-green, .kpi-green { --rd-accent: var(--rd-green-700) !important; }
+.kpi-red { --rd-accent: #c0392b !important; }
+
+/* ---------- Buttons ---------- */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell main :is(button.primary, .primary-button, .step-primary, .ra-export):not(:disabled):not([aria-disabled="true"]) {
+  background: linear-gradient(180deg, #2a7a45, var(--rd-green-800) 70%, #4f6a22) !important;
+  border: 1px solid var(--rd-green-900) !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 4px 12px rgba(15, 77, 52, .28) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell main :is(button.primary, .primary-button, .step-primary, .ra-export):not(:disabled):hover {
+  filter: brightness(1.08);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 6px 18px rgba(15, 77, 52, .34) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell main :is(button, a, select, input, textarea):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--rd-gold) 70%, transparent) !important;
+  outline-offset: 2px !important;
+}
+
+/* ---------- Tabs: the selected tab reads clearly ---------- */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell main [role="tablist"] [role="tab"][aria-selected="true"] {
+  background: var(--rd-green-800) !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  border-color: var(--rd-green-900) !important;
+  box-shadow: 0 3px 10px rgba(15, 77, 52, .25) !important;
+}
+
+/* ---------- Tables ---------- */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell main table thead th {
+  background: var(--rd-green-50) !important;
+  color: var(--rd-green-900) !important;
+  border-bottom: 2px solid color-mix(in srgb, var(--rd-green-700) 35%, #fff) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell main table tbody tr:nth-child(even) td {
+  background: #f7f9f7;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell main table tbody tr:hover td {
+  background: #eef6f1 !important;
+}
+
+/* ---------- Side navigation: a touch more depth ---------- */
+html body:not(#rd1):not(#rd2):not(#rd3) .app-shell > aside,
+html body:not(#rd1):not(#rd2):not(#rd3) .app-shell aside.sidebar {
+  box-shadow: 0 10px 40px rgba(6, 30, 20, .35) !important;
+}
+
+/* ---------- Dark theme: the same depth at night ---------- */
+html[data-theme="dark"] body:not(#rd1):not(#rd2):not(#rd3) .app-shell .workspace-header {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(120deg, #0a2a1d, #10402c) !important;
+  border: 1px solid #1d4a36 !important;
+  border-radius: 18px !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .45) !important;
+}
+html[data-theme="dark"] body:not(#rd1):not(#rd2):not(#rd3) .app-shell .workspace-header::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 3px;
+  background: var(--rd-gold);
+}
+html[data-theme="dark"] body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.pulse-card-first-card, .module-kpi-strip > *) {
+  --rd-accent: #3fb47f;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .4) !important;
+  transition: transform .18s ease !important;
+}
+html[data-theme="dark"] body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.pulse-card-first-card, .module-kpi-strip > *)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--rd-accent);
+}
+html[data-theme="dark"] body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.pulse-card-first-card, .module-kpi-strip > *):hover {
+  transform: translateY(-3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.pulse-card-first-card, .module-kpi-strip > *) { transition: none !important; }
+  html body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.pulse-card-first-card, .module-kpi-strip > *):hover { transform: none !important; }
+}
+
+/* Buttons and chips inside the green header bands: glass on green, readable. */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.workspace-header, .pulse-card-first-header, .pulse-module-hero, .research-wizard-header, .meetings-command-head, .team-chat-command-head) :is(button, [class*="scope"], [class*="chip"], [class*="status"]) {
+  background: rgba(255, 255, 255, .12) !important;
+  background-image: none !important;
+  border: 1px solid rgba(255, 255, 255, .28) !important;
+  box-shadow: none !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.workspace-header, .pulse-card-first-header, .pulse-module-hero, .research-wizard-header, .meetings-command-head, .team-chat-command-head) :is(button, [class*="scope"], [class*="chip"], [class*="status"]) * {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.workspace-header, .pulse-card-first-header, .pulse-module-hero, .research-wizard-header, .meetings-command-head, .team-chat-command-head) kbd {
+  background: rgba(0, 0, 0, .2) !important;
+  border-color: rgba(255, 255, 255, .3) !important;
+  color: #fff !important;
+}
+
+/* Inner rows of the page header carry their own pale gradients: clear them so the band shows. */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell .workspace-header :is(.workspace-header-row, .workspace-heading, [class*="heading"], [class*="header-row"]) {
+  background: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Reports tiles keep their status edge. */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell .ra-tile { border-left-width: 5px !important; }
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell .ra-tile-good { border-left-color: #2e9d5b !important; }
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell .ra-tile-critical { border-left-color: #c0392b !important; }
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell .ra-tile-warning { border-left-color: #d48a16 !important; }
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell .ra-tile-info { border-left-color: #2563a8 !important; }
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell .ra-tile:hover { transform: translateY(-2px); box-shadow: var(--rd-shadow-3) !important; }
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell .ra-tile-neutral { border-left-color: #2563a8 !important; }
+
+/* Header content sits above the light layer. */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.workspace-header, .pulse-card-first-header, .pulse-module-hero, .research-wizard-header, .meetings-command-head, .team-chat-command-head) > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- Summary pages (Reviews & Approvals, Team & Users, Notice Board, ...) ---------- */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell .pulse-module-hero {
+  position: relative;
+  overflow: hidden;
+  border: 0 !important;
+  border-radius: 18px !important;
+  box-shadow: var(--rd-shadow-3) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell .pulse-module-hero::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--rd-gold), #e9c46a 50%, var(--rd-gold));
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell .pulse-module-hero :is(.breadcrumb, nav, nav *, [class*="crumb"]) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+/* The tray around the summary cards: let the cards sit on the canvas. */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell .pulse-cards.module-kpi-strip {
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding-inline: 0 !important;
+}
+
+/* ---------- Wizards (create assignment, task, research, ...) ---------- */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-header {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(115deg, var(--rd-green-900) 0%, var(--rd-green-800) 48%, #1d5c38 100%) !important;
+  border-bottom: 4px solid var(--rd-gold) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(260px 140px at 82% -18%, rgba(255, 244, 196, .95), rgba(255, 221, 120, .55) 38%, transparent 72%),
+    radial-gradient(640px 260px at 78% 0%, rgba(255, 214, 92, .42), rgba(240, 190, 60, .18) 45%, transparent 75%),
+    linear-gradient(105deg, transparent 38%, rgba(255, 226, 130, .10) 52%, rgba(255, 226, 130, .18) 62%, transparent 78%);
+  mix-blend-mode: screen;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-header > * { position: relative; z-index: 1; }
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-header :is(h1, h2, h3, strong) { color: #fff !important; -webkit-text-fill-color: #fff !important; }
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-header :is(p, span, small) { color: rgba(255, 255, 255, .85) !important; -webkit-text-fill-color: rgba(255, 255, 255, .85) !important; }
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-header button {
+  background: rgba(255, 255, 255, .12) !important;
+  background-image: none !important;
+  border: 1px solid rgba(255, 255, 255, .3) !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  box-shadow: none !important;
+}
+/* Step rail: soft green panel, the current step solid green. */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-steps {
+  background: linear-gradient(180deg, #f3f7f4, #e9f1ec) !important;
+  border-right: 1px solid var(--rd-line) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-steps :is(button, li, [class*="step"]) {
+  background-image: none !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-steps :is(button, li)[aria-current="step"],
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-steps :is(button, li).active {
+  background: #fff !important;
+  border: 1px solid color-mix(in srgb, var(--rd-green-700) 40%, #fff) !important;
+  box-shadow: var(--rd-shadow-2), inset 4px 0 0 var(--rd-green-700) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-help {
+  background: #fff !important;
+  background-image: none !important;
+  border: 1px solid var(--rd-line) !important;
+  border-left: 4px solid var(--rd-gold) !important;
+  box-shadow: var(--rd-shadow-1) !important;
+}
+/* Form area white; the footer bar reads as a bar. */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) :is(.research-wizard-body, .research-wizard-form) {
+  background: #fff !important;
+  background-image: none !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-form > footer,
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-shell footer {
+  background: #f7faf8 !important;
+  background-image: none !important;
+  border-top: 1px solid var(--rd-line) !important;
+  box-shadow: 0 -6px 18px rgba(15, 40, 28, .06) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-shell footer :is(span, p, small):not(:empty) {
+  color: #8a5a00 !important;
+  -webkit-text-fill-color: #8a5a00 !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-shell :is(input, textarea, select) {
+  background: #fff !important;
+  border: 1px solid #cfd9d2 !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-shell :is(input, textarea, select):focus {
+  border-color: var(--rd-green-700) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rd-gold) 45%, transparent) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-shell button.primary:not(:disabled) {
+  background: linear-gradient(180deg, #2a7a45, var(--rd-green-800) 70%, #4f6a22) !important;
+  border: 1px solid var(--rd-green-900) !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.meetings-command-head, .team-chat-command-head) {
+  position: relative;
+  overflow: hidden;
+  border: 0 !important;
+  border-radius: 18px !important;
+  box-shadow: var(--rd-shadow-3) !important;
+}
+
+/* Scope and status lines inside the green bands carry their own text: make it white too. */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .app-shell :is(.workspace-header, .pulse-card-first-header, .pulse-module-hero, .meetings-command-head, .team-chat-command-head) :is([class*="scope"], [class*="chip"], [class*="status"]) {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+/* Upcoming wizard steps stay readable. */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .research-wizard-steps :is(button, li) :is(span, small, strong, p) {
+  color: #44544c !important;
+  -webkit-text-fill-color: #44544c !important;
+  opacity: 1 !important;
+}
+
+/* ---------- Pop-up windows: lit green header, white body, clear footer ---------- */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) :is(
+  .dashboard-record-picker-header, .research-preview-modal-header,
+  :is(.rec-dialog, .task-request-modal, .step-dialog, .messages-modal, .profile-modal, .task-delete-dialog,
+      .external-research-import-modal, .task-assignment-modal, .repository-activity-dialog, .workflow-next-action-dialog) > header
+) {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(115deg, var(--rd-green-900) 0%, var(--rd-green-800) 48%, #1d5c38 100%) !important;
+  background-color: var(--rd-green-800) !important;
+  border-bottom: 4px solid var(--rd-gold) !important;
+  box-shadow: none !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) :is(
+  .dashboard-record-picker-header, .research-preview-modal-header,
+  :is(.rec-dialog, .task-request-modal, .step-dialog, .messages-modal, .profile-modal, .task-delete-dialog,
+      .external-research-import-modal, .task-assignment-modal, .repository-activity-dialog, .workflow-next-action-dialog) > header
+)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(240px 130px at 84% -20%, rgba(255, 244, 196, .9), rgba(255, 221, 120, .5) 38%, transparent 72%),
+    radial-gradient(560px 230px at 80% 0%, rgba(255, 214, 92, .38), rgba(240, 190, 60, .16) 45%, transparent 75%);
+  mix-blend-mode: screen;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) :is(
+  .dashboard-record-picker-header, .research-preview-modal-header,
+  :is(.rec-dialog, .task-request-modal, .step-dialog, .messages-modal, .profile-modal, .task-delete-dialog,
+      .external-research-import-modal, .task-assignment-modal, .repository-activity-dialog, .workflow-next-action-dialog) > header
+) > * { position: relative; z-index: 1; }
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) :is(
+  .dashboard-record-picker-header, .research-preview-modal-header,
+  :is(.rec-dialog, .task-request-modal, .step-dialog, .messages-modal, .profile-modal, .task-delete-dialog,
+      .external-research-import-modal, .task-assignment-modal, .repository-activity-dialog, .workflow-next-action-dialog) > header
+) :is(h1, h2, h3, h4, strong) {
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) :is(
+  .dashboard-record-picker-header, .research-preview-modal-header,
+  :is(.rec-dialog, .task-request-modal, .step-dialog, .messages-modal, .profile-modal, .task-delete-dialog,
+      .external-research-import-modal, .task-assignment-modal, .repository-activity-dialog, .workflow-next-action-dialog) > header
+) :is(p, span, small, div) {
+  color: rgba(255, 255, 255, .86) !important;
+  -webkit-text-fill-color: rgba(255, 255, 255, .86) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) :is(
+  .dashboard-record-picker-header, .research-preview-modal-header,
+  :is(.rec-dialog, .task-request-modal, .step-dialog, .messages-modal, .profile-modal, .task-delete-dialog,
+      .external-research-import-modal, .task-assignment-modal, .repository-activity-dialog, .workflow-next-action-dialog) > header
+) button {
+  background: rgba(255, 255, 255, .12) !important;
+  background-image: none !important;
+  border: 1px solid rgba(255, 255, 255, .3) !important;
+  color: #fff !important;
+  -webkit-text-fill-color: #fff !important;
+  box-shadow: none !important;
+}
+/* Dashboard selection window: soft green action strip with white action cards. */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) .dashboard-picker-actions {
+  background: linear-gradient(180deg, #eef5f0, #e6efe9) !important;
+  background-image: linear-gradient(180deg, #eef5f0, #e6efe9) !important;
+  border-color: var(--rd-line) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) :is(.dashboard-picker-action, .dashboard-record-picker-item) {
+  background: #fff !important;
+  background-image: none !important;
+  border: 1px solid var(--rd-line) !important;
+  box-shadow: var(--rd-shadow-1) !important;
+  transition: transform .15s ease, box-shadow .15s ease !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) :is(.dashboard-picker-action, .dashboard-record-picker-item):hover {
+  transform: translateY(-2px);
+  box-shadow: var(--rd-shadow-2), inset 4px 0 0 var(--rd-green-700) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) :is(.dashboard-record-picker-footer, .research-preview-modal-footer, .messages-modal-footer) {
+  background: #f7faf8 !important;
+  background-image: none !important;
+  border-top: 1px solid var(--rd-line) !important;
+}
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) :is(.dashboard-record-picker, .rec-dialog, .task-request-modal, .step-dialog, .messages-modal, .research-preview-modal) {
+  box-shadow: 0 24px 60px rgba(8, 30, 20, .35) !important;
+}
+/* Pop-up headers keep their full height (layouts that squeeze rows would clip the text). */
+html:not([data-theme="dark"]) body:not(#rd1):not(#rd2):not(#rd3) :is(
+  .dashboard-record-picker-header, .research-preview-modal-header,
+  :is(.rec-dialog, .task-request-modal, .step-dialog, .messages-modal, .profile-modal, .task-delete-dialog,
+      .external-research-import-modal, .task-assignment-modal, .repository-activity-dialog, .workflow-next-action-dialog) > header
+) {
+  min-height: max-content !important;
+  flex-shrink: 0 !important;
+}

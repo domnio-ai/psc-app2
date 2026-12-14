@@ -1,0 +1,133 @@
+/* =============================================================================
+   Executive Gold · design system polish
+   8-point spacing, one type scale, crisp white cards and a restrained
+   professional accent per workspace. Gold stays the brand colour; each
+   workspace colour appears only in its icon tile, top line and KPI rail.
+   Loads after executive-gold-refined.css.
+   ============================================================================= */
+html[data-theme="executive-gold"] {
+  --ds-1: 4px; --ds-2: 8px; --ds-3: 12px; --ds-4: 16px; --ds-5: 20px; --ds-6: 24px; --ds-8: 32px;
+  --ds-card: #ffffff;
+  --ds-hairline: #ece3cf;
+  --ds-ink: #1d1a15;
+  --ds-ink-2: #514a3d;
+  --ds-ink-3: #7b7262;
+  /* Workspace accents: muted and readable on their own tints */
+  --tone-navy: #1f4e79;      --tone-navy-tint: #e9f0f8;
+  --tone-teal: #0f766e;      --tone-teal-tint: #e5f4f1;
+  --tone-indigo: #4338ca;    --tone-indigo-tint: #eef0fb;
+  --tone-amber: #9a6b16;     --tone-amber-tint: #fbf1dc;
+  --tone-slateblue: #3b5b8c; --tone-slateblue-tint: #eaf0f8;
+  --tone-emerald: #15803d;   --tone-emerald-tint: #e8f5ec;
+  --tone-plum: #7e3a6e;      --tone-plum-tint: #f6ebf3;
+  --tone-rust: #b45309;      --tone-rust-tint: #fcefe3;
+  --tone-slate: #475569;     --tone-slate-tint: #eef1f5;
+  --tone-cyan: #0e7490;      --tone-cyan-tint: #e4f3f7;
+  --tone-violet: #5b4b8a;    --tone-violet-tint: #f0edf7;
+  --tone-red: #b42318;       --tone-red-tint: #fdecea;
+}
+html[data-theme="executive-gold"] body { -webkit-font-smoothing: antialiased; }
+html[data-theme="executive-gold"] :is(h1, h2, h3) { letter-spacing: -.015em; }
+
+/* ---------- Dashboard cards: white, hairline border, one accent per workspace ---------- */
+/* Default accent, kept at low specificity so the per-workspace tones below win */
+html[data-theme="executive-gold"] .pulse-card-first-card { --tone: var(--eg-gold); --tone-tint: var(--eg-gold-soft); }
+html[data-theme="executive-gold"] .pulse-card-first-card:not(#eg) {
+  gap: var(--ds-1);
+  min-height: 164px;
+  padding: var(--ds-5) var(--ds-5) var(--ds-4) !important;
+  border: 1px solid var(--ds-hairline) !important;
+  border-radius: 18px !important;
+  background: var(--ds-card) !important;
+}
+html[data-theme="executive-gold"] .pulse-card-first-card::before { height: 2px; background: var(--tone); opacity: .9; }
+html[data-theme="executive-gold"] .pulse-card-first-card > span { font-size: 10.5px; letter-spacing: .12em; color: var(--tone) !important; }
+html[data-theme="executive-gold"] .pulse-card-first-card > strong { margin-top: 2px; font-size: 15px; font-weight: 650 !important; color: var(--ds-ink) !important; }
+html[data-theme="executive-gold"] .pulse-card-first-card > b {
+  margin-top: var(--ds-2);
+  font-size: 32px;
+  font-weight: 750 !important;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ds-ink) !important;
+}
+html[data-theme="executive-gold"] .pulse-card-first-card > small { font-size: 12.5px; font-weight: 450 !important; line-height: 1.45; color: var(--ds-ink-3) !important; }
+html[data-theme="executive-gold"] .pulse-card-first-card > em {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: var(--ds-3);
+  border-top: 1px solid #f2ebdc;
+  font-size: 12.5px;
+  color: var(--ds-ink-2) !important;
+}
+html[data-theme="executive-gold"] .pulse-card-first-card:hover > em { color: var(--tone) !important; }
+html[data-theme="executive-gold"] .pulse-card-first-card .psc-card-icon {
+  top: var(--ds-4);
+  right: var(--ds-4);
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--tone-tint);
+  color: var(--tone);
+}
+html[data-theme="executive-gold"] .pulse-card-first-card.pulse-tone-blue   { --tone: var(--tone-navy);      --tone-tint: var(--tone-navy-tint); }
+html[data-theme="executive-gold"] .pulse-card-first-card.pulse-tone-teal   { --tone: var(--tone-teal);      --tone-tint: var(--tone-teal-tint); }
+html[data-theme="executive-gold"] .pulse-card-first-card.pulse-tone-violet { --tone: var(--tone-indigo);    --tone-tint: var(--tone-indigo-tint); }
+html[data-theme="executive-gold"] .pulse-card-first-card.pulse-tone-amber  { --tone: var(--tone-amber);     --tone-tint: var(--tone-amber-tint); }
+html[data-theme="executive-gold"] .pulse-card-first-card.pulse-tone-indigo { --tone: var(--tone-slateblue); --tone-tint: var(--tone-slateblue-tint); }
+html[data-theme="executive-gold"] .pulse-card-first-card.pulse-tone-cyan   { --tone: var(--tone-emerald);   --tone-tint: var(--tone-emerald-tint); }
+html[data-theme="executive-gold"] .pulse-card-first-card.pulse-tone-plum   { --tone: var(--tone-plum);      --tone-tint: var(--tone-plum-tint); }
+html[data-theme="executive-gold"] .pulse-card-first-card.pulse-tone-gold   { --tone: var(--tone-rust);      --tone-tint: var(--tone-rust-tint); }
+html[data-theme="executive-gold"] .pulse-card-first-card.pulse-tone-green  { --tone: var(--tone-violet);    --tone-tint: var(--tone-violet-tint); }
+html[data-theme="executive-gold"] .pulse-card-first-card.pulse-tone-slate  { --tone: var(--tone-slate);     --tone-tint: var(--tone-slate-tint); }
+html[data-theme="executive-gold"] .pulse-card-first-card.pulse-tone-rose   { --tone: var(--tone-cyan);      --tone-tint: var(--tone-cyan-tint); }
+html[data-theme="executive-gold"] .pulse-card-first-card:is(.pulse-tone-danger, .pulse-card-first-alert) { --tone: var(--tone-red); --tone-tint: var(--tone-red-tint); }
+
+/* ---------- Hero: crisp white with a soft gold wash ---------- */
+html[data-theme="executive-gold"] .pulse-card-first-header {
+  padding: var(--ds-6) var(--ds-8) !important;
+  border: 1px solid var(--ds-hairline) !important;
+  background:
+    radial-gradient(70% 160% at 100% 0%, rgba(242, 179, 24, .16), transparent 60%),
+    linear-gradient(180deg, #ffffff, #fffaf0) !important;
+}
+html[data-theme="executive-gold"] .pulse-card-first-header h1 { font-size: 26px; font-weight: 750; color: var(--ds-ink) !important; }
+html[data-theme="executive-gold"] .pulse-card-first-header p { color: var(--ds-ink-3) !important; }
+html[data-theme="executive-gold"] .pulse-hero-eyebrow { color: var(--tone-navy) !important; letter-spacing: .14em; font-weight: 700; }
+
+/* ---------- Priorities column ---------- */
+html[data-theme="executive-gold"] :is(.psc-attention, .psc-today) { background: var(--ds-card) !important; border-color: var(--ds-hairline) !important; border-radius: 18px !important; }
+html[data-theme="executive-gold"] .psc-attention-kind { color: var(--tone-navy); }
+html[data-theme="executive-gold"] .psc-today time { color: var(--tone-emerald); }
+
+/* ---------- KPI tiles: white with a 3px rail in the state colour ---------- */
+html[data-theme="executive-gold"] .module-kpi-strip > button:not(.pulse-card-first-card) { --tone: var(--eg-gold); }
+html[data-theme="executive-gold"] .module-kpi-strip > button:not(.pulse-card-first-card):not(#eg) {
+  padding: var(--ds-4) var(--ds-4) var(--ds-4) var(--ds-5) !important;
+  border-color: var(--ds-hairline) !important;
+  background: var(--ds-card) !important;
+}
+html[data-theme="executive-gold"] .module-kpi-strip > button:not(.pulse-card-first-card)::before { background: var(--tone) !important; }
+html[data-theme="executive-gold"] .module-kpi-strip > button:not(.pulse-card-first-card) strong { font-variant-numeric: tabular-nums; color: var(--ds-ink) !important; }
+html[data-theme="executive-gold"] .module-kpi-strip > button:not(.pulse-card-first-card) small { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ds-ink-3) !important; }
+html[data-theme="executive-gold"] .module-kpi-strip > .kpi-blue:not(.pulse-card-first-card)   { --tone: var(--tone-navy); }
+html[data-theme="executive-gold"] .module-kpi-strip > .kpi-teal:not(.pulse-card-first-card)   { --tone: var(--tone-teal); }
+html[data-theme="executive-gold"] .module-kpi-strip > .kpi-amber:not(.pulse-card-first-card)  { --tone: var(--tone-amber); }
+html[data-theme="executive-gold"] .module-kpi-strip > .kpi-violet:not(.pulse-card-first-card) { --tone: var(--tone-indigo); }
+html[data-theme="executive-gold"] .module-kpi-strip > :is(.kpi-green, .kpi-emerald):not(.pulse-card-first-card) { --tone: var(--tone-emerald); }
+html[data-theme="executive-gold"] .module-kpi-strip > .kpi-red:not(.pulse-card-first-card)    { --tone: var(--tone-red); }
+html[data-theme="executive-gold"] .module-kpi-strip > .kpi-red:not(.pulse-card-first-card) strong { color: var(--tone-red) !important; }
+
+/* ---------- Page and workspace headers ---------- */
+html[data-theme="executive-gold"] :is(.module-command-centre-head, .workspace-header) {
+  border-color: var(--ds-hairline) !important;
+  border-radius: 18px !important;
+  background: var(--ds-card) !important;
+}
+html[data-theme="executive-gold"] .module-command-centre-head small { font-weight: 700; letter-spacing: .14em; color: var(--tone-navy) !important; }
+
+/* ---------- List rows ---------- */
+html[data-theme="executive-gold"] .assignment-list-view > article { border-color: var(--ds-hairline) !important; background: var(--ds-card) !important; }
+html[data-theme="executive-gold"] .assignment-list-view > :first-child:not(article) { font-size: 10.5px; letter-spacing: .08em; color: var(--ds-ink-3); }

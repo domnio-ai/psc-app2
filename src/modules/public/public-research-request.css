@@ -118,3 +118,8 @@
 .login-purpose .login-talk:not(#eg):not(#eg-talk) .login-talk-actions{flex-direction:row;align-items:center;align-self:center;gap:8px}
 .login-purpose .login-talk:not(#eg):not(#eg-talk) .login-talk-actions button{margin:0}
 @media(max-width:900px){.login-purpose .login-talk:not(#eg):not(#eg-talk){grid-template-columns:1fr}.login-purpose .login-talk:not(#eg):not(#eg-talk) .login-talk-actions{grid-column:1;grid-row:auto;justify-content:flex-start;flex-wrap:wrap;margin-top:8px}}
+/* Both buttons the same size and type; Talk to us stays the highlighted one (14 Dec 2026). */
+.login-purpose .login-talk:not(#eg):not(#eg-talk):not(#eg-bal) .login-talk-actions button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:40px!important;min-height:40px!important;padding:0 18px!important;border-radius:999px!important;border-width:1px!important;border-style:solid!important;font-size:14px!important;font-weight:600!important;line-height:1!important;letter-spacing:0!important;white-space:nowrap}
+.login-purpose .login-talk:not(#eg):not(#eg-talk):not(#eg-bal) .login-talk-actions button:not(.login-track){background:rgba(245,181,68,.16)!important;border-color:#f5b544!important;color:#ffe3a8!important}
+.login-purpose .login-talk:not(#eg):not(#eg-talk):not(#eg-bal) .login-talk-actions .login-track{background:transparent!important;border-color:rgba(245,181,68,.55)!important;color:#ffe3a8!important}
+.login-purpose .login-talk:not(#eg):not(#eg-talk):not(#eg-bal) .login-talk-actions button:hover{background:#f5b544!important;border-color:#f5b544!important;color:#1d2a20!important}
